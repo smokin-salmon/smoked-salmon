@@ -19,7 +19,7 @@ Each `<album>.toml` holds, in this order:
   merge and the output with `guests_in_track_title` off, over the Picard-tagged files. Each is recorded only where it
   differs from `today.merge` or `today.output`; where it is not recorded, the test holds it to that stage.
 - `right`: what is settled, and how we know (`how_we_know`). `release_main` (in order), `performers` (main or
-  conductor, any order), `not_main` (never main: a composer, a conductor, a placeholder, a guest, a remixer), `remixers`, `name_forms` (other spellings of a right name). `open` is what is
+  conductor, any order), `not_main` (never main: a composer, a conductor, a placeholder, a guest, a remixer), `remixers`, `name_forms` (other spellings of a right name), `track_main` (names right as main on their own tracks but not the release's main: salmon builds the release's artists from every track's credits, so they are no extra release main, and a track's ARTIST may credit them in place of the release's main; release-wide, like the rest of the judge). `open` is what is
   not settled yet. Names and roles are judged, never the separators that join them.
 - `known_wrong`: where today is wrong, in words, each entry starting with the stage it is about ("merge: ...",
   "merge-picard: ..."). A Picard stage has an entry of its own only where it is wrong differently from its Deezer stage.
@@ -61,7 +61,7 @@ for the Picard merge and output stages, over every case with `[[picard_track]]` 
 or the same as the Deezer one, and the count of each kind. Right means right on what `[right]` settles; guests are
 not judged yet. It
 never fails on a wrong credit. An output stage is judged on ALBUMARTIST and each track's ARTIST before its "(feat. ...)": the one
-release main there, and no `not_main` name.
+release main there (or a `track_main` name in a track's ARTIST), and no `not_main` name.
 
 ## When a fix changes a credit
 

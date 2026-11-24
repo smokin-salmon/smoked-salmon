@@ -239,8 +239,9 @@ def judge(right: dict[str, Any], today: dict[str, Any]) -> list[str] | None:
     if "release_main" in right:
         want = right["release_main"]
         wrong += ["a right main missing"] if set(want) - set(mains) else []
-        wrong += ["an extra main"] if set(mains) - set(want) else []
-        wrong += ["mains in another order"] if set(mains) == set(want) and mains != want else []
+        release = [n for n in mains if n not in right.get("track_main", [])]
+        wrong += ["an extra main"] if set(release) - set(want) else []
+        wrong += ["mains in another order"] if set(release) == set(want) and release != want else []
     if "performers" in right:
         performing = {n for n, r in credits if r in {"main", "conductor"}}
         wrong += ["a performer missing"] if set(right["performers"]) - performing else []
@@ -253,11 +254,12 @@ def judge(right: dict[str, Any], today: dict[str, Any]) -> list[str] | None:
 
 
 def _judge_written(right: dict[str, Any], today: dict[str, Any], forms: dict[str, str]) -> list[str]:
-    """A written stage by `right`: the one release main as ALBUMARTIST and in every track's ARTIST; no `not_main`
-    name among a track's ARTIST before its "(feat. ...)"."""
+    """A written stage by `right`: the one release main as ALBUMARTIST and in every track's ARTIST but where a
+    `track_main` name is credited there instead; no `not_main` name among a track's ARTIST before its "(feat. ...)"."""
     wrong = []
     main = right.get("release_main", [])
     leads = [line.split(" | ")[0].split(" (feat. ")[0] for line in today["tracks"]]
+    own = right.get("track_main", [])
     if len(main) == 1:
         wrong += (
             ["ALBUMARTIST not the release's main"]
@@ -266,7 +268,7 @@ def _judge_written(right: dict[str, Any], today: dict[str, Any], forms: dict[str
         )
         wrong += (
             ["a track's ARTIST without the release's main"]
-            if any(not _credited(main[0], lead, forms) for lead in leads)
+            if any(not any(_credited(name, lead, forms) for name in [main[0], *own]) for lead in leads)
             else []
         )
     wrong += (
@@ -399,6 +401,36 @@ def test_the_scoreboard_judges_every_picard_case() -> None:
     judged = _judged({"stores": {}, "picard_track": [{}], "output": True, "today": today})
     assert judged["merge-picard"] == {"m": 1}
     assert judged["output-picard"] == {"o": 1}
+
+
+def test_a_track_main_is_no_extra_release_main() -> None:
+    # The Graduate: Dave Grusin is right as main on his own tracks, so among the release's artists, which salmon
+    # builds from every track's credits; the release's main is Simon & Garfunkel.
+    right = {"release_main": ["Simon & Garfunkel"], "track_main": ["Dave Grusin"]}
+    parsed = {"release": ["Simon & Garfunkel (main)", "Dave Grusin (main)"], "tracks": 2}
+    assert judge(right, parsed) == []
+    written = {"albumartist": "Simon & Garfunkel", "tracks": ["Simon & Garfunkel | Mrs. Robinson", "Dave Grusin | Sun"]}
+    assert judge(right, written) == []
+    # The release's mains are still judged in order, with a track main among them.
+    two = {"release_main": ["A", "B"], "track_main": ["C"]}
+    assert judge(two, {"release": ["B (main)", "A (main)", "C (main)"], "tracks": 2}) == ["mains in another order"]
+    assert judge(two, {"release": ["A (main)", "C (main)", "B (main)"], "tracks": 2}) == []
+
+
+def test_without_track_main_a_track_main_is_still_an_extra_main() -> None:
+    # As before: the key is opt-in.
+    right = {"release_main": ["Simon & Garfunkel"]}
+    assert judge(right, {"release": ["Simon & Garfunkel (main)", "Dave Grusin (main)"], "tracks": 2}) == [
+        "an extra main"
+    ]
+    written = {"albumartist": "Simon & Garfunkel", "tracks": ["Simon & Garfunkel | Mrs. Robinson", "Dave Grusin | Sun"]}
+    assert judge(right, written) == ["a track's ARTIST without the release's main"]
+
+
+def test_a_track_main_both_main_and_guest_is_still_judged() -> None:
+    right = {"release_main": ["Disclosure"], "track_main": ["Jessie Ware"]}
+    parsed = {"release": ["Disclosure (main)", "Jessie Ware (main)", "Jessie Ware (guest)"], "tracks": 2}
+    assert judge(right, parsed) == ["main and guest at once"]
 
 
 def test_a_store_alone_stage_runs_beside_each_store() -> None:
