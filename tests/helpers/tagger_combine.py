@@ -2,6 +2,7 @@
 
 import pytest
 
+from salmon.common.credits import claimed
 from salmon.tagger.sources import METASOURCES
 
 
@@ -21,6 +22,8 @@ def make_tracks(discs: dict[str, list[str]], *, isrc_prefix: str | None) -> dict
                 "explicit": None,
                 "format": None,
                 "streamable": None,
+                # As a store that states its credits gives them: every one its word, none credited as another name.
+                "claims": [],
             }
             for track_no in track_nos
         }
@@ -36,7 +39,8 @@ def one_track(artists: list[tuple[str, str]], title: str) -> dict:
 def stating(meta: dict, *guessed: tuple[str, str]) -> dict:
     """The release as a store that states its credits hands it to the merge: its first track's credits stated, but
     for `guessed`."""
-    meta["tracks"]["1"]["1"]["assumed_artists"] = list(guessed)
+    track = meta["tracks"]["1"]["1"]
+    track["claims"] = [claimed(name, role, (name, role) in guessed) for name, role in track["artists"]]
     return meta
 
 

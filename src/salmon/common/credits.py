@@ -29,6 +29,45 @@ Source = Literal["files", "MusicBrainz", "Apple Music", "Deezer", "Discogs", "Be
 _PERFORMING = frozenset({"main", "guest"})
 
 
+class ScrapedClaim(TypedDict):
+    """What a store said about one artist on one track, as its scrape carries it to the merge: plain data that
+    survives JSON (#1125). The merge adds who said it, and makes a Claim of it."""
+
+    name: str
+    credited_as: str  # the name exactly as the store printed it (Discogs' ANV, say)
+    role: Role | None
+    assumed: bool  # the role is salmon's guess, not data the store gave
+
+
+def claimed(name: str, role: Role | None, assumed: bool = False, credited_as: str | None = None) -> ScrapedClaim:
+    """A scrape's claim: `name` in `role`, printed as `credited_as` (the name itself unless given)."""
+    return {"name": name, "credited_as": credited_as or name, "role": role, "assumed": assumed}
+
+
+def set_claims(track: dict[str, Any], claims: list[ScrapedClaim]) -> None:
+    """Give a scraped track its claims, the store's every reading of its artists, and the credits they make: each
+    name and role once, where it was first claimed, and a role that maps to none left out; the remixers it credits,
+    under each name they are claimed and printed as (the files may use either). Which of a credit's claims are
+    guesses is the merge's to weigh: a credit is a guess where every claim of it is."""
+    track["artists"] = list(dict.fromkeys((claim["name"], claim["role"]) for claim in claims if claim["role"]))
+    remixers = [claim for claim in claims if claim["role"] == "remixer"]
+    track["credited_remixers"] = list(
+        dict.fromkeys([*(claim["name"] for claim in remixers), *(claim["credited_as"] for claim in remixers)])
+    )
+    track["claims"] = claims
+
+
+def guessed_credits(claims: Iterable[ScrapedClaim]) -> list[Credit]:
+    """The credits a scrape's claims only guessed: those every claim of which is assumed, in the order first claimed.
+    A role that maps to none is no credit."""
+    every: dict[Credit, bool] = {}
+    for claim in claims:
+        if claim["role"]:
+            credit = (claim["name"], claim["role"])
+            every[credit] = every.get(credit, True) and claim["assumed"]
+    return [credit for credit, assumed in every.items() if assumed]
+
+
 # The track, as the stores' generate_track and the files' create_track_list build it. "track#" and "disc#" aren't
 # identifiers, hence the functional form.
 TrackMetadata = TypedDict(
@@ -55,8 +94,10 @@ TrackMetadata = TypedDict(
         "lossless": NotRequired[bool | None],
         "mp3_320": NotRequired[bool | None],
         "credited_remixers": NotRequired[list[str]],
+        # Merge-only: a store's claims, which its parser gives each track (set_claims).
+        "claims": NotRequired[list[ScrapedClaim]],
+        # Merge-only: the names the stores credit a base track's artists as, which the merge gathers from the claims.
         "artist_variations": NotRequired[list[dict[str, str]]],
-        "assumed_artists": NotRequired[list[Credit]],  # a stating store's guesses, among its artists
         # Merge-only: each store's (title, version) beside the base track's, for the merge to decide the title.
         "store_titles": NotRequired[list[tuple[str | None, str | None]]],
         # Merge-only: the store whose title the merge took for the base's placeholder ("Track 01"), None when

@@ -17,6 +17,8 @@ def _track(number: str, artists: list[tuple[str, str]]) -> dict[str, Any]:
         "explicit": None,
         "format": None,
         "streamable": None,
+        # As a store that states its credits gives them: every one its word, none credited as another name.
+        "claims": [],
     }
 
 

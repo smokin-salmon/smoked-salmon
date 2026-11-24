@@ -5,6 +5,7 @@ marked."""
 import pytest
 from helpers.deezer import deezer_song, deezer_tracks
 
+from salmon.common.credits import guessed_credits
 from salmon.tagger.sources.base import is_classical_release
 from salmon.tagger.sources.deezer import Scraper
 
@@ -112,14 +113,14 @@ def test_a_remixer_is_credited_so_its_tag_is_written_and_nothing_stated_is_marke
     )["1"]["1"]
 
     assert track["credited_remixers"] == ["Guéna LG"]
-    assert track["assumed_artists"] == []
+    assert guessed_credits(track["claims"]) == []
 
 
 def test_a_guest_only_the_title_names_is_marked_a_guess() -> None:
     track = deezer_tracks(deezer_song(1, title="Song (feat. Carol)", contributors={"main_artist": ["Bob"]}))["1"]["1"]
 
     assert track["artists"] == [("Bob", "main"), ("Carol", "guest")]
-    assert track["assumed_artists"] == [("Carol", "guest")]
+    assert guessed_credits(track["claims"]) == [("Carol", "guest")]
 
 
 @pytest.mark.parametrize(
@@ -189,7 +190,7 @@ def test_a_classical_track_s_composer_and_conductor_are_stated() -> None:
         ("Herbert von Karajan", "conductor"),
         ("Giacomo Puccini", "composer"),
     ]
-    assert track["assumed_artists"] == []
+    assert guessed_credits(track["claims"]) == []
 
 
 def test_as_before_a_composer_and_conductor_off_classical_credit_no_one() -> None:

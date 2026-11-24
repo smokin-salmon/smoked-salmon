@@ -3,7 +3,7 @@ from collections import defaultdict
 from html import unescape
 
 from salmon.common import RE_FEAT, parse_copyright, re_split
-from salmon.common.credits import EXTRA_ROLES
+from salmon.common.credits import EXTRA_ROLES, claimed, set_claims
 from salmon.common.strings import guests_from_title, unbracketed
 from salmon.sources import DeezerBase
 from salmon.tagger.sources.base import MetadataMixin, add_track, is_classical_release, label_names_a_main_artist
@@ -63,8 +63,7 @@ class Scraper(DeezerBase, MetadataMixin):
             new_track = self.generate_track(
                 trackno=track["TRACK_NUMBER"],
                 discno=track["DISK_NUMBER"],
-                artists=artists,
-                credited_remixers=[name for name, role in artists if role == "remixer"],
+                artists=[],
                 title=track["SNG_TITLE"],
                 version=unbracketed(track.get("VERSION")),
                 isrc=track["ISRC"],
@@ -75,7 +74,7 @@ class Scraper(DeezerBase, MetadataMixin):
                 lossless=True,
                 mp3_320=True,
             )
-            new_track["assumed_artists"] = guessed
+            set_claims(new_track, [claimed(name, role, (name, role) in guessed) for name, role in artists])
             add_track(tracks, str(track["DISK_NUMBER"]), str(track["TRACK_NUMBER"]), new_track)
         return dict(tracks)
 

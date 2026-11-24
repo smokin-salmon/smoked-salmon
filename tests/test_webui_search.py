@@ -223,7 +223,7 @@ def test_a_discogs_lookup_with_a_credited_name_and_a_guess_answers_without_eithe
         assert response.status == 200, await response.text()
         track = (await response.json())["metadata"]["tracks"]["3"]["3"]
         assert track["artists"] == [["K-Ci & JoJo", "main"], ["Club Asylum", "remixer"]]
-        assert "assumed_artists" not in track
+        assert "claims" not in track
         assert "artist_variations" not in track
         assert store.requests == ["/releases/2520452"]
 

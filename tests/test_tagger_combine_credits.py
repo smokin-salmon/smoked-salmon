@@ -14,7 +14,7 @@ from helpers.tagger_combine import make_tracks, one_track, stating, stores_stati
 from test_common_credits import files_claim, store_claim
 
 from salmon import cfg
-from salmon.common.credits import Claim
+from salmon.common.credits import Claim, Role, claimed
 from salmon.tagger.combine import _decide_credits, _join_split_names, combine_metadatas, combine_tracks, decide_alone
 from salmon.tagger.metadata import clean_metadata
 from salmon.tagger.retagger import create_remixer_list
@@ -544,7 +544,7 @@ def test_a_label_named_after_a_guest_on_every_track_is_not_self_released() -> No
 def test_each_claim_comes_from_its_source_with_the_name_as_printed() -> None:
     base = one_track([("Alice", "main"), ("K-Ci and JoJo", "main")], "Song (Bob Remix)")
     meta = one_track([("Alice", "main"), ("K-Ci & JoJo", "main")], "Song (Bob Remix)")
-    meta["1"]["1"]["artist_variations"] = [{"name": "K-Ci & JoJo", "role": "main", "anv": "K-Ci and JoJo"}]
+    meta["1"]["1"]["claims"] = [claimed("Alice", "main"), claimed("K-Ci & JoJo", "main", credited_as="K-Ci and JoJo")]
     claims = {}
 
     track = combine_tracks(base, meta, True, claims, ("files", "Discogs"))["1"]["1"]
@@ -635,7 +635,7 @@ def test_a_store_alone_has_its_guesses_weighed_before_they_are_dropped() -> None
 
     track = combined["tracks"]["1"]["1"]
     assert track["artists"] == [("Bob", "main")]
-    assert "assumed_artists" not in track
+    assert "claims" not in track
 
 
 def test_as_before_a_store_giving_one_name_two_roles_disputes_nothing(capsys: pytest.CaptureFixture) -> None:
@@ -651,7 +651,7 @@ def test_as_before_a_store_giving_one_name_two_roles_disputes_nothing(capsys: py
 def test_a_stating_store_s_claims_are_stated_but_for_its_guesses_and_a_title_s_remixers() -> None:
     base = one_track([("Alice", "main")], "Song (Bob Remix)")
     meta = one_track([("Alice", "main"), ("Carol", "guest")], "Song (Bob Remix)")
-    meta["1"]["1"]["assumed_artists"] = [("Carol", "guest")]
+    meta["1"]["1"]["claims"] = [claimed("Alice", "main"), claimed("Carol", "guest", assumed=True)]
     claims = {}
 
     track = combine_tracks(base, meta, True, claims, ("files", "Qobuz"))["1"]["1"]
@@ -662,6 +662,24 @@ def test_a_stating_store_s_claims_are_stated_but_for_its_guesses_and_a_title_s_r
         ("Qobuz", "Carol", "guest", True),
         ("Qobuz", "Bob", "remixer", True),
     ]
+
+
+def test_a_stating_store_s_track_without_its_claims_is_refused() -> None:
+    """Its credits would all count as its word, its guesses too."""
+    qobuz = release(("Alice", "main"), ("Bob", "guest"))
+    del qobuz["tracks"]["1"]["1"]["claims"]
+
+    with pytest.raises(ValueError, match="Qobuz track has no claims"):
+        combine_metadatas(("Qobuz", qobuz), base=release(("Alice", "main")))
+
+
+def test_as_before_a_store_that_states_nothing_needs_no_claims() -> None:
+    tidal = release(("Alice", "main"), ("Bob", "guest"))
+    del tidal["tracks"]["1"]["1"]["claims"]
+
+    combined = combine_metadatas(("Tidal", tidal), base=release(("Alice", "main")))
+
+    assert combined["tracks"]["1"]["1"]["artists"] == [("Alice", "main"), ("Bob", "guest")]
 
 
 def remixed(store: str, files: bool = False) -> dict:
@@ -698,9 +716,9 @@ def test_as_before_an_assuming_store_s_remixer_on_one_track_reads_no_title(monke
 DISCOGS_FIRST = "https://www.discogs.com/release/1"
 
 
-def credited_as(meta: dict, name: str, role: str, anv: str) -> dict:
+def credited_as(meta: dict, name: str, role: Role, anv: str) -> dict:
     """The release as Discogs hands it to the merge: `name` credited on its first track as `anv`."""
-    meta["tracks"]["1"]["1"].setdefault("artist_variations", []).append({"name": name, "role": role, "anv": anv})
+    meta["tracks"]["1"]["1"].setdefault("claims", []).append(claimed(name, role, credited_as=anv))
     return meta
 
 
@@ -753,13 +771,28 @@ def test_with_discogs_as_the_base_its_own_credited_names_join_another_store_s() 
     assert credits(combined) == [[("Bob Smith", "main")]]
 
 
+def test_an_artist_discogs_credits_under_two_names_on_a_track_is_read_as_one_under_each() -> None:
+    """Discogs credits The Trouble Men twice, as "The Alice" and as "Ally": the title's remixer "Alice" is them."""
+    meta = two_tracks([("Bob", "main"), ("The Trouble Men", "remixer"), ("Alice", "remixer")], [("Bob", "main")])
+    meta["tracks"]["1"]["1"]["claims"] = [
+        claimed("Bob", "main"),
+        claimed("The Trouble Men", "remixer", credited_as="The Alice"),
+        claimed("The Trouble Men", "remixer", credited_as="Ally"),
+        claimed("Alice", "remixer"),
+    ]
+
+    decide_alone(meta, "Discogs")
+
+    assert meta["tracks"]["1"]["1"]["artists"] == [("Bob", "main"), ("The Trouble Men", "remixer")]
+
+
 def test_as_before_a_name_discogs_credits_on_one_track_joins_nothing_on_another() -> None:
     """Discogs credits Roger Taylor as "Taylor" on the first track only; the second track's Taylor is someone else."""
     tracks = two_tracks(
         [("Queen", "main"), ("Roger Taylor", "remixer")],
         [("Queen", "main"), ("Taylor", "guest"), ("Roger Taylor", "remixer")],
     )["tracks"]
-    tracks["1"]["1"]["artist_variations"] = [{"name": "Roger Taylor", "role": "remixer", "anv": "Taylor"}]
+    tracks["1"]["1"]["claims"] = [claimed("Roger Taylor", "remixer", credited_as="Taylor")]
 
     _decide_credits(tracks, {}, "Discogs")
 

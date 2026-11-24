@@ -5,6 +5,7 @@ from aiohttp import web
 
 from helpers.ssrf import LOOPBACK, FakeStore
 from salmon import ssrf
+from salmon.common.credits import Credit, claimed, set_claims
 from salmon.tagger.sources import discogs
 
 RELEASE_URL = "https://www.discogs.com/release/2520452-Various-Dance-Anthems"
@@ -46,8 +47,8 @@ def pointed_at(monkeypatch: pytest.MonkeyPatch, store: FakeStore) -> None:
 
 # What a store that states its credits hands the merge for track 3-3: K-Ci & JoJo as main, and as a guest it only
 # guessed.
-STATED = [("K-Ci & JoJo", "guest"), ("K-Ci & JoJo", "main"), ("Club Asylum", "remixer")]
-GUESSED = [("K-Ci & JoJo", "guest")]
+STATED: list[Credit] = [("K-Ci & JoJo", "guest"), ("K-Ci & JoJo", "main"), ("Club Asylum", "remixer")]
+GUESSED: list[Credit] = [("K-Ci & JoJo", "guest")]
 
 
 def stating_credits(monkeypatch: pytest.MonkeyPatch, states: bool = True) -> None:
@@ -57,8 +58,12 @@ def stating_credits(monkeypatch: pytest.MonkeyPatch, states: bool = True) -> Non
 
     async def parsed(self: discogs.Scraper, soup: dict) -> dict:
         tracks = await parse_tracks(self, soup)
-        tracks["3"]["3"]["artists"] = list(STATED)
-        tracks["3"]["3"]["assumed_artists"] = list(GUESSED)
+        track = tracks["3"]["3"]
+        # Each under the name the parse credits it as (Discogs' "K-Ci And JoJo").
+        printed = {(claim["name"], claim["role"]): claim["credited_as"] for claim in track["claims"]}
+        set_claims(
+            track, [claimed(name, role, (name, role) in GUESSED, printed.get((name, role))) for name, role in STATED]
+        )
         return tracks
 
     monkeypatch.setattr(discogs.Scraper, "parse_tracks", parsed)

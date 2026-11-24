@@ -10,7 +10,7 @@ import msgspec
 
 from salmon import cfg
 from salmon.common import normalize_accents
-from salmon.common.credits import Claim, resolve_credits
+from salmon.common.credits import Claim, guessed_credits, resolve_credits
 from salmon.common.numbers import natural_key, number_or_text
 from salmon.common.strings import comparable, restore_accents, same_artist_key, unbracketed
 from salmon.errors import TrackCombineError
@@ -421,13 +421,13 @@ def combine_tracks(base, meta, update_track_numbers, claims=None, sources=None):
             base_artists = {(comparable(a[0]), a[1]) for a in btrack["artists"]}
             base_keys = {(same_artist_key(a[0]), a[1]) for a in btrack["artists"]}
             btrack["artists"] = list(btrack["artists"])
-            variations = {(v["name"], v["role"]): v["anv"] for v in track.get("artist_variations", [])}
+            variations = _credited_as(track)
             own = None if claims is None else claims.setdefault(id(btrack), _claims_of(btrack, base_source))
             if own is not None:
-                own += _store_claims(track["artists"], variations, store, track.get("assumed_artists", ()))
-                # Discogs' names and the names it credits them as, for _decide_credits to read as one artist. Gathered,
-                # not decided: the base's own (Discogs as the base) are on it already.
-                btrack.setdefault("artist_variations", []).extend(track.get("artist_variations", []))
+                own += _claims_of(track, store)
+                # Discogs' names and the names it credits them as, for _decide_credits to read as one artist: the
+                # base's own (Discogs as the base), then each store's. Gathered, not decided.
+                btrack["artist_variations"] = [*_credited_names(btrack), *_credited_names(track)]
             for a in track["artists"]:
                 if (comparable(a[0]), a[1]) in base_artists:
                     continue
@@ -487,15 +487,39 @@ def _reads_title_remixers(track, store, meta_has_remixer):
 def _assumed(source, credit, guesses):
     """Whether a source's credit counts as assumed: every credit of a store until its own step-3 PR reads them (its
     scraper states_credits), or one among `guesses`, the credits the source marked by the name and role it gave them (a
-    stating store's assumed_artists). The files' plain ARTIST counts as stated until step 4 (ADR 0007)."""
+    stating store's claims). The files' plain ARTIST counts as stated until step 4 (ADR 0007)."""
     return (source != "files" and not METASOURCES[source].Scraper.states_credits) or credit in guesses
 
 
 def _claims_of(track, source):
-    """A track's claims from its own credits and marks: the base's, or a scrape's used alone, each credited as Discogs
-    credits it there (its own `artist_variations`), as a store's claims are."""
-    variations = {(v["name"], v["role"]): v["anv"] for v in track.get("artist_variations", ())}
-    return _store_claims(track["artists"], variations, source, track.get("assumed_artists", ()))
+    """A track's claims, one per credit, from its `artists`, marked as its own `claims` mark them: the store's guesses
+    and the names it credits them as. A stating store's track must carry `claims`, else every credit would count as
+    its word."""
+    if "claims" not in track and source in METASOURCES and METASOURCES[source].Scraper.states_credits:
+        raise ValueError(f"A {source} track has no claims: a store that states its credits gives each track its own.")
+    return _store_claims(track["artists"], _credited_as(track), source, set(guessed_credits(track.get("claims", ()))))
+
+
+def _credited_as(track):
+    """The name a track's own claims credit each of its credits as, where it is another (a store's credited name:
+    Discogs' ANV today)."""
+    return {
+        (claim["name"], claim["role"]): claim["credited_as"]
+        for claim in track.get("claims", ())
+        if claim["credited_as"] != claim["name"]
+    }
+
+
+def _credited_names(track):
+    """The names a track's artists are credited as, each {"name", "role", "anv"}: on a base track the merge paired,
+    those it gathered (its own and each store's); else the track's own claims'."""
+    if "artist_variations" in track:
+        return track["artist_variations"]
+    return [
+        {"name": claim["name"], "role": claim["role"], "anv": claim["credited_as"]}
+        for claim in track.get("claims", ())
+        if claim["credited_as"] != claim["name"]
+    ]
 
 
 def _store_claims(credits, variations, source, guessed):
@@ -670,8 +694,9 @@ def _drop_fragments(tracks, claims):
     """Drop each paired track's fragments (#1112), once, after the last store, so the guard sees every name Discogs
     credits on the track."""
     for track in (track for disc in tracks.values() for track in disc.values() if id(track) in claims):
-        guesses = _guesses(track["artists"], claims[id(track)], track.get("artist_variations", ()))
-        track["artists"] = check_for_artist_fragments(track["artists"], track.get("artist_variations", ()), guesses)
+        variations = _credited_names(track)
+        guesses = _guesses(track["artists"], claims[id(track)], variations)
+        track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
 
 
 def _decide_credits(tracks, claims, base_source, corrected=False):
@@ -754,7 +779,7 @@ def _artist_classes(tracks, own):
     spelled = {}
     for disc_no, disc in tracks.items():
         for num, track in disc.items():
-            joins = _credited_joins(track.get("artist_variations", ()))
+            joins = _credited_joins(_credited_names(track))
             spelling_of = {}
             for name, _ in track["artists"]:
                 spelling_of.setdefault(_joined(joins, same_artist_key(name)), first[same_artist_key(name)])

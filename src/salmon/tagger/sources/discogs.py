@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 
 from salmon.common import RE_FEAT_JOIN
+from salmon.common.credits import claimed, set_claims
 from salmon.common.strings import strip_numbered_suffix
 from salmon.sources import DiscogsBase
 from salmon.tagger.sources.base import MetadataMixin, add_track
@@ -277,21 +278,14 @@ class Scraper(DiscogsBase, MetadataMixin):
                 disc_num = disc_num if named is None else named
                 disc_str = str(disc_num)
 
-                artists, variations = parse_credits(soup["artists"], track)
                 new_track = self.generate_track(
                     trackno=track_num,
                     discno=disc_num,
-                    artists=artists,
+                    artists=[],
                     title=track["title"],
                     duration=parse_duration(track.get("duration")),
-                    # Each under the name the release credits it too (the ANV), which the files may use instead.
-                    credited_remixers=[
-                        *(name for name, role in artists if role == "remixer"),
-                        *(v["anv"] for v in variations if v["role"] == "remixer"),
-                    ],
                 )
-                # Only the merge reads this, to match tag artists spelled the way the release credits them.
-                new_track["artist_variations"] = variations
+                set_claims(new_track, parse_credits(soup["artists"], track))
                 add_track(tracks, disc_str, track_num, new_track)
         return dict(tracks)
 
@@ -315,48 +309,41 @@ def parse_artists(artist_soup, track):
     Generate the artists list from the artist dictionary provided with
     each track.
     """
-    return parse_credits(artist_soup, track)[0]
+    return [(claim["name"], claim["role"]) for claim in parse_credits(artist_soup, track)]
 
 
 def parse_credits(artist_soup, track):
-    """
-    Generate the artists list of a track and, beside it, the name each artist is
-    credited under on this release when that differs from the main Discogs name
-    (the ANV): `[{"name": ..., "role": ..., "anv": ...}]`, plain data that survives JSON.
-    """
+    """The track's claims: each artist it credits, or the release's when it credits none, in its role and under the
+    name it is credited as on this release (its ANV), which the files may use instead."""
     credits = track["artists"] if "artists" in track else [art for art in artist_soup if art["name"] != "Various"]
-    artists, variations = _credited_artists(credits)
+    claims = _credited_artists(credits)
+    credited = {(claim["name"], claim["role"]) for claim in claims}
     if "extraartists" in track:
         for art in track["extraartists"]:
             for role in art["role"].split(","):
                 role = role.strip()
                 credit = (sanitize_artist_name(art["name"]), ROLES.get(role))
-                if role in ROLES and credit not in artists:
-                    artists.append(credit)
-                    _note_variation(variations, credit, art)
-    return artists, variations
+                if role in ROLES and credit not in credited:
+                    credited.add(credit)
+                    claims.append(_claim(credit, art))
+    return claims
 
 
 def _credited_artists(credits):
-    """Name the artists of a credit list, skipping "No Artist" and making those after a feat. join guests."""
-    artists = []
-    variations = []
+    """The claims of a credit list, skipping "No Artist" and making those after a feat. join guests."""
+    claims = []
     role = "main"
     for art in credits:
         if art.get("id") != NO_ARTIST_ID:
-            credit = (sanitize_artist_name(art["name"]), role)
-            artists.append(credit)
-            _note_variation(variations, credit, art)
+            claims.append(_claim((sanitize_artist_name(art["name"]), role), art))
         if RE_FEAT_JOIN.fullmatch((art.get("join") or "").strip()):
             role = "guest"
-    return artists, variations
+    return claims
 
 
-def _note_variation(variations, credit, art):
-    """Add the name `art` is credited under on the release to `variations` when it is not the main name."""
-    anv = sanitize_artist_name((art.get("anv") or "").strip())
-    if anv and anv != credit[0]:
-        variations.append({"name": credit[0], "role": credit[1], "anv": anv})
+def _claim(credit, art):
+    """A credit as `art` gives it: under the name it is credited as on the release (its ANV), or its own."""
+    return claimed(*credit, credited_as=sanitize_artist_name((art.get("anv") or "").strip()))
 
 
 def sanitize_artist_name(name):

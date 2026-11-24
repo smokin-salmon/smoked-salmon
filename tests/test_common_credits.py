@@ -6,7 +6,17 @@ from typing import get_args
 import pytest
 from test_artist_credit_casebook import CASES, STORES, _cases, _record, _stores, files, parse
 
-from salmon.common.credits import Claim, ReleaseMetadata, Role, Source, TrackMetadata, resolve_credits
+from salmon.common.credits import (
+    Claim,
+    ReleaseMetadata,
+    Role,
+    Source,
+    TrackMetadata,
+    claimed,
+    guessed_credits,
+    resolve_credits,
+    set_claims,
+)
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.tagger.pre_data import EMPTY_METADATA
 from salmon.tagger.sources import MERGE_ONLY_KEYS, METASOURCES
@@ -100,6 +110,50 @@ def test_names_are_matched_as_given() -> None:
     ]
 
 
+def test_as_before_a_claim_given_twice_decides_as_given_once() -> None:
+    """A store's claims may repeat a name and role (Discogs crediting one artist twice on a track): the decision is
+    the same."""
+    once = [
+        files_claim("Alice"),
+        store_claim("Qobuz", "Bob", "guest", assumed=False),
+        store_claim("Deezer", "Bob", "main"),
+    ]
+
+    assert resolve_credits({0: [claim for claim in once for _ in (1, 2)]}) == resolve_credits({0: once})
+
+
+# A store's scrape carries its claims to the merge (set_claims).
+
+
+def test_a_scrape_s_credits_are_its_claims_each_once_where_first_claimed() -> None:
+    track: dict = {}
+    claims = [claimed("Alice", "main"), claimed("Bob", "guest", assumed=True), claimed("Alice", "main", assumed=True)]
+
+    set_claims(track, [*claims, claimed("Carol", None)])
+
+    assert track["artists"] == [("Alice", "main"), ("Bob", "guest")]
+    assert track["claims"] == [*claims, claimed("Carol", None)]
+
+
+def test_a_scrape_credits_a_remixer_under_each_name_it_is_claimed_and_printed_as() -> None:
+    track: dict = {}
+
+    set_claims(track, [claimed("Alice", "main", credited_as="Ally"), claimed("Bob", "remixer", credited_as="DJ Bob")])
+
+    assert track["credited_remixers"] == ["Bob", "DJ Bob"]
+
+
+def test_a_credit_is_guessed_only_where_every_claim_of_it_is() -> None:
+    claims = [
+        claimed("Alice", "main", assumed=True),
+        claimed("Bob", "guest", assumed=True),
+        claimed("Alice", "main"),
+        claimed("Carol", None, assumed=True),
+    ]
+
+    assert guessed_credits(claims) == [("Bob", "guest")]
+
+
 def test_the_types_name_the_keys_salmon_builds(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every key the stores' parses and the files' reader build, and only those, with the keys all of them set
     required."""
@@ -120,8 +174,8 @@ def test_the_types_name_the_keys_salmon_builds(monkeypatch: pytest.MonkeyPatch) 
 
 @pytest.mark.parametrize("store", [store for store, name in STORES.items() if METASOURCES[name].Scraper.states_credits])
 def test_a_stating_store_s_scrape_does_what_states_credits_asks(store: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """On every case the store has: each track marks its guesses, each guess is one of the track's credits as
-    written, and no credit is given twice."""
+    """On every case the store has: each track carries its claims, its credits are its claims' names and roles, each
+    once, and each guess is one of them."""
     records = [record for record in map(_record, _cases()) if store in _stores(record)]
     tracks = [
         (record["album"], track)
@@ -132,5 +186,5 @@ def test_a_stating_store_s_scrape_does_what_states_credits_asks(store: str, monk
 
     assert records
     for album, track in tracks:
-        assert set(track["assumed_artists"]) <= set(track["artists"]), album
-        assert len(set(track["artists"])) == len(track["artists"]), album
+        assert track["artists"] == list(dict.fromkeys((c["name"], c["role"]) for c in track["claims"])), album
+        assert set(guessed_credits(track["claims"])) <= set(track["artists"]), album

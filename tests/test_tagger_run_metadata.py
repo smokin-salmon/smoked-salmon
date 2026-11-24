@@ -27,6 +27,7 @@ from helpers.tagger_run_metadata import (
 )
 
 import salmon.tagger
+from salmon.common.credits import guessed_credits
 from salmon.errors import ScrapeError
 from salmon.tagger.sources import discogs, run_metadata
 
@@ -61,7 +62,7 @@ def test_a_scrape_shown_on_its_own_is_decided_and_holds_nothing_only_the_merge_r
     track = metadata["tracks"]["3"]["3"]
     assert track["artists"] == [("K-Ci & JoJo", "main"), ("Club Asylum", "remixer")]
     assert metadata["artists"] == [("K-Ci & JoJo", "main"), ("Club Asylum", "remixer")]
-    assert "assumed_artists" not in track
+    assert "claims" not in track
     assert "artist_variations" not in track
     # All of it is plain data: nothing in a scrape may stop it being shown as JSON.
     json.dumps(metadata)
@@ -71,20 +72,21 @@ def test_the_source_name_comes_with_the_same_scrape(monkeypatch: pytest.MonkeyPa
     (metadata, source), _ = in_fake_discogs(monkeypatch, lambda: run_metadata(RELEASE_URL, return_source_name=True))
 
     assert source == "Discogs"
-    assert "artist_variations" not in metadata["tracks"]["3"]["3"]
+    assert "claims" not in metadata["tracks"]["3"]["3"]
 
 
-def test_a_scraper_still_keeps_the_artist_variations_for_the_merge(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_scraper_still_keeps_the_names_it_credits_for_the_merge(monkeypatch: pytest.MonkeyPatch) -> None:
     metadata, _ = in_fake_discogs(monkeypatch, scraped)
 
-    assert metadata["tracks"]["3"]["3"]["artist_variations"] == [
-        {"name": "K-Ci & JoJo", "role": "main", "anv": "K-Ci And JoJo"}
+    assert [claim["credited_as"] for claim in metadata["tracks"]["3"]["3"]["claims"]] == [
+        "K-Ci And JoJo",
+        "Club Asylum",
     ]
     # Plain data too, so a path that does show a scrape cannot fail on it.
     json.dumps(metadata)
 
 
-def test_salmon_meta_prints_no_artist_variations(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_salmon_meta_prints_no_claims(monkeypatch: pytest.MonkeyPatch) -> None:
     async def run() -> Result:
         return await CliRunner().invoke(salmon.tagger.meta, [RELEASE_URL])
 
@@ -92,7 +94,7 @@ def test_salmon_meta_prints_no_artist_variations(monkeypatch: pytest.MonkeyPatch
 
     assert result.exit_code == 0, result.output
     assert "K-Ci & JoJo" in result.output
-    assert "artist_variations" not in result.output
+    assert "claims" not in result.output
     assert "K-Ci And JoJo" not in result.output
 
 
@@ -107,8 +109,8 @@ def test_a_scrape_for_the_merge_keeps_what_the_merge_reads(monkeypatch: pytest.M
     track = metadata["tracks"]["3"]["3"]
     assert source == "Discogs"
     assert track["artists"] == STATED
-    assert track["assumed_artists"] == GUESSED
-    assert track["artist_variations"] == [{"name": "K-Ci & JoJo", "role": "main", "anv": "K-Ci And JoJo"}]
+    assert guessed_credits(track["claims"]) == GUESSED
+    assert [claim["credited_as"] for claim in track["claims"]] == ["K-Ci & JoJo", "K-Ci And JoJo", "Club Asylum"]
     json.dumps(metadata)
 
 
@@ -120,7 +122,7 @@ def test_a_store_that_states_its_credits_hands_them_on_as_it_read_them(monkeypat
     metadata, _ = in_fake_discogs(monkeypatch, scraped)
 
     assert metadata["tracks"]["3"]["3"]["artists"] == STATED
-    assert metadata["tracks"]["3"]["3"]["assumed_artists"] == GUESSED
+    assert guessed_credits(metadata["tracks"]["3"]["3"]["claims"]) == GUESSED
     assert metadata["artists"] == [("K-Ci & JoJo", "guest"), ("Club Asylum", "remixer")]
 
 
@@ -240,7 +242,7 @@ def test_salmon_meta_saves_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
         ["K-Ci & JoJo", "main"],
         ["Club Asylum", "remixer"],
     ]
-    assert "artist_variations" not in track
+    assert "claims" not in track
 
 
 def test_salmon_meta_preserves_existing_output_on_write_failure(

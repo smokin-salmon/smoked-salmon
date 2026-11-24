@@ -4,6 +4,7 @@ import random
 
 import pytest
 
+from salmon.common.credits import claimed
 from salmon.errors import ScrapeError
 from salmon.tagger.sources.base import append_remixers_to_track_titles, generate_artists
 from salmon.tagger.sources.discogs import (
@@ -1023,25 +1024,40 @@ def test_discogs_reads_the_anv_of_track_artists_and_extraartists() -> None:
         "extraartists": [{"name": "Trouble Men", "anv": "The Trouble Men", "join": "", "role": "Remix"}],
     }
 
-    artists, variations = parse_credits([], track)
-
-    assert artists == [
-        ("Gomi", "main"),
-        ('Louie "Balo" Guzman', "guest"),
-        ("Yasmeen", "guest"),
-        ("Trouble Men", "remixer"),
-    ]
-    assert variations == [
-        {"name": "Gomi", "role": "main", "anv": "DJ Gomi"},
-        {"name": 'Louie "Balo" Guzman', "role": "guest", "anv": "Loui Balo"},
-        {"name": "Trouble Men", "role": "remixer", "anv": "The Trouble Men"},
+    assert parse_credits([], track) == [
+        claimed("Gomi", "main", credited_as="DJ Gomi"),
+        claimed('Louie "Balo" Guzman', "guest", credited_as="Loui Balo"),
+        claimed("Yasmeen", "guest"),
+        claimed("Trouble Men", "remixer", credited_as="The Trouble Men"),
     ]
 
 
-def test_discogs_anv_equal_to_the_name_or_empty_is_not_a_variation() -> None:
+def test_discogs_anv_equal_to_the_name_or_empty_credits_the_name_as_itself() -> None:
     track = {"artists": [{"name": "Ultra (27)", "anv": "Ultra"}, {"name": "Tullisa", "anv": ""}, {"name": "Lead"}]}
 
-    assert parse_credits([], track)[1] == []
+    assert [claim["credited_as"] for claim in parse_credits([], track)] == ["Ultra", "Tullisa", "Lead"]
+
+
+def test_discogs_credits_an_artist_as_its_anv_cleaned_as_its_name_is() -> None:
+    track = {"artists": [{"name": "Ultra (27)", "anv": "Ultra Naté (2)*"}]}
+
+    assert parse_credits([], track) == [claimed("Ultra", "main", credited_as="Ultra Naté")]
+
+
+def test_as_before_an_extra_artist_credited_twice_in_one_role_keeps_its_first_anv() -> None:
+    track = {
+        "artists": [{"name": "Ultra Naté", "anv": ""}],
+        "extraartists": [
+            {"name": "Roger Sanchez", "anv": "R. Sanchez", "role": "Remix"},
+            {"name": "Roger Sanchez", "anv": "Roger S", "role": "Producer, Remix"},
+        ],
+    }
+
+    assert parse_credits([], track) == [
+        claimed("Ultra Naté", "main"),
+        claimed("Roger Sanchez", "remixer", credited_as="R. Sanchez"),
+        claimed("Roger Sanchez", "producer", credited_as="Roger S"),
+    ]
 
 
 def test_discogs_scraper_carries_the_anv_beside_the_track_artists() -> None:
@@ -1057,7 +1073,7 @@ def test_discogs_scraper_carries_the_anv_beside_the_track_artists() -> None:
     tracks = asyncio.run(Scraper().parse_tracks(make_soup(tracklist)))
 
     assert tracks["3"]["3"]["artists"] == [("K-Ci & JoJo", "main")]
-    assert tracks["3"]["3"]["artist_variations"] == [{"name": "K-Ci & JoJo", "role": "main", "anv": "K-Ci And JoJo"}]
+    assert tracks["3"]["3"]["claims"] == [claimed("K-Ci & JoJo", "main", credited_as="K-Ci And JoJo")]
     # Plain data: a scrape that is shown as JSON must not hold tuple keys.
     json.dumps(tracks)
 

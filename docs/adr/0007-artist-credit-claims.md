@@ -107,6 +107,10 @@ Two exceptions hold during the migration, so that step 2 changes no credit:
 `credited_as` comes from Discogs' credited name (ANV), which the merge already keeps as
 `artist_variations`. The other stores print one name, so it is the same as `name`.
 
+*Amended 2026-11-27 (#1134): a store's scrape carries its claims to the merge as plain data, in each
+track's `claims` key, and the merge adds the source. `credited_as` is the name the store printed where it
+differs from the artist's own: Discogs' ANV today. A store that prints one name gives the same as `name`.*
+
 ### 3. One function decides, and says why
 
 `resolve_credits` takes the release's claims and returns each track's credits, each with a `Reason`: the
@@ -237,6 +241,7 @@ this record are what those cases support, not a complete model of artist credits
 
 - During the migration, credits exist in two forms: claims inside the merge, name and role pairs
   everywhere else.
+  *Amended 2026-11-27 (#1134): and a store's claims in its scrape's `claims`, on the way to the merge.*
 - The files' known errors stay until step 4. When a file's ARTIST lists the guests beside the main
   artist (the shape of the *Funk Wav Bounces* case), every guest stays main, and the print says so.
 - Uploads where the sources disagree print a few more lines.
