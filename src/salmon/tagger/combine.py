@@ -449,6 +449,8 @@ def combine_tracks(base, meta, update_track_numbers, claims=None, sources=None):
                 dict.fromkeys([*btrack.get("credited_remixers", []), *track.get("credited_remixers", [])])
             )
 
+            if track.get("explicit_main_artists"):
+                btrack["explicit_main_artists"] = True
             if track["explicit"]:
                 btrack["explicit"] = True
             if not btrack["format"]:
@@ -737,7 +739,7 @@ def _decide_credits(tracks, claims, base_source, corrected=False):
             kept = {(spelling[name], role) for name, role in track["artists"]}
             stays = [claim for claim in own[disc, num] if (spelling[claim.name], claim.role) in kept]
             respelled = [msgspec.structs.replace(claim, name=spelling[claim.name]) for claim in stays]
-            by_track[disc, num] = _join_split_names(respelled, to_replace)
+            by_track[disc, num] = _join_split_names(respelled, to_replace, track.get("explicit_main_artists", False))
             _note_joins(joined, stays, shown[disc, num])
             if "credited_remixers" in track:
                 # A remixer split and joined back is credited under the whole name, so REMIXER finds it.
@@ -826,7 +828,7 @@ def _joined(joins, key):
     return key
 
 
-def _join_split_names(claims, to_replace):
+def _join_split_names(claims, to_replace, explicit_main_artists=False):
     """A track's claims with its badly split names joined back with a store's parse's repair (fix_artists_list, with
     `to_replace` from the release's names) over each source's claims: in a role where one source claims every part of a
     name, each claim of a part, by any source, becomes a claim of the whole name, keeping its source and whether it is
@@ -837,7 +839,8 @@ def _join_split_names(claims, to_replace):
     decided.
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
-    stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
+    stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name. With
+    `explicit_main_artists`, main credits keep the boundaries Apple Music's artist relationships stated.
 
     A claim the decision overrules (`_overruled`) joins nothing: it follows the claim that beat it, into the whole name
     when that one is joined, and loses to it again. One that agrees with a claim the decision keeps (the files' own
@@ -845,6 +848,8 @@ def _join_split_names(claims, to_replace):
     overruled = _overruled(claims)
     kept = [claim for at, claim in enumerate(claims) if at not in overruled]
     joined = _joins_each_source_completes(kept, to_replace)
+    if explicit_main_artists:
+        joined = {part: whole for part, whole in joined.items() if part[1] != "main"}
     kept_keys = {(claim.name, claim.role) for claim in kept}
     renamed = []
     for at, claim in enumerate(claims):
