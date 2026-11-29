@@ -1,5 +1,4 @@
 import contextlib
-import functools
 import re
 import unicodedata
 from collections import defaultdict
@@ -865,14 +864,22 @@ def _names_made_of(to_replace):
     for parts, whole in to_replace:
         halves.setdefault(whole, []).append(parts)
 
-    def made_of(name, seen=frozenset()):
-        seen = seen | {name}
-        names = {
-            atom for parts in halves.get(name, ()) for part in parts if part not in seen for atom in made_of(part, seen)
-        }
-        return frozenset(names or {name})
+    known = {}  # each name worked out once: the comparisons ask for each whole again and again
 
-    return functools.cache(made_of)  # the comparisons ask for each whole again and again
+    def made_of(name, seen=frozenset()):
+        if name not in known:
+            seen = seen | {name}
+            names = {
+                atom
+                for parts in halves.get(name, ())
+                for part in parts
+                if part not in seen
+                for atom in made_of(part, seen)
+            }
+            known[name] = frozenset(names or {name})
+        return known[name]
+
+    return made_of
 
 
 def _overruled(claims):
