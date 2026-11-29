@@ -833,23 +833,24 @@ def _joins_each_source_completes(kept, to_replace):
     that role (#1188): a different whole a source joins, or one a source states as a single name, any source, the
     joining one included (the files' "Ava Max" beside Deezer's "Max Ray", joined or stated). None of the overlapping
     joins is made, and their parts stay apart. A stated whole that is the join's own (the bad split the join is for),
-    or one of its parts (Deezer's "Ava Max" and Ray, into "Ava Max Ray"), is no other whole: the join takes it in."""
+    or one of its parts (Deezer's "Ava Max" and Ray, into "Ava Max Ray"), is no other whole: the join takes it in. Each
+    whole is decided once, for every source that joins it, over all their parts: a stated whole one source's join of it
+    takes in stops no other source's join of it."""
     made_of = _names_made_of(to_replace)
-    joins = []  # (role, whole, parts)
+    joins = {}  # (role, whole): the parts every source's join of that whole takes in
     for source in dict.fromkeys(claim.source for claim in kept):
         own = list(dict.fromkeys((claim.name, claim.role) for claim in kept if claim.source == source))
         theirs = {}
         fix_artists_list(own, to_replace, theirs)  # the repair changes the list it is given: this one is its own
-        for whole, role in dict.fromkeys((whole, role) for (_, role), whole in theirs.items()):
-            joins.append((role, whole, [part for (part, of), into in theirs.items() if (into, of) == (whole, role)]))
-    joined = {(role, whole) for role, whole, _ in joins}
+        for (part, role), whole in theirs.items():
+            joins.setdefault((role, whole), {})[part] = None
     stated = {(claim.role, claim.name) for claim in kept if len(made_of(claim.name)) > 1}
     return {
         (part, role): whole
-        for role, whole, parts in joins
+        for (role, whole), parts in joins.items()
         if not any(
             in_role == role and other != whole and made_of(other) & made_of(whole)
-            for in_role, other in joined | (stated - {(role, part) for part in parts})
+            for in_role, other in joins.keys() | (stated - {(role, part) for part in parts})
         )
         for part in parts
     }

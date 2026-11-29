@@ -237,6 +237,20 @@ def test_one_source_alone_joins_a_whole_it_states_into_a_longer_name_as_its_pars
     assert alone["tracks"]["1"]["1"]["artists"] == parsed["1"]["1"]["artists"] == [("Ava Max Ray", "main")]
 
 
+def test_a_whole_two_sources_join_by_different_routes_is_decided_once_for_both() -> None:
+    """(s): Deezer joins Ava and its stated "Max Ray" into "Ava Max Ray", the files their Ava, Max and Ray by way of
+    "Ava Max". "Max Ray" is a part of Deezer's join of that whole, so it stops neither: one name, both sources'."""
+    claims = [
+        store_claim("Deezer", "Ava", "main", assumed=False),
+        store_claim("Deezer", "Max Ray", "main", assumed=False),
+        files_claim("Ava"),
+        files_claim("Max"),
+        files_claim("Ray"),
+    ]
+
+    assert decided(claims, [("Ava Max", "composer"), ("Ava Max Ray", "composer")]) == [("Ava Max Ray", "main")]
+
+
 @pytest.mark.parametrize(
     ("deezer_remixers", "expected"),
     [(["Garfunkel"], ["Simon", "Garfunkel"]), (["Simon", "Garfunkel"], ["Simon and Garfunkel"])],
@@ -283,17 +297,19 @@ def _each_source_s_joins(claims: list[Claim], to_replace) -> list[tuple[str, str
 
 
 def test_a_join_is_made_only_where_none_of_its_names_is_in_another_whole() -> None:
-    """#1188, (c), (z) and (p): a source's join is made, every part into its whole, exactly when none of the names it
-    is made of is in another whole in that role, joined by any source or stated as one name by any source, the joining
-    source included. A stated whole that is the join's own whole, or one of its parts (which the join takes in), is no
-    other whole."""
+    """#1188, (c), (z), (p) and (s): a whole is joined, every part any source's join of it takes in going into it,
+    exactly when none of the names it is made of is in another whole in that role, joined or stated as one name by any
+    source, the joining ones included. A stated whole that is the whole itself, or a part of any source's join of it,
+    is no other whole."""
     to_replace = construct_replacement_list([(name, "composer") for name in (*_ATOMS, *_NESTED)])
     for claims in _generated_kept_claims(2000):
         joined = _joins_each_source_completes(claims, to_replace)
-        joins = _each_source_s_joins(claims, to_replace)
+        wholes: dict[str, set[str]] = {}
+        for _, whole, parts in _each_source_s_joins(claims, to_replace):
+            wholes.setdefault(whole, set()).update(name for name, _ in parts)
         stated = {claim.name for claim in claims if " " in claim.name}
-        for source, whole, parts in joins:
-            others = {other for _, other, _ in joins} | (stated - {name for name, _ in parts})
+        for whole, parts in wholes.items():
+            others = set(wholes) | (stated - parts)
             clear = not any(other != whole and set(other.split()) & set(whole.split()) for other in others)
-            made = all(joined.get(key) == whole for key in parts)
-            assert made == clear, (whole, source, ", ".join(f"{claim.source} {claim.name}" for claim in claims))
+            made = all(joined.get((part, "remixer")) == whole for part in parts)
+            assert made == clear, (whole, ", ".join(f"{claim.source} {claim.name}" for claim in claims))
