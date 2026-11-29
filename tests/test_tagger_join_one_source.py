@@ -220,6 +220,21 @@ def test_a_join_whose_part_is_in_a_whole_its_own_source_also_states_is_not_made(
     ]
 
 
+def test_a_scrape_used_alone_keeps_apart_what_its_own_stated_whole_stops_joining(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """(z), for a source alone: Deezer states "Max Ray", so its Ray and Zed are not joined into "Ray Zed", and nothing
+    after the decision joins them again. Deezer's parse would join them: a source used alone can join less."""
+    stores_stating(monkeypatch, stating=("Deezer",), assuming=())
+    alone = two_tracks(
+        [("Ray", "main"), ("Zed", "main"), ("Max Ray", "main")], [("Ray Zed", "composer"), ("Max", "composer")]
+    )
+
+    decide_alone(alone, "Deezer")
+
+    assert alone["tracks"]["1"]["1"]["artists"] == [("Ray", "main"), ("Zed", "main"), ("Max Ray", "main")]
+
+
 def test_one_source_alone_joins_a_whole_it_states_into_a_longer_name_as_its_parse_does(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
