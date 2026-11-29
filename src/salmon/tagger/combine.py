@@ -804,11 +804,11 @@ def _joined(joins, key):
 def _join_split_names(claims, to_replace):
     """A track's claims with its badly split names joined back, as a store's parse joins its credits (fix_artists_list,
     with `to_replace` from the release's names): in a role where one source claims every part of a name, each claim of
-    a part, by any source, becomes a claim of the whole name, keeping its source and whether it is assumed. A join that
-    overlaps another source's is not made, and its parts stay apart: another source joins a different whole, or states
-    one as a single name, made of any of the same names (`_joins_each_source_completes`). Run before the decision, so
-    that a part one source also claims in another role does not lose a role the whole name keeps (#1109). Nothing joins
-    split names after the decision: this is where the join is decided.
+    a part, by any source, becomes a claim of the whole name, keeping its source and whether it is assumed. A join is
+    not made where one of the names it is made of is in another whole in that role, joined or stated as one name by any
+    source, and its parts stay apart (`_joins_each_source_completes`). Run before the decision, so that a part one
+    source also claims in another role does not lose a role the whole name keeps (#1109). Nothing joins split names
+    after the decision: this is where the join is decided.
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
     stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
@@ -829,29 +829,27 @@ def _join_split_names(claims, to_replace):
 
 def _joins_each_source_completes(kept, to_replace):
     """Each (part, role) some source's kept claims join, with the whole name it goes into: fix_artists_list over each
-    source's own claims. A source's join is not made where it overlaps another source's (#1188): where another source
-    joins a different whole, or states one as a single name, in that role, made of any of the same names (the files'
-    "Ava Max" beside Deezer's "Max Ray", or beside MusicBrainz's stated "Max Ray"). None of the overlapping joins is
-    made, and their parts stay apart. Two sources making the same join, or one stating the whole another joins (the
-    bad split the join is for), do not overlap."""
+    source's own claims. A join is not made where one of the names it is made of is in another whole on the track, in
+    that role (#1188): a different whole a source joins, or one a source states as a single name, any source, the
+    joining one included (the files' "Ava Max" beside Deezer's "Max Ray", joined or stated). None of the overlapping
+    joins is made, and their parts stay apart. A stated whole that is the join's own (the bad split the join is for),
+    or one of its parts (Deezer's "Ava Max" and Ray, into "Ava Max Ray"), is no other whole: the join takes it in."""
     made_of = _names_made_of(to_replace)
-    joins = []  # (source, role, whole, parts)
+    joins = []  # (role, whole, parts)
     for source in dict.fromkeys(claim.source for claim in kept):
         own = list(dict.fromkeys((claim.name, claim.role) for claim in kept if claim.source == source))
         theirs = {}
         fix_artists_list(own, to_replace, theirs)  # the repair changes the list it is given: this one is its own
         for whole, role in dict.fromkeys((whole, role) for (_, role), whole in theirs.items()):
-            joins.append(
-                (source, role, whole, [part for (part, of), into in theirs.items() if (into, of) == (whole, role)])
-            )
-    wholes = [(source, role, whole) for source, role, whole, _ in joins]
-    wholes += [(claim.source, claim.role, claim.name) for claim in kept if len(made_of(claim.name)) > 1]
+            joins.append((role, whole, [part for (part, of), into in theirs.items() if (into, of) == (whole, role)]))
+    joined = {(role, whole) for role, whole, _ in joins}
+    stated = {(claim.role, claim.name) for claim in kept if len(made_of(claim.name)) > 1}
     return {
         (part, role): whole
-        for source, role, whole, parts in joins
+        for role, whole, parts in joins
         if not any(
-            by != source and in_role == role and other != whole and made_of(other) & made_of(whole)
-            for by, in_role, other in wholes
+            in_role == role and other != whole and made_of(other) & made_of(whole)
+            for in_role, other in joined | (stated - {(role, part) for part in parts})
         )
         for part in parts
     }

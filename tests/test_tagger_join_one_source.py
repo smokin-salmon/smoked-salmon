@@ -10,10 +10,10 @@ from test_common_credits import files_claim, store_claim
 from test_tagger_combine_credits import decided, release, two_tracks
 
 from salmon.common.credits import Claim
-from salmon.tagger.combine import _join_split_names, _joins_each_source_completes, combine_metadatas
+from salmon.tagger.combine import _join_split_names, _joins_each_source_completes, combine_metadatas, decide_alone
 from salmon.tagger.metadata import _combine_scraped
 from salmon.tagger.retagger import create_remixer_list
-from salmon.tagger.sources.base import construct_replacement_list, fix_artists_list
+from salmon.tagger.sources.base import construct_replacement_list, fix_artists_list, generate_artists
 
 DECIDED = [("Alice", "main"), ("Bob", "main"), ("Alice & Bob", "guest")]
 
@@ -202,6 +202,41 @@ def test_four_sources_overlapping_joins_and_stated_wholes_make_no_join() -> None
     ]
 
 
+def test_a_join_whose_part_is_in_a_whole_its_own_source_also_states_is_not_made() -> None:
+    """(z): Deezer and Tidal both join Ray and Zed into "Ray Zed", but Deezer also states "Max Ray", which holds Ray:
+    Ray is in two wholes on the track, so neither join is made, Deezer's own included."""
+    claims = [
+        store_claim("Deezer", "Ray", "main", assumed=False),
+        store_claim("Deezer", "Zed", "main", assumed=False),
+        store_claim("Deezer", "Max Ray", "main", assumed=False),
+        store_claim("Tidal", "Ray", "main", assumed=False),
+        store_claim("Tidal", "Zed", "main", assumed=False),
+    ]
+
+    assert decided(claims, [("Ray Zed", "composer"), ("Max", "composer")]) == [
+        ("Ray", "main"),
+        ("Zed", "main"),
+        ("Max Ray", "main"),
+    ]
+
+
+def test_one_source_alone_joins_a_whole_it_states_into_a_longer_name_as_its_parse_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """(p): Deezer gives "Ava Max" and Ray, and another track credits Ava and Max, so "Ava Max" is a whole of two names
+    on the release. The join into "Ava Max Ray" takes that stated whole in as a part, so it does not stop the join, and
+    the scrape used alone credits what Deezer's own parse joins."""
+    stores_stating(monkeypatch, stating=(), assuming=("Deezer",))
+    first = [("Ava Max", "main"), ("Ray", "main")]
+    second = [("Ava", "composer"), ("Max", "composer"), ("Ava Max Ray", "composer")]
+    alone = two_tracks(list(first), list(second))
+
+    decide_alone(alone, "Deezer")
+
+    parsed = generate_artists(two_tracks(list(first), list(second))["tracks"])[1]
+    assert alone["tracks"]["1"]["1"]["artists"] == parsed["1"]["1"]["artists"] == [("Ava Max Ray", "main")]
+
+
 @pytest.mark.parametrize(
     ("deezer_remixers", "expected"),
     [(["Garfunkel"], ["Simon", "Garfunkel"]), (["Simon", "Garfunkel"], ["Simon and Garfunkel"])],
@@ -247,18 +282,18 @@ def _each_source_s_joins(claims: list[Claim], to_replace) -> list[tuple[str, str
     return joins
 
 
-def test_joins_are_made_only_where_they_overlap_no_other_source_s_join_or_stated_whole() -> None:
-    """#1188, (c): a source's join is made, every part into its whole, exactly when no other source's join of another
-    whole, nor a whole another source states as one name, shares one of the names it is made of."""
+def test_a_join_is_made_only_where_none_of_its_names_is_in_another_whole() -> None:
+    """#1188, (c), (z) and (p): a source's join is made, every part into its whole, exactly when none of the names it
+    is made of is in another whole in that role, joined by any source or stated as one name by any source, the joining
+    source included. A stated whole that is the join's own whole, or one of its parts (which the join takes in), is no
+    other whole."""
     to_replace = construct_replacement_list([(name, "composer") for name in (*_ATOMS, *_NESTED)])
     for claims in _generated_kept_claims(2000):
         joined = _joins_each_source_completes(claims, to_replace)
         joins = _each_source_s_joins(claims, to_replace)
-        stated = [(claim.source, claim.name) for claim in claims if " " in claim.name]
+        stated = {claim.name for claim in claims if " " in claim.name}
         for source, whole, parts in joins:
-            others = [(of, other) for of, other, _ in joins] + stated
-            clear = all(
-                of == source or other == whole or not set(other.split()) & set(whole.split()) for of, other in others
-            )
+            others = {other for _, other, _ in joins} | (stated - {name for name, _ in parts})
+            clear = not any(other != whole and set(other.split()) & set(whole.split()) for other in others)
             made = all(joined.get(key) == whole for key in parts)
             assert made == clear, (whole, source, ", ".join(f"{claim.source} {claim.name}" for claim in claims))
