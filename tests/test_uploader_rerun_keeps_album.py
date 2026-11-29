@@ -85,8 +85,11 @@ def test_the_source_spelled_another_way_is_not_removed_by_a_rerun(monkeypatch, w
     source = album(world.real / "Album")
     given, parent = (world.linked, world.real) if spelled == "album" else (world.real, world.linked)
 
-    # The first pass renames the album into itself, under the directory's spelling.
-    _review(monkeypatch, str(given / "Album"), ["Album", "New"], str(parent))
+    try:
+        # The first pass renames the album into itself, under the directory's spelling.
+        _review(monkeypatch, str(given / "Album"), ["Album", "New"], str(parent))
+    finally:  # Also when the run fails: a run that removed the album then fails on its missing folder
+        assert source.is_dir(), "the re-run removed the album it started from"
 
     assert sorted(file.name for file in source.iterdir()) == ["01.flac", "02.flac"]
     assert (world.real / "New" / "01.flac").is_file()

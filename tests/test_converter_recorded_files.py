@@ -6,6 +6,7 @@ folder that lost a file, and only ever remake a transcode salmon never recorded:
 
 import json
 import os
+import signal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -278,6 +279,31 @@ def test_a_folder_that_is_not_the_expected_transcode_goes_only_when_the_user_say
             anyio.run(run)
         assert (existing / "01 - seeding.mp3").read_bytes() == b"seeded"
     assert len(asked) == (0 if assume_defaults else 1)
+
+
+def test_a_ctrl_c_at_the_delete_question_deletes_nothing(made, tmp_path, monkeypatch) -> None:
+    album = _album(tmp_path)
+    existing = Path(tc._build_output_path(str(album), "V0", str(tmp_path)))
+    existing.mkdir(parents=True)
+    (existing / "01 - seeding.mp3").write_bytes(b"seeded")
+
+    def ctrl_c_then_yes(_text: str, **_kwargs: Any) -> bool:
+        # Ctrl-C while the question waits, then a yes: the interrupt only cancels the task, at its next await.
+        os.kill(os.getpid(), signal.SIGINT)
+        return True
+
+    monkeypatch.setattr(click, "confirm", ctrl_c_then_yes)
+
+    try:
+        _transcode(album, tmp_path)
+    except KeyboardInterrupt:
+        interrupted = True
+    else:
+        interrupted = False
+
+    assert (existing / "01 - seeding.mp3").is_file(), "a Ctrl-C at 'Delete it and re-transcode?' deleted the folder"
+    assert (existing / "01 - seeding.mp3").read_bytes() == b"seeded"
+    assert interrupted, "the transcode went on after a Ctrl-C"
 
 
 def test_a_folder_is_never_removed_for_a_transcode_that_would_write_nothing(made, tmp_path, monkeypatch) -> None:
