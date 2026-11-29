@@ -12,6 +12,7 @@ from salmon import cfg, interaction
 from salmon.checks.integrity import resolve_integrity_for_upload
 from salmon.checks.tag_rules import process_tag_issues
 from salmon.common import tagify
+from salmon.common.files import same_folder
 from salmon.constants import ENCODINGS, FORMATS
 from salmon.converter.conversions import carry_conversion
 from salmon.errors import InvalidMetadataError, RequestError, UploadError
@@ -137,7 +138,7 @@ async def edit_metadata(
             and cfg.upload.formatting.remove_source_dir
             and os.path.isdir(path)
             # By the folder, not its name: a pass that renames the album into itself can spell it another way.
-            and not _is_folder(path, given)
+            and not same_folder(path, given)
             and not os.path.samefile(path, renamed)
             and not cfg.directory.protects(path)
         ):
@@ -177,11 +178,6 @@ async def edit_metadata(
     tags = gather_tags(path)
     audio_info = gather_audio_info(path)
     return path, metadata, tags, audio_info
-
-
-def _is_folder(path: str, folder: str) -> bool:
-    """Whether path is folder, however either is spelled."""
-    return path == folder or (os.path.isdir(folder) and os.path.samefile(path, folder))
 
 
 async def recheck_dupe(gazelle_site, searchstrs, metadata):

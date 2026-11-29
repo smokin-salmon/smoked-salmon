@@ -510,7 +510,7 @@ class UploadManager:
     def _kept_reason(self, folder: str) -> str | None:
         """Why the local copy of a folder must stay, or None when every seedbox has it and seeds it."""
         if not _in_data_directory(folder) or not os.path.isdir(folder) or os.path.islink(folder):
-            return "it is not a folder inside download_directory"
+            return "it is not a folder inside download_directory, or a tracker's"
         if cfg.directory.protects(folder):
             return "it is a protected folder"
 

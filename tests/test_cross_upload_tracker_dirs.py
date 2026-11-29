@@ -240,13 +240,26 @@ def test_a_key_changes_no_request(monkeypatch, dirs) -> None:
     without = _cross_upload(monkeypatch, dirs, args, input="\n", prepare=_source_has(source))
 
     assert (with_keys.result.exit_code, without.result.exit_code) == (0, 0)
-    assert [sent.step for sent in with_keys.source.sent] == [sent.step for sent in without.source.sent]
-    assert [sent.step for sent in with_keys.target.sent] == [sent.step for sent in without.target.sent]
-    sent_with, sent_without = with_keys.target.posts(), without.target.posts()
-    for one, other in zip(sent_with, sent_without, strict=True):
-        for name in set(one.fields) | set(other.fields):
-            if name != "release_desc":  # Holds its run's fake SOURCE's port
-                assert one.fields[name] == other.fields[name], name
+    assert _requests(with_keys) == _requests(without)
+
+
+def _requests(run: Any) -> list[tuple[Any, ...]]:
+    """Each request SOURCE and TARGET got, as two runs can share them: each fake tracker has a port of its own."""
+    sites = {run.source.url: "SOURCE", run.target.url: "TARGET"}
+
+    def comparable(value: Any) -> Any:
+        if isinstance(value, list):  # A form field's values
+            return [comparable(item) for item in value]
+        if isinstance(value, str):
+            for url, name in sites.items():
+                value = value.replace(url, name)
+        return value
+
+    return [
+        (tracker, sent.method, sent.path, sent.query, {name: comparable(value) for name, value in sent.fields.items()})
+        for tracker, fake in (("SOURCE", run.source), ("TARGET", run.target))
+        for sent in fake.sent
+    ]
 
 
 # --- Declined (T27) --------------------------------------------------------------------------------------------------

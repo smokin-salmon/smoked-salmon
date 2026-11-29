@@ -24,6 +24,7 @@ import anyio.lowlevel
 import asyncclick as click
 
 from salmon import cfg, dryrun, interaction
+from salmon.common.files import same_folder
 from salmon.config.validations import holds
 from salmon.errors import UploadError
 from salmon.hardlinks import cannot_link
@@ -108,14 +109,7 @@ def destination(src: str, code: str) -> str | None:
     if not cfg.per_tracker_directories():
         return None
     dest = os.path.join(cfg.download_directory_for(code), os.path.basename(os.path.normpath(src)))
-    return None if _same_folder(src, dest) else dest
-
-
-def _same_folder(first: str, second: str) -> bool:
-    try:
-        return os.path.samefile(first, second)
-    except OSError:
-        return False
+    return None if same_folder(src, dest) else dest
 
 
 async def place_folder(src: str, dest: str, *, ignore: Ignore | None = None) -> None:
@@ -383,7 +377,7 @@ class PlacedFolders:
                 dryrun.say(f"{dest} exists: a real run would not use it, as salmon never replaces a folder.")
             return src
         for made, made_from in self._made.items():
-            if _same_folder(made, dest):
+            if same_folder(made, dest):
                 if made_from == src:
                     # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
                     return made

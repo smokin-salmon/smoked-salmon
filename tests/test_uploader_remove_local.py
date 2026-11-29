@@ -135,7 +135,7 @@ def test_a_folder_outside_download_directory_is_kept(monkeypatch, tmp_path) -> N
     run = _Run(monkeypatch, tmp_path, [_rclone("nas")])
     folder = run.release(inside=False)
     run.queue(folder)
-    _kept(run, folder, "it is not a folder inside download_directory")
+    _kept(run, folder, "it is not a folder inside download_directory, or a tracker's")
 
 
 def test_download_directory_itself_is_kept(monkeypatch, tmp_path) -> None:

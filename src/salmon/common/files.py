@@ -40,6 +40,14 @@ class AlbumPath(click.Path):
         return os.path.join(os.path.realpath(os.path.join(*parts[:last])), *parts[last:])
 
 
+def same_folder(first: str, second: str) -> bool:
+    """Whether two paths lead to one folder or file, however either is spelled. False if either is not there."""
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
 def shares_files(path: str) -> bool:
     """Whether path is a symlink, or holds a symlink or a file with another hardlink.
 
