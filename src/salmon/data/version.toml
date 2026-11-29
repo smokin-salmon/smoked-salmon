@@ -1,4 +1,178 @@
-current = "0.24.0"
+current = "0.25.0"
+
+[[changelog]]
+version = "0.25.0"
+date = "2026-11-29"
+notes = """
+
+This release is mostly about artist credits. salmon now reads the credits Qobuz and Deezer state, and decides each track's credits once from what every source says: the files, each store and its own guesses, which count for less. This fixes many releases that came out with a remixer, a composer or half a split name as a main artist. MusicBrainz works better too: it is searched with the fields your files' tags give, and it is read through its own JSON API. Also new: DSD uploads to RED, uploading only the formats a tracker's edition is missing, a Settings page in salmon web for tracker cookies and API keys, and `salmon report` for a lossy approval report after the upload. **The config key names 0.21.0 moved now stop salmon**, as 0.24.0 warned: see [Upgrading to 0.21](https://github.com/smokin-salmon/smoked-salmon/wiki/Upgrading-to-0.21).
+
+## ⚠️ Behaviour changes
+
+- **The config key names 0.21.0 moved stop salmon.** Since 0.21.0 they worked with a warning. Now salmon says which key to rename and exits: for example `upload.web_interface.port` is now `upload.spectrals_viewer.port`. Rename them as the [upgrade page](https://github.com/smokin-salmon/smoked-salmon/wiki/Upgrading-to-0.21) says.
+- **A subtitle colon becomes ` - ` in folder and file names.** `Tin Cup: The Movie Soundtrack` now gives the folder `VA - Tin Cup - The Movie Soundtrack (...)`, not `VA - Tin Cup_ The Movie Soundtrack (...)`. Other colons (`12:34`, `Re:Stage`) are replaced as before. To keep the old names, set `colon_as_dash = false` under `[upload.formatting]`.
+- **`-yyy` no longer aborts when a tracker's edition already holds the format you upload.** It uploads the formats the edition is missing instead (see New Features). To abort, answer the group question by hand. Thanks @vladciobancai for the request
+- **Track titles come from your files.** A track's title no longer depends on whether the files carry replay gain: salmon keeps the files' title as written and only restores the accented letters a store gives (`Ny Batteri` becomes `Ný Batterí`). Before, files without replay gain took the last store's title, with its casing and salmon's own "(X Remix)" guess, and a store's longer title ("Song (Extended Mix)") replaced a shorter one in the files. `strip_useless_versions` now applies to every store's title, so a Beatport or Discogs "(Original Mix)" goes too. Thanks @statelycurmudgeon
+- **On a classical release, a composer or conductor is credited as such, not as a main artist.** A store that lists the composer as main (Deezer often does: Puccini on *La Bohème*) no longer puts them back in ARTIST, and the upload form gets them as Composer. The conductor stays in ARTIST, after the performers, and goes on the form as Conductor. A track whose only artists are its composers or conductors keeps them. Off classical, nothing changes. Thanks @statelycurmudgeon
+- **MusicBrainz and the Cover Art Archive follow `[proxy] url`,** like the other metadata sources, and no longer follow the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables or the system's proxy settings. To keep them direct, set `musicbrainz = ""` under `[proxy.services]`. Thanks @rodbegbie
+
+## ✨ New Features & Improvements
+
+- **Upload only what a tracker's edition is missing.** When the edition already holds the format you upload, the group question offers "upload only the [m]issing formats", the default there. salmon then skips your source on that tracker and uploads each missing conversion as a transcode of the torrent it holds, with one line for each format it skips. When nothing is missing, that tracker is skipped and the run goes on to the next one. Thanks @vladciobancai for the request
+- **DSD.** salmon reads `.dsf` and `.dff` albums: tags, renaming, checks, spectrals and upload. RED takes them as DSD (DSD64 to DSD512, read from the files), without transcodes. OPS takes no DSD, so salmon refuses it there before sending anything. `salmon transcode` and `salmon downconv` refuse a DSD folder. Thanks @cy1der
+- **salmon web has a Settings page** for each tracker's session cookie and API key. A save is checked as a start would check it, written into `config.toml` with its comments and layout kept, and used by every job started after it, without a restart. The page never shows a saved value back (at most its last 4 characters), runs the connection check after a save, and warns before sending a cookie over plain HTTP from another machine. `chmod a-w config.toml` turns saving off. Thanks @digitalbile
+- **`salmon report <torrent id or link>`** prepares a lossy approval report for a FLAC you uploaded to RED or OPS, when the one at upload time was skipped or failed. `--folder PATH` adds spectrals, `--dry-run` previews it without contacting the tracker, and you confirm before it is sent. It is also in salmon web under **Tools → Lossy approval report**. It reports only your own upload, picked by you. Thanks @gnsfujiwara
+- **Notes for the torrent description.** `salmon up` asks once per run, after the metadata review, "Would you like to add notes to the torrent description?" (default no; not asked under `-yyy`). What you write goes at the top of every torrent description of the run, conversions included. Thanks @cy1der for the request
+- **Joining a group, salmon uploads into the edition it already holds** when that edition names the same release in other words (same year, the same label and catalogue number written differently, a UPC against its EAN-13). It shows both and asks "Use RED's edition fields?" (default yes). Before, the site filed a second edition. Thanks @chodeus
+- **A cover named after the album is used.** An album whose folder holds `Tin Cup.jpg` and no `cover.jpg` no longer downloads a second cover. salmon also takes the only image in the folder (unless its name says back, disc or booklet), and offers to rename it to `cover.jpg` (default yes).
+- **Playlists and cue sheets follow renamed files.** When salmon renames an album's files, it rewrites the `.m3u`, `.m3u8` and `.cue` files in it to name the new paths, keeping their encoding and line endings. A cue sheet read as cp1252 that may be in another code page (a Cyrillic or Japanese EAC rip) gets a warning naming the entry to check. Thanks @statelycurmudgeon and @redwing509
+- **MusicBrainz search uses your files' tags,** by field (album, album artist, track count, year), and finds the right release far more often (about 90% of a few thousand test albums, from 50 to 60%). It sends no more searches than before, often fewer. Results show the catalogue number, the barcode fills UPC, a track's title comes from the release's track list, and a recording's remixers are credited. Thanks @rodbegbie
+- **salmon prints the credits sources disagreed on,** one line per set of names, saying which source it followed (for example "Kept the files' main where stores say guest"). Thanks @statelycurmudgeon
+- **The tracklist lists a guest after the title** on a one-artist album ("Third Song (feat. Dierdre Simpson)"), and names a remixer once when every track has the same one. Thanks @statelycurmudgeon
+- **The group suggestion finds a classical release's group** when the site's title starts with the composer ("Mahler: Symphony No. 5") or credits the composer and performers in one line. No extra request.
+- **A failed scrape says what went wrong:** the store, the URL (without its query), the HTTP status and the page's title, such as Bandcamp's "Client Challenge".
+- **salmon web empties the store link, group, request, spectral tracks and lossy master after a real upload,** with the folder, so the next album doesn't take the last one's. A dry run keeps them. Thanks @statelycurmudgeon
+- **uv installs can follow the `stable` branch,** which moves only with a release, as Docker's `:latest` does. The README now installs from it. An existing install keeps following `master`; to switch, run once: `uv tool install --force git+https://github.com/smokin-salmon/smoked-salmon@stable`. Thanks @statelycurmudgeon
+
+## 🐛 Bug Fixes
+
+- **Artist credits.**
+  - Qobuz and Deezer now give their own main artists, guests, remixers and, on a classical release, composers and conductors, where salmon used to guess from names. Deemix-tagged files no longer have their remixers as main artists. A musical's lyricist is no longer its composer (Sondheim on *West Side Story*). Thanks @statelycurmudgeon
+  - A name Deezer gives as one artist stays whole: "Earth, Wind & Fire" is no longer three artists. Thanks @statelycurmudgeon
+  - One artist in two spellings is one credit: "The Ahmad Jamal Trio" and "Ahmad Jamal Trio", "JAŸ-Z" and "JAY Z", and Discogs' credited names. Of two spellings, the one on more tracks is kept. Thanks @statelycurmudgeon
+  - A badly split name ("Simon" and "Garfunkel") is joined back only on the tracks and in the role where its parts were, and only when one source names every part. It no longer adds the whole name to every track, mixes up two names that share a part, or drops a name like "!!!". Thanks @statelycurmudgeon
+  - A credit no longer removes a main artist because its name contains theirs in another role (a guest "A & B" removed the mains A and B), and a guess no longer removes a credit a source states. Thanks @statelycurmudgeon
+  - A remixer comes from a title only when it says "Remix": "(Extended Disco Mix)" and "(Mono Mix)" name no one. "(Losers Middlesex A&E Remix)" is one remixer, not "Losers Middlesex A" and "E". Thanks @statelycurmudgeon
+  - Discogs: a track's main artist stays when they also produced or wrote it (Queen on *Greatest Hits* had no main artist), and "No Artist" on a film's dialogue tracks credits no one. Thanks @statelycurmudgeon
+  - `salmon meta` and salmon web's lookup credit one store's scrape by the same rules as `salmon up`, so a remixer or composer listed as main leaves the mains there too. Thanks @statelycurmudgeon
+  - Qobuz's French "Classique" counts as Classical, and "Chamber Music" and "Modern Classical" now give the classical warning. Thanks @statelycurmudgeon
+- **Track lists from stores.**
+  - A store answer that puts two tracks at one position is refused with "Disc 1 has two tracks numbered 2", and the metadata question is asked again, instead of one track silently replacing the other. Thanks @statelycurmudgeon
+  - A Discogs heading starts a new disc only where the positions or formats restart, and a disc numbered "S", "5" keeps the release's order, so untitled files no longer swap titles. Thanks @statelycurmudgeon
+  - One rule decides whether a title ends in a release type, everywhere: `(EP)`, `[Single]` or ` - EP` is the type, while `Album Single` keeps its name. Thanks @statelycurmudgeon
+- **Deezer searches no longer fail** now and then with "Unsupported Browser". Thanks @redwing509, and @rodbegbie for the report
+- **After a good upload, a failed group read no longer ends the run:** salmon says so, skips that tracker's conversions and goes on to the next tracker. Thanks @statelycurmudgeon for the report
+- **A failed group lookup at the group question is named as such,** not as a failed dupe search.
+- **A 24-bit album named `[WEB FLAC]` no longer fails its 16-bit downconversion** for "incomplete or not salmon's conversion".
+- **`salmon downconv` leaves salmon's own Spectrals folder out** of its output. Thanks @redwing509
+- **A `~` in a folder setting** (`download_directory = "~/music"`) is expanded, instead of being refused as "not a valid directory". Thanks @redwing509
+- **An update check that gets an answer it can't read** prints one line and no longer stops the command.
+- **`salmon checkconf --reset`** keeps your config when the default config can't be found, and says to reinstall, instead of ending in a traceback.
+
+## 🔒 Tracker & Security Improvements
+
+- **A torrent's group is looked up with one API request,** with the API key when one is set, instead of following a `torrents.php` redirect that took two requests and needed the session cookie. Thanks @chodeus
+- **Uploading only the missing formats sends fewer requests** than uploading by hand: a format the edition holds is never sent.
+- **DSD is refused for OPS and DIC before any request** is sent, `cross-upload` included. Thanks @cy1der
+- **salmon web's Settings page never sends a stored cookie or key back,** and every saved value is redacted from the logs. Thanks @digitalbile
+- **MusicBrainz is asked at most once a second across salmon, with a user agent naming salmon,** as MusicBrainz asks, and its requests go through the same guard as every other store's. Thanks @rodbegbie
+- **salmon no longer downloads `config.default.toml` from `master`** into its install folder when the file is missing. A missing file now means a broken install, and salmon says so.
+- **A failed scrape's error shows the URL without its query,** so a share ID in it isn't printed.
+
+## What's Changed
+* Cancel a PR's superseded CI runs by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1071
+* Install in CI the uv the Dockerfile pins by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1072
+* Move AGENTS.md's Docker image and Releases sections to docs/ci-and-releases.md by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1073
+* DSD support by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1035
+* Take a remixer from a track title only when it says Remix (#1061) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1079
+* Look up a torrent's group through the API, not the torrents.php redirect by @chodeus in https://github.com/smokin-salmon/smoked-salmon/pull/1083
+* Never let the update check end a command in a traceback by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1084
+* Stop downloading config.default.toml, and keep the config when checkconf --reset fails by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1082
+* Clear an album’s store link, group and request after a real web upload (#1062) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1080
+* Check the release tag and the bumped version.toml before the image is built by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1090
+* Turn a subtitle colon into " - " in folder and file names by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1099
+* Give a 16-bit conversion a name of its own when the album holds its usual one (#1089) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1100
+* Add tests/README.md, a size guideline and a shared album builder by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1101
+* Build, scan and push the image through two shared composite actions by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1102
+* Push the release's version bump with a GitHub App token by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1104
+* Move the description builders out of uploader/upload.py (#1069) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1087
+* Record each track's credits in the casebook's merge stage (#869) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1085
+* Extract track title from MusicBrainz release track list by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1053
+* Add ADR 0007: artist credits are claims from each source, decided once per release by one function that gives its reason by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1086
+* Decide each track's credits once, from every source's claims (#869 step 2) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1088
+* Leave salmon's Spectrals folder out of a downconversion by @redwing509 in https://github.com/smokin-salmon/smoked-salmon/pull/1115
+* Extract release UPC and track remixer credits from MusicBrainz by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1054
+* Read the French "Classique" as Classical, with one classical test by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1110
+* Keep each Deezer artist's name whole by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1107
+* Keep Dependabot off Python minor bumps of the Docker base image by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1116
+* Join a badly split name back only where its parts were by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1106
+* Give the casebook's Qobuz fixtures the credits Qobuz sends by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1111
+* Bump python from `2d44738` to `e48f59c` by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1120
+* Bump openai from 3.46.0 to 3.49.0 in the minor-and-patch group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1121
+* Bump astral-sh/uv from 0.13.8 to 0.13.9 in the minor-and-patch group across 1 directory by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1119
+* Rewrite playlists and cue sheets when salmon renames files by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1117
+* Point the casebook's Add a case step 2 to what Qobuz's entry keeps by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1123
+* Move a stable branch with each release, and install salmon from it with uv (#1103) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1122
+* Ask for workflows: write in the release App's token by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1124
+* Bump vite from 8.3.6 to 8.3.7 in /webui in the minor-and-patch group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1118
+* Show the MusicBrainz catalogue number in search results by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1128
+* Test that going back to the metadata results keeps the retag record of the pick that was written by @emreocell in https://github.com/smokin-salmon/smoked-salmon/pull/1148
+* Upload into the edition a group holds when it names the release in other words by @chodeus in https://github.com/smokin-salmon/smoked-salmon/pull/1153
+* Expand a tilde in folder settings when the config loads by @redwing509 in https://github.com/smokin-salmon/smoked-salmon/pull/1127
+* Test that the abandoned pick's retag record does not leak into the pick after going back by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1152
+* Read Qobuz's credits as Qobuz states them (#869 step 3a) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1125
+* Use a root image named after the album as its cover by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1149
+* Update uv-build requirement from <0.14.0,>=0.13.7 to >=0.13.8,<0.14.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1159
+* Bump ruff from 0.17.4 to 0.17.5 in the dev-tools group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1156
+* Bump the minor-and-patch group with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1158
+* Record MusicBrainz's API output as XML and JSON, and read the casebooks from them (#1065) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1155
+* Bump the minor-and-patch group in /webui with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1157
+* Suggest the existing group for a classical release by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1160
+* Warn when a cue sheet read as cp1252 may be in another code page by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1146
+* Talk to MusicBrainz through its JSON API, and drop musicbrainzngs (#1065) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1161
+* List a guest of the album's artists after the title, and one remixer once (#971 items 5 and 6) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1147
+* Start a Discogs disc where the positions restart, not at every heading (#984) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1145
+* Add standalone lossy approval reports to the CLI and web UI by @gnsfujiwara in https://github.com/smokin-salmon/smoked-salmon/pull/1059
+* Write each track's title once, with Qobuz's and Deezer's version given apart (#869 step 3b) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1162
+* Refuse a store answer that puts two tracks at one position (#968) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1166
+* Keep a Discogs track's main artist when they have another credit on it by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1167
+* Join badly split names back before the merge decides a track's credits (#1109) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1164
+* Ask for decisions with reasons in the parsers and the merge (#1154) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1170
+* Keep going when the group read after a good upload fails by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1171
+* Read one artist in two spellings as one credit, by one name key and Discogs' credited names (#1131) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1165
+* Tag the casebook's files a second way, as Picard writes a CD rip (#1133) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1173
+* Check a cue entry a folder rename moved when its new path names no file by @redwing509 in https://github.com/smokin-salmon/smoked-salmon/pull/1168
+* One rule for a release type ending a title, in every search and store (#969) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1172
+* Deezer states its credits, starting with its remixers (#1132, first of three) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1175
+* Compare fragments within one role, and let no guess remove a stated credit (#1112) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1177
+* Name the store, URL, status and page title in a failed scrape's error (#980) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1174
+* Ask once per run for notes to put at the top of every torrent description by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1182
+* On a classical release, credit a store's composer and conductor as such, not as main artists by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1176
+* Clean a scrape used alone as the merge is cleaned, so its mains follow the same rule (#1183) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1186
+* Upload only what each tracker's edition is missing (#1169) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1185
+* Name the group lookup, not the dupe search, when the group question's request fails by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1189
+* Pair a Discogs disc's tracks in the release's order, not sorted by position by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1187
+* Of two spellings tied on capitals, keep the one on more tracks by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1190
+* Remove the MSIE 7.0 user agent that Deezer refuses by @redwing509 in https://github.com/smokin-salmon/smoked-salmon/pull/1195
+* Split a title's remixers on "&" and "+" only when spaced by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1198
+* Test the only-missing-formats upload when the later tracker holds the source by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1193
+* Search MusicBrainz by field from the files' tags (#1178) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1196
+* One function decides which formats an edition already holds (#1192) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1194
+* Run the casebook's merge and output over its Picard-tagged files (#1133) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1179
+* Update uv-build requirement from <0.14.0,>=0.13.8 to >=0.13.9,<0.14.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1205
+* Bump ruff from 0.17.5 to 0.17.6 in the dev-tools group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1200
+* Bump the minor-and-patch group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1203
+* Bump the minor-and-patch group with 3 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1204
+* Bump svelte from 5.57.3 to 5.58.0 in /webui in the minor-and-patch group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1201
+* Make no spectrals in the background beside a stubbed check_spectrals (#1199) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1206
+* salmon web: set tracker session cookies and API keys from a Settings page (#1034) by @digitalbile in https://github.com/smokin-salmon/smoked-salmon/pull/1180
+* Ground five casebook cases in their sleeves, and settle what was open (#869) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1209
+* Credit no one where Discogs credits "No Artist" by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1208
+* Deezer states a classical release's composer and conductor (#1132, second and last) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1207
+* Bump astral-sh/uv from 0.13.9 to 0.13.10 in the minor-and-patch group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1202
+* Join a split name only when one source claims every part (#1188) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1212
+* Judge each store's scrape used alone in the casebook by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1214
+* Qobuz: a composer field naming the line's lyricist yields to the line's composers (#1181) by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1213
+
+## New Contributors
+* @rodbegbie made their first contribution in https://github.com/smokin-salmon/smoked-salmon/pull/1053
+* @gnsfujiwara made their first contribution in https://github.com/smokin-salmon/smoked-salmon/pull/1059
+* @emreocell made their first contribution in https://github.com/smokin-salmon/smoked-salmon/pull/1148
+* @digitalbile made their first contribution in https://github.com/smokin-salmon/smoked-salmon/pull/1180
+
+**Full Changelog**: https://github.com/smokin-salmon/smoked-salmon/compare/0.24.0...0.25.0
+
+"""
 
 [[changelog]]
 version = "0.24.0"
