@@ -198,7 +198,8 @@ def test_a_cancel_while_the_folder_is_copied_makes_nothing(monkeypatch, dirs, tm
 
     def slow_copy(*args: Any, **kwargs: Any) -> Any:
         copying.set()
-        assert go_on.wait(10)
+        released = go_on.wait(10)
+        assert released
         return copytree(*args, **kwargs)
 
     async def place(params: Folder) -> str:
@@ -213,7 +214,8 @@ def test_a_cancel_while_the_folder_is_copied_makes_nothing(monkeypatch, dirs, tm
         manager.cancel(job.id)
         go_on.set()
 
-        assert (await _finished(manager, job.id)).status == "cancelled"
+        finished = await _finished(manager, job.id)
+        assert finished.status == "cancelled"
 
     _with_app(test)
     assert not dirs.dest.exists()

@@ -686,7 +686,8 @@ def test_a_key_changes_no_request(monkeypatch, dirs, images) -> None:
     monkeypatch.setattr(cfg.tracker.red, "download_directory", None)
     monkeypatch.setattr(cfg.tracker.ops, "download_directory", None)
 
-    assert requests(_album(dirs.root / "no keys" / "Album")) == with_keys
+    without_keys = requests(_album(dirs.root / "no keys" / "Album"))
+    assert without_keys == with_keys
 
 
 def _comparable(name: str, value: Any, site: str) -> Any:
