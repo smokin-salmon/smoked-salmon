@@ -600,14 +600,21 @@ def test_whichever_call_fails_the_destination_is_absent_or_whole(
         answer(monkeypatch, True)
         calls: list[int] = []
 
+        # Only the placement runs with the failing call. The checks read the disk with the real ones: a failing
+        # os.lstat makes os.path.lexists answer False, and from Python 3.15 Path.rglob reads a folder it can't scan
+        # as empty.
         with monkeypatch.context() as faulty:
             faulty.setattr(os, call, _failing_at(real, failing, calls))
             try:
                 _place(found)
             except (PlacementError, OSError):
-                assert not os.path.lexists(found.dest), f"call {failing}"
+                placed = False
             else:
-                assert contents(found.dest) == new, f"call {failing}"
+                placed = True
+        if placed:
+            assert contents(found.dest) == new, f"call {failing}"
+        else:
+            assert not os.path.lexists(found.dest), f"call {failing}"
         if len(calls) < failing:
             return
 
