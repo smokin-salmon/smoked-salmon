@@ -804,12 +804,11 @@ def _joined(joins, key):
 def _join_split_names(claims, to_replace):
     """A track's claims with its badly split names joined back, as a store's parse joins its credits (fix_artists_list,
     with `to_replace` from the release's names): in a role where one source claims every part of a name, each claim of
-    a part, by any source, becomes a claim of the whole name, keeping its source and whether it is assumed, unless a
-    whole ranked before it (longer once followed, or the earlier source's on a tie) takes one of its parts into another
-    name: then that join is dropped, and its parts stay apart. A whole that is itself a part of a longer name a source
-    completes follows it there (`_joins_each_source_completes`). Run before the decision, so that a part one source
-    also claims in another role does not lose a role the whole name keeps (#1109). Nothing joins split names after the
-    decision: this is where the join is decided.
+    a part, by any source, becomes a claim of the whole name, keeping its source and whether it is assumed. A join that
+    overlaps another source's is not made, and its parts stay apart: another source joins a different whole, or states
+    one as a single name, made of any of the same names (`_joins_each_source_completes`). Run before the decision, so
+    that a part one source also claims in another role does not lose a role the whole name keeps (#1109). Nothing joins
+    split names after the decision: this is where the join is decided.
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
     stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
@@ -829,52 +828,50 @@ def _join_split_names(claims, to_replace):
 
 
 def _joins_each_source_completes(kept, to_replace):
-    """Each (part, role) some source's kept claims join, with the whole name it ends up in: fix_artists_list over each
-    source's own claims. A whole one source completes that another source joins into a longer name (the files' "Ava
-    Max", beside Deezer's "Ava Max" and Ray) is followed there. A source's join stands only when all its parts go to its
-    whole, so no part is in two names: where sources complete different names from one part, the join ranked first
-    takes it, and the others are dropped (the files' "Ava Max" taking Max, Deezer's "Max Ray" is dropped and Ray stays
-    Ray). The joins are ranked by the length of their whole, followed through every join, the first source's on a tie.
-    In that order, each is kept when every join kept so far, and itself, still takes all its parts into the name its
-    whole ends in, followed through those joins alone: so a join loses a part only to one that stands, and never to one
-    ending in the same name (the files' "Ava Max" and Deezer's "Ava Max Ray", both "Ava Max Ray")."""
-    joins = []  # (role, whole, parts): one per whole each source completes
+    """Each (part, role) some source's kept claims join, with the whole name it goes into: fix_artists_list over each
+    source's own claims. A source's join is not made where it overlaps another source's (#1188): where another source
+    joins a different whole, or states one as a single name, in that role, made of any of the same names (the files'
+    "Ava Max" beside Deezer's "Max Ray", or beside MusicBrainz's stated "Max Ray"). None of the overlapping joins is
+    made, and their parts stay apart. Two sources making the same join, or one stating the whole another joins (the
+    bad split the join is for), do not overlap."""
+    made_of = _names_made_of(to_replace)
+    joins = []  # (source, role, whole, parts)
     for source in dict.fromkeys(claim.source for claim in kept):
         own = list(dict.fromkeys((claim.name, claim.role) for claim in kept if claim.source == source))
         theirs = {}
         fix_artists_list(own, to_replace, theirs)  # the repair changes the list it is given: this one is its own
-        wholes = {}
-        for (part, role), whole in theirs.items():
-            wholes.setdefault((whole, role), []).append(part)
-        joins += [(role, whole, parts) for (whole, role), parts in wholes.items()]
-    followed = _followed_joins(joins)
-    standing, joined = [], {}
-    for join in sorted(joins, key=lambda join: -len(followed.get((join[1], join[0]), join[1]))):
-        tried = _followed_joins([*standing, join])
-        if all(
-            tried[part, role] == tried.get((whole, role), whole)
-            for role, whole, parts in [*standing, join]
-            for part in parts
-        ):
-            standing, joined = [*standing, join], tried
-    return joined
-
-
-def _followed_joins(joins):
-    """Each (part, role) the joins name, with the longest whole it is followed into through them, the first join's on
-    a tie."""
-    candidates = {}
-    for role, whole, parts in joins:
-        for part in parts:
-            candidates.setdefault((part, role), []).append(whole)
-
-    def followed(name, role, seen):
-        wholes = (
-            followed(whole, role, seen | {name}) for whole in candidates.get((name, role), ()) if whole not in seen
+        for whole, role in dict.fromkeys((whole, role) for (_, role), whole in theirs.items()):
+            joins.append(
+                (source, role, whole, [part for (part, of), into in theirs.items() if (into, of) == (whole, role)])
+            )
+    wholes = [(source, role, whole) for source, role, whole, _ in joins]
+    wholes += [(claim.source, claim.role, claim.name) for claim in kept if len(made_of(claim.name)) > 1]
+    return {
+        (part, role): whole
+        for source, role, whole, parts in joins
+        if not any(
+            by != source and in_role == role and other != whole and made_of(other) & made_of(whole)
+            for by, in_role, other in wholes
         )
-        return max(wholes, key=len, default=name)
+        for part in parts
+    }
 
-    return {(part, role): followed(part, role, frozenset()) for part, role in candidates}
+
+def _names_made_of(to_replace):
+    """The names each name is made of, through the wholes `to_replace` names ("Ava Max Ray": Ava, Max and Ray): the
+    name itself when it is no whole."""
+    halves = {}
+    for parts, whole in to_replace:
+        halves.setdefault(whole, []).append(parts)
+
+    def made_of(name, seen=frozenset()):
+        seen = seen | {name}
+        names = {
+            atom for parts in halves.get(name, ()) for part in parts if part not in seen for atom in made_of(part, seen)
+        }
+        return frozenset(names or {name})
+
+    return made_of
 
 
 def _overruled(claims):

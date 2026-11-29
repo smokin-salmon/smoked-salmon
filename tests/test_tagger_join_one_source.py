@@ -57,9 +57,57 @@ def test_a_name_split_in_three_joins_only_the_parts_one_source_gives() -> None:
     ]
 
 
-def test_a_name_one_source_joins_follows_into_the_longer_name_another_source_completes_from_it() -> None:
-    """The files join Ava and Max into "Ava Max"; Deezer gives "Ava Max" and Ray, every part of "Ava Max Ray". The
-    files' claims, now of "Ava Max", follow it into the longer name, so the artist is credited once."""
+def test_a_store_stating_the_whole_the_files_split_does_not_stop_the_join() -> None:
+    """The bad split the join is for (*DJ-Kicks*): the files give Ava and Max, Deezer the whole name. A stated whole
+    that is the join's own is no clash."""
+    claims = [files_claim("Ava"), files_claim("Max"), store_claim("Deezer", "Ava Max", "main", assumed=False)]
+
+    assert decided(claims, [("Ava Max", "composer")]) == [("Ava Max", "main")]
+
+
+def test_two_sources_making_the_same_join_both_join() -> None:
+    claims = [
+        files_claim("Ava"),
+        files_claim("Max"),
+        store_claim("Qobuz", "Ava", "main", assumed=False),
+        store_claim("Qobuz", "Max", "main", assumed=False),
+    ]
+
+    assert decided(claims, [("Ava Max", "composer")]) == [("Ava Max", "main")]
+
+
+def test_joins_of_two_sources_sharing_a_part_are_neither_made() -> None:
+    """The files complete "Ava Max" and Deezer "Max Ray": they share Max, so neither is made and the three names stay
+    apart (#1188, (c))."""
+    claims = [
+        files_claim("Ava"),
+        files_claim("Max"),
+        store_claim("Deezer", "Max", "main", assumed=False),
+        store_claim("Deezer", "Ray", "main", assumed=False),
+    ]
+
+    assert decided(claims, [("Ava Max", "composer"), ("Max Ray", "composer")]) == [
+        ("Ava", "main"),
+        ("Max", "main"),
+        ("Ray", "main"),
+    ]
+
+
+def test_a_join_whose_part_is_in_a_whole_another_source_states_is_not_made() -> None:
+    """MusicBrainz states "Max Ray" as one name, made of Max and Ray, both names on the release: the files' Ava and Max
+    are not joined into "Ava Max" beside it."""
+    claims = [files_claim("Ava"), files_claim("Max"), store_claim("MusicBrainz", "Max Ray", "main", assumed=False)]
+
+    assert decided(claims, [("Ava Max", "composer"), ("Ray", "composer")]) == [
+        ("Ava", "main"),
+        ("Max", "main"),
+        ("Max Ray", "main"),
+    ]
+
+
+def test_a_join_overlapping_a_longer_join_another_source_makes_is_not_made() -> None:
+    """The files complete "Ava Max" and Deezer, from its "Ava Max" and Ray, "Ava Max Ray": the two joins share Ava and
+    Max, so neither is made."""
     claims = [
         files_claim("Ava"),
         files_claim("Max"),
@@ -67,12 +115,35 @@ def test_a_name_one_source_joins_follows_into_the_longer_name_another_source_com
         store_claim("Deezer", "Ray", "main", assumed=False),
     ]
 
-    assert decided(claims, [("Ava Max", "composer")], [("Ava Max Ray", "composer")]) == [("Ava Max Ray", "main")]
+    assert decided(claims, [("Ava Max", "composer")], [("Ava Max Ray", "composer")]) == [
+        ("Ava", "main"),
+        ("Max", "main"),
+        ("Ava Max", "main"),
+        ("Ray", "main"),
+    ]
 
 
-def test_the_longer_whole_is_chosen_once_each_whole_is_followed_into_longer_names() -> None:
-    """The files complete "Ava Max", which Qobuz's "Ava Max" and Ray take on into "Ava Max Ray"; Deezer completes "Ava
-    Carol" from Ava. Ava's longest whole is "Ava Max Ray", as Max's is: the files' two parts stay one name."""
+def test_two_sources_joins_ending_in_one_longer_name_are_neither_made() -> None:
+    """The files complete "Ava Max" and Deezer, from Ava, Max and Ray, "Ava Max Ray": different wholes sharing Ava and
+    Max, so neither is made."""
+    claims = [
+        files_claim("Ava"),
+        files_claim("Max"),
+        store_claim("Deezer", "Ava", "main", assumed=False),
+        store_claim("Deezer", "Max", "main", assumed=False),
+        store_claim("Deezer", "Ray", "main", assumed=False),
+    ]
+
+    assert decided(claims, [("Ava Max", "composer")], [("Ava Max Ray", "composer")]) == [
+        ("Ava", "main"),
+        ("Max", "main"),
+        ("Ray", "main"),
+    ]
+
+
+def test_overlapping_joins_of_three_sources_are_none_made() -> None:
+    """The files' "Ava Max", Deezer's "Ava Carol" and Qobuz's "Ava Max Ray" all share Ava: no join is made, whichever
+    is longest."""
     claims = [
         files_claim("Ava"),
         files_claim("Max"),
@@ -85,27 +156,12 @@ def test_the_longer_whole_is_chosen_once_each_whole_is_followed_into_longer_name
         [(name, "composer") for name in ("Ava", "Max", "Carol", "Ray", "Ava Max", "Ava Carol", "Ava Max Ray")]
     )
 
-    joined = _join_split_names(claims, to_replace)
-
-    assert [claim.name for claim in joined if claim.source == "files"] == ["Ava Max Ray", "Ava Max Ray"]
+    assert _join_split_names(claims, to_replace) == claims
 
 
-def test_a_source_s_join_is_dropped_when_one_of_its_parts_goes_to_another_source_s_whole() -> None:
-    """The files complete "Ava Max" and Deezer "Max Ray": Max goes to "Ava Max", the files' join coming first, so
-    Deezer's join no longer has all its parts and is dropped. Ray stays Ray, and Max is in one name."""
-    claims = [
-        files_claim("Ava"),
-        files_claim("Max"),
-        store_claim("Deezer", "Max", "main", assumed=False),
-        store_claim("Deezer", "Ray", "main", assumed=False),
-    ]
-
-    assert decided(claims, [("Ava Max", "composer"), ("Max Ray", "composer")]) == [("Ava Max", "main"), ("Ray", "main")]
-
-
-def test_a_join_that_loses_its_part_only_to_a_dropped_join_stands() -> None:
-    """Qobuz's longer "Ava Zzzzzzzz" takes Ava, so the files' "Ava Max" is dropped; Max then goes to no other whole,
-    so Deezer's "Max Ray" holds both its parts and stands."""
+def test_a_chain_of_overlapping_joins_makes_none() -> None:
+    """Qobuz's "Ava Zzzzzzzz" shares Ava with the files' "Ava Max", which shares Max with Deezer's "Max Ray": none is
+    made."""
     claims = [
         files_claim("Ava"),
         files_claim("Max"),
@@ -116,29 +172,14 @@ def test_a_join_that_loses_its_part_only_to_a_dropped_join_stands() -> None:
     ]
 
     assert decided(claims, [(name, "composer") for name in ("Ava Max", "Max Ray", "Ava Zzzzzzzz")]) == [
-        ("Ava Zzzzzzzz", "main"),
-        ("Max Ray", "main"),
+        ("Ava", "main"),
+        ("Max", "main"),
+        ("Ray", "main"),
+        ("Zzzzzzzz", "main"),
     ]
 
 
-def test_two_sources_joins_that_end_in_one_name_both_stand() -> None:
-    """The files complete "Ava Max" and Deezer, from Ava, Max and Ray, "Ava Max Ray": both joins end in "Ava Max Ray",
-    so they share Ava and Max without a clash, and the track credits that one name."""
-    claims = [
-        files_claim("Ava"),
-        files_claim("Max"),
-        store_claim("Deezer", "Ava", "main", assumed=False),
-        store_claim("Deezer", "Max", "main", assumed=False),
-        store_claim("Deezer", "Ray", "main", assumed=False),
-    ]
-
-    assert decided(claims, [("Ava Max", "composer")], [("Ava Max Ray", "composer")]) == [("Ava Max Ray", "main")]
-
-
-def test_a_join_is_kept_only_if_the_joins_before_it_still_take_all_their_parts() -> None:
-    """Qobuz's longer "Ray Zedzedzed" takes Ray, so Deezer's "Ava Max Ray" is dropped. MusicBrainz's Ava and "Max
-    Ray" would make that name too, but would take Ava from the files' "Ava Max" and leave Max in it: dropped as well,
-    so Ava and Max stay one name."""
+def test_four_sources_overlapping_joins_and_stated_wholes_make_no_join() -> None:
     claims = [
         store_claim("Qobuz", "Ray", "main", assumed=False),
         store_claim("Qobuz", "Zedzedzed", "main", assumed=False),
@@ -152,7 +193,10 @@ def test_a_join_is_kept_only_if_the_joins_before_it_still_take_all_their_parts()
     names = ("Ava Max", "Max Ray", "Ava Max Ray", "Ray Zedzedzed")
 
     assert decided(claims, [(name, "composer") for name in names]) == [
-        ("Ray Zedzedzed", "main"),
+        ("Ray", "main"),
+        ("Zedzedzed", "main"),
+        ("Ava", "main"),
+        ("Max", "main"),
         ("Ava Max", "main"),
         ("Max Ray", "main"),
     ]
@@ -176,9 +220,8 @@ def test_a_split_remixer_is_one_remixer_only_when_one_source_gives_both_parts(
     assert create_remixer_list(track) == expected
 
 
-# Zedzedzed is long, so a whole with it outranks the others and drops what overlaps it.
-_ATOMS = ("Ava", "Max", "Ray", "Zedzedzed")
-_NESTED = ("Ava Max", "Max Ray", "Ray Zedzedzed", "Ava Max Ray", "Max Ray Zedzedzed")
+_ATOMS = ("Ava", "Max", "Ray", "Zed")
+_NESTED = ("Ava Max", "Max Ray", "Ray Zed", "Ava Max Ray", "Max Ray Zed")
 
 
 def _generated_kept_claims(count: int):
@@ -194,27 +237,28 @@ def _generated_kept_claims(count: int):
         ]
 
 
-def test_every_part_is_joined_by_a_join_that_takes_all_its_parts() -> None:
-    """#1188: each name a part is joined into comes from one or more sources' joins that each take every one of their
-    parts there, so no join gives an artist's parts two names, nor any part a name no whole join gives it."""
+def _each_source_s_joins(claims: list[Claim], to_replace) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """(source, whole, parts) for each whole a source's own repair joins (fix_artists_list over its claims)."""
+    joins = []
+    for source in dict.fromkeys(claim.source for claim in claims):
+        theirs = {}
+        fix_artists_list([(claim.name, claim.role) for claim in claims if claim.source == source], to_replace, theirs)
+        joins += [(source, whole, [key for key, of in theirs.items() if of == whole]) for whole in set(theirs.values())]
+    return joins
+
+
+def test_joins_are_made_only_where_they_overlap_no_other_source_s_join_or_stated_whole() -> None:
+    """#1188, (c): a source's join is made, every part into its whole, exactly when no other source's join of another
+    whole, nor a whole another source states as one name, shares one of the names it is made of."""
     to_replace = construct_replacement_list([(name, "composer") for name in (*_ATOMS, *_NESTED)])
     for claims in _generated_kept_claims(2000):
         joined = _joins_each_source_completes(claims, to_replace)
-        joins = []
-        for source in dict.fromkeys(claim.source for claim in claims):
-            theirs = {}
-            fix_artists_list(
-                [(claim.name, claim.role) for claim in claims if claim.source == source], to_replace, theirs
+        joins = _each_source_s_joins(claims, to_replace)
+        stated = [(claim.source, claim.name) for claim in claims if " " in claim.name]
+        for source, whole, parts in joins:
+            others = [(of, other) for of, other, _ in joins] + stated
+            clear = all(
+                of == source or other == whole or not set(other.split()) & set(whole.split()) for of, other in others
             )
-            for whole in dict.fromkeys(theirs.values()):
-                joins.append((whole, [key for key, of in theirs.items() if of == whole]))
-        for into in set(joined.values()):
-            whole_joins = [
-                parts
-                for whole, parts in joins
-                if joined.get((whole, "remixer"), whole) == into and all(joined.get(key) == into for key in parts)
-            ]
-            covered = {key for parts in whole_joins for key in parts}
-            assert covered == {key for key, name in joined.items() if name == into}, ", ".join(
-                f"{claim.source} {claim.name}" for claim in claims
-            )
+            made = all(joined.get(key) == whole for key in parts)
+            assert made == clear, (whole, source, ", ".join(f"{claim.source} {claim.name}" for claim in claims))
