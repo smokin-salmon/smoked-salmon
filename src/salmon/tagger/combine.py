@@ -18,12 +18,12 @@ from salmon.tagger.pairing import pair_by_content
 from salmon.tagger.sources import METASOURCES, without_merge_only_keys
 from salmon.tagger.sources.base import (
     artist_spellings,
+    artists_from_tracks,
     construct_replacement_list,
     determine_label_type,
     featuring_clause,
     fix_artists_list,
     folded_title,
-    generate_artists,
     standardize_genres,
     title_with_version,
 )
@@ -175,7 +175,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
     without_merge_only_keys(base)
     _print_joined(joined)
     _print_disputes(decisions)
-    base["artists"], base["tracks"] = generate_artists(base["tracks"])
+    base["artists"], base["tracks"] = artists_from_tracks(base["tracks"])
     base["genres"] = standardize_genres(_correct_genres(base["genres"]))
     base["label"] = determine_label_type(base["label"], base["artists"])
     return base
@@ -683,8 +683,8 @@ def _decide_credits(tracks, claims, base_source, corrected=False):
     keeps every spelling it had, and a corrected part joins under its new name, as it did when the repair ran after the
     corrections. A claim whose artist the merge dropped in that role (a fragment of another name) is left out. Every
     kept credit has a claim: the merge claims each credit it adds to a track. The track's badly split names are joined
-    back over every source's claims (`_join_split_names`), so the decision weighs the whole name (#1109). A credited
-    remixer takes its artist's spelling too, so the REMIXER tag still finds it.
+    back where one source claims every part (`_join_split_names`, #1188), so the decision weighs the whole name
+    (#1109). A credited remixer takes its artist's spelling too, so the REMIXER tag still finds it.
     """
     own = {
         (disc, num): claims.get(id(track)) or _claims_of(track, base_source)
@@ -743,7 +743,7 @@ def _artist_classes(tracks, own):
     Names are one artist across the release when they share a `same_artist_key`, and on a track when Discogs credits
     one as the other there, whatever the role (its ANV: per track, as "Taylor" on one track is not every Taylor's). An
     artist takes the spelling of its first credit the merge kept on that track, as the release first spells that
-    credit's key and generate_artists spells that (`artist_spellings`).
+    credit's key and artists_from_tracks spells that (`artist_spellings`).
     """
     spellings = artist_spellings(tracks)
     first = {}  # same_artist_key: the first credit the merge kept under it, in track order
@@ -802,24 +802,84 @@ def _joined(joins, key):
 
 
 def _join_split_names(claims, to_replace):
-    """A track's claims with its badly split names joined back, as generate_artists' repair joins a track's credits
-    (fix_artists_list, with `to_replace` from the release's names), over the claims of every source: in a role where
-    every part of a name is claimed, each claim of a part becomes a claim of the whole name, keeping its source and
-    whether it is assumed. Run before the decision, so that a part one source also claims in another role does not
-    lose a role the whole name keeps (#1109).
+    """A track's claims with its badly split names joined back with a store's parse's repair (fix_artists_list, with
+    `to_replace` from the release's names) over each source's claims: in a role where one source claims every part of a
+    name, each claim of a part, by any source, becomes a claim of the whole name, keeping its source and whether it is
+    assumed. A join is not made where one of the names it is made of is in another whole in that role, joined or stated
+    as one name by any source, and its parts stay apart (`_joins_each_source_completes`), so a source alone may join
+    less than its parse does. Run before the decision, so that a part one source also claims in another role does not
+    lose a role the whole name keeps (#1109). Nothing joins split names after the decision: this is where the join is
+    decided.
+
+    Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
+    stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
 
     A claim the decision overrules (`_overruled`) joins nothing: it follows the claim that beat it, into the whole name
     when that one is joined, and loses to it again. One that agrees with a claim the decision keeps (the files' own
     guest beside their main) follows that one."""
     overruled = _overruled(claims)
-    kept = dict.fromkeys((claim.name, claim.role) for at, claim in enumerate(claims) if at not in overruled)
-    joined = {}
-    fix_artists_list(list(kept), to_replace, joined)  # a list of its own: the repair changes the one it is given
+    kept = [claim for at, claim in enumerate(claims) if at not in overruled]
+    joined = _joins_each_source_completes(kept, to_replace)
+    kept_keys = {(claim.name, claim.role) for claim in kept}
     renamed = []
     for at, claim in enumerate(claims):
-        key = (claim.name, claim.role if (claim.name, claim.role) in kept else overruled[at])
+        key = (claim.name, claim.role if (claim.name, claim.role) in kept_keys else overruled[at])
         renamed.append(msgspec.structs.replace(claim, name=joined[key]) if key in joined else claim)
     return renamed
+
+
+def _joins_each_source_completes(kept, to_replace):
+    """Each (part, role) some source's kept claims join, with the whole name it goes into: fix_artists_list over each
+    source's own claims. A join is not made where one of the names it is made of is in another whole on the track, in
+    that role (#1188): a different whole a source joins, or one a source states as a single name, any source, the
+    joining one included (the files' "Ava Max" beside Deezer's "Max Ray", joined or stated). None of the overlapping
+    joins is made, and their parts stay apart. A stated whole that is the join's own (the bad split the join is for),
+    or one of its parts (Deezer's "Ava Max" and Ray, into "Ava Max Ray"), is no other whole: the join takes it in. Each
+    whole is decided once, for every source that joins it, over all their parts: a stated whole one source's join of it
+    takes in stops no other source's join of it."""
+    made_of = _names_made_of(to_replace)
+    joins = {}  # (role, whole): the parts every source's join of that whole takes in
+    for source in dict.fromkeys(claim.source for claim in kept):
+        own = list(dict.fromkeys((claim.name, claim.role) for claim in kept if claim.source == source))
+        theirs = {}
+        fix_artists_list(own, to_replace, theirs)  # the repair changes the list it is given: this one is its own
+        for (part, role), whole in theirs.items():
+            joins.setdefault((role, whole), {})[part] = None
+    stated = {(claim.role, claim.name) for claim in kept if len(made_of(claim.name)) > 1}
+    return {
+        (part, role): whole
+        for (role, whole), parts in joins.items()
+        if not any(
+            in_role == role and other != whole and made_of(other) & made_of(whole)
+            for in_role, other in joins.keys() | (stated - {(role, part) for part in parts})
+        )
+        for part in parts
+    }
+
+
+def _names_made_of(to_replace):
+    """The names each name is made of, through the wholes `to_replace` names ("Ava Max Ray": Ava, Max and Ray): the
+    name itself when it is no whole."""
+    halves = {}
+    for parts, whole in to_replace:
+        halves.setdefault(whole, []).append(parts)
+
+    known = {}  # each name worked out once: the comparisons ask for each whole again and again
+
+    def made_of(name, seen=frozenset()):
+        if name not in known:
+            seen = seen | {name}
+            names = {
+                atom
+                for parts in halves.get(name, ())
+                for part in parts
+                if part not in seen
+                for atom in made_of(part, seen)
+            }
+            known[name] = frozenset(names or {name})
+        return known[name]
+
+    return made_of
 
 
 def _overruled(claims):
@@ -851,7 +911,7 @@ def decide_alone(metadata, source):
     _, joined = _decide_credits(metadata["tracks"], {}, source)
     _print_joined(joined)
     clean_metadata(metadata)
-    metadata["artists"], metadata["tracks"] = generate_artists(metadata["tracks"])
+    metadata["artists"], metadata["tracks"] = artists_from_tracks(metadata["tracks"])
 
 
 def _print_joined(joined):
