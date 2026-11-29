@@ -456,24 +456,21 @@ A tracker without the key uses the global folder, and with no key set nothing ch
 * Those folders are hardlinks, or copies with `hardlinks = false`. An album in `library_dirs` is always copied. Where
   a link can't be made, salmon asks whether to copy, once for each folder it makes (default yes).
 * Where `salmon up` or `salmon cross-upload` puts an album or a finished conversion, a folder already there is never
-  merged. salmon asks to replace it (default no). It then moves that folder to a hidden `.salmon-replaced-*` name
-  beside it, puts it back if the new one can't be put in place, and deletes it once the new one is.
-  If you keep it, that tracker is skipped; for the first tracker, the run stops. `-yyy` never replaces. So a retry
-  after a failed upload finds the folder the last run made, and asks.
-* That replace is refused when the folder is or holds a mount point, or when anything in it changed while salmon
-  asked or copied (a media server writing into it counts). One that changes as it is moved is kept under the hidden
-  name, and salmon says so. The old folder is also under that name if salmon is killed in between or can't delete all
-  of it. A kill, or a disk that stops taking writes, can lose the note of how a converted folder was made.
-* Ctrl-C (Cancel in salmon web) before the new folder is moved in replaces nothing. During a copy it takes effect
-  when the copy ends: press Ctrl-C again to stop at once.
+  replaced or merged: salmon names it and doesn't ask. For the first tracker the run stops, a later tracker is
+  skipped, and `salmon cross-upload` skips that release and exits with 1. So a retry after a failed upload finds the
+  folder the last run made: move it away, or run `salmon up` on that folder with `-t` naming its tracker.
+* Each folder is built under a hidden `.salmon-placing-*` name beside it and renamed into place once whole. A killed
+  salmon can leave that folder behind, or a placed conversion without the note of how it was made.
+* Ctrl-C (Cancel in salmon web) before the new folder is moved in leaves nothing behind. During a copy it takes
+  effect when the copy ends: press Ctrl-C again to stop at once.
 * The album is renamed into the first tracker's folder even when that tracker then refuses it (its files, its
   Do-Not-Upload list, or a failed dupe search), and the later trackers' folders are made from it. That folder then
   has no torrent seeding it: to avoid that, put a tracker that takes the release first with `-t`.
-* That replace never takes the album a run started from, or a folder that is or holds one of these directories. To
-  upload to the tracker whose folder the album is already in, put it first with `-t`, or use `salmon cross-upload`.
-* Two other questions delete as soon as you say yes, with nothing moved aside: `salmon tag`'s "replace it?" and a
-  conversion's "Delete it and re-transcode?". The second can name the album the run started from, or another release
-  of the same cross-upload, when that album has the conversion's name: read the path before you say yes.
+* A tracker whose folder would be the album the run started from is skipped: to upload to it, put it first with
+  `-t`, or use `salmon cross-upload`. Nothing is put in a folder that is or holds one of these directories.
+* Two questions still delete as soon as you say yes: `salmon tag`'s "replace it?" and a conversion's "Delete it and
+  re-transcode?". The second can name the album the run started from, or another release of the same cross-upload,
+  when that album has the conversion's name: read the path before you say yes.
 * Conversions are made once, in the folder of the first tracker that uploads them, and are known by the album they
   were made from. Started on another tracker's copy of that album, salmon doesn't take them for that album's and
   says to remove them: don't, if they seed. Start from the first tracker's folder.
@@ -588,16 +585,7 @@ Also under `[web]`:
 * `allowed_hosts` – the names or addresses your browser uses to reach salmon web, besides `localhost` and the bind
   address. A request with any other `Host` is refused. Example: `allowed_hosts = ["seedbox.lan", "192.168.1.20"]`.
 * `max_jobs` – how many jobs run at once (default 2). The others wait in line. Only one job at a time works on a
-  given album folder. With per-tracker folders, a job also claims each folder it places or converts into, until it
-  ends. The claim is refused when another running job was started on that folder, one inside it or one holding it, or
-  claimed one: that tracker, release or conversion is skipped (and the job doesn't count as done), or for an upload's
-  first tracker, the run stops. A waiting job whose folder was replaced fails when its turn comes, before it does
-  anything: start it again.
-  The claim has limits. A job started later on the claimed folder waits, but one started on a folder inside or holding
-  it doesn't, and can find that album half written. A claim doesn't see tag jobs' renames or image jobs, and the
-  steps that remove a folder after an upload don't check it. On a slow or hung network share checking a claim, like
-  the check at Start, stalls every job: a tracker request under way can then time out, and an upload end with its
-  outcome unknown though the tracker took it.
+  given album folder.
 
 **Safety.**
 * salmon web speaks plain HTTP. On any address but `127.0.0.1`, your token and login cookie cross the network in
