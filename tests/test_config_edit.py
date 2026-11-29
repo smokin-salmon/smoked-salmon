@@ -187,11 +187,7 @@ def test_update_through_a_symlink_keeps_the_link(tmp_path: Path) -> None:
 
 
 def test_reading_prints_no_config_warnings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    text = (
-        _template(tmp_path)
-        .replace(RED_TABLE, RED_TABLE + "bogus = 1\n")
-        .replace("[tracker]\n", "[tracker]\ndefault_tracker = 'RED'\n", 1)
-    )
+    text = _template(tmp_path).replace(RED_TABLE, RED_TABLE + "bogus = 1\n") + "\n[metadata.tidal]\ntoken = 'a-token'\n"
     path = _config(tmp_path, text)
     warnings_before = list(compat.config_warnings)
     capsys.readouterr()

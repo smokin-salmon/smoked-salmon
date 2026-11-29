@@ -70,7 +70,10 @@ def _version(monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
 
 
 @pytest.mark.parametrize(("old", "new", "value"), MOVES, ids=MOVE_IDS)
-def test_an_old_name_sets_the_new_key_and_warns(tmp_path: Path, capsys, old: str, new: str, value: Any) -> None:
+def test_an_old_name_sets_the_new_key_and_warns(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, old: str, new: str, value: Any
+) -> None:
+    _version(monkeypatch, "0.24.0")
     cfg, warnings = _load(tmp_path, _put(_base(tmp_path), old, value), capsys)
     assert _read(cfg, new) == value
     section = new.rpartition(".")[0]
@@ -80,7 +83,8 @@ def test_an_old_name_sets_the_new_key_and_warns(tmp_path: Path, capsys, old: str
     ]
 
 
-def test_the_warning_reads_as_the_brief_gives_it(tmp_path: Path, capsys) -> None:
+def test_the_warning_reads_as_the_brief_gives_it(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    _version(monkeypatch, "0.24.0")
     _, warnings = _load(tmp_path, _put(_base(tmp_path), "upload.debug_tracker_connection", True), capsys)
     assert warnings == [
         "upload.debug_tracker_connection is now tracker.debug_connection (under [tracker]): it still works in "
@@ -115,7 +119,10 @@ def test_an_old_name_still_works_before_0_25_0(
     assert cfg.tracker.debug_connection is True
 
 
-def test_an_old_table_emptied_by_its_moves_is_no_unknown_key(tmp_path: Path, capsys) -> None:
+def test_an_old_table_emptied_by_its_moves_is_no_unknown_key(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _base(tmp_path)
     raw["upload"] = {"web_interface": {"host": "127.0.0.2", "port": 55111, "static_root_url": "/static"}}
     cfg, warnings = _load(tmp_path, raw, capsys)
@@ -278,7 +285,10 @@ def test_every_tracker_a_placeholder_is_no_tracker(tmp_path: Path, capsys) -> No
         _load(tmp_path, raw, capsys)
 
 
-def test_the_old_default_tracker_is_a_list_of_one_with_a_warning(tmp_path: Path, capsys) -> None:
+def test_the_old_default_tracker_is_a_list_of_one_with_a_warning(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _base(tmp_path)
     raw["tracker"]["default_tracker"] = "RED"
     cfg, warnings = _load(tmp_path, raw, capsys)
@@ -304,7 +314,10 @@ def test_the_old_default_tracker_is_refused_from_0_25_0(tmp_path: Path, capsys, 
         _load(tmp_path, raw, capsys)
 
 
-def test_an_old_default_tracker_left_out_is_dropped_with_a_warning(tmp_path: Path, capsys) -> None:
+def test_an_old_default_tracker_left_out_is_dropped_with_a_warning(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _base(tmp_path)
     raw["tracker"]["ops"] = {"session": "get-from-site-cookie"}
     raw["tracker"]["default_tracker"] = "OPS"
@@ -328,7 +341,8 @@ def test_a_default_tracker_left_out_leaves_the_others(tmp_path: Path, capsys) ->
     )
 
 
-def test_a_default_tracker_kept_stays(tmp_path: Path, capsys) -> None:
+def test_a_default_tracker_kept_stays(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _base(tmp_path)
     raw["tracker"]["ops"] = {"session": "get-from-site-cookie"}
     raw["tracker"]["default_tracker"] = "RED"
@@ -404,7 +418,10 @@ def test_a_real_value_is_kept(tmp_path: Path, capsys) -> None:
     assert warnings == []
 
 
-def test_the_collected_warnings_hold_the_unknown_keys_too(tmp_path: Path, capsys) -> None:
+def test_the_collected_warnings_hold_the_unknown_keys_too(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _put(_put(_base(tmp_path), "upload.qwertyuiop", True), "upload.debug_tracker_connection", True)
     _, warnings = _load(tmp_path, raw, capsys)
     assert len(warnings) == 2
@@ -412,7 +429,8 @@ def test_the_collected_warnings_hold_the_unknown_keys_too(tmp_path: Path, capsys
     assert any(line.startswith("Unknown config key upload.qwertyuiop") for line in compat.config_warnings)
 
 
-def test_a_warning_is_printed_once_per_config_path(tmp_path: Path, capsys) -> None:
+def test_a_warning_is_printed_once_per_config_path(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    _version(monkeypatch, "0.24.0")
     raw = _put(_base(tmp_path), "upload.debug_tracker_connection", True)
     _, first = _load(tmp_path, raw, capsys)
     _, second = _load(tmp_path, raw, capsys)

@@ -1256,7 +1256,7 @@ def _config_file(tmp_path: Path, extra: str) -> Path:
 
 def test_the_dashboard_returns_the_config_warnings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(compat, "config_warnings", [])
-    path = _config_file(tmp_path, "[upload]\nqwertyuiop = true\ndebug_tracker_connection = true\n")
+    path = _config_file(tmp_path, "[upload]\nqwertyuiop = true\n[metadata.tidal]\ntoken = 'a-token'\n")
     _parse_config(path)
     assert len(compat.config_warnings) == 2
     monkeypatch.setattr(salmon.config, "loaded_config_path", path)
@@ -1265,7 +1265,7 @@ def test_the_dashboard_returns_the_config_warnings(tmp_path: Path, monkeypatch: 
         answer = await (await client.get("/api/dashboard", headers=AUTH)).json()
         assert answer["config_warnings"] == compat.config_warnings
         assert any(line.startswith("Unknown config key upload.qwertyuiop") for line in answer["config_warnings"])
-        assert any(line.startswith("upload.debug_tracker_connection is now") for line in answer["config_warnings"])
+        assert any(line.startswith("metadata.tidal.token is no longer used") for line in answer["config_warnings"])
         assert answer["config_path"] == str(path)
 
     _with_app(test)
