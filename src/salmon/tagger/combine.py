@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import re
 import unicodedata
 from collections import defaultdict
@@ -802,13 +803,14 @@ def _joined(joins, key):
 
 
 def _join_split_names(claims, to_replace):
-    """A track's claims with its badly split names joined back, as a store's parse joins its credits (fix_artists_list,
-    with `to_replace` from the release's names): in a role where one source claims every part of a name, each claim of
-    a part, by any source, becomes a claim of the whole name, keeping its source and whether it is assumed. A join is
-    not made where one of the names it is made of is in another whole in that role, joined or stated as one name by any
-    source, and its parts stay apart (`_joins_each_source_completes`). Run before the decision, so that a part one
-    source also claims in another role does not lose a role the whole name keeps (#1109). Nothing joins split names
-    after the decision: this is where the join is decided.
+    """A track's claims with its badly split names joined back with a store's parse's repair (fix_artists_list, with
+    `to_replace` from the release's names) over each source's claims: in a role where one source claims every part of a
+    name, each claim of a part, by any source, becomes a claim of the whole name, keeping its source and whether it is
+    assumed. A join is not made where one of the names it is made of is in another whole in that role, joined or stated
+    as one name by any source, and its parts stay apart (`_joins_each_source_completes`), so a source alone may join
+    less than its parse does. Run before the decision, so that a part one source also claims in another role does not
+    lose a role the whole name keeps (#1109). Nothing joins split names after the decision: this is where the join is
+    decided.
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
     stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
@@ -870,7 +872,7 @@ def _names_made_of(to_replace):
         }
         return frozenset(names or {name})
 
-    return made_of
+    return functools.cache(made_of)  # the comparisons ask for each whole again and again
 
 
 def _overruled(claims):
