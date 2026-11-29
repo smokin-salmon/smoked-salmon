@@ -187,30 +187,24 @@ class Folder(msgspec.Struct):
     folder: str
 
 
-def test_a_cancel_holds_when_the_claim_is_answered_before_the_job_waits(monkeypatch, dirs, tmp_path) -> None:
+def test_a_cancel_while_the_folder_is_copied_makes_nothing(monkeypatch, dirs, tmp_path) -> None:
     torrents = tmp_path / "torrents"
     torrents.mkdir()
     monkeypatch.setattr(cfg.directory, "dottorrents_dir", str(torrents))
     monkeypatch.setattr(cfg.directory, "hardlinks", False)
     monkeypatch.setattr(base, "_learned_secrets", set())
     copying, go_on = threading.Event(), threading.Event()
-    copytree, call = shutil.copytree, JobManager._call
+    copytree = shutil.copytree
 
     def slow_copy(*args: Any, **kwargs: Any) -> Any:
         copying.set()
         assert go_on.wait(10)
         return copytree(*args, **kwargs)
 
-    def answered_at_once(manager: JobManager, callback: Any, *args: Any) -> None:
-        call(manager, callback, *args)
-        if getattr(callback, "__name__", "") == "_claim":
-            args[2].result(timeout=10)  # As on a busy machine: the server's thread runs first
-
     async def place(params: Folder) -> str:
         return await PlacedFolders().place(params.folder, "RED")
 
     monkeypatch.setattr(shutil, "copytree", slow_copy)
-    monkeypatch.setattr(JobManager, "_call", answered_at_once)
     monkeypatch.setitem(jobs.KINDS, "place", JobKind(name="place", params=Folder, run=place, title=lambda _: "place"))
 
     async def test(client: TestClient, manager: JobManager) -> None:

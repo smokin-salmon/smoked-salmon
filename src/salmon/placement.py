@@ -8,17 +8,16 @@ Whether a link can be made is os.link's answer: st_dev is only a fast check befo
 filesystem have the same st_dev and take no link between them.
 
 A Ctrl-C, or salmon web's Cancel, only cancels the task, which takes effect where the task next waits. Nothing here
-waits by itself (a question at the terminal, a copy and an answered claim don't), so there is a checkpoint before
-each step that copies or moves a folder into place, and once a placement has ended.
+waits by itself (a question at the terminal and a copy don't), so there is a checkpoint before each step that copies
+or moves a folder into place, and once a placement has ended.
 """
 
 import os
 import shutil
 import stat
 import tempfile
-from collections.abc import Awaitable, Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
-from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 import anyio.lowlevel
@@ -37,9 +36,6 @@ BUILDING_PREFIX = ".salmon-placing-"
 SHARED_NOTE = " (it shares files with another folder through a hardlink or symlink: a torrent may seed from it)"
 
 Ignore = Callable[[str, list[str]], Iterable[str]]
-# Takes a destination for the running job before it may be replaced (salmon web's lock): why it can't, or None.
-Claim = Callable[[str], Awaitable[str | None]]
-_claimer: ContextVar[Claim | None] = ContextVar("placement_claim", default=None)
 
 
 class PlacementError(UploadError):
@@ -60,43 +56,6 @@ class PlacementDeclined(PlacementError):
 
 class _LinksUnavailable(Exception):
     """Not an OSError: copytree would collect one and go on (and lose its errno)."""
-
-
-@contextmanager
-def claiming(take: Claim) -> Iterator[None]:
-    """Run the block, and every task it starts, with each destination taken through `take` before it may be replaced,
-    and each converter's output before it is written (claim_output).
-
-    The command, alone at its terminal, sets none and needs no lock.
-    """
-    token = _claimer.set(take)
-    try:
-        yield
-    finally:
-        _claimer.reset(token)
-
-
-async def claim(dest: str) -> None:
-    """Take dest for the running job, unless it was cancelled: what is about to write to dest or delete it calls this.
-
-    Raises:
-        PlacementDeclined: Another job works on it, in it or on a folder holding it.
-    """
-    if (take := _claimer.get()) is not None and (refusal := await take(dest)) is not None:
-        raise PlacementDeclined(f"Not using {dest}: {refusal}.")
-    # After the hook: an answer that came before the job waited for it doesn't let a cancellation in.
-    await anyio.lowlevel.checkpoint()
-
-
-async def claim_output(folder: str) -> None:
-    """Take the folder a converter writes, as a destination: until the job ends no other replaces it, and it is none
-    another works on. Only with a key set, as only then does a placement replace one; a dry run writes into none.
-
-    Raises:
-        PlacementDeclined: Another job works on it, in it or on a folder holding it.
-    """
-    if cfg.per_tracker_directories() and not dryrun.active():
-        await claim(folder)
 
 
 def ensure_directory(folder: str) -> None:
@@ -169,16 +128,15 @@ async def place_folder(src: str, dest: str, *, ignore: Ignore | None = None) -> 
     """
     dryrun.refuse(f"put {src} at {dest}")
     _refuse(src, dest)
-    await claim(dest)
+    await anyio.lowlevel.checkpoint()  # A run cancelled before it builds anything stops here
     parent = os.path.dirname(dest) or os.curdir
     ensure_directory(parent)
     try:
         with _building_in(parent) as temp:
             built = os.path.join(temp, os.path.basename(dest))
             linked = await _build(src, built, dest, ignore)
-            # Again: a job can have started in it while a question waited or the copy was made. It is also the last
-            # point where a cancellation stops the placement.
-            await claim(dest)
+            # The last point where a cancellation stops the placement.
+            await anyio.lowlevel.checkpoint()
             _move_into_place(src, built, dest)
     except OSError as error:  # shutil.Error is one
         raise PlacementError(f"Could not make {dest} from {src}: {_reason(error)}") from error
@@ -390,7 +348,6 @@ class PlacedFolders:
         self._skipped: list[str] = []  # The destinations a tracker was skipped over, whatever the reason
         self._made: dict[str, str] = {}  # Each folder the run made, and the one it was made from
         self._conversion_dirs: dict[tuple[str, str], str] = {}
-        self._declined_conversions: list[str] = []
 
     def keep(self, *folders: str) -> None:
         """Add folders the run works from, once it knows them."""
@@ -447,7 +404,6 @@ class PlacedFolders:
             raise PlacementDeclined(f"Not using {dest}: {reason}.")
         if (reason := overlap(dest, src, *self._keep, *self._made)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
-        await claim(dest)
         await place_folder(src, dest)
         self._made[dest] = src
 
@@ -466,13 +422,3 @@ class PlacedFolders:
             return
         self._made[folder] = folder
         self._conversion_dirs.setdefault((album, kind), os.path.dirname(folder))
-
-    def conversion_failed(self, name: str, error: Exception) -> None:
-        """Note why a conversion wasn't made, where it was declined its folder."""
-        if isinstance(error, PlacementDeclined):
-            self._declined_conversions.append(name)
-
-    def take_declined_conversions(self) -> list[str]:
-        """The conversions declined their folder since this was last asked."""
-        names, self._declined_conversions = self._declined_conversions, []
-        return names

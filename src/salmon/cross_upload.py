@@ -4,9 +4,9 @@ The run reads every release's torrent from SOURCE and checks it locally first (t
 Do-Not-Upload list, the files on disk, the log, the images), shows the plan, and only then sends anything to TARGET:
 per release, the dupe check as `up` makes it, the upload of the source format, and the conversions asked for. The
 first failure there stops the run, and says what is already up. With a tracker download_directory set, the album is
-first linked or copied into TARGET's: a release whose folder there is declined, or a conversion refused its folder
-by a placement or a claim (``PlacementDeclined``), is skipped, and the run then fails at its end. A conversion kept
-from being overwritten at the re-transcode question, or that couldn't be made, is only left out.
+first linked or copied into TARGET's: a release whose folder there is declined is skipped, and the run then fails at
+its end. A conversion kept from being overwritten at the re-transcode question, or that couldn't be made, is only
+left out.
 
 salmon web's cross-upload job runs the same ``run_cross_upload`` as the command, with the same options.
 
@@ -340,8 +340,7 @@ async def run_cross_upload(options: CrossUploadOptions, *, claim_folder: FolderC
 
     Args:
         claim_folder: Takes each release's album folder once it is known; a release whose folder it refuses is
-            not cross-uploaded. None claims nothing, as the command, alone at its terminal, needs no lock. Its folder
-            in TARGET's directory is taken as every placement takes one (``placement.claiming``).
+            not cross-uploaded. None claims nothing, as the command, alone at its terminal, needs no lock.
 
     Raises:
         click.UsageError: An INPUT is none of a SOURCE torrent ID, URL or .torrent file. Nothing is sent.
@@ -416,8 +415,8 @@ async def _run(
     """Check every release against SOURCE and the disk, confirm the plan, then upload each to TARGET.
 
     Raises:
-        Stopped: Nothing could be cross-uploaded, SOURCE could not be read, a step on TARGET failed, or a release or
-            conversion was skipped with PlacementDeclined (once the others are done).
+        Stopped: Nothing could be cross-uploaded, SOURCE could not be read, a step on TARGET failed, or a release was
+            skipped with PlacementDeclined (once the others are done).
     """
     group_id = options.group_id
     releases: list[Release] = []
@@ -465,7 +464,6 @@ async def _run(
                     # Only this release, and not a tracker failure: the others go on.
                     click.secho(f"\nSkipping {release.label}: {declined}", fg="red", bold=True)
                     skipped.append(release.label)
-                skipped.extend(f"{release.label} ({name})" for name in placed.take_declined_conversions())
         except (CrossUploadRefused, RequestError, UploadError, click.Abort) as error:
             reason = str(error) or "aborted"
             click.secho(f"\nStopping: {reason}. Nothing more is uploaded.", fg="red", bold=True)

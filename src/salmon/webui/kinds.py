@@ -9,14 +9,13 @@ it sends what the command sends for the same album and answers, every tracker re
 loop (``trackers.account``), and works on a copy of a library album, as the command does. A conversion (transcode,
 downconvert) or a recompression (compress) runs what ``salmon transcode``, ``salmon downconv`` and ``salmon compress``
 run and sends nothing anywhere: a conversion writes where the command puts it (beside the album, or for a library
-album under download_directory), and with a tracker's download_directory set it claims that folder first, refused
-when another job works on it. A recompression writes in place and is refused for a library album or an album
+album under download_directory), a recompression writes in place and is refused for a library album or an album
 sharing files through a link (``rewrite_refusal``). A tag job runs what ``salmon tag`` runs (``tagger.run_tag``), its
 questions asked in the browser: it sends nothing to a tracker, and tags such an album as a copy renamed into
 download_directory, never in place. A cross-upload runs what ``salmon
 cross-upload`` runs (``cross_upload.run_cross_upload``): it reads SOURCE and the album folder, and sends TARGET what
 the command sends for the same releases and answers, through the same request loop; it writes where the command
-writes (a TARGET's own download_directory included, its folder claimed first), never into the album. An album may be
+writes (a TARGET's own download_directory included), never into the album. An album may be
 picked in any tracker's download_directory that exists, never such a directory itself. Each folder is checked by
 ``paths.album_folder`` before the job is queued, and again when it starts, since it may have changed while the job
 waited its turn.
@@ -712,9 +711,8 @@ async def cross_upload(params: CrossUploadParams) -> dict[str, Any]:
     """What ``salmon cross-upload`` runs, its questions asked in the browser.
 
     The job works on one album folder at a time, as every job does: the path given, else each release's folder from
-    when SOURCE names it until the job ends (``claim_folder``), and its folder in TARGET's directory from before that
-    may be replaced (``claim_destination``). A release whose folder another running job works on is not
-    cross-uploaded, as one that fails a check is not; a job started on that folder later waits for this one.
+    when SOURCE names it until the job ends (``claim_folder``). A release whose folder another running job works on
+    is not cross-uploaded, as one that fails a check is not; a job started on that folder later waits for this one.
 
     Returns:
         SOURCE, TARGET, the torrent IDs, each torrent uploaded (none in a dry run), and whether a seedbox step (a copy,

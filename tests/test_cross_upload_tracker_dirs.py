@@ -26,7 +26,7 @@ from test_cross_upload import (
 from torf import Torrent
 
 import salmon.cross_upload as cross_upload_module
-from salmon import cfg, interaction, placement
+from salmon import cfg, interaction
 from salmon.config.validations import Seedbox
 from salmon.cross_upload import CrossUploadRefused, _release_path
 from salmon.uploader.seedbox import UploadManager
@@ -320,32 +320,6 @@ def test_a_run_never_replaces_the_source_of_a_release_still_to_go(monkeypatch, d
     assert os.stat(kept / "cover.jpg").st_ino == inode
 
 
-def test_the_destination_is_claimed_before_it_may_be_replaced(monkeypatch, dirs) -> None:
-    source = _album(dirs.ops / FOLDER)
-    before = contents(album(dirs.red / FOLDER))
-    claimed: list[Path] = []
-    asked: list[str] = []
-
-    async def claim(folder: str) -> str | None:
-        claimed.append(Path(folder))
-        return "another job works on it"
-
-    async def confirm(text: str, **kwargs: Any) -> bool:
-        asked.append(text)
-        return bool(kwargs.get("default"))
-
-    monkeypatch.setattr(interaction, "confirm", confirm)
-
-    with placement.claiming(claim):
-        run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID)], input="\n", prepare=_source_has(source))
-
-    assert run.result.exit_code == 1, run.output
-    assert claimed == [dirs.red / FOLDER]
-    assert not [text for text in asked if "would you like to replace it?" in text]
-    assert contents(dirs.red / FOLDER) == before
-    assert run.target.posts() == []
-
-
 # --- Dry runs (T28) --------------------------------------------------------------------------------------------------
 
 
@@ -387,49 +361,3 @@ def test_the_plan_is_shown_for_a_targets_directory_salmon_may_not_read(monkeypat
 
     assert run.result.exit_code == 0, run.output
     assert f"to: {dirs.red / FOLDER}" in run.output
-
-
-def test_a_conversion_whose_output_is_refused_fails_the_run_once_the_rest_is_done(monkeypatch, dirs) -> None:
-    source = _album(dirs.ops / FOLDER)
-
-    async def claim(folder: str) -> str | None:
-        return "another job works on it" if "MP3" in folder else None
-
-    with placement.claiming(claim):
-        run = _cross_upload(
-            monkeypatch,
-            dirs,
-            [str(TORRENT_ID), "--transcode", "V0", "-yyy"],
-            input="\n",
-            prepare=_source_has(source),
-        )
-
-    assert run.result.exit_code == 1, run.output  # D6: a script must not see 0
-    assert f"{TORRENT_ID} (MP3 V0)" in run.output
-    assert len(run.target.posts()) == 1  # The FLAC, seeded all the same
-    assert run.seeded == [("/seed", FOLDER)]
-    assert not [entry for entry in dirs.red.iterdir() if "MP3" in entry.name]
-
-
-def test_a_downconversion_declined_its_folder_fails_the_run_too(monkeypatch, dirs) -> None:
-    source = _album(dirs.ops / FOLDER, 96000, bits=24)
-
-    def answer_24bit(folder: Path, torrent_id: int = TORRENT_ID) -> dict[str, Any]:
-        response = _ops_answer(folder, torrent_id)
-        response["torrent"]["encoding"] = "24bit Lossless"
-        return response
-
-    async def declined(*_args: Any, **_kwargs: Any) -> None:
-        raise placement.PlacementDeclined("Not using it: another job works on it.")
-
-    stub_uploader(monkeypatch, {"convert_folder": declined})
-    run = _cross_upload(
-        monkeypatch,
-        dirs,
-        [str(TORRENT_ID), "--downconvert", "-yyy"],
-        input="\n",
-        prepare=_source_has(source, answer=answer_24bit),
-    )
-
-    assert run.result.exit_code == 1, run.output
-    assert f"{TORRENT_ID} (16bit 48.0 kHz)" in run.output
