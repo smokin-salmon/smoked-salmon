@@ -240,7 +240,9 @@ async def execute_downconversion_tasks(
             # Execute transcoding
             try:
                 output_dir = _output_dir(placed, base_path, task, gazelle_site.site_code)
-                transcoded_path = await transcode_folder(base_path, task["encoding"], output_dir=output_dir)
+                transcoded_path = await transcode_folder(
+                    base_path, task["encoding"], output_dir=output_dir, held=placed.held()
+                )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue

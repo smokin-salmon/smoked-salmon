@@ -469,8 +469,9 @@ A tracker without the key uses the global folder, and with no key set nothing ch
 * A tracker whose folder would be the album the run started from is skipped: to upload to it, put it first with
   `-t`, or use `salmon cross-upload`. Nothing is put in a folder that is or holds one of these directories.
 * Two questions still delete as soon as you say yes: `salmon tag`'s "replace it?" and a conversion's "Delete it and
-  re-transcode?". The second can name the album the run started from, or another release of the same cross-upload,
-  when that album has the conversion's name: read the path before you say yes.
+  re-transcode?". The second is never asked of the album the run started from, another release of the same
+  cross-upload, or a folder the run made: salmon refuses that conversion instead. Any other folder with the
+  conversion's name may be seeding: read the path before you say yes.
 * Conversions are made once, in the folder of the first tracker that uploads them, and are known by the album they
   were made from. Started on another tracker's copy of that album, salmon doesn't take them for that album's and
   says to remove them: don't, if they seed. Start from the first tracker's folder.

@@ -21,6 +21,7 @@ from salmon.converter import conversions
 from salmon.converter import downconverting as dc
 from salmon.converter import transcoding as tc
 from salmon.errors import NoncompliantFolderStructure, UploadError
+from salmon.placement import PlacedFolders
 from salmon.tagger import folderstructure, renames
 from salmon.tagger.retagger import rename_files
 from salmon.trackers.ops import OpsApi
@@ -306,6 +307,54 @@ def test_a_ctrl_c_at_the_delete_question_deletes_nothing(made, tmp_path, monkeyp
     assert interrupted, "the transcode went on after a Ctrl-C"
 
 
+def test_a_folder_the_run_keeps_is_never_deleted_for_a_transcode(made, tmp_path, monkeypatch) -> None:
+    # Another release of the run (a cross-upload's, or the album up started from) where the V0 would go.
+    album = _album(tmp_path)
+    kept = Path(tc._build_output_path(str(album), "V0", str(tmp_path)))
+    kept.mkdir(parents=True)
+    (kept / "01 - seeding.flac").write_bytes(b"seeded")
+    uploaded: list[str] = []
+
+    async def upload_and_report(_site, path, *_args, **_kwargs):
+        uploaded.append(path)
+        return 1, 5, "", None, "https://tracker.test/t"
+
+    async def check(*_args, **_kwargs) -> None:
+        return None
+
+    monkeypatch.setattr(cfg.directory, "download_directory", str(tmp_path))
+    monkeypatch.setattr(click, "confirm", lambda _text, **_kwargs: True)
+    monkeypatch.setattr(conversion_upload, "upload_and_report", upload_and_report)
+    monkeypatch.setattr(conversion_upload, "check_folder_structure", check)
+    monkeypatch.setattr(conversion_upload, "generate_transcode_description", lambda *_a, **_k: "desc")
+    anyio.run(
+        lambda: conversion_upload.execute_downconversion_tasks(
+            [{"name": "MP3 V0", "action": "transcode", "encoding": "V0"}],
+            str(album),
+            OpsApi(),
+            5,
+            {"scene": False},
+            None,
+            {},
+            False,
+            False,
+            None,
+            None,
+            None,
+            None,
+            None,
+            cast("UploadManager", cast("object", None)),
+            "WEB",
+            "https://tracker.test/torrents.php?torrentid=1",
+            placed=PlacedFolders(str(album), str(kept)),
+        )
+    )
+
+    assert (kept / "01 - seeding.flac").read_bytes() == b"seeded", "the transcode deleted a folder the run keeps"
+    assert made == []
+    assert uploaded == []
+
+
 def test_a_folder_is_never_removed_for_a_transcode_that_would_write_nothing(made, tmp_path, monkeypatch) -> None:
     album = _album(tmp_path)
     existing = Path(tc._build_output_path(str(album), "V0", str(tmp_path)))
@@ -454,7 +503,7 @@ def test_a_folder_without_a_record_reads_by_its_names(tmp_path) -> None:
 def test_a_refused_transcode_is_skipped_and_the_next_task_runs(monkeypatch, capsys) -> None:
     made: list[str] = []
 
-    async def transcode_folder(path: str, bitrate: str, output_dir: str | None = None) -> str:
+    async def transcode_folder(path: str, bitrate: str, output_dir: str | None = None, **_kwargs: Any) -> str:
         if bitrate == "320":
             raise UploadError("/out [320] is salmon's transcode of this album at 320, but 01.mp3 is missing.")
         made.append(bitrate)

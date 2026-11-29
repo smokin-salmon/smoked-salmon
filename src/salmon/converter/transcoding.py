@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -30,7 +31,7 @@ from salmon.converter.conversions import (
     source_of,
 )
 from salmon.errors import UploadError
-from salmon.placement import data_directory_refusal
+from salmon.placement import data_directory_refusal, overlap
 from salmon.release_notification import get_version
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.cover import MAX_PICTURES_AND_PADDING
@@ -535,7 +536,11 @@ def _validate_channel_count(items: list[TranscodeItem]) -> None:
 
 
 async def transcode_folder(
-    path: str, bitrate: Bitrate, essential_only: bool = False, output_dir: str | None = None
+    path: str,
+    bitrate: Bitrate,
+    essential_only: bool = False,
+    output_dir: str | None = None,
+    held: Sequence[str] = (),
 ) -> str:
     """Transcode a lossless folder to MP3 at the specified bitrate.
 
@@ -545,6 +550,8 @@ async def transcode_folder(
         essential_only: If True, only image files are copied; all other extra
             files (scans, cues, logs, etc.) are skipped.
         output_dir: Directory the output goes into; the source's own directory by default.
+        held: Folders the run keeps (PlacedFolders.held): an output that is, holds or is inside one is refused,
+            unless it is this transcode, finished.
 
     Returns:
         Path to the newly created transcoded directory.
@@ -563,10 +570,13 @@ async def transcode_folder(
     items = _collect_transcode_items(path, new_path)
     _validate_channel_count(items)
 
+    if os.path.isdir(new_path) and _is_finished_transcode(path, new_path, bitrate):
+        click.secho(f"{new_path} already exists.", fg="yellow")
+        return new_path
+    # Before the question below: whatever the answer, a folder the run keeps is never deleted or written into.
+    if (reason := overlap(new_path, *held)) is not None:
+        raise UploadError(f"Not transcoding into {new_path}: {reason}.")
     if os.path.isdir(new_path):
-        if _is_finished_transcode(path, new_path, bitrate):
-            click.secho(f"{new_path} already exists.", fg="yellow")
-            return new_path
         if not items:
             raise UploadError(f"Refusing to overwrite {new_path}: no expected MP3 output was computed.")
         # Not salmon's transcode of this album as far as it can tell, such as an upload made with another file

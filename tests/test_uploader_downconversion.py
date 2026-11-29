@@ -231,7 +231,7 @@ def test_a_hybrid_release_is_offered_no_downconversion_and_no_file_is_converted(
         converted.append(args)
         raise AssertionError("a file was converted")
 
-    async def transcode_folder(path, encoding, output_dir=None):
+    async def transcode_folder(path, encoding, output_dir=None, **_kwargs):
         return str(tmp_path / f"mp3 {encoding}")
 
     monkeypatch.setattr(conversion_upload, "transcode_folder", transcode_folder)

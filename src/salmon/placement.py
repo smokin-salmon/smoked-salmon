@@ -347,6 +347,10 @@ class PlacedFolders:
         """Add folders the run works from, once it knows them."""
         self._keep += folders
 
+    def held(self) -> tuple[str, ...]:
+        """The folders nothing may be made over or deleted: those the run works from, and those it made."""
+        return (*self._keep, *self._made)
+
     def skipped_over(self, folder: str) -> str | None:
         """A destination a tracker was skipped over that needs folder, or None: it is or holds it, or is or holds a
         link into it, which would lead nowhere without it. Read as they are now.
