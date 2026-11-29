@@ -39,6 +39,17 @@ def holds(folder: str, path: str) -> bool:
     return _same_dir_above(folder, path)
 
 
+def _one_folder(first: str, second: str) -> bool:
+    """Whether two paths are one directory: the same one when both exist, else the same path resolved.
+
+    Not mutual holds: a symlink in a folder back to its parent is inside it as written and holds it resolved.
+    """
+    try:
+        return os.path.samefile(first, second)
+    except OSError:  # One is not there yet.
+        return _real(first) == _real(second)
+
+
 def _same_dir_above(folder: str, path: str) -> bool:
     """Whether path or a parent of it, resolved or as given, is the directory folder (same device and inode)."""
     try:
@@ -675,7 +686,7 @@ class Cfg(BaseStruct):
             served = [code for code in configured if not seedbox.trackers or code in seedbox.trackers]
             folders = [self.download_directory_for(code) for code in served]
             # seedbox.directory itself is not compared: in Docker it is the client's view of the path.
-            if all(holds(folders[0], folder) and holds(folder, folders[0]) for folder in folders):
+            if all(_one_folder(folders[0], folder) for folder in folders):
                 continue
             # By name or position: never by its URLs, which hold passwords.
             box = f"seedbox '{seedbox.name}'" if seedbox.name else f"seedbox number {position}"

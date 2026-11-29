@@ -185,6 +185,24 @@ def test_two_spellings_of_one_folder_do_not_conflict(dirs) -> None:
     ).seedbox
 
 
+def test_one_folder_not_there_yet_does_not_conflict_with_itself(dirs) -> None:
+    folder = dirs.root / "not made" / "music"
+
+    assert _load(dirs, red=folder, ops=folder, dic=f"{folder}/", seedboxes=[{"directory": "/client"}]).seedbox
+
+
+@pytest.mark.parametrize("link_first", [True, False])
+def test_a_symlink_back_to_a_parent_is_another_folder(dirs, link_first) -> None:
+    # Each is inside the other, one as written and one resolved: still two directories.
+    red = dirs.downloads / "red"
+    red.mkdir()
+    (red / "up").symlink_to(dirs.downloads, target_is_directory=True)
+    first, second = (red / "up", red) if link_first else (red, red / "up")
+
+    with pytest.raises(msgspec.ValidationError, match="differs"):
+        _load(dirs, red=first, ops=second, seedboxes=[{"directory": "/client", "trackers": ["RED", "OPS"]}])
+
+
 @pytest.mark.parametrize("inner_first", [True, False])
 def test_one_folder_inside_the_other_conflicts(dirs, inner_first) -> None:
     inner, outer = dirs.downloads / "red", dirs.downloads
