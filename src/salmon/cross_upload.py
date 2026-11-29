@@ -1315,7 +1315,7 @@ def _already_there(dest: str) -> str:
     """What the plan adds of a destination that exists."""
     if not os.path.lexists(dest):  # Not Path.exists, which raises for a directory salmon may not read
         return ""
-    return " (already exists: salmon asks before replacing it, and with -yyy skips the release)"
+    return " (already exists: salmon never replaces it, so the release is skipped)"
 
 
 # Phase D: TARGET.

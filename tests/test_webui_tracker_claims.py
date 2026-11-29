@@ -130,44 +130,6 @@ def test_a_job_beside_it_is_no_reason_to_refuse(dirs) -> None:
     assert (dirs.red / "Album" / "01.flac").is_file()
 
 
-@pytest.mark.parametrize("waiting_on", ["replace", "copy"])
-def test_a_job_started_inside_it_while_a_question_waits_is_seen(monkeypatch, dirs, waiting_on: str) -> None:
-    source = album(dirs.downloads / "Album")
-    dest = album(dirs.red / "Album")
-    album(dest / "CD1")
-    before = contents(dest)
-    monkeypatch.setattr(cfg.directory, "hardlinks", waiting_on == "copy")
-    if waiting_on == "copy":
-
-        def no_link(*_args: Any) -> None:
-            raise OSError(18, "Invalid cross-device link")
-
-        monkeypatch.setattr("os.link", no_link)
-
-    async def test(client: TestClient, manager: JobManager) -> None:
-        placing = await _job(client, "place", {"folder": str(source)})
-        others: list[str] = []
-        wanted = "replace it?" if waiting_on == "replace" else "Copy instead"
-        seen: list[str] = []
-        while not others:
-            await _until(lambda: manager.jobs[placing].question is not None)
-            question = manager.jobs[placing].question
-            assert question is not None
-            seen.append(str(question))
-            if wanted in seen[-1]:
-                others.append(await _holding(client, manager, dest / "CD1"))
-            answer = {"question_id": question["id"], "value": True}
-            await client.post(f"/api/jobs/{placing}/answer", json=answer, headers=AUTH)
-            await _until(lambda answered=question: manager.jobs[placing].question != answered)
-        job = await _finished(manager, placing)
-        await _stop(manager, others[0])
-
-        assert job.status == "failed"
-
-    _with_app(test)
-    assert contents(dest) == before
-
-
 def test_the_destination_is_held_until_the_job_ends(monkeypatch, dirs) -> None:
     source = album(dirs.downloads / "Album")
 

@@ -1,4 +1,4 @@
-"""Placing an album in a tracker's directory (#1056): linked or copied whole, never over what must be kept.
+"""Placing an album in a tracker's directory (#1056): linked or copied whole, never over a folder already there.
 
 These guard deletion of users' data, so each guard has a case of its own.
 """
@@ -8,6 +8,7 @@ import os
 import shutil
 import stat
 from collections.abc import Callable
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -139,15 +140,14 @@ def test_only_placement_takes_exdev_for_a_link_it_cannot_make() -> None:
     assert not hardlinks.no_hard_links(error)  # renames.py's test: unchanged
 
 
-def test_a_declined_copy_leaves_nothing_and_keeps_the_folder_to_replace(monkeypatch, dirs) -> None:
-    before = contents(_earlier(dirs))
+def test_a_declined_copy_leaves_nothing(monkeypatch, dirs) -> None:
     links_fail(monkeypatch)
-    answer(monkeypatch, True, False)  # Replace it; don't copy
+    answer(monkeypatch, False)
 
     with pytest.raises(PlacementDeclined, match="Not copying"):
         _place(dirs)
 
-    assert contents(dirs.dest) == before
+    assert not dirs.dest.exists()
     assert building_left(dirs.root) == []
 
 
@@ -180,9 +180,7 @@ def test_stopping_at_the_copy_question_leaves_nothing_half_built(monkeypatch, di
 
 @pytest.mark.parametrize("code", [errno.EACCES, errno.ENOSPC])
 @pytest.mark.parametrize("step", ["link", "copy"])
-def test_any_other_error_fails_and_keeps_the_folder_to_replace(monkeypatch, dirs, code, step) -> None:
-    before = contents(_earlier(dirs))
-
+def test_any_other_error_fails_and_leaves_nothing(monkeypatch, dirs, code, step) -> None:
     def fail(*_args: Any, **_kwargs: Any) -> None:
         raise OSError(code, os.strerror(code))
 
@@ -191,15 +189,15 @@ def test_any_other_error_fails_and_keeps_the_folder_to_replace(monkeypatch, dirs
     else:
         monkeypatch.setattr(cfg.directory, "hardlinks", False)
         monkeypatch.setattr(shutil, "copy2", fail)
-    asked = answer(monkeypatch, True)  # Only the question to replace
+    asked = answer(monkeypatch)
 
     with pytest.raises(PlacementError, match=os.strerror(code)) as raised:
         _place(dirs)
 
     assert not isinstance(raised.value, PlacementDeclined)
     assert str(dirs.album) in str(raised.value) and str(dirs.dest) in str(raised.value)
-    assert len(asked) == 1
-    assert contents(dirs.dest) == before
+    assert asked == []
+    assert not dirs.dest.exists()
     assert building_left(dirs.root) == []
 
 
@@ -275,106 +273,53 @@ def test_a_half_built_read_only_folder_is_removed(monkeypatch, dirs) -> None:
 # --- An existing destination (T6, T7) --------------------------------------------------------------------------------
 
 
-def test_declining_to_replace_changes_nothing(monkeypatch, dirs) -> None:
-    before = contents(_earlier(dirs))
-    asked = answer(monkeypatch, False)
-
-    with pytest.raises(PlacementDeclined):
-        _place(dirs)
-
-    assert asked[0][1]["default"] is False
-    assert contents(dirs.dest) == before
-
-
-def test_agreeing_replaces_and_never_merges(monkeypatch, dirs) -> None:
+def _folder(dirs: SimpleNamespace) -> None:
     _earlier(dirs)
-    answer(monkeypatch, True)
-
-    _place(dirs)
-
-    assert contents(dirs.dest) == contents(dirs.album)  # No other.flac
 
 
-def test_yyy_never_replaces_and_never_asks(monkeypatch, dirs) -> None:
-    before = contents(_earlier(dirs))
+def _seeding(dirs: SimpleNamespace) -> None:
+    os.link(_earlier(dirs) / "other.flac", dirs.root / "seeded.flac")
+
+
+def _symlink(dirs: SimpleNamespace) -> None:
+    dirs.red.mkdir(parents=True)
+    album(dirs.red / "real")
+    dirs.dest.symlink_to(dirs.red / "real", target_is_directory=True)
+
+
+def _dangling(dirs: SimpleNamespace) -> None:
+    dirs.red.mkdir(parents=True)
+    dirs.dest.symlink_to(dirs.red / "gone")
+
+
+def _not_a_directory(dirs: SimpleNamespace) -> None:
+    dirs.red.mkdir(parents=True)
+    dirs.dest.write_bytes(b"a file")
+
+
+def _empty(dirs: SimpleNamespace) -> None:
+    dirs.dest.mkdir(parents=True)  # os.rename would silently replace it
+
+
+@pytest.mark.parametrize("there", [_folder, _seeding, _symlink, _dangling, _not_a_directory, _empty])
+@pytest.mark.parametrize("yyy", [False, True], ids=["asking", "-yyy"])
+def test_what_is_there_already_is_refused_without_asking(monkeypatch, dirs, there, yyy) -> None:
+    there(dirs)
+    before = contents(dirs.red)
     asked = answer(monkeypatch)
 
-    with interaction.assuming_defaults(), pytest.raises(PlacementDeclined, match="-yyy"):
+    with interaction.assuming_defaults() if yyy else nullcontext(), pytest.raises(PlacementDeclined) as refused:
         _place(dirs)
 
+    assert str(refused.value) == placement.exists_refusal(str(dirs.dest))
+    assert "salmon never replaces one" in str(refused.value)
     assert asked == []
-    assert contents(dirs.dest) == before
-
-
-def test_the_question_says_when_a_torrent_may_seed_from_the_folder(monkeypatch, dirs) -> None:
-    os.link(_earlier(dirs) / "other.flac", dirs.root / "seeded.flac")
-    asked = answer(monkeypatch, False)
-
-    with pytest.raises(PlacementDeclined):
-        _place(dirs)
-
-    assert "a torrent may seed from it" in asked[0][0]
-
-
-def _recreated(dirs: SimpleNamespace) -> None:
-    shutil.rmtree(dirs.dest)
-    dirs.dest.mkdir()  # On ext4 this has the deleted folder's inode
-    (dirs.dest / "new.flac").write_bytes(b"new")
-
-
-def _another_folder_there(dirs: SimpleNamespace) -> None:
-    dirs.dest.rename(dirs.red / "moved away")
-    dirs.dest.mkdir()
-    os.utime(dirs.dest, ns=(1_000_000_000, 1_000_000_000))
-
-
-def _entry_added(dirs: SimpleNamespace) -> None:
-    (dirs.dest / "added.flac").write_bytes(b"added")  # Same inode, as a recreated folder's can be
-
-
-def _now_shared(dirs: SimpleNamespace) -> None:
-    os.link(dirs.dest / "other.flac", dirs.root / "seeded.flac")  # Changes neither the folder's inode nor its times
-
-
-def _linked_elsewhere(dirs: SimpleNamespace) -> None:
-    dirs.dest.rename(dirs.red / "moved away")
-    dirs.dest.symlink_to(dirs.red / "moved away", target_is_directory=True)
-
-
-@pytest.mark.parametrize("change", [_recreated, _another_folder_there, _entry_added, _now_shared, _linked_elsewhere])
-def test_a_folder_that_changes_during_the_question_is_not_replaced(monkeypatch, dirs, change) -> None:
-    _earlier(dirs)
-    changed: dict[str, str] = {}
-
-    async def change_then_agree(*_args: Any, **_kwargs: Any) -> bool:
-        change(dirs)
-        changed.update(contents(dirs.dest))
-        return True
-
-    monkeypatch.setattr(interaction, "confirm", change_then_agree)
-
-    with pytest.raises(PlacementDeclined):
-        _place(dirs)
-
-    assert contents(dirs.dest) == changed
+    assert contents(dirs.red) == before
     assert building_left(dirs.root) == []
 
 
-def test_a_folder_that_goes_away_during_the_question_is_not_made_again(monkeypatch, dirs) -> None:
-    _earlier(dirs)
-
-    async def remove_then_agree(*_args: Any, **_kwargs: Any) -> bool:
-        shutil.rmtree(dirs.dest)
-        return True
-
-    monkeypatch.setattr(interaction, "confirm", remove_then_agree)
-
-    with pytest.raises(PlacementDeclined, match="went away"):
-        _place(dirs)
-
-
 @pytest.mark.parametrize("empty", [True, False], ids=["empty", "with files"])
-def test_a_folder_that_appears_during_the_question_is_not_replaced(monkeypatch, dirs, empty) -> None:
+def test_a_folder_that_appears_during_the_copy_question_is_not_replaced(monkeypatch, dirs, empty) -> None:
     links_fail(monkeypatch)
     appeared: list[int] = []
 
@@ -387,21 +332,18 @@ def test_a_folder_that_appears_during_the_question_is_not_replaced(monkeypatch, 
 
     monkeypatch.setattr(interaction, "confirm", appear_then_agree)
 
-    with pytest.raises(PlacementDeclined, match="appeared"):
+    with pytest.raises(PlacementDeclined, match="a folder is there already"):
         _place(dirs)
 
     assert [dirs.dest.stat().st_ino] == appeared
     assert building_left(dirs.root) == []
 
 
-@pytest.mark.parametrize("question", ["replace", "copy"])
-def test_a_folder_that_becomes_a_data_directory_during_a_question_is_not_replaced(monkeypatch, dirs, question) -> None:
-    before = contents(_earlier(dirs))
+def test_a_destination_that_becomes_a_data_directory_during_the_copy_question_is_not_made(monkeypatch, dirs) -> None:
     links_fail(monkeypatch)
 
-    async def configure_then_agree(text: str, **_kwargs: Any) -> bool:
-        if ("Copy instead" in text) == (question == "copy"):
-            monkeypatch.setattr(cfg.tracker.ops, "download_directory", str(dirs.dest))
+    async def configure_then_agree(*_args: Any, **_kwargs: Any) -> bool:
+        monkeypatch.setattr(cfg.tracker.ops, "download_directory", str(dirs.dest))
         return True
 
     monkeypatch.setattr(interaction, "confirm", configure_then_agree)
@@ -409,10 +351,10 @@ def test_a_folder_that_becomes_a_data_directory_during_a_question_is_not_replace
     with pytest.raises(PlacementDeclined, match="which is a download_directory"):
         _place(dirs)
 
-    assert contents(dirs.dest) == before
+    assert not dirs.dest.exists()
 
 
-# --- Never replaced (T8) ---------------------------------------------------------------------------------------------
+# --- Never made (T8) ------------------------------------------------------------------------------------------------
 
 
 def _data_directory(monkeypatch, dirs: SimpleNamespace) -> list[str]:
@@ -442,31 +384,13 @@ def _in_kept(_monkeypatch, dirs: SimpleNamespace) -> list[str]:
     return [str(dirs.red)]
 
 
-def _symlink(_monkeypatch, dirs: SimpleNamespace) -> list[str]:
-    dirs.dest.rename(dirs.red / "real")
-    dirs.dest.symlink_to(dirs.red / "real", target_is_directory=True)
-    return []
-
-
-def _dangling(_monkeypatch, dirs: SimpleNamespace) -> list[str]:
-    shutil.rmtree(dirs.dest)
-    dirs.dest.symlink_to(dirs.red / "gone")
-    return []
-
-
-def _not_a_directory(_monkeypatch, dirs: SimpleNamespace) -> list[str]:
-    shutil.rmtree(dirs.dest)
-    dirs.dest.write_bytes(b"a file")
-    return []
-
-
 def _library(monkeypatch, dirs: SimpleNamespace) -> list[str]:
     monkeypatch.setattr(cfg.directory, "library_dirs", [str(dirs.dest)])
     return []
 
 
 def _holds_library(monkeypatch, dirs: SimpleNamespace) -> list[str]:
-    (dirs.dest / "lib").mkdir()
+    (dirs.dest / "lib").mkdir(parents=True)
     monkeypatch.setattr(cfg.directory, "library_dirs", [str(dirs.dest / "lib")])
     return []
 
@@ -483,22 +407,19 @@ Arrange = Callable[[Any, SimpleNamespace], list[str]]
         _is_kept,
         _holds_kept,
         _in_kept,
-        _symlink,
-        _dangling,
-        _not_a_directory,
         _library,
         _holds_library,
     ],
 )
-def test_what_must_never_be_replaced_is_declined_without_asking(monkeypatch, dirs, arrange: Arrange) -> None:
-    _earlier(dirs)
+def test_where_no_folder_may_be_made_it_is_declined_without_asking(monkeypatch, dirs, arrange: Arrange) -> None:
     keep = arrange(monkeypatch, dirs)
     before = contents(dirs.red)
     asked = answer(monkeypatch)
 
-    with pytest.raises(PlacementDeclined):
+    with pytest.raises(PlacementDeclined) as declined:
         _place(dirs, PlacedFolders(*keep))
 
+    assert "a folder is there already" not in str(declined.value)
     assert asked == []
     assert contents(dirs.red) == before
 
@@ -593,7 +514,7 @@ def test_two_spellings_of_one_directory_give_one_folder_path(monkeypatch, dirs) 
     assert anyio.run(placed.place, str(dirs.album), "OPS") == first
 
 
-def test_a_conversion_the_run_made_is_never_replaced(monkeypatch, dirs) -> None:
+def test_nothing_is_placed_over_a_conversion_the_run_made(monkeypatch, dirs) -> None:
     made = album(dirs.dest, tags={"album": "the conversion"})
     before = contents(made)
     placed = PlacedFolders()
@@ -607,14 +528,7 @@ def test_a_conversion_the_run_made_is_never_replaced(monkeypatch, dirs) -> None:
     assert contents(made) == before
 
 
-def test_the_conversion_record_follows_and_a_replaced_folders_goes(monkeypatch, dirs) -> None:
-    record_conversion(str(_earlier(dirs)), source="/of/the/old", kind="transcode", bitrate="320")
-    answer(monkeypatch, True)
-
-    _place(dirs)
-
-    assert conversion_of(str(dirs.dest)) is None
-
+def test_the_conversion_record_follows(dirs) -> None:
     converted = album(dirs.downloads / "Album [V0]")
     record_conversion(str(converted), source=str(dirs.album), kind="transcode", bitrate="V0")
     _place(dirs, src=converted)
@@ -642,61 +556,15 @@ def test_a_dry_run_makes_nothing_and_asks_nothing(monkeypatch, dirs, capsys, exi
 
     assert asked == []
     assert contents(dirs.root) == before
-    assert ("a real run would ask" in capsys.readouterr().out) is exists
+    assert ("a real run would not use it" in capsys.readouterr().out) is exists
 
 
-# --- A replace that fails part way (D1) ------------------------------------------------------------------------------
-
-
-def _earlier_with_folders(dirs: SimpleNamespace) -> Path:
-    dest = album(dirs.dest, tags={"album": "the old one"})
-    for name in ("Artwork", "Booklet"):
-        (dest / name).mkdir()
-        for number in range(3):
-            (dest / name / f"{number}.jpg").write_bytes(name.encode())
-    return dest
-
-
-def _replaced_left(root: Path) -> list[Path]:
-    return list(root.rglob(".salmon-replaced-*"))
-
-
-@pytest.mark.parametrize("read_only", ["a subfolder", "the folder itself"])
-def test_a_read_only_folder_can_be_replaced(monkeypatch, dirs, read_only) -> None:
-    dest = _earlier_with_folders(dirs)
-    (dest / "Booklet" if read_only == "a subfolder" else dest).chmod(0o555)
-    answer(monkeypatch, True)
-
-    _place(dirs)
-
-    assert contents(dirs.dest) == contents(dirs.album)
-    assert _replaced_left(dirs.root) == []
-
-
-def test_a_replaced_folder_that_cannot_all_be_removed_is_left_and_named(monkeypatch, dirs, capsys) -> None:
-    _earlier_with_folders(dirs)
-    unlink = os.unlink
-
-    def not_the_owner(path: Any, *args: Any, **kwargs: Any) -> None:
-        if os.fspath(path).endswith("2.jpg"):
-            raise PermissionError(errno.EPERM, "Operation not permitted")
-        unlink(path, *args, **kwargs)
-
-    monkeypatch.setattr(os, "unlink", not_the_owner)
-    answer(monkeypatch, True)
-
-    assert _place(dirs) == str(dirs.dest)
-
-    assert contents(dirs.dest) == contents(dirs.album)
-    [left] = _replaced_left(dirs.root)
-    assert str(left) in capsys.readouterr().out
-    assert building_left(dirs.root) == []
+# --- A placement that fails part way ----------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("stopped", [OSError(errno.EIO, "I/O error"), KeyboardInterrupt()], ids=["error", "Ctrl-C"])
 @pytest.mark.parametrize("when", ["before the move", "after the move"])
-def test_a_replace_whose_last_move_fails_puts_the_old_folder_back(monkeypatch, dirs, stopped, when) -> None:
-    before = contents(_earlier_with_folders(dirs))
+def test_a_placement_whose_last_move_fails_leaves_nothing(monkeypatch, dirs, stopped, when) -> None:
     rename = os.rename
     failed: list[str] = []
 
@@ -709,124 +577,12 @@ def test_a_replace_whose_last_move_fails_puts_the_old_folder_back(monkeypatch, d
         rename(src, dst, *args, **kwargs)
 
     monkeypatch.setattr(os, "rename", fail_into_place)
-    answer(monkeypatch, True)
 
     with pytest.raises((PlacementError, KeyboardInterrupt)):
         _place(dirs)
 
-    assert contents(dirs.dest) == before
-    assert _replaced_left(dirs.root) == []
+    assert not dirs.dest.exists()
     assert building_left(dirs.root) == []
-
-
-def test_a_folder_that_cannot_be_moved_aside_is_untouched(monkeypatch, dirs) -> None:
-    before = contents(_earlier_with_folders(dirs))
-    rename = os.rename
-
-    def in_use(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        if src == str(dirs.dest):
-            raise OSError(errno.EBUSY, "Device or resource busy")  # A mount point, or open on Windows
-        rename(src, dst, *args, **kwargs)
-
-    monkeypatch.setattr(os, "rename", in_use)
-    answer(monkeypatch, True)
-
-    with pytest.raises(PlacementError):
-        _place(dirs)
-
-    assert contents(dirs.dest) == before
-
-
-def test_an_old_folder_that_cannot_be_put_back_is_kept_and_named(monkeypatch, dirs, capsys) -> None:
-    before = contents(_earlier_with_folders(dirs))
-    rename = os.rename
-
-    def only_the_first(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        if src != str(dirs.dest):
-            raise OSError(errno.EIO, "I/O error")
-        rename(src, dst, *args, **kwargs)
-
-    monkeypatch.setattr(os, "rename", only_the_first)
-    answer(monkeypatch, True)
-
-    with pytest.raises(PlacementError):
-        _place(dirs)
-
-    [kept] = _replaced_left(dirs.root)
-    assert contents(kept) == before
-    assert str(kept) in capsys.readouterr().out
-
-
-def test_a_folder_that_appears_as_the_old_one_is_moved_aside_is_not_replaced(monkeypatch, dirs, capsys) -> None:
-    before = contents(_earlier_with_folders(dirs))
-    rename = os.rename
-
-    def then_one_appears(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        rename(src, dst, *args, **kwargs)
-        if src == str(dirs.dest):
-            dirs.dest.mkdir()  # Empty: os.rename would silently replace it
-
-    monkeypatch.setattr(os, "rename", then_one_appears)
-    answer(monkeypatch, True)
-
-    with pytest.raises(PlacementDeclined, match="appeared"):
-        _place(dirs)
-
-    assert contents(dirs.dest) == {}
-    [kept] = _replaced_left(dirs.root)
-    assert contents(kept) == before
-    assert str(kept) in capsys.readouterr().out
-
-
-def test_removing_the_old_folder_changes_nothing_a_link_in_it_leads_to(monkeypatch, dirs) -> None:
-    outside = album(dirs.library / "Album")
-    inner = outside / "Scans"  # What a walk through the link would reach and make writable
-    inner.mkdir()
-    inner.chmod(0o555)
-    outside.chmod(0o555)
-    try:
-        dest = _earlier_with_folders(dirs)
-        (dest / "linked").symlink_to(outside, target_is_directory=True)
-        answer(monkeypatch, True)
-
-        _place(dirs)
-
-        assert [stat.S_IMODE(folder.stat().st_mode) for folder in (outside, inner)] == [0o555, 0o555]
-        assert sorted(file.name for file in outside.iterdir()) == ["01.flac", "02.flac", "Scans"]
-    finally:
-        outside.chmod(0o755)
-        inner.chmod(0o755)
-
-
-def test_removing_the_old_folder_changes_no_mode_of_a_file_linked_from_elsewhere(monkeypatch, dirs) -> None:
-    other = album(dirs.root / "elsewhere" / "Other")
-    dirs.dest.mkdir(parents=True)
-    for track in other.glob("*.flac"):
-        track.chmod(0o644)
-        os.link(track, dirs.dest / track.name)  # The old folder shares its files with another album
-    (dirs.dest / "Scans").mkdir()
-    (dirs.dest / "Scans").chmod(0o555)  # So that the removal has to make a folder writable
-    answer(monkeypatch, True)
-
-    _place(dirs)
-
-    assert {stat.S_IMODE(track.stat().st_mode) for track in other.glob("*.flac")} == {0o644}
-
-
-def test_a_folder_that_cannot_be_removed_keeps_its_group_and_others_permissions(monkeypatch, dirs) -> None:
-    dest = _earlier_with_folders(dirs)
-    (dest / "Booklet").chmod(0o555)
-
-    def not_the_owner(*_args: Any, **_kwargs: Any) -> None:
-        raise PermissionError(errno.EPERM, "Operation not permitted")
-
-    monkeypatch.setattr(os, "unlink", not_the_owner)
-    answer(monkeypatch, True)
-
-    _place(dirs)
-
-    [left] = _replaced_left(dirs.root)
-    assert stat.S_IMODE((left / "Booklet").stat().st_mode) == 0o755
 
 
 def _failing_at(real: Callable[..., Any], failing: int, calls: list[int]) -> Callable[..., Any]:
@@ -845,20 +601,20 @@ def _failing_at(real: Callable[..., Any], failing: int, calls: list[int]) -> Cal
 @pytest.mark.parametrize(
     "call", ["rename", "chmod", "mkdir", "link", "unlink", "rmdir", "lstat", "scandir"], ids=lambda call: f"os.{call}"
 )
-def test_whichever_call_fails_the_destination_is_the_old_folder_or_the_new(
+def test_whichever_call_fails_the_destination_is_absent_or_whole(
     monkeypatch, tmp_path, linked: bool, call: str
 ) -> None:
     real = getattr(os, call)
     failing = 0
-    while True:  # Each of this call that a replace makes fails in a run of its own
+    while True:  # Each of this call that a placement makes fails in a run of its own
         failing += 1
         root = tmp_path / str(failing)
         root.mkdir()
         found = tracker_dirs(monkeypatch, root)
         monkeypatch.setattr(cfg.directory, "hardlinks", linked)
         found.album, found.dest = album(found.downloads / "Album", cover=True), found.red / "Album"
-        old, new = contents(_earlier_with_folders(found)), contents(found.album)
-        answer(monkeypatch, True, True)
+        new = contents(found.album)
+        answer(monkeypatch, True)
         calls: list[int] = []
 
         with monkeypatch.context() as faulty:
@@ -866,11 +622,9 @@ def test_whichever_call_fails_the_destination_is_the_old_folder_or_the_new(
             try:
                 _place(found)
             except (PlacementError, OSError):
-                outcome = [old]
+                assert not os.path.lexists(found.dest), f"call {failing}"
             else:
-                outcome = [new]
-
-        assert contents(found.dest) in outcome, f"call {failing}"
+                assert contents(found.dest) == new, f"call {failing}"
         if len(calls) < failing:
             return
 
@@ -885,18 +639,10 @@ def _read_only_records(parent: Path) -> Path:
     return records
 
 
-@pytest.mark.parametrize("replaces", [True, False], ids=["replacing", "new"])
-def test_a_record_that_cannot_be_written_undoes_the_placement(monkeypatch, dirs, replaces) -> None:
+def test_a_record_that_cannot_be_written_undoes_the_placement(dirs) -> None:
     source = album(dirs.downloads / "Album [V0]")
     dest = dirs.red / source.name
     record_conversion(str(source), source="/the/album", kind="transcode", bitrate="V0")
-    before = None
-    if replaces:
-        album(dest, tags={"album": "the old one"})
-        record_conversion(str(dest), source="/the/old", kind="transcode", bitrate="320")
-        before = contents(dest), conversion_of(str(dest))
-        answer(monkeypatch, True)
-        # An existing record is replaced by a file beside it, which a read-only folder refuses.
     records = _read_only_records(dirs.red)
     try:
         with pytest.raises(PlacementError, match="Could not make") as failed:
@@ -905,13 +651,9 @@ def test_a_record_that_cannot_be_written_undoes_the_placement(monkeypatch, dirs,
         records.chmod(0o755)
 
     assert not isinstance(failed.value, PlacementDeclined)
-    if before is None:
-        assert not dest.exists()  # So a retry doesn't find it
-        assert _place(dirs, src=source) == str(dest)
-    else:
-        assert (contents(dest), conversion_of(str(dest))) == before
+    assert not dest.exists()  # So a retry doesn't find it
+    assert _place(dirs, src=source) == str(dest)
     assert building_left(dirs.root) == []
-    assert _replaced_left(dirs.root) == []
 
 
 def test_a_record_that_cannot_be_read_undoes_the_placement(dirs) -> None:

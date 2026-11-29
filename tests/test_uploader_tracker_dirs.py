@@ -6,6 +6,7 @@ They guard deletion of users' data, so each guard has a case of its own.
 import importlib
 import os
 import shutil
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +30,7 @@ from salmon.config.validations import Seedbox
 from salmon.converter import downconverting, transcoding
 from salmon.converter.conversions import conversion_of, record_conversion
 from salmon.errors import RequestFailedError, UploadError
-from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError, Replacing
+from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
 from salmon.tagger.foldername import remove_source_folder, rename_folder
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
@@ -133,72 +134,34 @@ def test_a_rename_that_cannot_link_under_yyy_copies_and_says_so(monkeypatch, dir
     assert building_left(dirs.root) == []
 
 
-def test_a_declined_copy_aborts_the_rename_and_keeps_the_folder_to_replace(monkeypatch, dirs) -> None:
+def test_a_declined_copy_aborts_the_rename(monkeypatch, dirs) -> None:
     source = album(dirs.root / "in" / "Album")
-    before = contents(_earlier(dirs.red / "New"))
     links_fail(monkeypatch)
-    answer(monkeypatch, True, False)  # Replace it; don't copy
+    answer(monkeypatch, False)
 
     with pytest.raises(click.Abort):
         _rename(monkeypatch, source, "New", dirs.red, check=True)
 
-    assert contents(dirs.red / "New") == before
+    assert not (dirs.red / "New").exists()
     assert len(list(source.glob("*.flac"))) == 2
+    assert building_left(dirs.root) == []
 
 
-def test_the_renamed_folder_replaces_whole_and_never_merges(monkeypatch, dirs) -> None:
-    source = album(dirs.root / "in" / "New")
-    record_conversion(str(_earlier(dirs.red / "New")), source="/of/the/old", kind="transcode", bitrate="V0")
-    answer(monkeypatch, True)
-
-    assert _rename(monkeypatch, source, "New", dirs.red) == str(dirs.red / "New")
-
-    assert contents(dirs.red / "New") == contents(source)
-    assert conversion_of(str(dirs.red / "New")) is None
-
-
-def test_keeping_the_folder_there_stops_the_rename(monkeypatch, dirs) -> None:
+@pytest.mark.parametrize("yyy", [False, True], ids=["asking", "-yyy"])
+def test_a_folder_already_at_the_new_name_aborts_the_rename_without_asking(monkeypatch, dirs, capsys, yyy) -> None:
     before = contents(_earlier(dirs.red / "New"))
-    asked = answer(monkeypatch, False)
-
-    with pytest.raises(UploadError, match="already exists"):
-        _rename(monkeypatch, album(dirs.root / "in" / "New"), "New", dirs.red)
-
-    assert asked[0][1]["default"] is False
-    assert contents(dirs.red / "New") == before
-
-
-def test_a_folder_recreated_during_the_renames_question_is_not_replaced(monkeypatch, dirs) -> None:
-    dest = _earlier(dirs.red / "New")
-
-    async def recreate_then_agree(*_args: Any, **_kwargs: Any) -> bool:
-        (dest / "other.flac").unlink()
-        dest.rmdir()
-        dest.mkdir()
-        (dest / "new download.flac").write_bytes(b"new")
-        return True
-
-    monkeypatch.setattr(interaction, "confirm", recreate_then_agree)
-
-    with pytest.raises(click.Abort):
-        _rename(monkeypatch, album(dirs.root / "in" / "New"), "New", dirs.red)
-
-    assert [file.name for file in dest.iterdir()] == ["new download.flac"]
-
-
-def test_a_folder_removed_while_the_rename_claims_it_stops_the_rename(monkeypatch, dirs) -> None:
-    dest = _earlier(dirs.red / "New")
+    record_conversion(str(dirs.red / "New"), source="/of/the/old", kind="transcode", bitrate="V0")
     source = album(dirs.root / "in" / "New")
-    before = contents(source)
-    answer(monkeypatch, True)
+    asked = answer(monkeypatch)
 
-    async def another_job_removes_it(_dest: str) -> None:
-        shutil.rmtree(dest)  # As another salmon web job may, while the claim waits for the server's loop
-
-    with placement.claiming(another_job_removes_it), pytest.raises(click.Abort):
+    with interaction.assuming_defaults() if yyy else nullcontext(), pytest.raises(click.Abort):
         _rename(monkeypatch, source, "New", dirs.red)
 
-    assert contents(source) == before
+    assert placement.exists_refusal(str(dirs.red / "New")) in capsys.readouterr().out
+    assert asked == []
+    assert contents(dirs.red / "New") == before
+    assert (conversion_of(str(dirs.red / "New")) or {}).get("source") == "/of/the/old"
+    assert len(list(source.glob("*.flac"))) == 2
 
 
 def test_a_run_under_yyy_aborts_at_a_folder_already_there(monkeypatch, dirs) -> None:
@@ -207,7 +170,7 @@ def test_a_run_under_yyy_aborts_at_a_folder_already_there(monkeypatch, dirs) -> 
     run, status = _up(monkeypatch, dirs, _album(dirs.root / "in" / "Album"), "RED")
 
     assert status == 1, run.result.output
-    assert "Not replacing" in run.result.output and "Aborting upload" in run.result.output
+    assert "salmon never replaces one" in run.result.output and "Aborting upload" in run.result.output
     assert "would you like to replace it?" not in run.result.output
     assert contents(dirs.red / RENAMED) == before
     assert run.tracker.not_gets() == []
@@ -456,7 +419,7 @@ def test_a_collision_under_yyy_skips_that_tracker_and_the_run_is_not_complete(mo
     run, status = _up(monkeypatch, dirs, _album(dirs.root / "in" / "Album"), "RED", "OPS")
 
     assert status == 3, run.result.output  # RED is up
-    assert "Not replacing" in run.result.output and "Skipping upload to OPS" in run.result.output
+    assert "salmon never replaces one" in run.result.output and "Skipping upload to OPS" in run.result.output
     assert "would you like to replace it?" not in run.result.output
     assert [code for code, _, _ in seen.torrents] == ["RED"]
     assert contents(dirs.ops / RENAMED) == before
@@ -502,11 +465,6 @@ def test_the_folder_the_run_started_from_is_never_replaced(monkeypatch, dirs, sh
     if shared:
         os.link(source / "cover.jpg", dirs.root / "seeded.jpg")
     inode = (source / "cover.jpg").stat().st_ino
-
-    async def yes(dest: str) -> Replacing:
-        return Replacing.of(dest)  # As if the user agreed to replace it
-
-    monkeypatch.setattr(placement, "_agree_to_replace", yes)
 
     run, status = _up(monkeypatch, dirs, source, "RED", "OPS")
 
@@ -688,7 +646,7 @@ def test_a_transcode_never_replaces_a_data_directory(monkeypatch, dirs, holding)
 
 
 @pytest.mark.parametrize("exists", [False, True], ids=["nothing there", "folders there"])
-def test_a_dry_run_makes_no_directory_leaves_no_file_and_never_asks_to_replace(monkeypatch, dirs, exists) -> None:
+def test_a_dry_run_makes_no_directory_leaves_no_file_and_never_asks(monkeypatch, dirs, exists) -> None:
     source = _album(dirs.root / "in" / "Album")
     if exists:
         for name in (RENAMED, f"{RENAMED} [V0]"):
@@ -703,7 +661,7 @@ def test_a_dry_run_makes_no_directory_leaves_no_file_and_never_asks_to_replace(m
     assert contents(dirs.root) == before
     assert "would you like to replace it?" not in run.result.output
     # Once for each tracker's album: a conversion that is there is found again, not asked about.
-    assert run.result.output.count("a real run would ask before replacing it") == (2 if exists else 0)
+    assert run.result.output.count("a real run would not use it") == (2 if exists else 0)
     assert "Created" not in run.result.output
 
 
@@ -830,18 +788,16 @@ def test_a_rename_clears_a_stale_record_at_its_name(monkeypatch, dirs) -> None:
 def test_a_rename_whose_record_cannot_be_written_is_undone(monkeypatch, dirs) -> None:
     source = album(dirs.root / "in" / "New")
     record_conversion(str(source), source="/the/album", kind="transcode", bitrate="V0")
-    before = contents(_earlier(dirs.red / "New"))
     records = dirs.red / ".salmon-conversions"
-    records.mkdir()
+    records.mkdir(parents=True)
     records.chmod(0o555)
-    answer(monkeypatch, True)
     try:
         with pytest.raises(UploadError, match="Could not make"):
             _rename(monkeypatch, source, "New", dirs.red)
     finally:
         records.chmod(0o755)
 
-    assert contents(dirs.red / "New") == before
+    assert not (dirs.red / "New").exists()
 
 
 def test_a_conversion_whose_output_is_refused_leaves_the_upload_incomplete(monkeypatch, dirs) -> None:

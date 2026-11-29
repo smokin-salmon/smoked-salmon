@@ -16,7 +16,7 @@ import pytest
 from aiohttp.test_utils import TestClient
 from helpers.album_files import album
 from helpers.tracker_dirs import tracker_dirs
-from helpers.webui_jobs import AUTH, _finished, _question, _until, _with_app
+from helpers.webui_jobs import _finished, _until, _with_app
 
 from salmon import cfg
 from salmon.placement import PlacedFolders
@@ -58,29 +58,6 @@ def world(monkeypatch, tmp_path) -> SimpleNamespace:
         kind = JobKind(name=name, params=Folder, run=run, title=lambda _params: "a job", folder=folder)
         monkeypatch.setitem(jobs.KINDS, name, kind)
     return found
-
-
-@pytest.mark.parametrize("started_on", [".", "CD1"])
-def test_a_queued_job_never_works_on_the_album_that_replaced_its_own(world, started_on: str) -> None:
-    for folder in (world.album, world.other):
-        album(folder / "CD1")
-
-    async def test(client: TestClient, manager: JobManager) -> None:
-        placing = manager.start("place", {"folder": str(world.other)})
-        question = await _question(manager, placing.id)
-        waiting = manager.start("work", {"folder": str(world.album / started_on)}, assume_defaults=True)
-        assert waiting.status == "queued"
-        answer = {"question_id": question["id"], "value": True}
-        assert (await client.post(f"/api/jobs/{placing.id}/answer", json=answer, headers=AUTH)).status == 200
-
-        assert (await _finished(manager, placing.id)).status == "done"
-        job = await _finished(manager, waiting.id)
-        assert job.status == "failed"
-        assert "start it again" in str(job.error)
-
-    _with_app(test, max_jobs=1)
-    assert (world.album / "A.txt").exists()
-    assert world.ran == []
 
 
 def _remade(folder: Path) -> None:

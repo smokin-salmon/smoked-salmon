@@ -1,4 +1,4 @@
-"""A cancelled placement replaces nothing (#1056): Ctrl-C as a real signal, and salmon web's Cancel.
+"""A cancelled placement leaves nothing half made (#1056): Ctrl-C as a real signal, and salmon web's Cancel.
 
 The first Ctrl-C only cancels the task, which takes effect where the task next waits. They guard deletion of users'
 data.
@@ -19,7 +19,7 @@ from aiohttp.test_utils import TestClient
 from helpers.album_files import album, write_flac
 from helpers.tracker_dirs import building_left, contents, links_fail, tracker_dirs
 from helpers.uploader_dry_run import METADATA, _returning
-from helpers.webui_jobs import AUTH, _finished, _question, _until, _with_app
+from helpers.webui_jobs import _finished, _until, _with_app
 
 import salmon.tagger.foldername
 from salmon import cfg, interaction, placement
@@ -36,8 +36,7 @@ from salmon.webui.jobs import JobKind, JobManager
 def dirs(monkeypatch, tmp_path) -> SimpleNamespace:
     found = tracker_dirs(monkeypatch, tmp_path)
     found.album = album(found.downloads / "Album")
-    found.dest = album(found.red / "Album", tags={"album": "the one there"})
-    (found.dest / "only here.txt").write_text("old")
+    found.dest = found.red / "Album"
     return found
 
 
@@ -57,18 +56,28 @@ def _interrupting(monkeypatch, at: str, *, answered: bool = True) -> None:
     monkeypatch.setattr(interaction, "confirm", confirm)
 
 
+def _ctrl_c_once_in_place(monkeypatch) -> None:
+    """A Ctrl-C as the finished folder is renamed into place."""
+    rename = os.rename
+
+    def then_ctrl_c(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
+        rename(src, dst, *args, **kwargs)
+        if placement.BUILDING_PREFIX in str(src):
+            _ctrl_c()
+
+    monkeypatch.setattr(os, "rename", then_ctrl_c)
+
+
 @pytest.mark.parametrize("answered", [True, False], ids=["yes", "no"])
-@pytest.mark.parametrize("question", ["replace it?", "Copy instead?"])
-def test_a_ctrl_c_at_a_question_stops_the_run_whatever_the_answer(monkeypatch, dirs, question, answered) -> None:
-    before = contents(dirs.dest)
+def test_a_ctrl_c_at_the_copy_question_stops_the_run_whatever_the_answer(monkeypatch, dirs, answered) -> None:
     links_fail(monkeypatch)
-    _interrupting(monkeypatch, question, answered=answered)
+    _interrupting(monkeypatch, "Copy instead?", answered=answered)
 
     # Not PlacementDeclined for a no: the run would go on to the next tracker.
     with pytest.raises(KeyboardInterrupt):
         anyio.run(PlacedFolders().place, str(dirs.album), "RED")
 
-    assert contents(dirs.dest) == before
+    assert not dirs.dest.exists()
     assert building_left(dirs.root) == []
 
 
@@ -85,8 +94,7 @@ def test_a_ctrl_c_at_the_copy_question_copies_nothing(monkeypatch, dirs) -> None
 
 
 @pytest.mark.parametrize("linked", [True, False], ids=["link", "copy"])
-def test_a_ctrl_c_while_the_folder_is_built_replaces_nothing(monkeypatch, dirs, linked: bool) -> None:
-    before = contents(dirs.dest)
+def test_a_ctrl_c_while_the_folder_is_built_makes_nothing(monkeypatch, dirs, linked: bool) -> None:
     monkeypatch.setattr(cfg.directory, "hardlinks", linked)
     _interrupting(monkeypatch, "no such question")
     module, name = (os, "link") if linked else (shutil, "copy2")
@@ -104,20 +112,13 @@ def test_a_ctrl_c_while_the_folder_is_built_replaces_nothing(monkeypatch, dirs, 
     with pytest.raises(KeyboardInterrupt):
         anyio.run(PlacedFolders().place, str(dirs.album), "RED")
 
-    assert contents(dirs.dest) == before
+    assert not dirs.dest.exists()
     assert building_left(dirs.root) == []
 
 
 def test_a_ctrl_c_once_the_folder_is_in_place_stops_the_run_before_its_upload(monkeypatch, dirs) -> None:
     _interrupting(monkeypatch, "no such question")
-    remove = shutil.rmtree
-
-    def then_ctrl_c(path: str, *args: Any, **kwargs: Any) -> None:
-        remove(path, *args, **kwargs)
-        if placement.REPLACED_PREFIX in str(path):
-            _ctrl_c()
-
-    monkeypatch.setattr(shutil, "rmtree", then_ctrl_c)
+    _ctrl_c_once_in_place(monkeypatch)
     uploading: list[str] = []
 
     async def place_then_upload() -> None:
@@ -132,21 +133,13 @@ def test_a_ctrl_c_once_the_folder_is_in_place_stops_the_run_before_its_upload(mo
 
 
 def test_a_ctrl_c_once_the_renamed_folder_is_in_place_still_moves_its_spectrals(monkeypatch, dirs) -> None:
-    album(dirs.red / "New", tags={"album": "the one there"})
     (dirs.album / "Spectrals").mkdir()
     monkeypatch.setattr(spectrals, "made_by_salmon", lambda _path: True)
     monkeypatch.setattr(salmon.tagger.foldername, "generate_folder_name", _returning("New"))
     moved: list[str] = []
     monkeypatch.setattr(salmon.tagger.foldername, "_move_specs_folder", lambda src, _to: moved.append(src))
     _interrupting(monkeypatch, "no such question")
-    remove = shutil.rmtree
-
-    def then_ctrl_c(path: str, *args: Any, **kwargs: Any) -> None:
-        remove(path, *args, **kwargs)
-        if placement.REPLACED_PREFIX in str(path):
-            _ctrl_c()
-
-    monkeypatch.setattr(shutil, "rmtree", then_ctrl_c)
+    _ctrl_c_once_in_place(monkeypatch)
 
     with pytest.raises(KeyboardInterrupt):
         anyio.run(partial(rename_folder, str(dirs.album), dict(METADATA), True, parent=str(dirs.red)))
@@ -155,17 +148,9 @@ def test_a_ctrl_c_once_the_renamed_folder_is_in_place_still_moves_its_spectrals(
 
 
 def test_a_ctrl_c_once_the_renamed_folder_is_in_place_stops_the_rename(monkeypatch, dirs) -> None:
-    album(dirs.red / "New", tags={"album": "the one there"})
     monkeypatch.setattr(salmon.tagger.foldername, "generate_folder_name", _returning("New"))
     _interrupting(monkeypatch, "no such question")
-    remove = shutil.rmtree
-
-    def then_ctrl_c(path: str, *args: Any, **kwargs: Any) -> None:
-        remove(path, *args, **kwargs)
-        if placement.REPLACED_PREFIX in str(path):
-            _ctrl_c()
-
-    monkeypatch.setattr(shutil, "rmtree", then_ctrl_c)
+    _ctrl_c_once_in_place(monkeypatch)
     went_on: list[bool] = []
 
     async def rename_then_go_on() -> None:
@@ -208,7 +193,6 @@ def test_a_cancel_holds_when_the_claim_is_answered_before_the_job_waits(monkeypa
     monkeypatch.setattr(cfg.directory, "dottorrents_dir", str(torrents))
     monkeypatch.setattr(cfg.directory, "hardlinks", False)
     monkeypatch.setattr(base, "_learned_secrets", set())
-    before = contents(dirs.dest)
     copying, go_on = threading.Event(), threading.Event()
     copytree, call = shutil.copytree, JobManager._call
 
@@ -231,9 +215,6 @@ def test_a_cancel_holds_when_the_claim_is_answered_before_the_job_waits(monkeypa
 
     async def test(client: TestClient, manager: JobManager) -> None:
         job = manager.start("place", {"folder": str(dirs.album)})
-        question = await _question(manager, job.id)
-        answer = {"question_id": question["id"], "value": True}
-        assert (await client.post(f"/api/jobs/{job.id}/answer", json=answer, headers=AUTH)).status == 200
         await _until(copying.is_set)
         manager.cancel(job.id)
         go_on.set()
@@ -241,4 +222,5 @@ def test_a_cancel_holds_when_the_claim_is_answered_before_the_job_waits(monkeypa
         assert (await _finished(manager, job.id)).status == "cancelled"
 
     _with_app(test)
-    assert contents(dirs.dest) == before
+    assert not dirs.dest.exists()
+    assert building_left(dirs.root) == []

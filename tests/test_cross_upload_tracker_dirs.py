@@ -252,28 +252,30 @@ def test_a_key_changes_no_request(monkeypatch, dirs) -> None:
 # --- Declined (T27) --------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("why", ["collision", "copy declined"])
+@pytest.mark.parametrize("why", ["a folder there", "copy declined"])
 def test_a_declined_release_is_skipped_the_next_goes_and_the_run_fails(monkeypatch, dirs, why) -> None:
     first = _album(dirs.ops / FOLDER)
     second = _album(dirs.ops / f"{FOLDER} 2")
     args = [str(TORRENT_ID), str(TORRENT_ID + 1)]
-    if why == "collision":
+    asked: list[str] = []
+    copies = [False, True]  # Don't copy the first, copy the second
+    if why == "a folder there":
         album(dirs.red / FOLDER)
-        args.append("-yyy")
     else:
         links_fail(monkeypatch)
-        copies = [False, True]  # Don't copy the first, copy the second
 
-        async def confirm(text: str, **kwargs: Any) -> bool:
-            return copies.pop(0) if "Copy instead" in text else bool(kwargs.get("default"))
+    async def confirm(text: str, **kwargs: Any) -> bool:
+        asked.append(text)
+        return copies.pop(0) if "Copy instead" in text else bool(kwargs.get("default"))
 
-        monkeypatch.setattr(interaction, "confirm", confirm)
+    monkeypatch.setattr(interaction, "confirm", confirm)
     kept = contents(dirs.red) if dirs.red.exists() else {}
 
     run = _cross_upload(monkeypatch, dirs, args, input="\n\n\n\n", prepare=_source_has(first, second))
 
     assert run.result.exit_code == 1, run.output
     assert f"Skipping {TORRENT_ID}:" in run.output
+    assert not [text for text in asked if "replace" in text]
     [post] = run.target.posts()
     assert Torrent.read_stream(post.files["file_input"][0]).name == second.name
     assert run.seeded == [("/seed", second.name)]  # The queue ran before the run failed
@@ -304,11 +306,6 @@ def test_a_run_never_replaces_the_source_of_a_release_still_to_go(monkeypatch, d
     kept = _album(dirs.red / FOLDER)
     inode = os.stat(kept / "cover.jpg").st_ino
     found = iter([first, kept])
-
-    async def yes(dest: str):
-        return cross_upload_module.placement.Replacing.of(dest)
-
-    monkeypatch.setattr(cross_upload_module.placement, "_agree_to_replace", yes)
     monkeypatch.setattr(cross_upload_module, "_release_path", lambda *_args: next(found))
 
     run = _cross_upload(
@@ -353,7 +350,7 @@ def test_the_destination_is_claimed_before_it_may_be_replaced(monkeypatch, dirs)
 
 
 @pytest.mark.parametrize("exists", [False, True], ids=["nothing there", "a folder there"])
-def test_a_dry_run_makes_nothing_and_never_asks_to_replace(monkeypatch, dirs, exists) -> None:
+def test_a_dry_run_makes_nothing_and_never_asks(monkeypatch, dirs, exists) -> None:
     source = _album(dirs.ops / FOLDER)
     if exists:
         album(dirs.red / FOLDER)

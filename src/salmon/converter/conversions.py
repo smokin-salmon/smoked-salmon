@@ -262,28 +262,26 @@ def copy_record(old: str, new: str) -> None:
         record_conversion(new, **_without_output(facts))
 
 
-class RecordSwap:
-    """dest's record while a placement puts a copy of another folder at dest: at no moment is it another folder's.
+class PlacedRecord:
+    """The record of the folder a placement puts at dest, a copy of src: at no moment is it another folder's.
 
-    The record there is set aside, under the name `aside` (dest's folder's while that is replaced), before any folder
-    moves, and the new one is written once the new folder is in. An undo withdraws the new one before any folder
-    moves back, and only then puts back the one set aside. So a kill between two steps leaves no record, never a
-    false one.
+    No folder is at dest, so a record there is stale: it is cleared before the new folder moves in, and src's is
+    written once it is in. An undo withdraws it before the folder moves out. So a kill between two steps leaves no
+    record, never a false one.
 
     Where both names lead to one record (record folders linked together), that is src's and stays as it is.
     """
 
-    def __init__(self, src: str, dest: str, aside: str) -> None:
-        self._src, self._dest, self._aside = src, dest, aside
+    def __init__(self, src: str, dest: str) -> None:
+        self._src, self._dest = src, dest
         self._writing = False
         self._shared = False
         with contextlib.suppress(OSError):  # None there, so none shared
             self._shared = os.path.samefile(_sidecar(src), _sidecar(dest))
 
-    def set_aside(self) -> None:
-        sidecar = _sidecar(self._dest)
-        if not self._shared and os.path.lexists(sidecar) and _changeable(sidecar):
-            os.replace(sidecar, _sidecar(self._aside))
+    def clear_stale(self) -> None:
+        if not self._shared:
+            _remove_record(self._dest)
 
     def copy_in(self) -> None:
         if self._shared:
@@ -295,15 +293,6 @@ class RecordSwap:
         # Only one there: removing none fails where the record folder can't be made, which is what stopped the write.
         if self._writing and os.path.lexists(_sidecar(self._dest)):
             _remove_record(self._dest)
-
-    def put_back(self) -> None:
-        held = _sidecar(self._aside)
-        if os.path.lexists(held):
-            os.replace(held, _sidecar(self._dest))
-
-    def discard(self) -> None:
-        if os.path.lexists(_sidecar(self._aside)):
-            forget_conversion(self._aside)
 
 
 def forget_conversion(folder: str) -> None:

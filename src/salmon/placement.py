@@ -2,44 +2,38 @@
 
 The tagger and the uploader both use it, so it imports neither.
 
-A folder is built in a hidden folder beside its destination and renamed into place. One the user agreed to replace is
-only moved aside for that, to a hidden name beside it: it is put back if the placement fails, and removed only once
-the new one is in place, and only if nothing in it changed (salmon.replace_guard). Whether a link can be made is
-os.link's answer: st_dev is only a fast check before it, as two bind mounts of one filesystem have the same st_dev and
-take no link between them.
+A folder is built in a hidden folder beside its destination and renamed into place. A folder already at the
+destination is never replaced or merged into: the placement is refused, and the user moves it away or uploads from it.
+Whether a link can be made is os.link's answer: st_dev is only a fast check before it, as two bind mounts of one
+filesystem have the same st_dev and take no link between them.
 
 A Ctrl-C, or salmon web's Cancel, only cancels the task, which takes effect where the task next waits. Nothing here
 waits by itself (a question at the terminal, a copy and an answered claim don't), so there is a checkpoint before
-each step that copies, replaces or deletes, and once a placement has ended.
+each step that copies or moves a folder into place, and once a placement has ended.
 """
 
 import os
 import shutil
 import stat
 import tempfile
-import uuid
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING
 
 import anyio.lowlevel
 import asyncclick as click
 
 from salmon import cfg, dryrun, interaction
-from salmon.common.files import shares_files
 from salmon.config.validations import holds
 from salmon.errors import UploadError
 from salmon.hardlinks import cannot_link
-from salmon.replace_guard import Entry, folder_state, links_in, mount_inside
 
 if TYPE_CHECKING:
-    from salmon.converter.conversions import RecordSwap
+    from salmon.converter.conversions import PlacedRecord
 
 # Hidden, so neither salmon web's picker nor a torrent client's watcher takes a folder being built for an album.
 BUILDING_PREFIX = ".salmon-placing-"
-REPLACED_PREFIX = ".salmon-replaced-"
 SHARED_NOTE = " (it shares files with another folder through a hardlink or symlink: a torrent may seed from it)"
 
 Ignore = Callable[[str, list[str]], Iterable[str]]
@@ -53,7 +47,7 @@ class PlacementError(UploadError):
 
 
 class PlacementDeclined(PlacementError):
-    """The folder was not made: the user declined, or it must never be replaced.
+    """The folder was not made: the user declined the copy, a folder is there already, or none may be made there.
 
     Attributes:
         kept: It is refused for a folder this run works from, such as the album it started from.
@@ -116,73 +110,32 @@ def ensure_directory(folder: str) -> None:
     click.secho(f"Created {folder}.", fg="cyan")
 
 
-@dataclass(frozen=True)
-class Replacing:
-    """The folder the user is asked whether to replace."""
-
-    folder: os.stat_result  # As it was before the question
-    shared: bool  # shares_files(dest) then
-    below: frozenset[Entry]  # folder_state(dest) then
-
-    @classmethod
-    def of(cls, dest: str) -> Self:
-        return cls(os.lstat(dest), shares_files(dest), folder_state(dest))
-
-    def changed(self, dest: str) -> str | None:
-        """Why the folder at dest, or anything in it, is no longer as it was asked about, or None. Reads all of it."""
-        if change := self.changed_itself(dest):
-            return change
-        if not self.shared and shares_files(dest):
-            return "it started sharing files with another folder"
-        if self.changed_below(dest):
-            return "what is in it changed"
-        return None
-
-    def changed_below(self, folder: str) -> bool:
-        """Whether what is in the folder differs, wherever it has been moved to since."""
-        return folder_state(folder) != self.below
-
-    def changed_itself(self, dest: str) -> str | None:
-        """Why the folder at dest is no longer the one asked about, or None: from that folder's own entry alone."""
-        try:
-            now = os.lstat(dest)
-        except FileNotFoundError:
-            return "it went away"
-        # The times too: ext4 gives the inode of a deleted folder straight to the next one made. They also
-        # change when an entry is added to or removed from the folder.
-        if not os.path.samestat(now, self.folder) or (now.st_mtime_ns, now.st_ctime_ns) != (
-            self.folder.st_mtime_ns,
-            self.folder.st_ctime_ns,
-        ):
-            return "it changed"
-        return None
-
-
 def data_directory_refusal(path: str) -> str | None:
-    """Why path must never be replaced, when it is or holds a data directory of a config with per-tracker ones."""
+    """Why path must never be replaced or made, when it is or holds a data directory of a config with per-tracker
+    ones."""
     if cfg.per_tracker_directories() and (folder := cfg.data_directory_inside(path)) is not None:
         return f"it is or holds {folder}, which is a download_directory"
     return None
 
 
-def never_replaced(dest: str) -> str | None:
-    """Why no folder may be made or replaced at dest, or None. Checked whether or not it exists yet."""
+def never_placed(dest: str) -> str | None:
+    """Why no folder may be made at dest, or None. Checked whether or not it exists yet."""
     # Also for a path not there: a symlinked parent can lead into a library.
     if cfg.directory.protects(dest):
         return "it is in library_dirs, or holds one"
-    if (reason := data_directory_refusal(dest)) is not None:
-        return reason
-    if os.path.islink(dest) or os.path.isjunction(dest):
-        return "it is a link"
-    if os.path.lexists(dest) and not os.path.isdir(dest):
-        return "it is not a folder"
-    if os.path.isdir(dest) and (point := mount_inside(dest)) is not None:
-        return f"it is or holds a mount point ({point}), which replacing it would empty"
-    return None
+    return data_directory_refusal(dest)
+
+
+def exists_refusal(dest: str) -> str:
+    """What a placement says of a folder already at dest, which it never replaces."""
+    return (
+        f"Not using {dest}: a folder is there already, and salmon never replaces one. Move it away and run again, "
+        "or upload from it."
+    )
 
 
 def overlap(dest: str, *folders: str) -> str | None:
-    """Why dest must not be made or replaced for being, holding or being inside one of folders, or None."""
+    """Why dest must not be made for being, holding or being inside one of folders, or None."""
     for folder in folders:
         if holds(dest, folder):
             return f"it is or holds {folder}, which this run works from"
@@ -206,14 +159,12 @@ def _same_folder(first: str, second: str) -> bool:
         return False
 
 
-async def place_folder(
-    src: str, dest: str, *, ignore: Ignore | None = None, replacing: Replacing | None = None
-) -> None:
-    """Make dest from src whole or not at all, its conversion record included: src's, or none. `replacing` is the
-    folder the user agreed to replace. The caller has a checkpoint once it has done what goes with the new folder.
+async def place_folder(src: str, dest: str, *, ignore: Ignore | None = None) -> None:
+    """Make dest from src whole or not at all, its conversion record included: src's, or none. A folder already at
+    dest is never replaced. The caller has a checkpoint once it has done what goes with the new folder.
 
     Raises:
-        PlacementDeclined: dest must not be made or replaced, it is not as it was, or a copy was declined.
+        PlacementDeclined: dest must not be made, a folder is there already, or a copy was declined.
         PlacementError: It could not be made.
     """
     dryrun.refuse(f"put {src} at {dest}")
@@ -225,21 +176,21 @@ async def place_folder(
         with _building_in(parent) as temp:
             built = os.path.join(temp, os.path.basename(dest))
             linked = await _build(src, built, dest, ignore)
-            # Before the last claim: reading all of it takes time, in which a job can start or a run be cancelled.
-            if replacing is not None and (change := replacing.changed(dest)) is not None:
-                raise _changed(dest, change)
             # Again: a job can have started in it while a question waited or the copy was made. It is also the last
-            # point where a cancellation stops the replace.
+            # point where a cancellation stops the placement.
             await claim(dest)
-            _move_into_place(src, built, dest, replacing)
+            _move_into_place(src, built, dest)
     except OSError as error:  # shutil.Error is one
         raise PlacementError(f"Could not make {dest} from {src}: {_reason(error)}") from error
     click.secho(f"{'Hardlinked' if linked else 'Copied'} folder to '{dest}'.", fg="yellow")
 
 
 def _refuse(src: str, dest: str) -> None:
-    if (reason := never_replaced(dest) or overlap(dest, src)) is not None:
+    if (reason := never_placed(dest) or overlap(dest, src)) is not None:
         raise PlacementDeclined(f"Not putting {src} at {dest}: {reason}.")
+    # Also just before the rename, which on POSIX silently replaces an empty folder.
+    if os.path.lexists(dest):
+        raise PlacementDeclined(exists_refusal(dest))
 
 
 def _reason(error: OSError) -> str:
@@ -270,8 +221,8 @@ def _building_in(parent: str) -> Iterator[str]:
 
 
 def _remove_folder(path: str) -> None:
-    """Remove a folder salmon was building, or one it moved aside to replace. An album's read-only folders are copied
-    read-only, so they are made writable first."""
+    """Remove a folder salmon was building. An album's read-only folders are copied read-only, so they are made
+    writable first."""
     try:
         os.lstat(path)  # Not isdir, which takes one it can't look at for none
     except FileNotFoundError:
@@ -367,54 +318,29 @@ async def _agree_to_copy(src: str, dest: str, why: str) -> None:
         raise PlacementDeclined(f"Not copying {src} to {dest}.")
 
 
-def _move_into_place(src: str, built: str, dest: str, replacing: Replacing | None) -> None:
+def _move_into_place(src: str, built: str, dest: str) -> None:
     """Rename the finished folder to dest and give it src's conversion record. An error or a Ctrl-C in either is
-    undone as far as it can be: the folder to replace is put back with its record, or kept and named. A kill can
-    leave the folder to replace at its hidden name and a folder without its record, never with another's.
+    undone as far as it can be. A kill can leave a folder without its record, never with another's.
 
-    Nothing is awaited from the checks to the rename. Another job or program may have changed dest while a question
-    waited or the copy was made, so they are made again here, but for the reading of all of dest, done just before:
-    what changed in it since is found before it would be removed.
+    Nothing is awaited from the checks to the rename: another job or program may have made dest while a question
+    waited or the copy was made, so they are made again here.
     """
     _refuse(src, dest)
-    if replacing is not None and (change := replacing.changed_itself(dest)) is not None:
-        raise _changed(dest, change)
     # Imported here: the converter package imports the tagger, which imports this module.
-    from salmon.converter.conversions import RecordSwap
+    from salmon.converter.conversions import PlacedRecord
 
     new = os.lstat(built)
-    # A sibling: moving a folder within its parent takes no write permission on the folder itself.
-    aside = os.path.join(os.path.dirname(dest), f"{REPLACED_PREFIX}{uuid.uuid4().hex[:12]}")
-    record = RecordSwap(src, dest, aside)
+    record = PlacedRecord(src, dest)
     try:
-        if replacing is None:
-            _refuse_appeared(dest)
-        # Before any folder moves: whatever then stops it, no folder at that name has another's record.
-        record.set_aside()
-        if replacing is not None:
-            os.rename(dest, aside)
-            _refuse_appeared(dest)
+        # Before the folder moves in: whatever then stops it, it has no record of a folder since gone.
+        record.clear_stale()
         _move(built, dest)
         # Last, as it changes nothing when it fails.
         record.copy_in()
     except BaseException:
         # A Ctrl-C too, which can come as a rename returns: what is undone is read from the disk.
-        _undo(built, dest, aside, new, record, replacing)
+        _undo(built, dest, new, record)
         raise
-    if replacing is None:
-        record.discard()
-    else:
-        _remove_replaced(dest, aside, replacing, record)
-
-
-def _refuse_appeared(dest: str) -> None:
-    # os.rename silently replaces an empty folder on POSIX.
-    if os.path.lexists(dest):
-        raise PlacementDeclined(f"Not replacing {dest}: it appeared while salmon was working.")
-
-
-def _changed(dest: str, change: str) -> PlacementDeclined:
-    return PlacementDeclined(f"Not replacing {dest}: {change} while salmon was working.")
 
 
 def _move(folder: str, to: str) -> None:
@@ -431,62 +357,29 @@ def _move(folder: str, to: str) -> None:
                 os.chmod(folder if os.path.lexists(folder) else to, mode)
 
 
-def _undo(
-    built: str, dest: str, aside: str, new: os.stat_result, record: "RecordSwap", replacing: Replacing | None
-) -> None:
-    """Take the new folder out of dest and put back the one moved aside, as far as either happened, and the record
-    with it."""
+def _undo(built: str, dest: str, new: os.stat_result, record: "PlacedRecord") -> None:
+    """Take the new folder out of dest, as far as it got there, and its record with it."""
     try:
-        record.withdraw()  # First, so that a step failing after it leaves the old folder no record of the new one
+        record.withdraw()  # First, so that no folder at dest's name is left with src's record
         if os.path.lexists(dest) and os.path.samestat(os.lstat(dest), new):
             _move(dest, built)  # Removed with the folder it was built in
-        if os.path.lexists(aside) and not os.path.lexists(dest):
-            os.rename(aside, dest)
-        # Only to the folder it is of, or to the name it was left at: never to another that appeared there.
-        if not os.path.lexists(dest) or (replacing and os.path.samestat(os.lstat(dest), replacing.folder)):
-            record.put_back()
     except OSError as error:
         click.secho(f"Could not undo the placement at {dest}: {error}", fg="red")
-    finally:  # An interrupt too: the name is hidden
-        if os.path.lexists(aside):
-            click.secho(f"The folder that was at {dest} is kept, whole, at {aside}: move it back.", fg="red", bold=True)
 
 
-def _remove_replaced(dest: str, aside: str, replacing: Replacing, record: "RecordSwap") -> None:
-    done, reason = False, "salmon was stopped"
-    try:
-        record.discard()
-        # Nothing finds it by dest's path any more, so what differs now was written before or as it was moved.
-        if why := _not_to_remove(aside, replacing):
-            click.secho(
-                f"Replaced {dest}, but the folder that was there {why}, so it is kept, whole, at {aside}: "
-                "take what you need from it, then remove it.",
-                fg="yellow",
-                bold=True,
-            )
-        else:
-            _remove_folder(aside)
-        done = True
-    except OSError as error:
-        reason = _reason(error)
-    finally:  # An interrupt too: the name is hidden
-        if not done:
-            click.secho(
-                f"Replaced {dest}, but could not remove all of the folder that was there. What is left is at {aside}: "
-                f"remove it yourself ({reason}).",
-                fg="yellow",
-            )
-
-
-def _not_to_remove(aside: str, replacing: Replacing) -> str | None:
-    """Why the folder moved aside must not be removed, or None. Asked before it is made writable, too."""
-    if point := mount_inside(aside):  # One made since moves with the folder
-        return f"has a mount point in it ({point})"
-    return "changed meanwhile" if replacing.changed_below(aside) else None
+def links_in(path: str) -> Iterator[str]:
+    """path if it is a symlink or junction, else each one below it, following none."""
+    if os.path.islink(path) or os.path.isjunction(path):
+        yield path
+        return
+    for root, folders, files in os.walk(path):
+        below = [os.path.join(root, name) for name in (*folders, *files)]
+        yield from (entry for entry in below if os.path.islink(entry) or os.path.isjunction(entry))
+        folders[:] = [name for name in folders if not os.path.isjunction(os.path.join(root, name))]
 
 
 class PlacedFolders:
-    """What one run placed, and what it must never replace."""
+    """What one run placed, and what it must never be placed over."""
 
     def __init__(self, *keep: str) -> None:
         """
@@ -523,24 +416,21 @@ class PlacedFolders:
         """The folder tracker `code` uploads and seeds src from, made if it is not there.
 
         Raises:
-            PlacementDeclined: It was declined, or it must never be replaced.
+            PlacementDeclined: It was declined, a folder is there already, or none may be made there.
             PlacementError: It could not be made.
         """
         if (dest := destination(src, code)) is None:
             return src
         if dryrun.active():
             if os.path.lexists(dest):
-                dryrun.say(
-                    f"{dest} exists: a real run would ask before replacing it, and never replaces the folder it "
-                    "started from."
-                )
+                dryrun.say(f"{dest} exists: a real run would not use it, as salmon never replaces a folder.")
             return src
         for made, made_from in self._made.items():
             if _same_folder(made, dest):
                 if made_from == src:
                     # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
                     return made
-                raise PlacementDeclined(f"Not replacing {dest}: this run made it, from another folder.")
+                raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
         try:
             await self._make(src, dest)
         except (OSError, PlacementError) as error:
@@ -553,13 +443,12 @@ class PlacedFolders:
         return dest
 
     async def _make(self, src: str, dest: str) -> None:
-        if (reason := never_replaced(dest)) is not None:
+        if (reason := never_placed(dest)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.")
         if (reason := overlap(dest, src, *self._keep, *self._made)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
         await claim(dest)
-        replacing = await _agree_to_replace(dest) if os.path.lexists(dest) else None
-        await place_folder(src, dest, replacing=replacing)
+        await place_folder(src, dest)
         self._made[dest] = src
 
     def conversion_dir(self, album: str, kind: str, code: str) -> str:
@@ -572,7 +461,7 @@ class PlacedFolders:
         return self._conversion_dirs.get((album, kind)) or own
 
     def made_conversion(self, album: str, kind: str, folder: str) -> None:
-        """Note a conversion the run made, which later trackers are placed from and which is never replaced."""
+        """Note a conversion the run made, which later trackers are placed from and which nothing is placed over."""
         if not cfg.per_tracker_directories():
             return
         self._made[folder] = folder
@@ -587,23 +476,3 @@ class PlacedFolders:
         """The conversions declined their folder since this was last asked."""
         names, self._declined_conversions = self._declined_conversions, []
         return names
-
-
-async def _agree_to_replace(dest: str) -> Replacing:
-    """Ask whether to replace the folder at dest (R11: never merged), and give it as it was before the question."""
-    # Checked first: confirm does not answer by itself under -yyy.
-    if await interaction.assume_defaults():
-        raise PlacementDeclined(f"Not replacing {dest} with -yyy (upload.yes_all): it exists already.")
-    replacing = Replacing.of(dest)
-    if not await interaction.confirm(
-        click.style(
-            f"A folder already exists at '{dest}'{SHARED_NOTE if replacing.shared else ''}, "
-            "would you like to replace it?",
-            fg="magenta",
-            bold=True,
-        ),
-        default=False,
-        labels=("Replace", "Keep it"),
-    ):
-        raise PlacementDeclined(f"Not replacing {dest}.")
-    return replacing

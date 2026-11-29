@@ -19,21 +19,19 @@ from helpers.tracker_dirs import answer, contents, tracker_dirs
 
 from salmon import placement
 from salmon.converter import conversions
-from salmon.converter.conversions import conversion_of, record_conversion
+from salmon.converter.conversions import record_conversion
 from salmon.placement import PlacedFolders, PlacementError
 
 RECORDS = ["none", "source", "old", "both"]
 
 
-def _world(monkeypatch, root: Path, records: str, *, replaces: bool = True) -> SimpleNamespace:
-    """An album to place and, if it replaces, the folder there, with the records named; "old" is stale with none."""
+def _world(monkeypatch, root: Path, records: str) -> SimpleNamespace:
+    """An album to place, with the records named; "old" is a stale one at the destination's name, with no folder."""
     found = tracker_dirs(monkeypatch, root)
     found.album = album(found.downloads / "Album")
     found.dest = found.red / "Album"
-    found.new, found.old = contents(found.album), None
+    found.new = contents(found.album)
     found.red.mkdir(parents=True)
-    if replaces:
-        found.old = contents(album(found.dest, tags={"album": "the one there"}))
     if records in ("source", "both"):
         record_conversion(str(found.album), source="/new", kind="transcode", bitrate="V0")
     if records in ("old", "both"):
@@ -71,12 +69,11 @@ def _stopping_at(real: Callable[..., Any], failing: int, calls: list[int], how: 
     return call
 
 
-@pytest.mark.parametrize("replaces", [True, False], ids=["replacing", "new"])
 @pytest.mark.parametrize("records", RECORDS)
 @pytest.mark.parametrize("how", ["error", "Ctrl-C"])
 @pytest.mark.parametrize("call", ["rename", "replace", "remove", "lstat"], ids=lambda call: f"os.{call}")
-def test_whichever_call_stops_it_each_folder_has_its_own_record(
-    monkeypatch, tmp_path, call: str, how: str, records: str, replaces: bool
+def test_whichever_call_stops_it_the_folder_has_its_own_record(
+    monkeypatch, tmp_path, call: str, how: str, records: str
 ) -> None:
     real = getattr(os, call)
     failing = 0
@@ -84,7 +81,7 @@ def test_whichever_call_stops_it_each_folder_has_its_own_record(
         failing += 1
         root = tmp_path / str(failing)
         root.mkdir()
-        world = _world(monkeypatch, root, records, replaces=replaces)
+        world = _world(monkeypatch, root, records)
         calls: list[int] = []
 
         with monkeypatch.context() as faulty:
@@ -92,30 +89,29 @@ def test_whichever_call_stops_it_each_folder_has_its_own_record(
             with suppress(PlacementError, OSError, KeyboardInterrupt):
                 _place(world)
 
-        there = contents(world.dest) if world.dest.exists() else None
-        assert there in (world.old, world.new), f"call {failing}"
-        expected = world.new_source if there == world.new else world.old_source
-        assert _recorded(world.dest) == expected, f"call {failing}"
+        if world.dest.exists():
+            assert contents(world.dest) == world.new, f"call {failing}"
+            assert _recorded(world.dest) in (None, world.new_source), f"call {failing}"
+        else:  # A stale record with no folder may stay: the next placement there clears it
+            assert _recorded(world.dest) in (None, world.old_source), f"call {failing}"
         if len(calls) < failing:
             return
 
 
 @pytest.mark.parametrize("records", RECORDS)
-@pytest.mark.parametrize("killed", ["set aside", "moved aside", "moved in", "record written"])
+@pytest.mark.parametrize("killed", ["stale record cleared", "moved in", "record written"])
 def test_a_kill_leaves_no_folder_with_anothers_record(monkeypatch, tmp_path, killed: str, records: str) -> None:
     world = _world(monkeypatch, tmp_path, records)
-    rename, replace, copy_record = os.rename, os.replace, conversions.copy_record
+    rename, clear_stale, copy_record = os.rename, conversions.PlacedRecord.clear_stale, conversions.copy_record
+
+    def killed_after_clearing(record: conversions.PlacedRecord) -> None:
+        clear_stale(record)
+        if killed == "stale record cleared":
+            raise KeyboardInterrupt
 
     def killed_after_rename(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
         rename(src, dst, *args, **kwargs)
-        if killed == "moved aside" and placement.REPLACED_PREFIX in str(dst):
-            raise KeyboardInterrupt
         if killed == "moved in" and placement.BUILDING_PREFIX in str(src):
-            raise KeyboardInterrupt
-
-    def killed_after_replace(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        replace(src, dst, *args, **kwargs)
-        if killed == "set aside" and placement.REPLACED_PREFIX in str(dst):
             raise KeyboardInterrupt
 
     def killed_after_record(src: str, dst: str) -> None:
@@ -123,25 +119,23 @@ def test_a_kill_leaves_no_folder_with_anothers_record(monkeypatch, tmp_path, kil
         if killed == "record written":
             raise KeyboardInterrupt
 
+    monkeypatch.setattr(conversions.PlacedRecord, "clear_stale", killed_after_clearing)
     monkeypatch.setattr(os, "rename", killed_after_rename)
-    monkeypatch.setattr(os, "replace", killed_after_replace)
     monkeypatch.setattr(conversions, "copy_record", killed_after_record)
     monkeypatch.setattr(placement, "_undo", lambda *_args: None)  # A kill runs none of it
 
     with suppress(KeyboardInterrupt):
         _place(world)
 
-    if not world.dest.exists():
-        # The user puts the old one back by hand: its record may be gone, never another's
-        assert _recorded(world.dest) in (None, world.old_source)
-        return
-    own = world.new_source if contents(world.dest) == world.new else world.old_source
-    assert _recorded(world.dest) in (None, own)
+    if world.dest.exists():
+        assert contents(world.dest) == world.new
+        assert _recorded(world.dest) in (None, world.new_source)
+    else:
+        assert _recorded(world.dest) is None
 
 
-@pytest.mark.parametrize("stuck", ["the new folder", "the old folder"])
-def test_an_undo_that_cannot_finish_leaves_no_false_record(monkeypatch, tmp_path, stuck: str) -> None:
-    world = _world(monkeypatch, tmp_path, "both")
+def test_an_undo_that_cannot_finish_leaves_no_false_record(monkeypatch, tmp_path) -> None:
+    world = _world(monkeypatch, tmp_path, "source")
     rename, replace = os.rename, os.replace
     sidecar = str(world.red / ".salmon-conversions" / "Album.json")
 
@@ -151,9 +145,7 @@ def test_an_undo_that_cannot_finish_leaves_no_false_record(monkeypatch, tmp_path
             raise KeyboardInterrupt
 
     def cannot_undo(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        out, back = str(src) == str(world.dest), placement.REPLACED_PREFIX in str(src)
-        into_building = out and placement.BUILDING_PREFIX in str(dst)
-        if (stuck == "the new folder" and into_building) or (stuck == "the old folder" and back):
+        if str(src) == str(world.dest) and placement.BUILDING_PREFIX in str(dst):
             raise OSError(errno.EIO, "I/O error")
         rename(src, dst, *args, **kwargs)
 
@@ -162,36 +154,12 @@ def test_an_undo_that_cannot_finish_leaves_no_false_record(monkeypatch, tmp_path
     with pytest.raises(KeyboardInterrupt):
         _place(world)
 
-    if stuck == "the new folder":
-        assert _recorded(world.dest) in (None, "/new")
-        world.dest.rename(world.red / "taken away")  # As the user would, to put the old one back
-    [kept] = world.red.glob(".salmon-replaced-*")
-    rename(kept, world.dest)  # As salmon told them
-
-    assert contents(world.dest) == world.old
-    assert _recorded(world.dest) in (None, "/old")
+    assert contents(world.dest) == world.new
+    assert _recorded(world.dest) in (None, "/new")
 
 
-def test_a_folder_that_appears_takes_no_record_of_the_one_moved_aside(monkeypatch, tmp_path) -> None:
-    world = _world(monkeypatch, tmp_path, "old")
-    rename = os.rename
-
-    def then_one_appears(src: str, dst: str, *args: Any, **kwargs: Any) -> None:
-        rename(src, dst, *args, **kwargs)
-        if str(src) == str(world.dest):
-            album(world.dest, tags={"album": "a third"})
-
-    monkeypatch.setattr(os, "rename", then_one_appears)
-
-    with pytest.raises(PlacementError, match="appeared"):
-        _place(world)
-
-    assert conversion_of(str(world.dest)) is None  # A FLAC, never described as a transcode
-
-
-@pytest.mark.parametrize("replaces", [True, False], ids=["replacing", "new"])
-def test_a_placement_done_leaves_no_record_set_aside(monkeypatch, tmp_path, replaces: bool) -> None:
-    world = _world(monkeypatch, tmp_path, "both", replaces=replaces)
+def test_a_placement_done_leaves_only_its_own_record(monkeypatch, tmp_path) -> None:
+    world = _world(monkeypatch, tmp_path, "both")
 
     _place(world)
 
@@ -201,7 +169,7 @@ def test_a_placement_done_leaves_no_record_set_aside(monkeypatch, tmp_path, repl
 
 @pytest.mark.parametrize("stopped", [False, True], ids=["placed", "undone"])
 def test_a_record_folder_both_directories_share_keeps_the_albums_record(monkeypatch, tmp_path, stopped: bool) -> None:
-    world = _world(monkeypatch, tmp_path, "source", replaces=False)
+    world = _world(monkeypatch, tmp_path, "source")
     (world.red / ".salmon-conversions").symlink_to(world.album.parent / ".salmon-conversions")
     if stopped:
         rename = os.rename
@@ -216,4 +184,4 @@ def test_a_record_folder_both_directories_share_keeps_the_albums_record(monkeypa
     with suppress(KeyboardInterrupt):
         _place(world)
 
-    assert _recorded(world.album) == "/new"  # Setting the destination's aside took this one
+    assert _recorded(world.album) == "/new"  # Clearing the destination's stale one would remove this one

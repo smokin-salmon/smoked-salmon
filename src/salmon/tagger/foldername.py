@@ -20,7 +20,7 @@ from salmon.constants import (
     BLACKLISTED_CHARS,
 )
 from salmon.errors import UploadError
-from salmon.placement import SHARED_NOTE, PlacementDeclined, Replacing
+from salmon.placement import SHARED_NOTE, PlacementDeclined
 from salmon.tagger.audio_info import gather_audio_info
 
 
@@ -40,11 +40,11 @@ async def rename_folder(path, metadata, auto_rename, check=True, parent=None, or
     refused, since replacing it would delete the user's album.
     With a tracker download_directory set, no rename, salmon tag's included, replaces a data directory or a folder
     holding one. A rename into one of those directories (`parent`, as salmon up passes it, outside a dry run) is then
-    a placement (see salmon.placement): linked or copied whole, and a folder there is replaced only once that is made.
+    a placement (see salmon.placement): linked or copied whole, and never over a folder already there.
 
     Raises:
-        click.Abort: A placement was declined: the first tracker's folder is the one every other is made from, so
-            the run has nothing to go on with.
+        click.Abort: A placement was declined, or a folder is there already: the first tracker's folder is the one
+            every other is made from, so the run has nothing to go on with.
     """
     # Imported here: the uploader package imports this module.
     from salmon.uploader.spectrals import get_spectrals_path, made_by_salmon
@@ -80,9 +80,12 @@ async def rename_folder(path, metadata, auto_rename, check=True, parent=None, or
     # Checked whether or not new_path exists yet: a symlinked folder on the way can lead into a library.
     if not same_location and (refusal := _rename_refusal(new_path)) is not None:
         raise UploadError(refusal)
-    replacing = None
     if os.path.isdir(new_path) and not same_location:
-        replacing = await _confirm_replacing(path, new_path, original, source, check=check, placing=placing)
+        if (refusal := _replace_refusal(new_path, original, source)) is not None:
+            raise UploadError(refusal)
+        # A placement never replaces it, and refuses it when it places.
+        if not placing:
+            await _confirm_replacing(new_path, original, source, check=check)
 
     # The spectrals salmon made before this rename are looked up by the new name afterwards: they move with the album,
     # wherever they are and whatever remove_source_dir says. A Spectrals folder salmon did not make is the album's own,
@@ -96,7 +99,7 @@ async def rename_folder(path, metadata, auto_rename, check=True, parent=None, or
     if same_folder:
         click.secho(f"Skipping copy, same location already for '{new_path}'", fg="yellow")
     elif placing:
-        await _place_renamed(path, new_path, original, source, ignore=ignore, replacing=replacing)
+        await _place_renamed(path, new_path, original, source, ignore=ignore)
     else:
         _copy_folder(path, new_path, ignore)
 
@@ -126,37 +129,14 @@ def _is_placement(parent: str | None) -> bool:
     )
 
 
-async def _confirm_replacing(
-    path: str, new_path: str, original: str | None, source: str | None, *, check: bool, placing: bool
-) -> Replacing | None:
-    """Ask whether the rename may replace the folder at new_path. A placement replaces it later, once the new one is
-    built, so declining the copy doesn't cost it; another rename removes it now.
-
-    Returns:
-        For a placement, the folder the user agreed to replace, as it was before the question.
+async def _confirm_replacing(new_path: str, original: str | None, source: str | None, *, check: bool) -> None:
+    """Ask whether a rename that is no placement may replace the folder at new_path, and remove it if so.
 
     Raises:
         UploadError: It must not be replaced, or the user kept it.
-        click.Abort: A placement that must not replace it (another salmon web job's included), or under -yyy.
     """
-    if (refusal := _replace_refusal(new_path, original, source)) is not None:
-        raise UploadError(refusal)
-    replacing = None
-    if placing:
-        _abort_unless_placeable(path, new_path, original, source)
-        try:
-            await placement.claim(new_path)  # Before the question, as for a later tracker's folder
-        except PlacementDeclined as declined:
-            _abort(str(declined))
-        # confirm doesn't answer by itself: it would wait at the terminal.
-        if await interaction.assume_defaults():
-            _abort(f"Not replacing {new_path} with -yyy (upload.yes_all): it exists already.")
-        try:
-            replacing = Replacing.of(new_path)
-        except OSError as error:  # Another salmon web job can remove it while the claim waits
-            _abort(f"Not renaming into {new_path}: {error}.")
     # An earlier run's renamed folder shares its files through hardlinks, and a torrent may seed from it.
-    shared = replacing.shared if replacing else shares_files(new_path)
+    shared = shares_files(new_path)
     if check and not await interaction.confirm(
         click.style(
             f"A folder already exists with the new folder name '{new_path}'{SHARED_NOTE if shared else ''}, "
@@ -171,13 +151,12 @@ async def _confirm_replacing(
     # Checked again: another job can change the folder while the question waits.
     if (refusal := _replace_refusal(new_path, original, source)) is not None:
         raise UploadError(refusal)
-    if replacing is None and os.path.lexists(new_path):
+    if os.path.lexists(new_path):
         if not shared and shares_files(new_path):
             raise UploadError(
                 f"Not replacing {new_path}: it started sharing files with another folder while you answered."
             )
         shutil.rmtree(new_path)
-    return replacing
 
 
 def _abort(reason: str) -> NoReturn:
@@ -187,7 +166,7 @@ def _abort(reason: str) -> NoReturn:
 
 def _abort_unless_placeable(path: str, new_path: str, original: str | None, source: str | None) -> None:
     kept = [folder for folder in (path, original, source) if folder]
-    if (reason := placement.never_replaced(new_path) or placement.overlap(new_path, *kept)) is not None:
+    if (reason := placement.never_placed(new_path) or placement.overlap(new_path, *kept)) is not None:
         _abort(f"Not renaming into {new_path}: {reason}.")
 
 
@@ -198,11 +177,10 @@ async def _place_renamed(
     source: str | None,
     *,
     ignore: placement.Ignore | None,
-    replacing: Replacing | None,
 ) -> None:
     _abort_unless_placeable(path, new_path, original, source)
     try:
-        await placement.place_folder(path, new_path, ignore=ignore, replacing=replacing)
+        await placement.place_folder(path, new_path, ignore=ignore)
     except PlacementDeclined as declined:
         _abort(str(declined))
 

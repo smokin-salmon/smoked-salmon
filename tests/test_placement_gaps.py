@@ -38,7 +38,6 @@ def dirs(monkeypatch, tmp_path) -> SimpleNamespace:
 
 
 def test_an_undo_moves_out_only_the_folder_it_put_there(monkeypatch, dirs) -> None:
-    album(dirs.dest, tags={"album": "the one there"})
     third: dict[str, str] = {}
 
     def another_takes_the_name(*_args: Any) -> None:
@@ -47,7 +46,6 @@ def test_an_undo_moves_out_only_the_folder_it_put_there(monkeypatch, dirs) -> No
         raise OSError(errno.EIO, "I/O error")
 
     monkeypatch.setattr(conversions, "copy_record", another_takes_the_name)
-    answer(monkeypatch, True)
 
     with pytest.raises(PlacementError):
         anyio.run(PlacedFolders().place, str(dirs.album), "RED")
@@ -69,25 +67,6 @@ def test_place_folder_claims_before_it_builds(monkeypatch, dirs) -> None:
     assert not dirs.red.exists()
 
 
-def test_another_folder_there_during_the_last_claim_is_not_replaced(monkeypatch, dirs) -> None:
-    album(dirs.dest, tags={"album": "the one there"})
-    third: dict[str, str] = {}
-    claims: list[str] = []
-
-    async def claim(folder: str) -> None:
-        claims.append(folder)
-        if len(claims) == 3:  # Before the question, before the build, and just before the move
-            dirs.dest.rename(dirs.red / "moved away")
-            third.update(contents(album(dirs.dest, tags={"album": "a third"})))
-
-    answer(monkeypatch, True)
-
-    with placement.claiming(claim), pytest.raises(PlacementDeclined, match="it changed"):
-        anyio.run(PlacedFolders().place, str(dirs.album), "RED")
-
-    assert contents(dirs.dest) == third
-
-
 def test_a_move_that_fails_gives_the_folder_its_mode_back(monkeypatch, dirs) -> None:
     dirs.album.chmod(0o555)
 
@@ -101,13 +80,6 @@ def test_a_move_that_fails_gives_the_folder_its_mode_back(monkeypatch, dirs) -> 
         assert stat.S_IMODE(dirs.album.stat().st_mode) == 0o555
     finally:
         dirs.album.chmod(0o755)
-
-
-def test_a_junction_is_never_replaced(monkeypatch, dirs) -> None:
-    album(dirs.dest)
-    monkeypatch.setattr(os.path, "isjunction", lambda path: str(path) == str(dirs.dest))  # Only Windows has them
-
-    assert placement.never_replaced(str(dirs.dest)) == "it is a link"
 
 
 def test_a_rename_into_the_folder_itself_carries_its_record(monkeypatch, dirs) -> None:

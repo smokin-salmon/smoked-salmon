@@ -93,29 +93,16 @@ def _skipped(dirs: SimpleNamespace) -> str | None:
 @pytest.mark.parametrize("arrange", NEEDING_IT)
 def test_a_skipped_folder_that_links_into_the_album_needs_it(monkeypatch, dirs, arrange: Arrange) -> None:
     arrange(dirs)
-    answer(monkeypatch, False)  # Keep the folder there, where it is asked
+    answer(monkeypatch)  # Refused, never asked
 
     assert _skipped(dirs) == str(dirs.dest)
 
 
-def test_a_folder_kept_under_yyy_needs_it_too(dirs) -> None:
+def test_a_folder_refused_under_yyy_needs_it_too(dirs) -> None:
     _folder_of_file_links(dirs)
 
     with interaction.assuming_defaults():
         assert _skipped(dirs) == str(dirs.dest)
-
-
-def test_a_folder_whose_replace_failed_still_needs_it(monkeypatch, dirs) -> None:
-    _folder_of_file_links(dirs)
-    monkeypatch.setattr(cfg.directory, "hardlinks", False)
-    answer(monkeypatch, True)
-
-    def full(*_args: Any, **_kwargs: Any) -> None:
-        raise OSError("No space left on device")
-
-    monkeypatch.setattr(shutil, "copytree", full)
-
-    assert _skipped(dirs) == str(dirs.dest)  # It is still there, with its links
 
 
 def _linked_elsewhere(dirs: SimpleNamespace) -> None:
@@ -134,20 +121,9 @@ def _hardlinks_of_it(dirs: SimpleNamespace) -> None:
 @pytest.mark.parametrize("arrange", [_linked_elsewhere, _holds_a_link_elsewhere, _hardlinks_of_it])
 def test_a_skipped_folder_that_does_not_need_the_album_keeps_nothing(monkeypatch, dirs, arrange: Arrange) -> None:
     arrange(dirs)
-    answer(monkeypatch, False)
+    answer(monkeypatch)
 
     assert _skipped(dirs) is None
-
-
-def test_a_folder_that_was_replaced_needs_nothing(monkeypatch, dirs) -> None:
-    _folder_of_file_links(dirs)
-    answer(monkeypatch, True)
-    placed = PlacedFolders(str(dirs.renamed), str(dirs.given))
-
-    made = anyio.run(placed.place, str(dirs.renamed), "OPS")
-
-    assert Path(made) == dirs.dest
-    assert placed.skipped_over(str(dirs.given)) is None
 
 
 # --- A data directory a tracker was skipped over ---------------------------------------------------------------------
