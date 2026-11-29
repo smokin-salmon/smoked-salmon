@@ -799,3 +799,37 @@ def test_a_rename_whose_record_cannot_be_written_is_undone(monkeypatch, dirs) ->
         records.chmod(0o755)
 
     assert not (dirs.red / "New").exists()
+
+
+def test_a_transcode_never_deletes_the_album_the_run_started_from(monkeypatch, dirs, tmp_path) -> None:
+    # A FLAC album with the name its V0 gets, in RED's folder: a yes at "Delete it and re-transcode?" deleted it.
+    probe = _album(tmp_path / "probe" / RENAMED)
+    source = _album(dirs.red / os.path.basename(transcoding._build_output_path(str(probe), "V0", str(dirs.red))))
+    # By name: up retags the album's FLACs, in place.
+    before = sorted(entry.name for entry in source.iterdir())
+    asked: list[str] = []
+
+    def confirm(text: str, **_kwargs: Any) -> bool:
+        asked.append(click.unstyle(text))
+        return True
+
+    async def encode(items: list[Any], bitrate: str) -> None:
+        for item in items:
+            Path(item.dst).write_bytes(bitrate.encode() * 100)
+
+    monkeypatch.setattr(click, "confirm", confirm)
+    monkeypatch.setattr(transcoding, "_transcode_audio_files", encode)
+
+    run, _status = _up(
+        monkeypatch,
+        dirs,
+        source,
+        "RED",
+        conversions="V0",
+        yes_all=False,
+        transcode_folder=transcoding.transcode_folder,
+    )
+
+    assert sorted(entry.name for entry in source.iterdir()) == before, run.result.output
+    assert not any("re-transcode" in question for question in asked), asked
+    assert f"Not transcoding into {source}" in run.result.output

@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import asyncclick as click
 import pytest
 from helpers.album_files import album
 from helpers.cross_upload import (
@@ -28,6 +29,7 @@ from torf import Torrent
 import salmon.cross_upload as cross_upload_module
 from salmon import cfg, interaction
 from salmon.config.validations import Seedbox
+from salmon.converter import transcoding as tc
 from salmon.cross_upload import CrossUploadRefused, _release_path
 from salmon.uploader.seedbox import UploadManager
 
@@ -374,3 +376,36 @@ def test_the_plan_is_shown_for_a_targets_directory_salmon_may_not_read(monkeypat
 
     assert run.result.exit_code == 0, run.output
     assert f"to: {dirs.red / FOLDER}" in run.output
+
+
+def test_a_transcode_never_deletes_a_release_still_to_go(monkeypatch, dirs) -> None:
+    # The second release, a FLAC, is where the first one's V0 goes: a yes at "Delete it and re-transcode?" deleted it.
+    first = _album(dirs.ops / FOLDER)
+    kept = _album(Path(tc._build_output_path(str(first), "V0", str(dirs.red))))
+    before = _snapshot(kept)
+    found = iter([first, kept])
+    monkeypatch.setattr(cross_upload_module, "_release_path", lambda *_args: next(found))
+    asked: list[str] = []
+
+    def confirm(text: str, **_kwargs: Any) -> bool:
+        asked.append(click.unstyle(text))
+        return True
+
+    async def encode(items: list[Any], bitrate: str) -> None:
+        for item in items:
+            Path(item.dst).write_bytes(bitrate.encode() * 100)
+
+    monkeypatch.setattr(click, "confirm", confirm)
+    monkeypatch.setattr(tc, "_transcode_audio_files", encode)
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), str(TORRENT_ID + 1), "--transcode", "V0"],
+        input="\n" * 20,
+        prepare=_source_has(first, kept),
+    )
+
+    assert _snapshot(kept) == before, run.output
+    assert not any("re-transcode" in question for question in asked), asked
+    assert f"Not transcoding into {kept}" in run.output
