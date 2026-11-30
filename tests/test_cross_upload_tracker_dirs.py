@@ -323,6 +323,27 @@ def test_a_release_whose_folder_is_there_already_sends_nothing_to_target(monkeyp
     assert contents(there) == kept
 
 
+def test_a_targets_directory_inside_the_release_sends_nothing_to_target(monkeypatch, dirs) -> None:
+    source = _album(dirs.root / "incoming" / FOLDER)
+    monkeypatch.setattr(cfg.tracker.red, "download_directory", str(source / "target"))
+
+    def prepare(source_site: Any, target: Any) -> None:
+        source_site.images = {"/static/cover.jpg": JPEG}
+        _source_has(source)(source_site, target)
+        source_site.torrents[TORRENT_ID]["group"]["wikiImage"] = f"{source_site.url}/static/cover.jpg"
+
+    run = _cross_upload(
+        monkeypatch, dirs, [str(TORRENT_ID), "--path", str(source), "-yyy"], input="\n", prepare=prepare
+    )
+
+    assert run.result.exit_code == 1, run.output
+    dest = source / "target" / FOLDER
+    assert f"Skipping {TORRENT_ID}: Not using {dest}: it is inside {source}, which this run works from." in run.output
+    assert run.target.steps() == {}  # Neither its dupe search nor anything else
+    assert run.images == []
+    assert not (source / "target").exists()
+
+
 def test_a_placement_error_stops_the_run(monkeypatch, dirs) -> None:
     first = _album(dirs.ops / FOLDER)
     second = _album(dirs.ops / f"{FOLDER} 2")

@@ -1326,7 +1326,8 @@ def _refuse_unplaceable(path: Path, target: "BaseGazelleApi") -> None:
     """
     if (dest := placement.destination(str(path), target.site_code)) is None:
         return
-    if (reason := placement.never_placed(dest)) is not None:
+    # As the placement refuses it, the release's own folder included: TARGET's directory may be inside it.
+    if (reason := placement.never_placed(dest) or placement.overlap(dest, str(path))) is not None:
         raise PlacementDeclined(f"Not using {dest}: {reason}.")
     if os.path.lexists(dest):  # Not Path.exists, which raises for a directory salmon may not read
         raise PlacementDeclined(placement.exists_refusal(dest))
