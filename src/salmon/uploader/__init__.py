@@ -28,6 +28,7 @@ from salmon.errors import (
     SkipTracker,
     UploadOnlyMissing,
 )
+from salmon.placement import PlacedFolders, data_directory_refusal
 from salmon.tagger import (
     validate_encoding,
     validate_source,
@@ -52,6 +53,7 @@ from salmon.tagger.sources import without_tracking
 from salmon.tagger.tags import gather_tags, standardize_tags
 from salmon.trackers.connection import print_certificate_hint
 from salmon.uploader import record
+from salmon.uploader.album_follows import follow_upload, left_unseeded, say_unseeded
 from salmon.uploader.conversion_choice import (
     validate_conversions,
 )
@@ -625,6 +627,9 @@ async def upload(
         dryrun.writing_into(rename_into),
     ):
         original = path if staged != path else None
+        # In this order: with no key set, rename_into stays None. A scratch run keeps its scratch directory.
+        if rename_into is None and cfg.per_tracker_directories():
+            rename_into = cfg.download_directory_for(gazelle_site.site_code)
         # Before the upload's tracker requests (with -g, run_up has fetched the group already): the question covers
         # the conversions the run makes too.
         if (refusal := await foreign_spectrals_refusal(path, staged)) is not None:
@@ -633,6 +638,7 @@ async def upload(
         # An ALAC album is uploaded as FLAC: converted in the folder the upload works on, before its checks read it.
         if (refusal := await convert_alac(path, staged)) is not None:
             return click.secho(f"\n{refusal}", fg="red", bold=True)
+        placed = PlacedFolders()
         result = await _upload_staged(
             gazelle_site,
             staged,
@@ -666,9 +672,17 @@ async def upload(
             offer_others=offer_others,
             given_cover_url=given_cover_url,
             given_spectral_urls=given_spectral_urls,
+            placed=placed,
         )
         # Once the run is done: an abort after the folder rename keeps the source folder, so a re-run can use it.
         final, uploaded, aborted, only_here = result or (None, False, False, None)
+        if cfg.upload.formatting.remove_source_dir and original is None and (kept_for := placed.skipped_over(path)):
+            # That folder was left as it was: removing what it is, holds or links into would undo that (#1056).
+            return click.secho(
+                f"remove_source_dir is on, but {path} is kept: {kept_for}, which a tracker was skipped over, "
+                "is it, holds it or links into it.",
+                fg="yellow",
+            )
         await remove_source_folder(path, final, original, uploaded=uploaded, aborted=aborted, only_here=only_here)
 
 
@@ -739,6 +753,7 @@ async def _upload_staged(  # noqa: C901
     offer_others: bool = False,
     given_cover_url: str | None = None,
     given_spectral_urls: dict[int, list[str]] | None = None,
+    placed: PlacedFolders | None = None,
 ) -> tuple[str, bool, bool, list[str] | None] | None:
     """Run upload() on a folder that is safe to change; see upload() for the arguments.
 
@@ -749,9 +764,11 @@ async def _upload_staged(  # noqa: C901
 
     Args:
         conversion: What the folder was converted from, when a converter made it: the upload describes it.
-        rename_into: The directory the renamed folder goes into, instead of download_directory.
+        rename_into: The directory the renamed folder goes into, instead of download_directory: the scratch copy's, or
+            the first tracker's when a tracker has a download_directory of its own.
         original: The folder the user gave, when path is a copy of it: the folder rename says why it is kept, and
             "delete" deletes only the copy.
+        placed: Filled with what the run places in the trackers' directories, for the caller to read.
     """
     remove_downloaded_cover_image = scene or cfg.image.remove_auto_downloaded_cover_image
     # Every tracker the run may reach, in order: those uploaded to without asking, then those it may offer.
@@ -953,6 +970,8 @@ async def _upload_staged(  # noqa: C901
                 click.secho(f"\nNot filling request {request_id}: it is {tracker}'s.", fg="yellow")
                 request_id = None
             tracker = None
+        placed = placed or PlacedFolders()
+        placed.keep(*filter(None, (source_folder, original, path)))
         run = TrackerRun(
             seedbox_uploader=UploadManager(),
             spectral_uploads=spectral_uploads,
@@ -963,6 +982,7 @@ async def _upload_staged(  # noqa: C901
             spectral_urls=spectral_urls,
             spectral_ids=spectral_ids,
             failed_trackers=[gazelle_site.site_string] if first_listed else [],
+            placed=placed,
         )
         finished = False  # The loop ended by itself: no abort, no exception
         aborted = False
@@ -986,6 +1006,10 @@ async def _upload_staged(  # noqa: C901
             given_cover_url=given_cover_url,
             remove_downloaded_cover_image=remove_downloaded_cover_image,
             torrent_notes=torrent_notes,
+        )
+        # Where the first tracker refused it: it follows the upload into a later tracker's folder (album_follows).
+        unseeded = left_unseeded(
+            path, source_folder, original, gazelle_site.site_code, gazelle_site.site_string, refused=first_listed
         )
 
         try:
@@ -1070,6 +1094,8 @@ async def _upload_staged(  # noqa: C901
                         continue
 
                 remaining_gazelle_sites.remove(tracker)
+                release, unseeded = follow_upload(release, unseeded, tracker, run)
+                path = release.path
 
                 turn = await upload_to_tracker(
                     release, gazelle_site, group_id, run, rechecked, only_missing=missing_group
@@ -1087,6 +1113,7 @@ async def _upload_staged(  # noqa: C901
                     click.secho("\nDone uploading this release.", fg="green")
                     break
             finished = True
+            say_unseeded(unseeded, run)
 
         except click.Abort:
             if not run.uploaded or dryrun.active():
@@ -1416,6 +1443,9 @@ async def _delete_after_abort(
         return click.secho("\nAborting upload...", fg="red")
     if cfg.directory.protects(path):
         click.secho(f"\nNot deleting {path}: it is in library_dirs, or holds one.", fg="yellow", bold=True)
+        return click.secho("\nAborting upload...", fg="red")
+    if (reason := data_directory_refusal(path)) is not None:
+        click.secho(f"\nNot deleting {path}: {reason}.", fg="yellow", bold=True)
         return click.secho("\nAborting upload...", fg="red")
     # salmon web arms the option in the browser before sending it. -yyy asks too: someone typed the d.
     if (

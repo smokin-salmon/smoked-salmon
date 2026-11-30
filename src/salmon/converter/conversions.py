@@ -249,18 +249,71 @@ def carry_conversion(old: str, new: str) -> None:
         forget_conversion(old)
 
 
+def copy_record(old: str, new: str) -> None:
+    """Make the record of new, a folder just copied from old, old's: none if old has none, whatever was left there.
+
+    Raises:
+        OSError: old's record could not be read, or new's could not be written or removed. new's is then as it was.
+    """
+    facts = conversion_of(old)
+    if facts is None:
+        _remove_record(new)
+    else:
+        record_conversion(new, **_without_output(facts))
+
+
+class PlacedRecord:
+    """The record of the folder a placement puts at dest, a copy of src: at no moment is it another folder's.
+
+    No folder is at dest, so a record there is stale: it is cleared before the new folder moves in, and src's is
+    written once it is in. An undo withdraws it before the folder moves out. So a kill between two steps leaves no
+    record, never a false one.
+
+    Where both names lead to one record (record folders linked together), that is src's and stays as it is.
+    """
+
+    def __init__(self, src: str, dest: str) -> None:
+        self._src, self._dest = src, dest
+        self._writing = False
+        self._shared = False
+        with contextlib.suppress(OSError):  # None there, so none shared
+            self._shared = os.path.samefile(_sidecar(src), _sidecar(dest))
+
+    def clear_stale(self) -> None:
+        if not self._shared:
+            _remove_record(self._dest)
+
+    def copy_in(self) -> None:
+        if self._shared:
+            return
+        self._writing = True  # First: an interrupt can come as the write returns
+        copy_record(self._src, self._dest)
+
+    def withdraw(self) -> None:
+        # Only one there: removing none fails where the record folder can't be made, which is what stopped the write.
+        if self._writing and os.path.lexists(_sidecar(self._dest)):
+            _remove_record(self._dest)
+
+
 def forget_conversion(folder: str) -> None:
     """Remove the record of a folder that is gone. Nothing is removed where record_conversion writes nothing."""
-    sidecar = _sidecar(folder)
-    record_dir = os.path.dirname(sidecar)
-    if cfg.directory.protects(record_dir) or cfg.directory.protects(os.path.dirname(record_dir)):
-        return
     try:
-        os.remove(sidecar)
-    except FileNotFoundError:
-        pass
+        _remove_record(folder)
     except OSError as e:
-        click.secho(f"Could not remove the conversion record {sidecar}: {e}", fg="yellow")
+        click.secho(f"Could not remove the conversion record {_sidecar(folder)}: {e}", fg="yellow")
+
+
+def _remove_record(folder: str) -> None:
+    sidecar = _sidecar(folder)
+    if not _changeable(sidecar):
+        return
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(sidecar)
+
+
+def _changeable(sidecar: str) -> bool:
+    record_dir = os.path.dirname(sidecar)
+    return not (cfg.directory.protects(record_dir) or cfg.directory.protects(os.path.dirname(record_dir)))
 
 
 def _usable(data: Any, folder: str) -> bool:

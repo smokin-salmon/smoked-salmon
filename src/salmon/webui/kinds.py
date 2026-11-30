@@ -15,8 +15,10 @@ questions asked in the browser: it sends nothing to a tracker, and tags such an 
 download_directory, never in place. A cross-upload runs what ``salmon
 cross-upload`` runs (``cross_upload.run_cross_upload``): it reads SOURCE and the album folder, and sends TARGET what
 the command sends for the same releases and answers, through the same request loop; it writes where the command
-writes, never into the album. Each folder is checked by ``paths.album_folder`` before the job is queued, and again
-when it starts, since it may have changed while the job waited its turn.
+writes (a TARGET's own download_directory included), never into the album. An album may be
+picked in any tracker's download_directory that exists, never such a directory itself. Each folder is checked by
+``paths.album_folder`` before the job is queued, and again when it starts, since it may have changed while the job
+waited its turn.
 
 The description generator is ``salmon descgen`` for at most 10 release URLs, each matched against the scrapers before
 the job is queued; it scrapes the stores behind the guard for web jobs (``salmon.ssrf``) and returns the BBCode, never
@@ -221,7 +223,7 @@ class CrossUploadParams(msgspec.Struct, forbid_unknown_fields=True):
     # SOURCE_TRACKER and TARGET_TRACKER.
     source: str
     target: str
-    # --path: the album folder, when it is not download_directory/<the torrent's folder>.
+    # --path: the album folder, when it is not <the torrent's folder> in SOURCE's download_directory or the global one.
     path: str | None = None
     group_id: Annotated[int, msgspec.Meta(gt=0)] | None = None
     # --conversions: the kinds to make after the FLAC, none by default.

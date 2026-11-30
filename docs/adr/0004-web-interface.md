@@ -185,6 +185,11 @@ jobs in threads, every tracker request on one loop
 - Paths: the browser can list, and start jobs on, folders inside `download_directory` and `library_dirs`
   only. A path is resolved (`realpath`) before it is checked, a root itself is refused as a job's folder,
   and so is an album folder that is a symlink, as in the fork's `validate_album_dir`.
+- *Amended 2026-11-30 (#1215, for #1056): a tracker's own `download_directory` (`[tracker.<code>]`) is a root
+  too, once it exists. It unlocks nothing above or around it: its parent and its siblings stay outside unless
+  another root holds them, and a folder of `.torrent` files or a seedbox's that holds it stays withheld. A
+  tracker's folder, and any folder holding one, is refused as a job's album: full of albums, it would pass for
+  a box set.*
 - The web deletes or changes nothing by itself. Folders change only through the steps the CLI runs, on the
   folder `staged_source` gives (#531), and every delete checks `cfg.directory.protects()`. A library album
   is never changed.
