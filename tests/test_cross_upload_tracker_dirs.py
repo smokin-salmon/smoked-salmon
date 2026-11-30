@@ -10,6 +10,7 @@ import pytest
 from helpers.album_files import album
 from helpers.cross_upload import (
     FOLDER,
+    JPEG,
     TORRENT_ID,
     _album,
     _converted,
@@ -297,6 +298,27 @@ def test_a_declined_release_is_skipped_the_next_goes_and_the_run_fails(monkeypat
     assert {name: what for name, what in contents(dirs.red).items() if not name.startswith(second.name)} == kept
 
 
+def test_a_release_whose_folder_is_there_already_sends_nothing_to_target(monkeypatch, dirs) -> None:
+    source = _album(dirs.ops / FOLDER)
+    there = album(dirs.red / FOLDER)
+    kept = contents(there)
+
+    def prepare(source_site: Any, target: Any) -> None:
+        source_site.images = {"/static/cover.jpg": JPEG}
+        _source_has(source)(source_site, target)
+        # A cover only SOURCE shows: the run would fetch it and upload it to TARGET's image host.
+        source_site.torrents[TORRENT_ID]["group"]["wikiImage"] = f"{source_site.url}/static/cover.jpg"
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 1, run.output
+    assert f"Skipping {TORRENT_ID}: Not using {there}: a folder is there already" in run.output
+    assert run.target.steps() == {}  # Neither its dupe search nor anything else
+    assert run.images == []
+    assert not [sent for sent in run.source.sent if sent.path.startswith("/static/")]
+    assert contents(there) == kept
+
+
 def test_a_placement_error_stops_the_run(monkeypatch, dirs) -> None:
     first = _album(dirs.ops / FOLDER)
     second = _album(dirs.ops / f"{FOLDER} 2")
@@ -355,10 +377,11 @@ def test_a_dry_run_makes_nothing_and_never_asks(monkeypatch, dirs, exists) -> No
         transcode=_transcode,
     )
 
-    assert run.result.exit_code == 0, run.output
+    # A folder there is refused as a real run refuses it, before the plan.
+    assert run.result.exit_code == (1 if exists else 0), run.output
     assert contents(dirs.root) == before
-    assert f"to: {dirs.red / FOLDER}" in run.output
-    assert ("already exists" in run.output) is exists
+    assert (f"to: {dirs.red / FOLDER}" in run.output) is not exists
+    assert ("a folder is there already" in run.output) is exists
     assert "would you like to replace it?" not in run.output
     assert run.target.posts() == []
 

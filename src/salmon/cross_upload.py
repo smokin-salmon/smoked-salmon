@@ -421,11 +421,16 @@ async def _run(
     group_id = options.group_id
     releases: list[Release] = []
     seen: set[int] = set()
+    skipped: list[str] = []  # Those skipped for want of their folder in TARGET's directory: the run fails at its end
     for item in items:
         label = str(item)
         click.secho(f"\nReading {source.site_string} torrent {label}...", fg="cyan", bold=True)
         try:
             releases.append(await _prepare(item, source, target, seen, options, claim_folder))
+        except PlacementDeclined as declined:
+            # Known before anything goes to TARGET: the release is left out of the plan, and the others go on.
+            click.secho(f"\nSkipping {label}: {declined}", fg="red", bold=True)
+            skipped.append(label)
         except (CrossUploadRefused, RequestFailedError, click.Abort) as error:
             # Only this release: SOURCE answered, about it.
             reason = str(error) or "stopped"
@@ -455,7 +460,6 @@ async def _run(
         seedbox = UploadManager(cross_upload=True)
         uploaded: list[str] = []
         placed = PlacedFolders(*(str(release.path) for release in releases))
-        skipped: list[str] = []
         try:
             for release in releases:
                 try:
@@ -501,6 +505,7 @@ async def _prepare(
 
     Raises:
         CrossUploadRefused: If the release cannot go, saying why.
+        PlacementDeclined: If its folder in TARGET's directory is there already or may not be made: it is skipped.
         RequestError: If SOURCE could not be read.
         click.Abort: If a check stopped and the user chose to stop.
     """
@@ -521,6 +526,7 @@ async def _prepare(
             "and with upload.yes_all off"
         )
     release.path = _release_path(response, options.path, source.site_code)
+    _refuse_unplaceable(release.path, target)
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
     _verify_release_files(response, release.path, target)
@@ -1284,7 +1290,7 @@ def _print_plan(
         click.echo(f"   from {source.base_url}/torrents.php?torrentid={torrent['id']}")
         click.echo(f"   files: {release.path}")
         if dest := placement.destination(str(release.path), target.site_code):
-            click.echo(f"   to: {dest}{_already_there(dest)}")
+            click.echo(f"   to: {dest}")
         click.echo(f"   uploads: {', '.join(formats)}")
         gets, posts, source_gets = most_requests(release, source, target, group_id)
         images = len({url for _, url in release.rehost})
@@ -1309,11 +1315,21 @@ def _print_plan(
         )
 
 
-def _already_there(dest: str) -> str:
-    """What the plan adds of a destination that exists."""
-    if not os.path.lexists(dest):  # Not Path.exists, which raises for a directory salmon may not read
-        return ""
-    return " (already exists: salmon never replaces it, so the release is skipped)"
+def _refuse_unplaceable(path: Path, target: "BaseGazelleApi") -> None:
+    """Refuse a release whose folder in TARGET's directory salmon would never make, before any request to TARGET:
+    its dupe search and its images' rehost would otherwise go out for a torrent that is never uploaded.
+
+    The placement checks again, for a folder that appears meanwhile, and for one another release of the run made.
+
+    Raises:
+        PlacementDeclined: A folder is there already, or none may be made there.
+    """
+    if (dest := placement.destination(str(path), target.site_code)) is None:
+        return
+    if (reason := placement.never_placed(dest)) is not None:
+        raise PlacementDeclined(f"Not using {dest}: {reason}.")
+    if os.path.lexists(dest):  # Not Path.exists, which raises for a directory salmon may not read
+        raise PlacementDeclined(placement.exists_refusal(dest))
 
 
 # Phase D: TARGET.
