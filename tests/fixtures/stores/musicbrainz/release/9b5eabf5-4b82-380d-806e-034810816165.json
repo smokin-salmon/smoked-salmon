@@ -387,6 +387,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -445,6 +458,19 @@
          "aliases": []
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -476,6 +502,19 @@
          "name": "José Carreras"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -502,6 +541,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -538,6 +590,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -564,6 +629,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -600,6 +678,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -631,6 +722,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -657,6 +761,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -701,6 +818,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -738,6 +868,19 @@
         "artist": {
          "id": "7716ddac-2f24-44fa-81b1-bfa920811445",
          "name": "José Carreras"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
         }
        }
       ]
@@ -870,6 +1013,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -899,6 +1055,19 @@
         "artist": {
          "id": "283467c1-da7f-4cda-bfd4-74b67811d709",
          "name": "Kurt Ollmann"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
         }
        }
       ]
@@ -938,6 +1107,19 @@
         "artist": {
          "id": "7716ddac-2f24-44fa-81b1-bfa920811445",
          "name": "José Carreras"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
         }
        }
       ]
@@ -1012,6 +1194,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1038,6 +1233,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1116,6 +1324,19 @@
          ]
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1155,6 +1376,19 @@
          "name": "José Carreras"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1186,6 +1420,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1212,6 +1459,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1256,6 +1516,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1282,6 +1555,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1352,6 +1638,19 @@
          "aliases": []
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1389,6 +1688,19 @@
         "artist": {
          "id": "1a78bb97-ad86-4f89-b4b4-cc10953103c3",
          "name": "Kiri Te Kanawa"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
         }
        }
       ]
@@ -1430,6 +1742,19 @@
          "name": "Tatiana Troyanos"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1456,6 +1781,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1500,6 +1838,19 @@
          "name": "José Carreras"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1534,6 +1885,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1578,6 +1942,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1612,6 +1989,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
@@ -1656,6 +2046,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1695,6 +2098,19 @@
          "name": "Leonard Bernstein"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
       ]
      }
     },
@@ -1729,6 +2145,19 @@
        {
         "name": "Leonard Bernstein",
         "joinphrase": "",
+        "artist": {
+         "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+         "name": "Leonard Bernstein"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"

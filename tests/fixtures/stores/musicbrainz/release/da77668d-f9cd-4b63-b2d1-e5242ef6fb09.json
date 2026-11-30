@@ -743,6 +743,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -825,6 +849,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -920,6 +968,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1029,6 +1101,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -1119,6 +1215,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1219,6 +1339,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -1298,6 +1442,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -1340,6 +1508,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1416,6 +1597,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -1466,6 +1660,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1569,6 +1776,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1686,6 +1917,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -1784,6 +2039,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -1908,6 +2187,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2027,6 +2330,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2138,6 +2465,30 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     }
@@ -2219,6 +2570,30 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -2312,6 +2687,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2386,6 +2774,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -2478,6 +2879,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2552,6 +2966,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -2644,6 +3071,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2715,6 +3155,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -2781,6 +3234,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -2860,6 +3326,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -2960,6 +3439,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -3050,6 +3542,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -3166,6 +3671,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -3245,6 +3763,19 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
       ]
      }
     },
@@ -3319,6 +3850,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
@@ -3430,6 +3974,19 @@
        {
         "name": "Herbert von Karajan",
         "joinphrase": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"

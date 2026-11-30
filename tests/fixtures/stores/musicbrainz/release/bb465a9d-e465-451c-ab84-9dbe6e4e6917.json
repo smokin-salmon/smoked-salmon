@@ -836,6 +836,19 @@
          "name": "Simon Rattle"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
       ]
      }
     },
@@ -870,6 +883,19 @@
        {
         "name": "Simon Rattle",
         "joinphrase": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
          "name": "Simon Rattle"
@@ -914,6 +940,19 @@
          "name": "Simon Rattle"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
       ]
      }
     },
@@ -948,6 +987,19 @@
        {
         "name": "Simon Rattle",
         "joinphrase": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
          "name": "Simon Rattle"
@@ -1000,6 +1052,19 @@
          "name": "Simon Rattle"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
       ]
      }
     },
@@ -1047,6 +1112,19 @@
          "name": "Simon Rattle"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
       ]
      }
     },
@@ -1089,6 +1167,19 @@
        {
         "name": "Simon Rattle",
         "joinphrase": "",
+        "artist": {
+         "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
+         "name": "Simon Rattle"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "80c3bce9-0b54-409c-aa10-3b0c7dbbc597",
          "name": "Simon Rattle"

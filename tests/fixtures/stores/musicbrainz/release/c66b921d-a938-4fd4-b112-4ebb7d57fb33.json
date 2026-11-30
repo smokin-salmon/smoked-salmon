@@ -108,6 +108,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "f2a2699c-3f82-4222-918e-9629f1271a36",
          "name": "David Bascombe"
@@ -117,6 +119,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
@@ -159,6 +163,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "François Kevorkian",
         "artist": {
          "id": "093b79fc-d913-4580-8403-c2430f7a18ee",
          "name": "François K"
@@ -232,6 +238,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "cb67438a-7f50-4f2b-a6f1-2bb2729fd538",
          "name": "Air"
@@ -241,6 +249,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "Stéphane “Alf” Briat",
         "artist": {
          "id": "662423f1-c9c9-4bf3-9297-ef15d663504d",
          "name": "Stéphane Briat"
@@ -283,6 +293,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "22018771-e514-4998-a1b9-76b87ebb15d4",
          "name": "Rico Conning"
@@ -292,6 +304,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "5abdec70-4e68-4eab-ad17-3448f280960d",
          "name": "Daniel Miller"
@@ -334,6 +348,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "1bd84f6d-909a-40c2-8672-802e6521c5d8",
          "name": "Jack Dangers"
@@ -343,6 +359,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "dcb2955e-ff59-4ff2-a608-cbb90ee3ac38",
          "name": "Meat Beat Manifesto"
@@ -385,6 +403,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "09e3440f-fbc4-4444-b6d1-6b34b55680ea",
          "name": "Danny Briottet"
@@ -394,6 +414,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "5e074654-aad2-4944-bce6-3aa1d16bb2d2",
          "name": "Renegade Soundwave"
@@ -436,6 +458,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "ba2f4f3b-0293-4bc8-bb94-2f73b5207343",
          "name": "Underworld"
@@ -478,6 +502,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "8e5e440c-cd14-47f0-a562-14a3796c50da",
          "name": "The Beatmasters"
@@ -520,6 +546,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d9c25451-bec6-4273-abe2-15ce0f0e0621",
          "name": "DJ Muggs"
@@ -562,6 +590,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "9028d207-b902-4eb8-9055-8266aaf1c1fa",
          "name": "Chamber"
@@ -571,6 +601,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "1d0731db-d9ce-436c-83b9-ddbc98ae76f7",
          "name": "Paul Freegard"
@@ -580,6 +612,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "d374cb30-3f7f-4b8b-ad8c-201d73faef17",
          "name": "Doug Hart"
@@ -622,6 +656,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
@@ -631,6 +667,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "5abdec70-4e68-4eab-ad17-3448f280960d",
          "name": "Daniel Miller"
@@ -679,6 +717,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "François Kevorkian",
         "artist": {
          "id": "093b79fc-d913-4580-8403-c2430f7a18ee",
          "name": "François K"
@@ -721,6 +761,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "daa695cd-32df-4b9f-969b-1dd52f6fb2bd",
          "name": "Jon Marsh"
@@ -794,6 +836,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "1b75cdb6-4d61-4ff5-b699-28075b867b4c",
          "name": "Alan Moulder"
@@ -940,6 +984,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "efa2c11a-1a35-4b60-bc1b-66d37de88511",
          "name": "DJ Shadow"
@@ -982,6 +1028,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6b49dc39-cb6f-465f-980b-bc17a271da34",
          "name": "Kruder & Dorfmeister"
@@ -1024,6 +1072,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "9bf9ca03-682e-4d72-b2ab-60bd3e003a1d",
          "name": "Jonny Dollar"
@@ -1033,6 +1083,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
          "name": "Portishead"
@@ -1075,6 +1127,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "0d7fffb1-c282-4995-96a9-f6f2ea3c86e0",
          "name": "Dave Clarke"
@@ -1117,6 +1171,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "734fa82c-864e-468b-bee4-944cb4b1952b",
          "name": "Speedy J"
@@ -1159,6 +1215,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "cbfcdb48-c199-45af-80da-100d4e53253e",
          "name": "Adrian Sherwood"
@@ -1201,6 +1259,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6160d384-287f-4310-809f-6ef69ef4c46c",
          "name": "Martin Buttrich"
@@ -1210,6 +1270,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "71348eeb-0c15-4718-b0ca-5775f78ad5f8",
          "name": "Timo Maas"
@@ -1258,6 +1320,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "f1461e6c-c008-414b-bad0-bce88f71724e",
          "name": "Flood"
@@ -1331,6 +1395,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "cbfcdb48-c199-45af-80da-100d4e53253e",
          "name": "Adrian Sherwood"
@@ -1497,6 +1563,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "29f6333a-b4c8-4416-8fdf-598bcef1122a",
          "name": "Ulrich Schnauss"
@@ -1539,6 +1607,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "70d9f231-bf60-49eb-924c-026fee8b88fb",
          "name": "Headcleanr"
@@ -1643,6 +1713,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "7b885d42-3c41-4f43-9944-a5855ec5155e",
          "name": "Goldfrapp"
@@ -1685,6 +1757,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "c262b6bf-be56-4b26-bceb-42d7a27342f3",
          "name": "Mike Shinoda"

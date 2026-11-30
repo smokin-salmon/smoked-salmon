@@ -457,6 +457,19 @@
          "name": "Ye"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "7481f4a7-2a2a-4fa7-8a53-128e247e493d",
+         "name": "Rosie Danvers"
+        }
+       }
       ]
      }
     },
