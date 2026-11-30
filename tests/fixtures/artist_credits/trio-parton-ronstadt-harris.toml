@@ -20,7 +20,7 @@ release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main
 tracks = 11
 
 [today.musicbrainz]
-release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main)"]
+release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main)", "David Campbell (conductor)"]
 tracks = 11
 
 [today.discogs]
@@ -32,9 +32,9 @@ release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main
 tracks = 11
 
 [today.merge]
-release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main)", "Avie Lee (arranger)", "Emmylou Harris (arranger)", "John Starling (arranger)"]
+release = ["Dolly Parton (main)", "Linda Ronstadt (main)", "Emmylou Harris (main)", "David Campbell (conductor)", "Avie Lee (arranger)", "Emmylou Harris (arranger)", "John Starling (arranger)"]
 tracks = 11
-credits = ["1.1: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.2: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.3: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.4: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.5: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.6: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.7: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.8: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.9: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.10: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), Avie Lee (arranger)", "1.11: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), Emmylou Harris (arranger), John Starling (arranger)"]
+credits = ["1.1: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.2: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.3: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.4: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.5: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.6: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), David Campbell (conductor)", "1.7: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.8: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main)", "1.9: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), David Campbell (conductor)", "1.10: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), Avie Lee (arranger)", "1.11: Dolly Parton (main), Linda Ronstadt (main), Emmylou Harris (main), Emmylou Harris (arranger), John Starling (arranger)"]
 
 
 # The files' tags.
