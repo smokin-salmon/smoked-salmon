@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from helpers.tagger_combine import make_tracks, one_track, stating
 
-from salmon.common.credits import Claim
+from salmon.common.credits import Claim, claimed, set_claims
 from salmon.common.numbers import natural_key
 from salmon.common.strings import same_artist_key
 from salmon.errors import TrackCombineError
@@ -67,6 +67,8 @@ def make_metadata(title: str) -> dict:
                     "explicit": None,
                     "format": None,
                     "streamable": None,
+                    # As a store that states its credits gives them: every one its word, none credited as another name.
+                    "claims": [],
                 }
             }
         },
@@ -478,9 +480,9 @@ DISCOGS_4_6 = {
 
 
 def discogs_track(discogs: dict, title: str) -> dict:
-    artists, variations = parse_credits([], discogs)
-    meta = one_track(artists, title)
-    meta["1"]["1"]["artist_variations"] = variations
+    claims = parse_credits([], discogs)
+    meta = one_track([(claim["name"], claim["role"]) for claim in claims], title)
+    meta["1"]["1"]["claims"] = claims
     return meta
 
 
@@ -549,15 +551,11 @@ def test_combine_metadatas_leaves_the_anv_out_of_the_final_metadata():
         "1": {"1": {**make_metadata("Album")["tracks"]["1"]["1"], "artists": parse_artists("K-Ci and JoJo")}}
     }
     discogs = make_metadata("Album")
-    artists, variations = parse_credits([], DISCOGS_3_3)
-    discogs["tracks"]["1"]["1"] = {
-        **discogs["tracks"]["1"]["1"],
-        "artists": artists,
-        "artist_variations": variations,
-    }
+    set_claims(discogs["tracks"]["1"]["1"], parse_credits([], DISCOGS_3_3))
 
     combined = combine_metadatas(("Discogs", discogs), base=deepcopy(base))
 
+    assert "claims" not in combined["tracks"]["1"]["1"]
     assert "artist_variations" not in combined["tracks"]["1"]["1"]
     assert ("K-Ci and JoJo", "main") in combined["artists"]
     assert ("K-Ci & JoJo", "main") not in combined["artists"]
@@ -565,16 +563,11 @@ def test_combine_metadatas_leaves_the_anv_out_of_the_final_metadata():
 
 def test_combine_metadatas_from_discogs_alone_leaves_the_anv_out_too():
     discogs = make_metadata("Album")
-    artists, variations = parse_credits([], DISCOGS_3_3)
-    discogs["tracks"]["1"]["1"] = {
-        **discogs["tracks"]["1"]["1"],
-        "artists": artists,
-        "artist_variations": variations,
-    }
+    set_claims(discogs["tracks"]["1"]["1"], parse_credits([], DISCOGS_3_3))
 
     combined = combine_metadatas(("Discogs", discogs))
 
-    assert "artist_variations" not in combined["tracks"]["1"]["1"]
+    assert "claims" not in combined["tracks"]["1"]["1"]
 
 
 def credited(artists: list[tuple[str, str]], title: str = "Good Funky BD") -> dict:
@@ -632,7 +625,7 @@ def test_a_credit_stated_under_the_name_discogs_credits_it_as_is_no_guess():
     # stated, and the guessed "Taylor Band" does not drop it.
     track = {
         "artists": [("Taylor", "main"), ("Roger Taylor", "main"), ("Taylor Band", "main")],
-        "artist_variations": [{"name": "Roger Taylor", "role": "main", "anv": "Taylor"}],
+        "claims": [claimed("Roger Taylor", "main", credited_as="Taylor")],
     }
     claims = {
         id(track): [
@@ -668,7 +661,7 @@ def test_as_before_combine_metadatas_leaves_a_store_s_guesses_out_of_the_final_m
 
     combined = combine_metadatas(("Qobuz", qobuz), base=deepcopy(base))
 
-    assert "assumed_artists" not in combined["tracks"]["1"]["1"]
+    assert "claims" not in combined["tracks"]["1"]["1"]
     json.dumps(combined)
 
 

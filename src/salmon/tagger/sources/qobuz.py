@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 
 from salmon import cfg
 from salmon.common import RE_FEAT, parse_copyright, re_split
-from salmon.common.credits import EXTRA_ROLES, Credit, Role
+from salmon.common.credits import EXTRA_ROLES, Role, ScrapedClaim, claimed, set_claims
 from salmon.common.strings import comparable, guests_from_title, split_type_marker
 from salmon.errors import ScrapeError
 from salmon.sources import QobuzBase
@@ -384,19 +384,16 @@ class Scraper(QobuzBase, MetadataMixin):
         for track in track_items:
             disc_number = str(track.get("media_number", 1))
             track_number = str(track.get("track_number", 1))
-            artists, guessed = _track_credits(track, album_mains, featured, album_names, extra)
-
             new_track = self.generate_track(
                 trackno=track_number,
                 discno=disc_number,
-                artists=list(artists),
-                credited_remixers=[name for name, role in artists if role == "remixer"],
+                artists=[],
                 title=(track.get("title") or "").strip(),
                 version=(track.get("version") or "").strip() or None,
                 isrc=track.get("isrc"),
                 explicit=track.get("parental_warning", False),
             )
-            new_track["assumed_artists"] = guessed
+            set_claims(new_track, _track_credits(track, album_mains, featured, album_names, extra))
             add_track(tracks, disc_number, track_number, new_track)
 
         return dict(tracks)
@@ -585,8 +582,8 @@ def _performers(line: str, known: set[str]) -> list[tuple[str, Role | None]]:
 
 def _track_credits(
     track: dict[str, Any], album_mains: list[str], featured: list[str], album_names: set[str], extra: frozenset[Role]
-) -> tuple[list[Credit], list[Credit]]:
-    """A track's credits as Qobuz states them, and those of them that are salmon's guesses (ADR 0007).
+) -> list[ScrapedClaim]:
+    """A track's claims as Qobuz states them, each of salmon's guesses marked so (ADR 0007).
 
     Stated: the album's main artists the track names, as its performer or a MainArtist in its performers line, or
     every one of them when it names no one; the line's guests and remixers; the album's featured artists the line
@@ -658,14 +655,10 @@ def _track_credits(
         composers = {_key(name) for name in line_composers}
         from_line = not composer or bool(composers and _key(composer) in on_line - composers)
         claims.extend((name, "composer", False) for name in (line_composers if from_line else [composer]))
-    return _credits_and_guesses(claims)
+    return _respelled(claims)
 
 
-def _credits_and_guesses(claims: list[tuple[str, Role, bool]]) -> tuple[list[Credit], list[Credit]]:
-    """Each credit once, every artist under the first spelling of their name, and the credits only guessed."""
+def _respelled(claims: list[tuple[str, Role, bool]]) -> list[ScrapedClaim]:
+    """The claims, every artist under the first spelling of their name."""
     spelling: dict[str, str] = {}
-    credits: dict[Credit, bool] = {}  # each credit: whether only guessed
-    for name, role, assumed in claims:
-        credit = (spelling.setdefault(_key(name), name), role)
-        credits[credit] = credits.get(credit, True) and assumed
-    return list(credits), [credit for credit, guessed in credits.items() if guessed]
+    return [claimed(spelling.setdefault(_key(name), name), role, assumed) for name, role, assumed in claims]

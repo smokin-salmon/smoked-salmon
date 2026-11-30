@@ -7,6 +7,7 @@ import msgspec
 import pytest
 
 from salmon import cfg
+from salmon.common.credits import Credit, guessed_credits
 from salmon.tagger.sources.qobuz import Scraper
 
 
@@ -46,8 +47,8 @@ def credits(data: dict[str, Any]) -> list[list[tuple[str, str]]]:
     return [t["artists"] for t in parsed(data)]
 
 
-def guessed(data: dict[str, Any]) -> list[list[tuple[str, str]]]:
-    return [t["assumed_artists"] for t in parsed(data)]
+def guessed(data: dict[str, Any]) -> list[list[Credit]]:
+    return [guessed_credits(t["claims"]) for t in parsed(data)]
 
 
 # The role words
@@ -161,7 +162,7 @@ def test_a_remixer_and_a_conductor_are_stated() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "remixer"), ("Carol", "conductor")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_a_remixer_on_the_line_is_credited_so_its_tag_is_written() -> None:
@@ -190,7 +191,7 @@ def test_a_track_s_main_artist_the_album_lists_as_main_is_a_stated_main() -> Non
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "main")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_a_track_s_main_artist_the_album_does_not_list_is_an_assumed_guest() -> None:
@@ -199,7 +200,7 @@ def test_a_track_s_main_artist_the_album_does_not_list_is_an_assumed_guest() -> 
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "guest")]
-    assert first["assumed_artists"] == [("Bob", "guest")]
+    assert guessed_credits(first["claims"]) == [("Bob", "guest")]
 
 
 @pytest.mark.parametrize("roles", ["Remixer, MainArtist", "MainArtist, Remixer"])
@@ -209,7 +210,7 @@ def test_a_main_artist_the_line_states_as_remixer_is_only_its_remixer(roles: str
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "remixer")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_a_performer_the_line_states_as_remixer_is_only_its_remixer() -> None:
@@ -218,7 +219,7 @@ def test_a_performer_the_line_states_as_remixer_is_only_its_remixer() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "remixer")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_a_remixer_who_is_the_track_s_only_main_artist_stays_its_lead() -> None:
@@ -228,7 +229,7 @@ def test_a_remixer_who_is_the_track_s_only_main_artist_stays_its_lead() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Various Artists", "main"), ("Bob", "guest"), ("Bob", "remixer")]
-    assert first["assumed_artists"] == [("Various Artists", "main"), ("Bob", "guest")]
+    assert guessed_credits(first["claims"]) == [("Various Artists", "main"), ("Bob", "guest")]
 
 
 def test_a_track_s_mains_are_the_album_s_main_artists_it_names() -> None:
@@ -258,7 +259,7 @@ def test_a_track_naming_none_of_the_album_s_main_artists_has_them_all() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Damian Marley", "main"), ("Nas", "main"), ("K'Naan", "guest")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_as_before_the_album_s_artist_is_main_on_a_track_that_names_no_one() -> None:
@@ -291,7 +292,7 @@ def test_the_album_s_artists_on_a_track_that_names_only_others_are_assumed() -> 
         [("Various Artists", "main"), ("Bob", "guest")],
         [("Various Artists", "main"), ("Bob", "guest"), ("Carol", "guest")],
     ]
-    assert [t["assumed_artists"] for t in got] == [[("Various Artists", "main"), ("Bob", "guest")]] * 2
+    assert [guessed_credits(t["claims"]) for t in got] == [[("Various Artists", "main"), ("Bob", "guest")]] * 2
 
 
 def test_another_artist_s_track_featuring_the_album_s_artist_is_led_by_its_own_main_artist() -> None:
@@ -302,7 +303,7 @@ def test_another_artist_s_track_featuring_the_album_s_artist_is_led_by_its_own_m
     first = parsed(data)[0]
 
     assert first["artists"] == [("Bob", "main"), ("Carol", "guest"), ("Alice", "guest")]
-    assert first["assumed_artists"] == [("Bob", "main"), ("Carol", "guest")]
+    assert guessed_credits(first["claims"]) == [("Bob", "main"), ("Carol", "guest")]
 
 
 @pytest.mark.parametrize(
@@ -344,7 +345,7 @@ def test_an_album_featured_artist_is_credited_under_the_album_s_spelling() -> No
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("João Gilberto", "guest")]
-    assert first["assumed_artists"] == []
+    assert guessed_credits(first["claims"]) == []
 
 
 def test_the_album_s_artist_takes_its_spelling_in_the_artists_list() -> None:
@@ -378,7 +379,7 @@ def test_one_artist_in_two_spellings_is_credited_once_on_a_track() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Kyung-Wha Chung", "guest")]
-    assert first["assumed_artists"] == [("Alice", "main"), ("Kyung-Wha Chung", "guest")]
+    assert guessed_credits(first["claims"]) == [("Alice", "main"), ("Kyung-Wha Chung", "guest")]
 
 
 def test_a_main_artist_named_with_a_featured_credit_gives_the_main_and_assumed_guests() -> None:
@@ -398,7 +399,7 @@ def test_a_main_artist_named_with_a_featured_credit_gives_the_main_and_assumed_g
         [("Santana", "main"), ("Eagle-Eye Cherry", "guest")],
         [("Earl Sweatshirt", "main"), ("Vince Staples", "guest"), ("Casey Veggies", "guest")],
     ]
-    assert [t["assumed_artists"] for t in got] == [
+    assert [guessed_credits(t["claims"]) for t in got] == [
         [("Eagle-Eye Cherry", "guest")],
         [("Vince Staples", "guest"), ("Casey Veggies", "guest")],
     ]
@@ -410,7 +411,7 @@ def test_a_guest_read_from_the_title_is_assumed() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "guest"), ("Carol", "guest")]
-    assert first["assumed_artists"] == [("Carol", "guest")]
+    assert guessed_credits(first["claims"]) == [("Carol", "guest")]
 
 
 def test_as_before_a_title_s_guests_come_last_and_once() -> None:
@@ -443,7 +444,7 @@ def test_an_album_featured_artist_is_stated_where_the_track_s_line_names_them_an
     got = parsed(data)
 
     assert [t["artists"] for t in got] == [[("Alice", "main"), ("Bob", "guest")]] * 4
-    assert [t["assumed_artists"] for t in got] == [[], [], [], [("Bob", "guest")]]
+    assert [guessed_credits(t["claims"]) for t in got] == [[], [], [], [("Bob", "guest")]]
 
 
 # Composers, on a classical release
@@ -547,7 +548,7 @@ def test_a_release_with_no_artists_list_takes_its_artist_as_main() -> None:
     first = parsed(data)[0]
 
     assert first["artists"] == [("Alice", "main"), ("Bob", "guest")]
-    assert first["assumed_artists"] == [("Bob", "guest")]
+    assert guessed_credits(first["claims"]) == [("Bob", "guest")]
 
 
 def test_a_release_s_artists_list_holding_other_than_artists_reads_the_artists_it_holds() -> None:

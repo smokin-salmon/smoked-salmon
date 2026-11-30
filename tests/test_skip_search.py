@@ -52,6 +52,8 @@ def make_release_data() -> dict:
                     "explicit": None,
                     "format": None,
                     "streamable": None,
+                    # As a store that states its credits gives them: every one its word, none credited as another name.
+                    "claims": [],
                 }
             }
         },
