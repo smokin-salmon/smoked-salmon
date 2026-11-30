@@ -149,7 +149,10 @@ def move_folder(src: str, dest: str, *held: str) -> str | None:
     """
     if (reason := never_placed(dest) or overlap(dest, *held)) is not None:
         return reason
-    ensure_directory(os.path.dirname(dest))
+    try:
+        ensure_directory(os.path.dirname(dest))
+    except PlacementError as error:
+        return str(error)
     # Nothing is awaited from here to the rename, which on POSIX silently replaces an empty folder.
     if os.path.lexists(dest):
         return "a folder is there already"

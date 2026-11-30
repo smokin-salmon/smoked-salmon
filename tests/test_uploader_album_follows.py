@@ -123,6 +123,23 @@ def test_a_folder_at_the_next_trackers_name_is_never_replaced(monkeypatch, tmp_p
     assert seen.torrents == []
 
 
+def test_a_next_folder_that_cannot_be_made_skips_that_tracker(monkeypatch, tmp_path, dirs, seen) -> None:  # noqa: F811
+    _refused_by(monkeypatch, tmp_path, "RED")
+    dirs.ops.parent.mkdir(parents=True)
+    dirs.ops.write_bytes(b"")  # A file where OPS's directory goes: it can't be made, as root either
+
+    run, status = _up(monkeypatch, dirs, _album(dirs.root / "in" / "Album"), "RED", "OPS")
+
+    assert status == 1, run.result.output
+    output = run.result.output
+    assert f"Not moving {dirs.red / RENAMED} to {dirs.ops / RENAMED}: Could not create {dirs.ops}" in output
+    assert "Skipping upload to OPS" in output
+    assert (dirs.red / RENAMED).is_dir()
+    assert seen.torrents == []
+    # The run ends as any other, rather than with the error out of the tracker loop.
+    assert f"Nothing was uploaded: {dirs.red / RENAMED} is left in a tracker's download_directory" in output
+
+
 def test_the_folder_the_user_gave_never_moves(monkeypatch, tmp_path, dirs, seen) -> None:  # noqa: F811
     # Already named as the rename names it, in RED's folder: no folder is made, and it may be seeding.
     _refused_by(monkeypatch, tmp_path, "RED")
