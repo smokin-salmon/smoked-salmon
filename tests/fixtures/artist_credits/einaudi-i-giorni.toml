@@ -1,0 +1,608 @@
+album = "Ludovico Einaudi, I Giorni"
+why = "The control for the composer who performs: Einaudi alone at the piano on a release the stores file as classical, composer and the only main on every track, which #1176's rule keeps."
+edition = "Deezer 6873549 (UPC 743219746221, 14 tracks) = MusicBrainz 008d96b6 (the 2001 UK CD, that barcode); Discogs 7073780 is master 323192's 2001 CD."
+known_wrong = []
+files_from = "deezer"
+output = true
+
+[sources]
+deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
+musicbrainz = "ws/2 release JSON with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed as that folder's README says"
+discogs = "the public API's release (no token), trimmed to what the parser reads"
+tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
+
+[right]
+release_main = ["Ludovico Einaudi"]
+how_we_know = "Deezer's album contributors (Main), MusicBrainz's and Discogs' release credits agree on Ludovico Einaudi alone"
+
+[today.deezer]
+release = ["Ludovico Einaudi (main)", "Ludovico Einaudi (composer)"]
+tracks = 14
+
+[today.musicbrainz]
+release = ["Ludovico Einaudi (main)"]
+tracks = 14
+
+[today.discogs]
+release = ["Ludovico Einaudi (main)"]
+tracks = 14
+
+[today.merge]
+release = ["Ludovico Einaudi (main)", "Ludovico Einaudi (composer)"]
+tracks = 14
+credits = ["1.1: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.2: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.3: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.4: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.5: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.6: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.7: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.8: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.9: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.10: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.11: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.12: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.13: Ludovico Einaudi (main), Ludovico Einaudi (composer)", "1.14: Ludovico Einaudi (main), Ludovico Einaudi (composer)"]
+
+[today.output]
+albumartist = "Ludovico Einaudi"
+tracks = ["Ludovico Einaudi | Melodia Africana I", "Ludovico Einaudi | I due fiumi", "Ludovico Einaudi | In un'altra vita", "Ludovico Einaudi | Melodia Africana II", "Ludovico Einaudi | Stella del mattino", "Ludovico Einaudi | I giorni", "Ludovico Einaudi | Samba", "Ludovico Einaudi | Melodia Africana III", "Ludovico Einaudi | La nascita delle cose segrete", "Ludovico Einaudi | Quel che resta", "Ludovico Einaudi | Inizio", "Ludovico Einaudi | Limbo", "Ludovico Einaudi | Bella notte", "Ludovico Einaudi | Canzone Africana IV"]
+
+[today.output-guests-in-title]
+albumartist = "Ludovico Einaudi"
+tracks = ["Ludovico Einaudi | Melodia Africana I", "Ludovico Einaudi | I due fiumi", "Ludovico Einaudi | In un'altra vita", "Ludovico Einaudi | Melodia Africana II", "Ludovico Einaudi | Stella del mattino", "Ludovico Einaudi | I giorni", "Ludovico Einaudi | Samba", "Ludovico Einaudi | Melodia Africana III", "Ludovico Einaudi | La nascita delle cose segrete", "Ludovico Einaudi | Quel che resta", "Ludovico Einaudi | Inizio", "Ludovico Einaudi | Limbo", "Ludovico Einaudi | Bella notte", "Ludovico Einaudi | Canzone Africana IV"]
+
+# The files' tags.
+# Constructed from Deezer data, not copied from anyone's files: the case's own
+# deezer fixture, written as a download tagged from that store would be.
+# Shape: deemix's default: every name in the track's ARTISTS as its own ARTIST value, the album artist in ALBUMARTIST, the full release date.
+[[track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Melodia Africana I"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["I due fiumi"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["In un'altra vita"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Melodia Africana II"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Stella del mattino"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["I giorni"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Samba"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Melodia Africana III"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["La nascita delle cose segrete"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Quel che resta"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Inizio"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["Limbo"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["Bella notte"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+[[track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Canzone Africana IV"]
+artist = ["Ludovico Einaudi"]
+album = ["I Giorni"]
+albumartist = ["Ludovico Einaudi"]
+date = ["2006-03-15"]
+
+# What each store sent, trimmed as [sources] says.
+[stores]
+deezer = '''
+{
+ "id": 6873549,
+ "title": "I Giorni",
+ "upc": "743219746221",
+ "cover_xl": "https://example.invalid/cover.jpg",
+ "genres": {
+  "data": [
+   {
+    "id": 98,
+    "name": "Classical"
+   }
+  ]
+ },
+ "label": "Ricordi",
+ "release_date": "2006-03-15",
+ "tracklist": [
+  {
+   "SNG_ID": "70085200",
+   "SNG_TITLE": "Melodia Africana I",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "1",
+   "ISRC": "ITB280100018",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085201",
+   "SNG_TITLE": "I due fiumi",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "2",
+   "ISRC": "ITB280100019",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "70085202",
+   "SNG_TITLE": "In un'altra vita",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "3",
+   "ISRC": "ITB280100020",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "70085203",
+   "SNG_TITLE": "Melodia Africana II",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "4",
+   "ISRC": "ITB280100021",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "1"
+  },
+  {
+   "SNG_ID": "70085204",
+   "SNG_TITLE": "Stella del mattino",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "5",
+   "ISRC": "ITB280100022",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085205",
+   "SNG_TITLE": "I giorni",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "6",
+   "ISRC": "ITB280100023",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "70085206",
+   "SNG_TITLE": "Samba",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "7",
+   "ISRC": "ITB280100024",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085207",
+   "SNG_TITLE": "Melodia Africana III",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "8",
+   "ISRC": "ITB280100025",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085208",
+   "SNG_TITLE": "La nascita delle cose segrete",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "9",
+   "ISRC": "ITB280100026",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "70085209",
+   "SNG_TITLE": "Quel che resta",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "10",
+   "ISRC": "ITB280100027",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "70085210",
+   "SNG_TITLE": "Inizio",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "11",
+   "ISRC": "ITB280100028",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085211",
+   "SNG_TITLE": "Limbo",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "12",
+   "ISRC": "ITB280100029",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "1"
+  },
+  {
+   "SNG_ID": "70085212",
+   "SNG_TITLE": "Bella notte",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "13",
+   "ISRC": "ITB280100030",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "2"
+  },
+  {
+   "SNG_ID": "70085213",
+   "SNG_TITLE": "Canzone Africana IV",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Ludovico Einaudi"
+    ],
+    "main_artist": [
+     "Ludovico Einaudi"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "14",
+   "ISRC": "ITB280100031",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "1"
+  }
+ ]
+}
+'''
+musicbrainz = "008d96b6-cff0-318f-b0cd-4a258b2c5220"
+discogs = '''
+{
+ "id": 7073780,
+ "year": 2001,
+ "artists": [
+  {
+   "name": "Ludovico Einaudi",
+   "id": 369643
+  }
+ ],
+ "labels": [
+  {
+   "name": "BMG UK & Ireland",
+   "catno": "74321974622",
+   "id": 20215
+  },
+  {
+   "name": "Ricordi",
+   "catno": "74321 97462 2",
+   "id": 66362
+  }
+ ],
+ "formats": [
+  {
+   "name": "CD"
+  }
+ ],
+ "title": "I Giorni",
+ "genres": [
+  "Classical"
+ ],
+ "tracklist": [
+  {
+   "position": "1",
+   "type_": "track",
+   "title": "Melodia Africana I",
+   "duration": "2:17"
+  },
+  {
+   "position": "2",
+   "type_": "track",
+   "title": "I Due Fiumi",
+   "duration": "4:21"
+  },
+  {
+   "position": "3",
+   "type_": "track",
+   "title": "In Un'Altra Vita",
+   "duration": "5:20"
+  },
+  {
+   "position": "4",
+   "type_": "track",
+   "title": "Melodia Africana II",
+   "duration": "2:07"
+  },
+  {
+   "position": "5",
+   "type_": "track",
+   "title": "Stella Del Mattino",
+   "duration": "2:13"
+  },
+  {
+   "position": "6",
+   "type_": "track",
+   "title": "I Giorni",
+   "duration": "5:59"
+  },
+  {
+   "position": "7",
+   "type_": "track",
+   "title": "Samba",
+   "duration": "4:14"
+  },
+  {
+   "position": "8",
+   "type_": "track",
+   "title": "Melodia Africana III",
+   "duration": "4:23"
+  },
+  {
+   "position": "9",
+   "type_": "track",
+   "title": "La Nascita Delle Cose Segrete",
+   "duration": "4:23"
+  },
+  {
+   "position": "10",
+   "type_": "track",
+   "title": "Quel Che Resta",
+   "duration": "4:22"
+  },
+  {
+   "position": "11",
+   "type_": "track",
+   "title": "Inizio",
+   "duration": "3:27"
+  },
+  {
+   "position": "12",
+   "type_": "track",
+   "title": "Limbo",
+   "duration": "4:28"
+  },
+  {
+   "position": "13",
+   "type_": "track",
+   "title": "Bella Notte",
+   "duration": "5:14"
+  },
+  {
+   "position": "14",
+   "type_": "track",
+   "title": "Canzone Africana IV",
+   "duration": "7:32"
+  }
+ ]
+}
+'''

@@ -1,0 +1,1218 @@
+{
+ "id": "771d6bb5-cf01-4c9b-9322-3808b8a89003",
+ "title": "The Blue Notebooks (15 Years)",
+ "date": "2018-05-11",
+ "barcode": "028948350193",
+ "artist-credit": [
+  {
+   "artist": {
+    "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+    "name": "Max Richter",
+    "aliases": [
+     {
+      "name": "Max Richteir",
+      "sort-name": "Max Richteir",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Max Richter",
+      "sort-name": "Richter, Max",
+      "type": "Legal name",
+      "type-id": "d4dcd0c0-b341-3612-a332-c0ce797b25cf",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Max Ricter",
+      "sort-name": "Max Ricter",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Max Rikter",
+      "sort-name": "Max Rikter",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Richter",
+      "sort-name": "Richter",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     }
+    ]
+   },
+   "joinphrase": "",
+   "name": "Max Richter"
+  }
+ ],
+ "release-events": [
+  {
+   "date": "2018-05-11"
+  }
+ ],
+ "cover-art-archive": {
+  "front": true
+ },
+ "release-group": {
+  "id": "85995b65-06fd-382d-9197-499c5b53f10d",
+  "title": "The Blue Notebooks",
+  "first-release-date": "2004-02-26",
+  "primary-type": "Album",
+  "secondary-types": [],
+  "artist-credit": [
+   {
+    "artist": {
+     "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+     "name": "Max Richter"
+    },
+    "joinphrase": "",
+    "name": "Max Richter"
+   }
+  ]
+ },
+ "label-info": [
+  {
+   "catalog-number": null,
+   "label": {
+    "name": "Deutsche Grammophon"
+   }
+  }
+ ],
+ "media": [
+  {
+   "position": 1,
+   "format": "Digital Media",
+   "tracks": [
+    {
+     "id": "e915f30b-2288-4a83-8f8a-8f893c8979eb",
+     "position": 1,
+     "number": "1",
+     "title": "The Blue Notebooks",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": " & ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+        "name": "Tilda Swinton"
+       },
+       "joinphrase": "",
+       "name": "Tilda Swinton"
+      }
+     ],
+     "recording": {
+      "id": "f54f9713-8874-4088-af3a-a2f404acde35",
+      "title": "The Blue Notebooks",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+         "name": "Tilda Swinton"
+        },
+        "joinphrase": ", ",
+        "name": "Tilda Swinton"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "b762a831-5a4d-4246-b13f-b7d3e010c40c",
+     "position": 2,
+     "number": "2",
+     "title": "On the Nature of Daylight",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+        "name": "Philip Sheppard"
+       },
+       "joinphrase": " & ",
+       "name": "Philip Sheppard"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": "",
+       "name": "Chris Worsey"
+      }
+     ],
+     "recording": {
+      "id": "b75c56c6-cbfc-4d1a-83fd-b2e3f97194cf",
+      "title": "On the Nature of Daylight",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+         "name": "Natalia Bonner"
+        },
+        "joinphrase": ", ",
+        "name": "Natalia Bonner"
+       },
+       {
+        "artist": {
+         "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+         "name": "Louisa Fuller"
+        },
+        "joinphrase": ", ",
+        "name": "Louisa Fuller"
+       },
+       {
+        "artist": {
+         "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+         "name": "John Metcalfe"
+        },
+        "joinphrase": ", ",
+        "name": "John Metcalfe"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": ", ",
+        "name": "Max Richter"
+       },
+       {
+        "artist": {
+         "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+         "name": "Philip Sheppard"
+        },
+        "joinphrase": ", ",
+        "name": "Philip Sheppard"
+       },
+       {
+        "artist": {
+         "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+         "name": "Chris Worsey"
+        },
+        "joinphrase": "",
+        "name": "Chris Worsey"
+       }
+      ]
+     }
+    },
+    {
+     "id": "074e667c-b1c5-441e-825f-d618a3732031",
+     "position": 3,
+     "number": "3",
+     "title": "Horizon Variations",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "dbc03870-6bb4-42a3-90c4-b5c4a2ae68d1",
+      "title": "Horizon Variations",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "bf05d58e-98ca-4ec9-af23-28057afe84ac",
+     "position": 4,
+     "number": "4",
+     "title": "Shadow Journal",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": ", ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+        "name": "Tilda Swinton"
+       },
+       "joinphrase": ", ",
+       "name": "Tilda Swinton"
+      },
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+        "name": "Philip Sheppard"
+       },
+       "joinphrase": " & ",
+       "name": "Philip Sheppard"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": "",
+       "name": "Chris Worsey"
+      }
+     ],
+     "recording": {
+      "id": "bb2e5b7b-1681-408a-a7d7-e67435cd2262",
+      "title": "Shadow Journal",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+         "name": "Tilda Swinton"
+        },
+        "joinphrase": ", ",
+        "name": "Tilda Swinton"
+       },
+       {
+        "artist": {
+         "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+         "name": "Natalia Bonner"
+        },
+        "joinphrase": ", ",
+        "name": "Natalia Bonner"
+       },
+       {
+        "artist": {
+         "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+         "name": "Louisa Fuller"
+        },
+        "joinphrase": ", ",
+        "name": "Louisa Fuller"
+       },
+       {
+        "artist": {
+         "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+         "name": "John Metcalfe"
+        },
+        "joinphrase": ", ",
+        "name": "John Metcalfe"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": ", ",
+        "name": "Max Richter"
+       },
+       {
+        "artist": {
+         "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+         "name": "Philip Sheppard"
+        },
+        "joinphrase": ", ",
+        "name": "Philip Sheppard"
+       },
+       {
+        "artist": {
+         "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+         "name": "Chris Worsey"
+        },
+        "joinphrase": "",
+        "name": "Chris Worsey"
+       }
+      ]
+     }
+    },
+    {
+     "id": "5957a1ba-b629-46d9-bebe-6ab42ddafd7e",
+     "position": 5,
+     "number": "5",
+     "title": "Iconography",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "9a3c2d9e-6477-469e-8497-201ff620f489",
+      "title": "Iconography",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "42bc8a44-483e-4f62-8f8d-2aedeadfa30a",
+     "position": 6,
+     "number": "6",
+     "title": "Vladimir’s Blues",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "58f10f82-db25-442d-9b66-0b55e546ffa1",
+      "title": "Vladimir’s Blues",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "ffaec7f0-a908-4cf5-b924-2bb609c52cfa",
+     "position": 7,
+     "number": "7",
+     "title": "Arboretum",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": ", ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+        "name": "Tilda Swinton"
+       },
+       "joinphrase": ", ",
+       "name": "Tilda Swinton"
+      },
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+        "name": "Philip Sheppard"
+       },
+       "joinphrase": " & ",
+       "name": "Philip Sheppard"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": "",
+       "name": "Chris Worsey"
+      }
+     ],
+     "recording": {
+      "id": "f57fbbf7-1971-472a-b8ee-e83c976caa45",
+      "title": "Arboretum",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+         "name": "Tilda Swinton"
+        },
+        "joinphrase": ", ",
+        "name": "Tilda Swinton"
+       },
+       {
+        "artist": {
+         "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+         "name": "Natalia Bonner"
+        },
+        "joinphrase": ", ",
+        "name": "Natalia Bonner"
+       },
+       {
+        "artist": {
+         "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+         "name": "Louisa Fuller"
+        },
+        "joinphrase": ", ",
+        "name": "Louisa Fuller"
+       },
+       {
+        "artist": {
+         "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+         "name": "John Metcalfe"
+        },
+        "joinphrase": ", ",
+        "name": "John Metcalfe"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": ", ",
+        "name": "Max Richter"
+       },
+       {
+        "artist": {
+         "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+         "name": "Philip Sheppard"
+        },
+        "joinphrase": ", ",
+        "name": "Philip Sheppard"
+       },
+       {
+        "artist": {
+         "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+         "name": "Chris Worsey"
+        },
+        "joinphrase": "",
+        "name": "Chris Worsey"
+       }
+      ]
+     }
+    },
+    {
+     "id": "18cf6410-05c2-405d-9a8e-eafacb48d354",
+     "position": 8,
+     "number": "8",
+     "title": "Old Song",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": " & ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+        "name": "Tilda Swinton"
+       },
+       "joinphrase": "",
+       "name": "Tilda Swinton"
+      }
+     ],
+     "recording": {
+      "id": "3314bae6-8c4d-434b-82e2-506d4d21a67a",
+      "title": "Old Song",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+         "name": "Tilda Swinton"
+        },
+        "joinphrase": ", ",
+        "name": "Tilda Swinton"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "9724f950-1c27-431a-9115-53537667465b",
+     "position": 9,
+     "number": "9",
+     "title": "Organum",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "b51a358e-e6af-4ee5-bdf6-18c1c9eb348f",
+      "title": "Organum",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "06f7c130-8482-4069-ae89-dee3dc0741e5",
+     "position": 10,
+     "number": "10",
+     "title": "The Trees",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": ", ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+        "name": "Tilda Swinton"
+       },
+       "joinphrase": ", ",
+       "name": "Tilda Swinton"
+      },
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+        "name": "Philip Sheppard"
+       },
+       "joinphrase": " & ",
+       "name": "Philip Sheppard"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": "",
+       "name": "Chris Worsey"
+      }
+     ],
+     "recording": {
+      "id": "a4dedbb6-21fc-422b-b0ca-fc565fe88c64",
+      "title": "The Trees",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "902fd149-f7e1-47c5-b773-ebb8725524b9",
+         "name": "Tilda Swinton"
+        },
+        "joinphrase": ", ",
+        "name": "Tilda Swinton"
+       },
+       {
+        "artist": {
+         "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+         "name": "Natalia Bonner"
+        },
+        "joinphrase": ", ",
+        "name": "Natalia Bonner"
+       },
+       {
+        "artist": {
+         "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+         "name": "Louisa Fuller"
+        },
+        "joinphrase": ", ",
+        "name": "Louisa Fuller"
+       },
+       {
+        "artist": {
+         "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+         "name": "John Metcalfe"
+        },
+        "joinphrase": ", ",
+        "name": "John Metcalfe"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": ", ",
+        "name": "Max Richter"
+       },
+       {
+        "artist": {
+         "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+         "name": "Philip Sheppard"
+        },
+        "joinphrase": ", ",
+        "name": "Philip Sheppard"
+       },
+       {
+        "artist": {
+         "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+         "name": "Chris Worsey"
+        },
+        "joinphrase": "",
+        "name": "Chris Worsey"
+       }
+      ]
+     }
+    },
+    {
+     "id": "e700949b-e6e5-4393-a181-8b1e5099b8db",
+     "position": 11,
+     "number": "11",
+     "title": "Written on the Sky",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "ed6788f2-f8b2-452d-968f-0a21bdb9bc97",
+      "title": "Written on the Sky",
+      "first-release-date": "2004-02-26",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "42d1a7da-b2ff-4942-8d3c-a8d72ff1a84a",
+     "position": 12,
+     "number": "12",
+     "title": "A Catalogue of Afternoons",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "bbce3223-d3f3-4f62-a927-eea288e2c245",
+      "title": "A Catalogue of Afternoons",
+      "first-release-date": "2018-04-18",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "2f963446-e7d7-4e21-9cfd-6645a14c35f6",
+     "position": 13,
+     "number": "13",
+     "title": "On the Nature of Daylight (orchestral version)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "92ac3b1b-17b7-447d-8e3d-0bdd635754f6",
+        "name": "Max Richter Orchestra"
+       },
+       "joinphrase": " & ",
+       "name": "Max Richter Orchestra"
+      },
+      {
+       "artist": {
+        "id": "bf231f87-c9b0-4353-9ccd-5901f02735d1",
+        "name": "Lorenz Dangel"
+       },
+       "joinphrase": "",
+       "name": "Lorenz Dangel"
+      }
+     ],
+     "recording": {
+      "id": "4ddb3f67-fb59-449c-900f-525f650a7af1",
+      "title": "On the Nature of Daylight",
+      "first-release-date": "2014-04-28",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "6b9fc30d-f2dc-4b9c-8a01-f5f69290c018",
+     "position": 14,
+     "number": "14",
+     "title": "Vladimir’s Blues 2018",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "f958c016-9ca1-4dab-a496-3cbe148ab11f",
+      "title": "Vladimir’s Blues 2018",
+      "first-release-date": "2018-05-11",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    },
+    {
+     "id": "3ddb411a-7db9-4e98-8f21-3ac116958bf8",
+     "position": 15,
+     "number": "15",
+     "title": "On the Nature of Daylight (Entropy)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": ", ",
+       "name": "Max Richter"
+      },
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": " & ",
+       "name": "Chris Worsey"
+      },
+      {
+       "artist": {
+        "id": "f08b39c7-d5b7-44a6-9829-2f9868c7f1db",
+        "name": "Ian Burdge"
+       },
+       "joinphrase": "",
+       "name": "Ian Burdge"
+      }
+     ],
+     "recording": {
+      "id": "cf16ef6d-7bc5-4de9-81d0-aa9ebc073130",
+      "title": "On the Nature of Daylight (Entropy)",
+      "first-release-date": "2018-05-04",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": ", ",
+        "name": "Max Richter"
+       },
+       {
+        "artist": {
+         "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+         "name": "Louisa Fuller"
+        },
+        "joinphrase": ", ",
+        "name": "Louisa Fuller"
+       },
+       {
+        "artist": {
+         "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+         "name": "Natalia Bonner"
+        },
+        "joinphrase": ", ",
+        "name": "Natalia Bonner"
+       },
+       {
+        "artist": {
+         "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+         "name": "John Metcalfe"
+        },
+        "joinphrase": ", ",
+        "name": "John Metcalfe"
+       },
+       {
+        "artist": {
+         "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+         "name": "Chris Worsey"
+        },
+        "joinphrase": " & ",
+        "name": "Chris Worsey"
+       },
+       {
+        "artist": {
+         "id": "f08b39c7-d5b7-44a6-9829-2f9868c7f1db",
+         "name": "Ian Burdge"
+        },
+        "joinphrase": "",
+        "name": "Ian Burdge"
+       }
+      ]
+     }
+    },
+    {
+     "id": "b6e7b9f3-d118-48f5-b8e0-228247ac2627",
+     "position": 16,
+     "number": "16",
+     "title": "Vladimir’s Blues (Jlin remix)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "7131ed59-ac6d-4dd5-969b-93698508948d",
+      "title": "Vladimir’s Blues (Jlin remix)",
+      "first-release-date": "2018-05-11",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ],
+      "relations": [
+       {
+        "type": "remixer",
+        "type-id": "7950be4d-13a3-48e7-906b-5af562e39544",
+        "target-type": "artist",
+        "direction": "backward",
+        "target-credit": "",
+        "attributes": [],
+        "artist": {
+         "id": "b6cfaa6e-71cf-4431-81e6-515a4b23a425",
+         "name": "Jlin"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "1e0c272d-1d71-4bd3-b9c7-ff6671dfdbca",
+     "position": 17,
+     "number": "17",
+     "title": "Iconography (Konx‐Om‐Pax remix)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+        "name": "Max Richter"
+       },
+       "joinphrase": "",
+       "name": "Max Richter"
+      }
+     ],
+     "recording": {
+      "id": "f7c605cf-05d9-4d67-a90d-cb4dc9d3d3c6",
+      "title": "Iconography (Konx-om-Pax remix)",
+      "first-release-date": "2018-05-11",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ],
+      "relations": [
+       {
+        "type": "remixer",
+        "type-id": "7950be4d-13a3-48e7-906b-5af562e39544",
+        "target-type": "artist",
+        "direction": "backward",
+        "target-credit": "Konx‐Om‐Pax",
+        "attributes": [],
+        "artist": {
+         "id": "23c7234e-e0f9-4085-9b6d-a88f6dae9d66",
+         "name": "Konx‐om‐Pax"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "cd1d9291-833e-481a-9732-1f0c58a314b0",
+     "position": 18,
+     "number": "18",
+     "title": "This Bitter Earth / On the Nature of Daylight",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "d385947d-c00d-4311-9cf1-a032a1d4040b",
+        "name": "Dinah Washington"
+       },
+       "joinphrase": ", ",
+       "name": "Dinah Washington"
+      },
+      {
+       "artist": {
+        "id": "0e9c76c9-f0d5-4ffd-8274-c55ff9d5afa0",
+        "name": "Louisa Fuller"
+       },
+       "joinphrase": ", ",
+       "name": "Louisa Fuller"
+      },
+      {
+       "artist": {
+        "id": "9a8f6e02-f8cf-48c4-a323-84f1c520d92e",
+        "name": "Natalia Bonner"
+       },
+       "joinphrase": ", ",
+       "name": "Natalia Bonner"
+      },
+      {
+       "artist": {
+        "id": "07cf2e3a-bf6a-44b9-9079-842953a671c9",
+        "name": "John Metcalfe"
+       },
+       "joinphrase": ", ",
+       "name": "John Metcalfe"
+      },
+      {
+       "artist": {
+        "id": "5f3347ae-b5df-4203-80db-61f694d86198",
+        "name": "Philip Sheppard"
+       },
+       "joinphrase": " & ",
+       "name": "Philip Sheppard"
+      },
+      {
+       "artist": {
+        "id": "a5a5d278-ef71-4895-b910-d48806b5a5ce",
+        "name": "Chris Worsey"
+       },
+       "joinphrase": "",
+       "name": "Chris Worsey"
+      }
+     ],
+     "recording": {
+      "id": "b9ddf51b-3d79-4b1a-bbfa-05bd2428f96b",
+      "title": "This Bitter Earth / On the Nature of Daylight",
+      "first-release-date": "2010-02-02",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "d385947d-c00d-4311-9cf1-a032a1d4040b",
+         "name": "Dinah Washington"
+        },
+        "joinphrase": " / ",
+        "name": "Dinah Washington"
+       },
+       {
+        "artist": {
+         "id": "509f20b2-5df3-4aec-9bbc-002131fb3f99",
+         "name": "Max Richter"
+        },
+        "joinphrase": "",
+        "name": "Max Richter"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

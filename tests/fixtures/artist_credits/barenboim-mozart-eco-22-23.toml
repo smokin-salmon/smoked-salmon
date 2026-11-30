@@ -1,0 +1,281 @@
+album = "Mozart, Piano Concertos Nos. 22 & 23: Daniel Barenboim, English Chamber Orchestra"
+why = "A soloist who directs from the keyboard: Deezer names Daniel Barenboim main artist and conductor beside the English Chamber Orchestra, so #1176's rule drops him as main, as it would a conductor. No credit salmon reads says he is also the soloist; MusicBrainz's recording relations do (piano and conductor, the orchestra as performing orchestra)."
+edition = "EMI, 6 tracks: Deezer 325548 (UPC 724356982253) = MusicBrainz 3dc35b0d (digital, the same barcode with a leading 0)."
+known_wrong = ["deezer-alone and merge: Daniel Barenboim is no longer main on any of the six tracks, conductor only beside the English Chamber Orchestra: #1176's classical rule takes the soloist who directs for a conductor, and no credit salmon reads says he is the soloist (MusicBrainz's recording relations do)", "output: ALBUMARTIST 'English Chamber Orchestra', from the merge; each track's ARTIST still names Barenboim, after the orchestra, as its conductor"]
+files_from = "deezer"
+output = true
+
+[sources]
+deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
+musicbrainz = "ws/2 release JSON with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed as that folder's README says"
+tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
+
+[right]
+release_main = ["Daniel Barenboim", "English Chamber Orchestra"]
+not_main = ["Wolfgang Amadeus Mozart"]
+how_we_know = "Deezer's album contributors (Daniel Barenboim and English Chamber Orchestra, each Main) and MusicBrainz's release credit (Daniel Barenboim, English Chamber Orchestra, after the composer) agree on both; Mozart is the composer, named first in MusicBrainz's release credit as composers are"
+
+[today.deezer]
+release = ["Daniel Barenboim (main)", "English Chamber Orchestra (main)", "Daniel Barenboim (conductor)", "Wolfgang Amadeus Mozart (composer)"]
+tracks = 6
+
+[today.deezer-alone]
+release = ["English Chamber Orchestra (main)", "Daniel Barenboim (conductor)", "Wolfgang Amadeus Mozart (composer)"]
+tracks = 6
+credits = ["1.1: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.2: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.3: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.4: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.5: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.6: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)"]
+
+[today.musicbrainz]
+release = ["Daniel Barenboim (main)", "English Chamber Orchestra (main)"]
+tracks = 6
+
+[today.merge]
+release = ["English Chamber Orchestra (main)", "Daniel Barenboim (conductor)", "Wolfgang Amadeus Mozart (composer)"]
+tracks = 6
+credits = ["1.1: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.2: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.3: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.4: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.5: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.6: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)"]
+
+[today.output]
+albumartist = "English Chamber Orchestra"
+tracks = ["English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: I. Allegro (Cadenza by Barenboim)", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: II. Andante", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: III. Allegro (Cadenza by Edwin Fischer)", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: I. Allegro", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: II. Andante", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: III. Allegro assai"]
+
+[today.output-guests-in-title]
+albumartist = "English Chamber Orchestra"
+tracks = ["English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: I. Allegro (Cadenza by Barenboim)", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: II. Andante", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: III. Allegro (Cadenza by Edwin Fischer)", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: I. Allegro", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: II. Andante", "English Chamber Orchestra, Daniel Barenboim | Mozart: Piano Concerto No. 23 in A Major, K. 488: III. Allegro assai"]
+
+# The files' tags.
+# Constructed from Deezer data, not copied from anyone's files: the case's own
+# deezer fixture, written as a download tagged from that store would be.
+# Shape: deemix's default: every name in the track's ARTISTS as its own ARTIST value, the album artist in ALBUMARTIST, the full release date.
+[[track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: I. Allegro (Cadenza by Barenboim)"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+[[track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: II. Andante"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+[[track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: III. Allegro (Cadenza by Edwin Fischer)"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+[[track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 23 in A Major, K. 488: I. Allegro"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+[[track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 23 in A Major, K. 488: II. Andante"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+[[track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Mozart: Piano Concerto No. 23 in A Major, K. 488: III. Allegro assai"]
+artist = ["Daniel Barenboim", "English Chamber Orchestra"]
+album = ["Mozart: Piano Concertos Nos. 22 & 23"]
+albumartist = ["Daniel Barenboim"]
+date = ["1998-12-31"]
+
+# What each store sent, trimmed as [sources] says.
+[stores]
+deezer = '''
+{
+ "id": 325548,
+ "title": "Mozart: Piano Concertos Nos. 22 & 23",
+ "upc": "724356982253",
+ "cover_xl": "https://example.invalid/cover.jpg",
+ "genres": {
+  "data": [
+   {
+    "id": 98,
+    "name": "Classical"
+   }
+  ]
+ },
+ "label": "Warner Classics",
+ "release_date": "1998-12-31",
+ "record_type": "album",
+ "tracklist": [
+  {
+   "SNG_ID": "3429707",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: I. Allegro (Cadenza by Barenboim)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "1",
+   "ISRC": "GBAYC9703450",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "3429708",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: II. Andante",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "2",
+   "ISRC": "GBAYC9703451",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "5"
+  },
+  {
+   "SNG_ID": "3429709",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 22 in E-Flat Major, K. 482: III. Allegro (Cadenza by Edwin Fischer)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "3",
+   "ISRC": "GBAYC9703452",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "5"
+  },
+  {
+   "SNG_ID": "3429710",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 23 in A Major, K. 488: I. Allegro",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "4",
+   "ISRC": "GBAYC9703454",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "3429711",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 23 in A Major, K. 488: II. Andante",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "5",
+   "ISRC": "GBAYC9703455",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "3429712",
+   "SNG_TITLE": "Mozart: Piano Concerto No. 23 in A Major, K. 488: III. Allegro assai",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Wolfgang Amadeus Mozart"
+    ],
+    "conductor": [
+     "Daniel Barenboim"
+    ],
+    "main_artist": [
+     "Daniel Barenboim",
+     "English Chamber Orchestra"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "6",
+   "ISRC": "GBAYC9703456",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  }
+ ]
+}
+'''
+musicbrainz = "3dc35b0d-ed46-40d1-a3cd-3f27dd8ca4b0"

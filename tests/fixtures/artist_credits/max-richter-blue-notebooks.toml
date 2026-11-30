@@ -1,0 +1,717 @@
+album = "Max Richter, The Blue Notebooks (15 Years)"
+why = "A composer who performs his own music with others, on a release the stores file as classical: Deezer names Max Richter main artist and composer beside Tilda Swinton (reading) or the string players, so #1176's classical rule drops him as main wherever another main is beside him."
+edition = "DG 2018 digital, 18 tracks: Deezer 63095522 (UPC 028948350193) = MusicBrainz 771d6bb5 (that barcode)."
+known_wrong = ["Deezer and MusicBrainz parses: Tilda Swinton and the string players main beside Max Richter (see `open`)", "deezer-alone and merge: Max Richter is no longer main on tracks 1, 2, 4, 7, 8, 10 and 15, where Deezer names him main artist and composer beside Swinton or the players: #1176's classical rule keeps a composer main only as a track's only main", "output: ALBUMARTIST 'Various', and those seven tracks' ARTIST without Max Richter, from the merge"]
+files_from = "deezer"
+output = true
+
+[sources]
+deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
+musicbrainz = "ws/2 release JSON with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed as that folder's README says"
+tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
+
+[right]
+release_main = ["Max Richter"]
+track_main = ["Max Richter Orchestra", "Dinah Washington"]
+remixers = ["Jlin", "Konx-Om-Pax"]
+how_we_know = "Deezer's album contributors (Max Richter, Main, alone) and MusicBrainz's release credit (Max Richter) agree on the release's main. On their own tracks: the Max Richter Orchestra under Lorenz Dangel on track 13 (Deezer's main artist and MusicBrainz's track credit; MusicBrainz's recording credit is Max Richter alone), and Dinah Washington on 18, 'This Bitter Earth' with 'On the Nature of Daylight' (Deezer's main artist and MusicBrainz's recording credit). Remixers: Jlin (track 16) and Konx-Om-Pax (track 17), in Deezer's ARTISTS and MusicBrainz's remixer relations"
+open = "Tilda Swinton (reading on six tracks) and the string players Deezer and MusicBrainz list as main artists on some tracks: guests, or right as main on their own tracks? Not judged as guests yet, so they show as an extra main. Lorenz Dangel, who conducts the orchestra on track 13 and is Deezer's main artist there beside it: conductor only, or main on his own track?"
+
+[right.name_forms]
+"Konx-Om-Pax" = ["Konx‐om‐Pax"]
+
+[today.deezer]
+release = ["Max Richter (main)", "Tilda Swinton (main)", "Max Richter (composer)", "Louisa Fuller (main)", "Natalia Bonner (main)", "John Metcalfe (main)", "Philip Sheppard (main)", "Chris Worsey (main)", "Max Richter Orchestra (main)", "Lorenz Dangel (main)", "Lorenz Dangel (conductor)", "Ian Burdge (main)", "Jlin (remixer)", "Konx-Om-Pax (remixer)", "Dinah Washington (main)", "Clyde Otis (composer)"]
+tracks = 18
+
+[today.deezer-alone]
+release = ["Tilda Swinton (main)", "Max Richter (composer)", "Louisa Fuller (main)", "Natalia Bonner (main)", "John Metcalfe (main)", "Philip Sheppard (main)", "Chris Worsey (main)", "Max Richter (main)", "Max Richter Orchestra (main)", "Lorenz Dangel (conductor)", "Ian Burdge (main)", "Jlin (remixer)", "Konx-Om-Pax (remixer)", "Dinah Washington (main)", "Clyde Otis (composer)"]
+tracks = 18
+credits = ["1.1: Tilda Swinton (main), Max Richter (composer)", "1.2: Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.3: Max Richter (main), Max Richter (composer)", "1.4: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.5: Max Richter (main), Max Richter (composer)", "1.6: Max Richter (main), Max Richter (composer)", "1.7: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.8: Tilda Swinton (main), Max Richter (composer)", "1.9: Max Richter (main), Max Richter (composer)", "1.10: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.11: Max Richter (main), Max Richter (composer)", "1.12: Max Richter (main), Max Richter (composer)", "1.13: Max Richter Orchestra (main), Lorenz Dangel (conductor), Max Richter (composer)", "1.14: Max Richter (main), Max Richter (composer)", "1.15: Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Chris Worsey (main), Ian Burdge (main), Max Richter (composer)", "1.16: Max Richter (main), Jlin (remixer), Max Richter (composer)", "1.17: Max Richter (main), Konx-Om-Pax (remixer), Max Richter (composer)", "1.18: Dinah Washington (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Clyde Otis (composer), Max Richter (composer)"]
+
+[today.musicbrainz]
+release = ["Tilda Swinton (main)", "Max Richter (main)", "Natalia Bonner (main)", "Louisa Fuller (main)", "John Metcalfe (main)", "Philip Sheppard (main)", "Chris Worsey (main)", "Ian Burdge (main)", "Jlin (remixer)", "Konx‐om‐Pax (remixer)", "Dinah Washington (main)"]
+tracks = 18
+
+[today.merge]
+release = ["Tilda Swinton (main)", "Max Richter (composer)", "Louisa Fuller (main)", "Natalia Bonner (main)", "John Metcalfe (main)", "Philip Sheppard (main)", "Chris Worsey (main)", "Max Richter (main)", "Max Richter Orchestra (main)", "Lorenz Dangel (conductor)", "Ian Burdge (main)", "Jlin (remixer)", "Konx-Om-Pax (remixer)", "Dinah Washington (main)", "Clyde Otis (composer)"]
+tracks = 18
+credits = ["1.1: Tilda Swinton (main), Max Richter (composer)", "1.2: Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.3: Max Richter (main), Max Richter (composer)", "1.4: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.5: Max Richter (main), Max Richter (composer)", "1.6: Max Richter (main), Max Richter (composer)", "1.7: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.8: Tilda Swinton (main), Max Richter (composer)", "1.9: Max Richter (main), Max Richter (composer)", "1.10: Tilda Swinton (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Max Richter (composer)", "1.11: Max Richter (main), Max Richter (composer)", "1.12: Max Richter (main), Max Richter (composer)", "1.13: Max Richter Orchestra (main), Lorenz Dangel (conductor), Max Richter (composer)", "1.14: Max Richter (main), Max Richter (composer)", "1.15: Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Chris Worsey (main), Ian Burdge (main), Max Richter (composer)", "1.16: Max Richter (main), Jlin (remixer), Max Richter (composer)", "1.17: Max Richter (main), Konx-Om-Pax (remixer), Max Richter (composer)", "1.18: Dinah Washington (main), Louisa Fuller (main), Natalia Bonner (main), John Metcalfe (main), Philip Sheppard (main), Chris Worsey (main), Clyde Otis (composer), Max Richter (composer)"]
+
+[today.output]
+albumartist = "Various"
+tracks = ["Tilda Swinton | Richter: The Blue Notebooks", "Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: On the Nature of Daylight", "Max Richter | Richter: Horizon Variations", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: Shadow Journal", "Max Richter | Richter: Iconography", "Max Richter | Richter: Vladimir's Blues", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: Arboretum", "Tilda Swinton | Richter: Old Song", "Max Richter | Richter: Organum", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: The Trees", "Max Richter | Richter: Written on the Sky", "Max Richter | Richter: A Catalogue of Afternoons", "Max Richter Orchestra, Lorenz Dangel | Richter: On the Nature of Daylight (Orchestral Version)", "Max Richter | Richter: Vladimir's Blues 2018", "Louisa Fuller, Natalia Bonner, John Metcalfe, Chris Worsey, Ian Burdge | Richter: On the Nature of Daylight (Entropy)", "Max Richter | Richter: Vladimir's Blues (Jlin Remix) | REMIXER Jlin", "Max Richter | Richter: Iconography (Konx-Om-Pax Remix) | REMIXER Konx-Om-Pax", "Dinah Washington, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | This Bitter Earth / On The Nature Of Daylight"]
+
+[today.output-guests-in-title]
+albumartist = "Various"
+tracks = ["Tilda Swinton | Richter: The Blue Notebooks", "Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: On the Nature of Daylight", "Max Richter | Richter: Horizon Variations", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: Shadow Journal", "Max Richter | Richter: Iconography", "Max Richter | Richter: Vladimir's Blues", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: Arboretum", "Tilda Swinton | Richter: Old Song", "Max Richter | Richter: Organum", "Tilda Swinton, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | Richter: The Trees", "Max Richter | Richter: Written on the Sky", "Max Richter | Richter: A Catalogue of Afternoons", "Max Richter Orchestra, Lorenz Dangel | Richter: On the Nature of Daylight (Orchestral Version)", "Max Richter | Richter: Vladimir's Blues 2018", "Louisa Fuller, Natalia Bonner, John Metcalfe, Chris Worsey, Ian Burdge | Richter: On the Nature of Daylight (Entropy)", "Max Richter | Richter: Vladimir's Blues (Jlin Remix) | REMIXER Jlin", "Max Richter | Richter: Iconography (Konx-Om-Pax Remix) | REMIXER Konx-Om-Pax", "Dinah Washington, Louisa Fuller, Natalia Bonner, John Metcalfe, Philip Sheppard, Chris Worsey | This Bitter Earth / On The Nature Of Daylight"]
+
+# The files' tags.
+# Constructed from Deezer data, not copied from anyone's files: the case's own
+# deezer fixture, written as a download tagged from that store would be.
+# Shape: deemix's default: every name in the track's ARTISTS as its own ARTIST value, the album artist in ALBUMARTIST, the full release date.
+[[track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Richter: The Blue Notebooks"]
+artist = ["Max Richter", "Tilda Swinton"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Richter: On the Nature of Daylight"]
+artist = ["Max Richter", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Philip Sheppard", "Chris Worsey"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Richter: Horizon Variations"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Richter: Shadow Journal"]
+artist = ["Max Richter", "Tilda Swinton", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Philip Sheppard", "Chris Worsey"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Richter: Iconography"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Richter: Vladimir's Blues"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Richter: Arboretum"]
+artist = ["Max Richter", "Tilda Swinton", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Philip Sheppard", "Chris Worsey"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Richter: Old Song"]
+artist = ["Max Richter", "Tilda Swinton"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Richter: Organum"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Richter: The Trees"]
+artist = ["Max Richter", "Tilda Swinton", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Philip Sheppard", "Chris Worsey"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Richter: Written on the Sky"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["Richter: A Catalogue of Afternoons"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["Richter: On the Nature of Daylight (Orchestral Version)"]
+artist = ["Max Richter Orchestra", "Lorenz Dangel"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Richter: Vladimir's Blues 2018"]
+artist = ["Max Richter"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Richter: On the Nature of Daylight (Entropy)"]
+artist = ["Max Richter", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Chris Worsey", "Ian Burdge"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["Richter: Vladimir's Blues (Jlin Remix)"]
+artist = ["Max Richter", "Jlin"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "17.flac"
+tracknumber = ["17"]
+discnumber = ["1"]
+title = ["Richter: Iconography (Konx-Om-Pax Remix)"]
+artist = ["Max Richter", "Konx-Om-Pax"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+[[track]]
+file = "18.flac"
+tracknumber = ["18"]
+discnumber = ["1"]
+title = ["This Bitter Earth / On The Nature Of Daylight"]
+artist = ["Dinah Washington", "Louisa Fuller", "Natalia Bonner", "John Metcalfe", "Philip Sheppard", "Chris Worsey"]
+album = ["The Blue Notebooks (15 Years)"]
+albumartist = ["Max Richter"]
+date = ["2018-05-11"]
+
+# What each store sent, trimmed as [sources] says.
+[stores]
+deezer = '''
+{
+ "id": 63095522,
+ "title": "The Blue Notebooks (15 Years)",
+ "upc": "028948350193",
+ "cover_xl": "https://example.invalid/cover.jpg",
+ "genres": {
+  "data": [
+   {
+    "id": 98,
+    "name": "Classical"
+   }
+  ]
+ },
+ "label": "Deutsche Grammophon (DG)",
+ "release_date": "2018-05-11",
+ "tracklist": [
+  {
+   "SNG_ID": "497150652",
+   "SNG_TITLE": "Richter: The Blue Notebooks",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Tilda Swinton"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "1",
+   "ISRC": "GBDCA0300278",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "7"
+  },
+  {
+   "SNG_ID": "497150662",
+   "SNG_TITLE": "Richter: On the Nature of Daylight",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Philip Sheppard",
+     "Chris Worsey"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "2",
+   "ISRC": "GBDCA0300279",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "21"
+  },
+  {
+   "SNG_ID": "497150672",
+   "SNG_TITLE": "Richter: Horizon Variations",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "3",
+   "ISRC": "GBDCA0300280",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150682",
+   "SNG_TITLE": "Richter: Shadow Journal",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Tilda Swinton",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Philip Sheppard",
+     "Chris Worsey"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "4",
+   "ISRC": "GBDCA0300281",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "7"
+  },
+  {
+   "SNG_ID": "497150692",
+   "SNG_TITLE": "Richter: Iconography",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "5",
+   "ISRC": "GBDCA0300282",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150702",
+   "SNG_TITLE": "Richter: Vladimir's Blues",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "6",
+   "ISRC": "GBDCA0300283",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "10"
+  },
+  {
+   "SNG_ID": "497150712",
+   "SNG_TITLE": "Richter: Arboretum",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Tilda Swinton",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Philip Sheppard",
+     "Chris Worsey"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "7",
+   "ISRC": "GBDCA0300284",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150722",
+   "SNG_TITLE": "Richter: Old Song",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Tilda Swinton"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "8",
+   "ISRC": "GBDCA0300285",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150732",
+   "SNG_TITLE": "Richter: Organum",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "9",
+   "ISRC": "GBDCA0300286",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150742",
+   "SNG_TITLE": "Richter: The Trees",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Tilda Swinton",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Philip Sheppard",
+     "Chris Worsey"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "10",
+   "ISRC": "GBDCA0300287",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "7"
+  },
+  {
+   "SNG_ID": "497150752",
+   "SNG_TITLE": "Richter: Written on the Sky",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "11",
+   "ISRC": "GBDCA0300288",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "7"
+  },
+  {
+   "SNG_ID": "497150762",
+   "SNG_TITLE": "Richter: A Catalogue of Afternoons",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "12",
+   "ISRC": "DEN961800000",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150772",
+   "SNG_TITLE": "Richter: On the Nature of Daylight",
+   "VERSION": "(Orchestral Version)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "conductor": [
+     "Lorenz Dangel"
+    ],
+    "main_artist": [
+     "Max Richter Orchestra",
+     "Lorenz Dangel"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "13",
+   "ISRC": "DEN961003800",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150782",
+   "SNG_TITLE": "Richter: Vladimir's Blues 2018",
+   "VERSION": "",
+   "ARTISTS": [
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "14",
+   "ISRC": "DEN961800020",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150792",
+   "SNG_TITLE": "Richter: On the Nature of Daylight (Entropy)",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Chris Worsey",
+     "Ian Burdge"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "15",
+   "ISRC": "DEN961800010",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "5"
+  },
+  {
+   "SNG_ID": "497150802",
+   "SNG_TITLE": "Richter: Vladimir's Blues",
+   "VERSION": "(Jlin Remix)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ],
+    "remixer": [
+     "Jlin"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "16",
+   "ISRC": "DEN961800030",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "6"
+  },
+  {
+   "SNG_ID": "497150812",
+   "SNG_TITLE": "Richter: Iconography",
+   "VERSION": "(Konx-Om-Pax Remix)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Max Richter"
+    ],
+    "remixer": [
+     "Konx-Om-Pax"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "17",
+   "ISRC": "DEN961800040",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "7"
+  },
+  {
+   "SNG_ID": "497150822",
+   "SNG_TITLE": "This Bitter Earth / On The Nature Of Daylight",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Clyde Otis",
+     "Max Richter"
+    ],
+    "main_artist": [
+     "Dinah Washington",
+     "Louisa Fuller",
+     "Natalia Bonner",
+     "John Metcalfe",
+     "Philip Sheppard",
+     "Chris Worsey"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "18",
+   "ISRC": "USRH10903879",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "8"
+  }
+ ]
+}
+'''
+musicbrainz = "771d6bb5-cf01-4c9b-9322-3808b8a89003"
