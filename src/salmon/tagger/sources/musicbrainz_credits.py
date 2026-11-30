@@ -8,7 +8,6 @@ from salmon.common.credits import Role
 # A relation that takes its artist out of the track's credits: MusicBrainz credits the chorus master on the recording,
 # but the chorus master did not perform the track.
 Unlisted = Literal["unlisted"]
-_CHORUS_MASTER = "chorus master"
 
 
 def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, str]]:
@@ -34,9 +33,9 @@ def relation_role(relation: dict[str, Any]) -> tuple[Role | Unlisted | None, str
     if kind == "remixer":
         return "remixer", "remixer relation"
     if kind == "conductor":
-        if _CHORUS_MASTER in relation.get("attributes", ()):
-            return "unlisted", "a chorus master is credited on the recording, but did not perform"
         return "conductor", "conductor relation"
+    if kind == "chorus master":
+        return "unlisted", "a chorus master is credited on the recording, but did not perform"
     return None, f"a {kind} relation adds nothing to the credit"
 
 

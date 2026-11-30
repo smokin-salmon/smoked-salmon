@@ -65,7 +65,7 @@ def test_a_tracks_variations_are_marked_on_it_and_nothing_is_guessed() -> None:
     [
         (_relation("remixer", "Passion Pit"), "remixer"),
         (_relation("conductor", "Herbert von Karajan"), "conductor"),
-        (_relation("conductor", "Walter Hagen-Groll", ("chorus master",)), "unlisted"),
+        (_relation("chorus master", "Walter Hagen-Groll"), "unlisted"),
         (_relation("performing orchestra", "Berliner Philharmoniker"), None),
         (_relation("instrument", "Krystian Zimerman", ("piano",)), None),
         (_relation("vocal", "Luciano Pavarotti", ("tenor vocals",)), None),
@@ -100,7 +100,7 @@ def test_a_chorus_master_is_not_an_artist_of_the_track() -> None:
             _credit("Walter Hagen-Groll", "Walter Hagen-Groll", ", "),
             _credit("Chor der Deutschen Oper Berlin", "Chor der Deutschen Oper Berlin"),
         ],
-        [_relation("conductor", "Walter Hagen-Groll", ("chorus master",))],
+        [_relation("chorus master", "Walter Hagen-Groll")],
     )
 
     artists, _ = track_credits(recording)
