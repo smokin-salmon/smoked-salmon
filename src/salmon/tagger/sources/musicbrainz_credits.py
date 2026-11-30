@@ -1,5 +1,6 @@
 """What MusicBrainz states about a track's credits, decided here and applied by the parser (ADR 0007, step 3)."""
 
+import unicodedata
 from collections.abc import Mapping
 from typing import Any, Literal
 
@@ -119,21 +120,97 @@ def credited_name(name: str, credited: str | None, relation_credits: set[str]) -
     return name, "no credited name: the artist's own"
 
 
-def work_composers(recording: dict[str, Any]) -> list[str]:
+def _is_latin(name: str) -> bool:
+    letters = [char for char in name if char.isalpha()]
+    return bool(letters) and all(unicodedata.name(char, "").startswith("LATIN") for char in letters)
+
+
+def composer_name(artist: dict[str, Any], aliases: list[dict[str, Any]]) -> tuple[str | None, str]:
+    """The name a composer is credited under, and why: RED's composer tag takes the Latin alphabet, diacritics kept,
+    in the English form ("Béla Bartók", not MusicBrainz's "Bartók Béla"; "Pyotr Ilyich Tchaikovsky", not the Cyrillic).
+    That is the primary English alias, else the longest other English one, else their own name if every letter of it is
+    Latin. None without any of those: salmon leaves the name out rather than write one RED would trump."""
+    english = [
+        alias
+        for alias in aliases
+        if (alias.get("locale") or "") == "en" or (alias.get("locale") or "").startswith("en_")
+    ]
+    primary = [alias["name"] for alias in english if alias.get("primary")]
+    if primary:
+        return primary[0], "the primary English alias"
+    if english:
+        return max((alias["name"] for alias in english), key=len), "the longest English alias"
+    if _is_latin(artist["name"]):
+        return artist["name"], "the artist's own name, in Latin letters"
+    return None, f"no English alias, and {artist['name']!r} is not in Latin letters"
+
+
+def unnamed_composers(release: dict[str, Any], named: Mapping[str, str | None]) -> list[str]:
+    """The names MusicBrainz gives the release's composers that have none in Latin letters (`composer_names`), for
+    salmon to say it leaves them out."""
+    return [artist["name"] for artist in _release_composers(release) if named.get(_artist_key(artist), "") is None]
+
+
+def _artist_key(artist: dict[str, Any]) -> str:
+    return artist.get("id") or artist["name"]
+
+
+def work_composers(recording: dict[str, Any]) -> list[dict[str, Any]]:
     """The composers of the works a recording performs, each once, in order: the artists of the works' `composer`
     relations. A `revised by`, lyricist, librettist or arranger relation names none."""
-    names = [
-        relation["artist"]["name"]
+    composers = {
+        _artist_key(relation["artist"]): relation["artist"]
         for performance in recording.get("relations", [])
         if performance["target-type"] == "work"
         for relation in performance["work"].get("relations", [])
         if relation["type"] == "composer" and relation.get("artist")
-    ]
-    return list(dict.fromkeys(names))
+    }
+    return list(composers.values())
+
+
+def _aliases_in(node: Any, found: dict[str, list[dict[str, Any]]]) -> None:
+    """Every artist's aliases anywhere in a release: MusicBrainz sends them on an artist's credits only."""
+    if isinstance(node, dict):
+        if node.get("aliases") and node.get("id"):
+            found.setdefault(node["id"], node["aliases"])
+        for value in node.values():
+            _aliases_in(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _aliases_in(value, found)
+
+
+def _release_composers(release: dict[str, Any]) -> list[dict[str, Any]]:
+    composers = {
+        _artist_key(artist): artist
+        for disc in release.get("media", [])
+        for track in disc.get("tracks", [])
+        for artist in work_composers(track["recording"])
+    }
+    return list(composers.values())
+
+
+def unaliased_composers(release: dict[str, Any]) -> list[str]:
+    """The ids of the release's composers that it gives no aliases for, in order: those still to look up."""
+    known: dict[str, list[dict[str, Any]]] = {}
+    _aliases_in(release, known)
+    return [artist["id"] for artist in _release_composers(release) if artist.get("id") and artist["id"] not in known]
+
+
+def composer_names(release: dict[str, Any], looked_up: Mapping[str, list[dict[str, Any]]]) -> dict[str, str | None]:
+    """Each composer of the release, by id, and the name they are credited under (`composer_name`), from the aliases the
+    release gives and those looked up; None where there is no Latin-alphabet name."""
+    aliases: dict[str, list[dict[str, Any]]] = {}
+    _aliases_in(release, aliases)
+    aliases.update({artist_id: found for artist_id, found in looked_up.items() if found})
+    return {
+        _artist_key(artist): composer_name(artist, aliases.get(_artist_key(artist), []))[0]
+        for artist in _release_composers(release)
+    }
 
 
 def track_credits(
-    recording: dict[str, Any], *, classical: bool = False
+    recording: dict[str, Any], *, classical: bool = False, named: Mapping[str, str | None] | None = None
 ) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
     """A recording's credits as MusicBrainz states them: its artist credit, with what its artist relations say of
     each artist applied (`artist_roles`; a conductor's on a classical release only), each name and role once, and the
@@ -163,7 +240,10 @@ def track_credits(
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
     artists, _ = track_roles(names, credited_role, effects, performers)
     if classical:
-        artists.extend([(name, "composer") for name in work_composers(recording) if (name, "composer") not in artists])
+        chosen = [(named or {}).get(_artist_key(a), a["name"]) for a in work_composers(recording)]
+        artists.extend(
+            [(name, "composer") for name in dict.fromkeys(chosen) if name and (name, "composer") not in artists]
+        )
     spelled = {(n, r): credited_name(n, credited_as.get(n), relation_credits.get((n, r), set()))[0] for n, r in artists}
     variations = [
         {"name": name, "role": role, "anv": spelled[name, role]}

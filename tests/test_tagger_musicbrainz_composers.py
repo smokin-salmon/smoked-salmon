@@ -1,0 +1,219 @@
+"""A composer's name on a classical MusicBrainz release: the Latin-alphabet name RED's composer tag asks for (#1136),
+chosen from the artist's aliases. The credits themselves: tests/test_tagger_musicbrainz_credits.py.
+"""
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+import anyio
+import pytest
+from helpers.musicbrainz import FakeMusicBrainz, serving_musicbrainz
+
+from salmon.sources import musicbrainz
+from salmon.tagger.sources.musicbrainz import ALIASES, Scraper
+from salmon.tagger.sources.musicbrainz_credits import composer_name, composer_names, track_credits, unaliased_composers
+
+
+def _alias(name: str, locale: str | None, primary: bool = False) -> dict:
+    return {"name": name, "sort-name": name, "type": "Artist name", "locale": locale, "primary": primary}
+
+
+# The artist https://musicbrainz.org/artist/9ddd7abc-9e1b-471d-8031-583bc6bc8be9 and four of its 94 aliases.
+TCHAIKOVSKY = {"id": "9ddd7abc", "name": "Пётр Ильич Чайковский"}
+TCHAIKOVSKY_ALIASES = [
+    _alias("Peter I. Tschaikowsky", "en"),
+    _alias("Peter Tchaikovsky", "en"),
+    _alias("Tchaikovsky", "en"),
+    _alias("Pyotr Ilyich Tchaikovsky", "en", primary=True),
+    _alias("Piotr Czajkowski", "pl", primary=True),
+    _alias("彼得·伊里奇·柴可夫斯基", "zh", primary=True),
+]
+# https://musicbrainz.org/artist/fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988: his own name is Latin, in Hungarian order.
+BARTOK = {"id": "fd14da1b", "name": "Bartók Béla"}
+BARTOK_ALIASES = [_alias("Bartók Béla", "hu", primary=True), _alias("Béla Bartók", "en", primary=True)]
+
+
+def test_a_composers_name_is_their_english_primary_alias() -> None:
+    assert composer_name(TCHAIKOVSKY, TCHAIKOVSKY_ALIASES) == ("Pyotr Ilyich Tchaikovsky", "the primary English alias")
+
+
+def test_a_latin_own_name_is_not_kept_over_the_english_primary_alias() -> None:
+    assert composer_name(BARTOK, BARTOK_ALIASES)[0] == "Béla Bartók"
+
+
+def test_with_no_primary_english_alias_the_longest_english_one_is_the_name() -> None:
+    aliases = [
+        _alias("Tchaikovsky", "en"),
+        _alias("Peter Ilyich Tchaikovsky", "en"),
+        _alias("Peter Tchaikovsky", "en_GB"),
+    ]
+
+    assert composer_name(TCHAIKOVSKY, aliases) == ("Peter Ilyich Tchaikovsky", "the longest English alias")
+
+
+def test_with_no_english_alias_a_latin_own_name_is_kept() -> None:
+    assert composer_name({"id": "x", "name": "Béla Bartók"}, [_alias("バルトーク・ベーラ", "ja", primary=True)]) == (
+        "Béla Bartók",
+        "the artist's own name, in Latin letters",
+    )
+
+
+def _performance(*composers: dict) -> dict:
+    return {
+        "type": "performance",
+        "target-type": "work",
+        "work": {
+            "id": "w",
+            "title": "Work",
+            "relations": [{"type": "composer", "attributes": [], "target-credit": "", "artist": c} for c in composers],
+        },
+    }
+
+
+def _release(*recordings: dict, credit_artists: tuple[dict, ...] = ()) -> dict:
+    tracks = [
+        {
+            "number": str(number),
+            "title": "T",
+            "artist-credit": [{"name": a["name"], "artist": a} for a in credit_artists],
+            "recording": {"title": "T", "artist-credit": [], "relations": recording.get("relations", [])},
+        }
+        for number, recording in enumerate(recordings, 1)
+    ]
+    return {"media": [{"position": 1, "tracks": tracks}]}
+
+
+def test_the_composers_still_without_aliases_are_those_the_release_gives_none_for() -> None:
+    # Aliases come on an artist's credits only: Bartók's is in the track's credit, Tchaikovsky's work relation has none.
+    bartok = {**BARTOK, "aliases": BARTOK_ALIASES}
+    release = _release(
+        {"relations": [_performance(BARTOK, TCHAIKOVSKY)]},
+        {"relations": [_performance(TCHAIKOVSKY)]},
+        credit_artists=(bartok,),
+    )
+
+    assert unaliased_composers(release) == ["9ddd7abc"]
+
+
+def test_each_composer_has_a_name_from_the_aliases_the_release_or_the_lookup_gave() -> None:
+    bartok = {**BARTOK, "aliases": BARTOK_ALIASES}
+    release = _release({"relations": [_performance(BARTOK, TCHAIKOVSKY)]}, credit_artists=(bartok,))
+
+    names = composer_names(release, {"9ddd7abc": TCHAIKOVSKY_ALIASES})
+
+    assert names == {"fd14da1b": "Béla Bartók", "9ddd7abc": "Pyotr Ilyich Tchaikovsky"}
+
+
+def test_a_composer_the_lookup_did_not_answer_for_is_named_as_their_own_name_allows() -> None:
+    release = _release({"relations": [_performance(TCHAIKOVSKY, {"id": "latin", "name": "Béla Bartók"})]})
+
+    assert composer_names(release, {}) == {"9ddd7abc": None, "latin": "Béla Bartók"}
+
+
+def test_a_composer_with_no_name_is_left_out_of_the_credits() -> None:
+    recording = {
+        "title": "T",
+        "artist-credit": [{"name": "Orchestra", "joinphrase": "", "artist": {"name": "Orchestra"}}],
+        "relations": [_performance(TCHAIKOVSKY, BARTOK)],
+    }
+
+    artists, _ = track_credits(recording, classical=True, named={"9ddd7abc": None, "fd14da1b": "Béla Bartók"})
+
+    assert artists == [("Orchestra", "main"), ("Béla Bartók", "composer")]
+
+
+@pytest.mark.parametrize("aliases", [[], [_alias("Чайковский", "ru", primary=True)], [_alias("Tchaikovsky", "fr")]])
+def test_a_composer_with_no_english_alias_and_a_name_in_another_alphabet_has_no_name(aliases: list[dict]) -> None:
+    name, reason = composer_name(TCHAIKOVSKY, aliases)
+
+    assert name is None
+    assert reason
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeMusicBrainz]:
+    with serving_musicbrainz(monkeypatch) as fake:
+        yield fake
+
+
+def _fetched(monkeypatch: pytest.MonkeyPatch, release: dict[str, Any]) -> dict[str, Any]:
+    """What the tagger's fetch_data returns for this release, MusicBrainz's release answer stubbed and its artist
+    search left to the fake server."""
+
+    async def _answer(self: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        return release
+
+    monkeypatch.setattr(musicbrainz.MusicBrainzBase, "fetch_data", _answer)
+    return anyio.run(Scraper().fetch_data, "https://musicbrainz.org/release/x")
+
+
+def _classical(*composers: dict, genre: str = "classical") -> dict[str, Any]:
+    return {**_release({"relations": [_performance(*composers)]}), "release-group": {"genres": [{"name": genre}]}}
+
+
+def test_the_aliases_of_a_classical_releases_composers_are_looked_up_in_one_search(
+    server: FakeMusicBrainz, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server.body = json.dumps({"artists": [{"id": TCHAIKOVSKY["id"], "aliases": TCHAIKOVSKY_ALIASES}]})
+
+    release = _fetched(monkeypatch, _classical(TCHAIKOVSKY))
+
+    assert release[ALIASES] == {TCHAIKOVSKY["id"]: TCHAIKOVSKY_ALIASES}
+    [(path, query, _headers)] = server.requests
+    assert (path, query["query"]) == ("/ws/2/artist", f"arid:({TCHAIKOVSKY['id']})")
+
+
+def test_a_release_that_is_not_classical_has_no_alias_search(
+    server: FakeMusicBrainz, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = _fetched(monkeypatch, _classical(TCHAIKOVSKY, genre="hip hop"))
+
+    assert release[ALIASES] == {}
+    assert server.requests == []
+
+
+def test_composers_whose_aliases_the_release_gives_have_no_alias_search(
+    server: FakeMusicBrainz, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bartok = {**BARTOK, "aliases": BARTOK_ALIASES}
+    release = {**_classical(BARTOK), **_release({"relations": [_performance(BARTOK)]}, credit_artists=(bartok,))}
+    release["release-group"] = {"genres": [{"name": "classical"}]}
+
+    fetched = _fetched(monkeypatch, release)
+
+    assert fetched[ALIASES] == {}
+    assert server.requests == []
+
+
+def test_a_failed_alias_search_leaves_the_release_whole(
+    server: FakeMusicBrainz, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server.status = [404]
+
+    release = _fetched(monkeypatch, _classical(TCHAIKOVSKY))
+
+    assert release[ALIASES] == {}
+    assert release["media"]
+
+
+def test_a_composer_is_credited_under_their_latin_name_from_the_looked_up_aliases(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    release = _classical(TCHAIKOVSKY, BARTOK)
+    release[ALIASES] = {TCHAIKOVSKY["id"]: TCHAIKOVSKY_ALIASES, BARTOK["id"]: BARTOK_ALIASES}
+
+    tracks = anyio.run(Scraper().parse_tracks, release)
+
+    assert tracks["1"]["1"]["artists"] == [("Pyotr Ilyich Tchaikovsky", "composer"), ("Béla Bartók", "composer")]
+    assert capsys.readouterr().out == ""
+
+
+def test_a_composer_with_no_latin_name_is_left_out_and_the_uploader_told(capsys: pytest.CaptureFixture[str]) -> None:
+    release = _classical(TCHAIKOVSKY)
+    release[ALIASES] = {}
+
+    tracks = anyio.run(Scraper().parse_tracks, release)
+
+    assert tracks["1"]["1"]["artists"] == []
+    assert "Пётр Ильич Чайковский" in capsys.readouterr().out

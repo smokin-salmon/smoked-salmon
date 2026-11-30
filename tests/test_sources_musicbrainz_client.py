@@ -4,6 +4,8 @@ One request a second (tests/test_sources_musicbrainz_rate_limit.py), salmon's Us
 on a failure that may pass, and every failure a ScrapeError naming its type or status, never the URL.
 """
 
+import json
+import re
 import time
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
@@ -72,6 +74,37 @@ def test_a_release_is_asked_for_with_the_relations_of_its_works(server: FakeMusi
 
     [(_path, query, _headers)] = server.requests
     assert {"work-rels", "work-level-rels"} <= set(query["inc"].split())
+
+
+def test_artists_aliases_are_asked_for_by_id_in_one_search(server: FakeMusicBrainz) -> None:
+    server.body = json.dumps({"artists": [{"id": "a", "aliases": [{"name": "Alias"}]}, {"id": "b"}]})
+
+    found = anyio.run(MusicBrainzBase().fetch_artist_aliases, ["a", "b"])
+
+    assert found == {"a": [{"name": "Alias"}], "b": []}
+    [(path, query, _headers)] = server.requests
+    assert path == "/ws/2/artist"
+    assert query == {"query": "arid:(a OR b)", "limit": "2", "fmt": "json"}
+
+
+def test_sixty_artists_are_looked_up_in_two_searches_for_the_first_fifty(server: FakeMusicBrainz) -> None:
+    server.body = json.dumps({"artists": []})
+    ids = [f"artist-{number}" for number in range(60)]
+
+    anyio.run(MusicBrainzBase().fetch_artist_aliases, ids)
+
+    asked = {id_ for _path, query, _headers in server.requests for id_ in re.findall(r"artist-\d+", query["query"])}
+    assert len(server.requests) == 2
+    assert asked == set(ids[:50])
+
+
+def test_a_failed_alias_search_is_no_error_and_finds_nothing(server: FakeMusicBrainz) -> None:
+    server.status = [404, 404]
+    ids = [f"artist-{number}" for number in range(30)]
+
+    found = anyio.run(MusicBrainzBase().fetch_artist_aliases, ids)
+
+    assert found == {}
 
 
 def test_requests_carry_salmons_user_agent(server: FakeMusicBrainz) -> None:
