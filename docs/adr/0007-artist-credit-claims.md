@@ -225,6 +225,13 @@ stays on the store's title with its version folded back in: a remix can sit in a
   today's stores first would let their known errors win.
   *Amended 2026-11-23 (#869): a store's stated composer or conductor does the same on a classical release: files
   tagged by Picard, whose ARTIST is often the composer alone, lose him as main once a store credits him as composer.*
+  *Amended 2026-11-29 (#1136): MusicBrainz states its credits (`tagger/sources/musicbrainz_credits.py`). A conductor
+  relation makes the credited main the conductor, unless they also performed; a chorus master who did not perform is out;
+  a remixer is added beside their main, for `clean_metadata` to decide; and the name each credit gives its artist rides
+  `artist_variations`, as Discogs' ANVs do. On a release whose own or release group genres say classical, the
+  composers of the recording's works are composer credits, in the form RED's composer tag takes: the primary English
+  alias, else the longest other English one, else their own name if every letter is Latin, else left out and said so.
+  The aliases a release does not give cost one artist search, at most two a release.*
 
 ### 6. The rules follow the cases, and are expected to change
 
