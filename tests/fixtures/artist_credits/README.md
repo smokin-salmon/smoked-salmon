@@ -12,7 +12,8 @@ Each `<album>.toml` holds, in this order:
   "disc.track: name (role), ...", so a change on one track is seen. **The test enforces these.** For a store that
   states its credits (`states_credits`), `today.<store>` is the undecided scrape the merge receives.
   `today.<store>-alone` is that scrape used alone, as `salmon meta` and the web lookup decide it (`decide_alone`),
-  recorded only where it differs from `today.<store>`; where it is not recorded, the test holds it to that stage.
+  with `credits` like the merge's, as `decide_alone` decides each track. It is recorded only where it differs from
+  the store's scrape, track by track; where it is not recorded, the test holds it to that scrape.
   With `output = true`, also `today.output` and `today.output-guests-in-title`: what is written from the merge with
   `guests_in_track_title` off and on, as ALBUMARTIST and per track "ARTIST | TITLE" (and "| REMIXER ..." when one is
   written). With `[[picard_track]]`, also `today.merge-picard` and (with `output = true`) `today.output-picard`: the

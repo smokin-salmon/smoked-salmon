@@ -37,6 +37,7 @@ tracks = 6
 [today.qobuz-alone]
 release = ["Miles Davis Quintet (main)"]
 tracks = 6
+credits = ["1.1: Miles Davis Quintet (main)", "1.2: Miles Davis Quintet (main)", "1.3: Miles Davis Quintet (main)", "1.4: Miles Davis Quintet (main)", "1.5: Miles Davis Quintet (main)", "1.6: Miles Davis Quintet (main)"]
 
 [today.merge]
 release = ["The Miles Davis Quintet (main)"]

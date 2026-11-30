@@ -26,6 +26,7 @@ tracks = 7
 [today.deezer-alone]
 release = ["Asking Alexandria (main)", "Weird Genius (remixer)", "Kodeblooded (remixer)", "Cass Dillon (remixer)", "Fairlane (remixer)", "Sullivan King (remixer)"]
 tracks = 7
+credits = ["1.1: Asking Alexandria (main), Weird Genius (remixer)", "1.2: Asking Alexandria (main), Kodeblooded (remixer)", "1.3: Asking Alexandria (main), Cass Dillon (remixer)", "1.4: Asking Alexandria (main), Fairlane (remixer)", "1.5: Asking Alexandria (main)", "1.6: Asking Alexandria (main), Sullivan King (remixer)", "1.7: Asking Alexandria (main)"]
 
 [today.qobuz]
 release = ["Asking Alexandria (main)", "Weird Genius (remixer)", "Kodeblooded (remixer)", "Cass Dillon (remixer)", "Fairlane (remixer)", "Sullivan King (remixer)"]

@@ -38,6 +38,11 @@ tracks = 8
 release = ["Stan Getz (main)", "João Gilberto (main)", "António Carlos Jobim (guest)", "Astrud Gilberto (guest)", "João Gilberto Quintet (guest)"]
 tracks = 18
 
+[today.qobuz-alone]
+release = ["Stan Getz (main)", "João Gilberto (main)", "António Carlos Jobim (guest)", "Astrud Gilberto (guest)", "João Gilberto Quintet (guest)"]
+tracks = 18
+credits = ["1.1: Stan Getz (main)", "1.2: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.3: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.4: Stan Getz (main), João Gilberto (main)", "1.5: Stan Getz (main), João Gilberto (main), Astrud Gilberto (guest), António Carlos Jobim (guest)", "1.6: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.7: Stan Getz (main), João Gilberto Quintet (guest), António Carlos Jobim (guest)", "1.8: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.9: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest), Astrud Gilberto (guest)", "1.10: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.11: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.12: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.13: Stan Getz (main), João Gilberto (main), Astrud Gilberto (guest), António Carlos Jobim (guest)", "1.14: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.15: Stan Getz (main), João Gilberto Quintet (guest), António Carlos Jobim (guest)", "1.16: Stan Getz (main), João Gilberto (main), António Carlos Jobim (guest)", "1.17: Stan Getz (main), João Gilberto (main), Astrud Gilberto (guest), António Carlos Jobim (guest)", "1.18: Stan Getz (main), João Gilberto (main), Astrud Gilberto (guest), António Carlos Jobim (guest)"]
+
 [today.merge]
 release = ["Stan Getz (main)", "João Gilberto (main)", "Antonio Carlos Jobim (main)", "Astrud Gilberto (main)", "João Gilberto Quintet (main)", "Antonio Carlos Jobim (guest)", "Astrud Gilberto (guest)"]
 tracks = 18
