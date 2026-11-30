@@ -149,6 +149,15 @@ def test_a_credited_main_who_also_remixes_keeps_main_for_the_merge_to_decide() -
     assert artists == [("Depeche Mode", "main"), ("Depeche Mode", "remixer")]
 
 
+def test_a_credit_with_no_credited_name_has_no_variation() -> None:
+    credits = [{"joinphrase": "", "artist": {"name": "Lady Gaga"}}]
+
+    artists, variations = track_credits(_recording(credits))
+
+    assert artists == [("Lady Gaga", "main")]
+    assert variations == []
+
+
 def test_a_recording_with_no_relations_keeps_its_credit() -> None:
     artists, variations = track_credits(_recording([_credit("Kanye West", "Ye")]))
 

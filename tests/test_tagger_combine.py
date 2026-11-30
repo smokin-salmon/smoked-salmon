@@ -599,12 +599,13 @@ def test_a_joint_name_in_another_role_leaves_the_mains_it_names():
 
 
 def test_a_store_s_guess_leaves_a_stated_credit_it_names():
-    # Lady Gaga's The Remix: MusicBrainz's remixer comes with the remix's name, Qobuz states the remixer alone.
+    # Lady Gaga's The Remix, as MusicBrainz's remixer once came with the remix's name: Tidal, which states no credits,
+    # has the remixer with the remix's name, Qobuz states the remixer alone.
     files = credited([("Alice", "main")])
     qobuz = stating(credited([("Alice", "main"), ("Bob", "remixer")]))
-    musicbrainz = credited([("Alice", "main"), ('Bob "Club Edit"', "remixer")])
+    tidal = credited([("Alice", "main"), ('Bob "Club Edit"', "remixer")])
 
-    combined = combine_metadatas(("Qobuz", qobuz), ("MusicBrainz", musicbrainz), base=files)
+    combined = combine_metadatas(("Qobuz", qobuz), ("Tidal", tidal), base=files)
 
     assert ("Bob", "remixer") in combined["tracks"]["1"]["1"]["artists"]
 
