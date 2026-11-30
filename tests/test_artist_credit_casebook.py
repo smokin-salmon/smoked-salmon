@@ -6,8 +6,9 @@ The fixtures' README says how to read a case, add one and update `today`.
 
 Stages, each recorded as the release's artists ("name (role)") and its track count:
 - <store>: `Scraper().scrape_release(url)`, its fetch replaced by the stored response.
-- <store>-alone: that scrape used alone, as `salmon meta` and the web lookup use it (`run_metadata`: `decide_alone`).
-  Recorded only where it differs from the <store> stage; where not recorded, it must equal it.
+- <store>-alone: that scrape used alone, as `salmon meta` and the web lookup use it (`run_metadata`: `decide_alone`),
+  with each track's credits as the merge's. Recorded only where it differs from the scrape, track by track; where not
+  recorded, it must equal the <store> stage.
 - merge: every store's parse through `_combine_scraped` over the files' release data (`construct_rls_data` on the
   tags), with the files' own store as the chosen URL, then `remove_various_artists`: `salmon up` with every source.
   Also each track's credits, as "disc.track: name (role), ...", so a change on one track is seen.
@@ -36,7 +37,7 @@ from bs4 import BeautifulSoup
 from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg
-from salmon.tagger.combine import decide_alone
+from salmon.tagger.combine import _in_source_order, decide_alone
 from salmon.tagger.metadata import _combine_scraped, remove_various_artists
 from salmon.tagger.pre_data import construct_rls_data
 from salmon.tagger.retagger import (
@@ -218,8 +219,8 @@ def summary(meta: dict[str, Any], per_track: bool = False) -> dict[str, Any]:
     if per_track:
         got["credits"] = [
             f"{d}.{t}: " + ", ".join(f"{name} ({role})" for name, role in track["artists"])
-            for d, disc in sorted(meta["tracks"].items(), key=lambda item: int(item[0]))
-            for t, track in sorted(disc.items(), key=lambda item: int(item[0]))
+            for d, disc in _in_source_order(meta["tracks"])
+            for t, track in disc
         ]
     return got
 
@@ -306,8 +307,8 @@ def test_today(case: Path, stage: str, monkeypatch: pytest.MonkeyPatch) -> None:
     if stage.endswith(ALONE):
         store = stage.removesuffix(ALONE)
         scraped = parse(record, store, monkeypatch)
-        got = summary(alone(copy.deepcopy(scraped), store))
-        verdict = apart_verdict(case.name, stage, got, summary(scraped), record["today"])
+        got = summary(alone(copy.deepcopy(scraped), store), per_track=True)
+        verdict = apart_verdict(case.name, stage, got, summary(scraped, per_track=True), record["today"])
         assert verdict is None, verdict
         return
     if stage == CONTROL:
