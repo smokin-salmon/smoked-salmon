@@ -87,6 +87,22 @@ def never_placed(dest: str) -> str | None:
     return data_directory_refusal(dest)
 
 
+def creation_refusal(folder: str) -> str | None:
+    """Why salmon could not make a folder in folder, made first when it is not there, or None. Read from the folder,
+    or the nearest one above it that is there: asked before a run sends anything for a placement in it, which itself
+    fails only once its requests have gone."""
+    nearest = os.path.abspath(folder)
+    # Not there either when salmon may not look in its parent: the parent is the one it then can't write in.
+    while not os.path.lexists(nearest) and (parent := os.path.dirname(nearest)) != nearest:
+        nearest = parent
+    if not os.path.isdir(nearest):
+        return f"{nearest} is not a folder"
+    # A folder is made in it (by os.makedirs, or tempfile.mkdtemp to build in), which takes both.
+    if not os.access(nearest, os.W_OK | os.X_OK):
+        return f"salmon may not write in {nearest}"
+    return None
+
+
 def exists_refusal(dest: str) -> str:
     """What a placement says of a folder already at dest, which it never replaces."""
     return (

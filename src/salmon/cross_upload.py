@@ -1322,7 +1322,7 @@ def _refuse_unplaceable(path: Path, target: "BaseGazelleApi") -> None:
     The placement checks again, for a folder that appears meanwhile, and for one another release of the run made.
 
     Raises:
-        PlacementDeclined: A folder is there already, or none may be made there.
+        PlacementDeclined: A folder is there already, none may be made there, or salmon could not make one.
     """
     if (dest := placement.destination(str(path), target.site_code)) is None:
         return
@@ -1330,6 +1330,9 @@ def _refuse_unplaceable(path: Path, target: "BaseGazelleApi") -> None:
         raise PlacementDeclined(f"Not using {dest}: {reason}.")
     if os.path.lexists(dest):  # Not Path.exists, which raises for a directory salmon may not read
         raise PlacementDeclined(placement.exists_refusal(dest))
+    # TARGET's directory need not exist yet (the config takes one that doesn't): it is made with the folder.
+    if (reason := placement.creation_refusal(os.path.dirname(dest))) is not None:
+        raise PlacementDeclined(f"Not using {dest}: it can't be made, as {reason}.")
 
 
 # Phase D: TARGET.

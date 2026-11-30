@@ -36,6 +36,10 @@ from salmon.uploader.seedbox import UploadManager
 
 pytestmark = pytest.mark.usefixtures("settings")
 
+NEEDS_PERMISSIONS = pytest.mark.skipif(
+    os.name != "posix" or os.geteuid() == 0, reason="needs file permissions that bind (not root)"
+)
+
 
 @pytest.fixture
 def dirs(monkeypatch, tmp_path) -> SimpleNamespace:
@@ -386,19 +390,43 @@ def test_a_dry_run_makes_nothing_and_never_asks(monkeypatch, dirs, exists) -> No
     assert run.target.posts() == []
 
 
-def test_the_plan_is_shown_for_a_targets_directory_salmon_may_not_read(monkeypatch, dirs) -> None:
+@pytest.mark.parametrize("dry_run", [False, True], ids=["a run", "a dry run"])
+@pytest.mark.parametrize(
+    ("in_the_way", "mode"),
+    [
+        pytest.param("red", None, id="a file at the target's directory"),
+        pytest.param("data", 0o555, id="a parent salmon may not write in", marks=NEEDS_PERMISSIONS),
+        pytest.param("red", 0o000, id="a directory salmon may not read", marks=NEEDS_PERMISSIONS),
+    ],
+)
+def test_a_folder_that_cannot_be_made_in_targets_directory_sends_nothing_to_target(
+    monkeypatch, dirs, dry_run, in_the_way, mode
+) -> None:
     source = _album(dirs.ops / FOLDER)
-    dirs.red.mkdir()
-    dirs.red.chmod(0o000)
-    try:
-        run = _cross_upload(
-            monkeypatch, dirs, [str(TORRENT_ID), "--dry-run", "-yyy"], input="\n", prepare=_source_has(source)
-        )
-    finally:
-        dirs.red.chmod(0o755)
+    blocked = dirs.red if in_the_way == "red" else dirs.red.parent
+    if mode is None:
+        dirs.red.write_bytes(b"")
+    else:
+        blocked.mkdir(exist_ok=True)
+        blocked.chmod(mode)
 
-    assert run.result.exit_code == 0, run.output
-    assert f"to: {dirs.red / FOLDER}" in run.output
+    def prepare(source_site: Any, target: Any) -> None:
+        source_site.images = {"/static/cover.jpg": JPEG}
+        _source_has(source)(source_site, target)
+        source_site.torrents[TORRENT_ID]["group"]["wikiImage"] = f"{source_site.url}/static/cover.jpg"
+
+    args = [str(TORRENT_ID), "-yyy", *(["--dry-run"] if dry_run else [])]
+    try:
+        run = _cross_upload(monkeypatch, dirs, args, input="\n", prepare=prepare)
+    finally:
+        if mode is not None:
+            blocked.chmod(0o755)
+
+    assert run.result.exit_code == 1, run.output
+    reason = f"{dirs.red} is not a folder" if mode is None else f"salmon may not write in {blocked}"
+    assert f"Skipping {TORRENT_ID}: Not using {dirs.red / FOLDER}: it can't be made, as {reason}." in run.output
+    assert run.target.steps() == {}  # Neither its dupe search nor anything else
+    assert run.images == []
 
 
 def test_a_transcode_never_deletes_a_release_still_to_go(monkeypatch, dirs) -> None:
