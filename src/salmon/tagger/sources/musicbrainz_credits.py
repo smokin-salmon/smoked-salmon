@@ -45,7 +45,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, str]], lis
     variations have: the artist's name and role, and the name they are credited as."""
     credits = recording["artist-credit"]
     artists = parse_artists(credits)
-    credited_as = {credit["artist"]["name"]: credit["name"] for credit in credits}
+    credited_as = {credit["artist"]["name"]: credit.get("name") or credit["artist"]["name"] for credit in credits}
     for relation in recording.get("relations", []):
         if relation["target-type"] != "artist":
             continue
