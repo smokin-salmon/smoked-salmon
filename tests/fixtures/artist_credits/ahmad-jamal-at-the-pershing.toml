@@ -1,4 +1,4 @@
-album = "Ahmad Jamal, At the Pershing: But Not for Me"
+album = "Ahmad Jamal Trio, At the Pershing: But Not for Me"
 why = "A leader whose trio plays throughout: the leader's own group as a credit, or not."
 edition = "Qobuz rx2gtsiik9hjb has the same UPC and the same 8 tracks. Discogs 15510594 is master 59857's main release (1958 LP)."
 known_wrong = ["MusicBrainz parse: Ahmad Jamal a main beside the trio, from the recordings' credit on 7 of 8 tracks, where the release and every track credit the Ahmad Jamal Trio", "Qobuz parse: Ahmad Jamal the release's main and the trio a guest, from Qobuz's album artist, where its performers line states the trio MainArtist on every track"]
