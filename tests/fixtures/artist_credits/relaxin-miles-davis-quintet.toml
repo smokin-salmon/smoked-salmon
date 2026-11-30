@@ -1,7 +1,7 @@
 album = "Relaxin' with the Miles Davis Quintet"
-why = "Leader vs group: the Quintet as the release's artist, the leader in ARTIST, the four sidemen as guests? Every store says 'Miles Davis Quintet' and nothing else."
+why = "Leader vs group: the Quintet as the release's artist, the leader in ARTIST, the four sidemen as guests? Every store says the Quintet, with or without 'The', and nothing else."
 edition = "Prestige 2006 RVG remaster, 6 tracks (Deezer 124247 = MusicBrainz 3fb119cb by barcode); Discogs 1510671 is the release MusicBrainz links. Deezer also has a Craft 2026 remaster (888072735644): newest, but chose the RVG CD most libraries hold"
-known_wrong = []
+known_wrong = ["qobuz: each track's performers line names 'The Miles Davis Quintet', MainArtist, beside the album's artist 'Miles Davis Quintet', and the parse keeps both, the first as a guessed guest: one name in two forms. Used alone it is one main"]
 files_from = "deezer"
 
 [sources]
