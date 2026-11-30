@@ -1,0 +1,617 @@
+{
+ "id": "3dc35b0d-ed46-40d1-a3cd-3f27dd8ca4b0",
+ "title": "Piano Concertos nos. 22 & 23",
+ "date": "1997-01-01",
+ "barcode": "0724356982253",
+ "artist-credit": [
+  {
+   "artist": {
+    "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+    "name": "Wolfgang Amadeus Mozart",
+    "aliases": [
+     {
+      "name": "Johannes Chrysostomus Wolfgangus Theophilus Mozart",
+      "sort-name": "Mozart, Johannes Chrysostomus Wolfgangus Theophilus",
+      "type": "Legal name",
+      "type-id": "d4dcd0c0-b341-3612-a332-c0ce797b25cf",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Mosart",
+      "sort-name": "Mosart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Mozart",
+      "sort-name": "Mozart",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "en",
+      "primary": false
+     },
+     {
+      "name": "Volfgangs Amadejs Mocarts",
+      "sort-name": "Mocarts, Volfgangs Amadejs",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "lv",
+      "primary": true
+     },
+     {
+      "name": "W A Mozart",
+      "sort-name": "W A Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "W. A. Mozart",
+      "sort-name": "W. A. Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "W.A. Mozart",
+      "sort-name": "W.A. Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "W.A.Mozart",
+      "sort-name": "Mozart, W.A.",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "en",
+      "primary": false
+     },
+     {
+      "name": "WA Mozart",
+      "sort-name": "WA Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfang A. Mozart",
+      "sort-name": "Wolfang A. Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfang Amadeus Mozart",
+      "sort-name": "Mozart, Wolfgang Amadeus",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgan Amadeus Mozart",
+      "sort-name": "Wolfgan Amadeus Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang A. Mozart",
+      "sort-name": "Wolfgang A. Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Amade Mozart",
+      "sort-name": "Wolfgang Amade Mozart",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Amadeaus Mozart",
+      "sort-name": "Wolfgang Amadeaus Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Amadeus Mozart",
+      "sort-name": "Mozart, Wolfgang Amadeus",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "de",
+      "primary": true
+     },
+     {
+      "name": "Wolfgang Amadeus Mozart",
+      "sort-name": "Mozart, Wolfgang Amadeus",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "en",
+      "primary": true
+     },
+     {
+      "name": "Wolfgang Amadues Mozart",
+      "sort-name": "Wolfgang Amadues Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Amedeus Mozart",
+      "sort-name": "Wolfgang Amedeus Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Anadeus Mozart",
+      "sort-name": "Wolfgang Anadeus Mozart",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Wolfgang Armadeus Mozart",
+      "sort-name": "Wolfgang Armadeus Mozart",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Вольфганг Амадей Моцарт",
+      "sort-name": "Моцарт, Вольфганг Амадей",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ru",
+      "primary": true
+     },
+     {
+      "name": "モーツァルト",
+      "sort-name": "モーツァルト",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
+      "name": "ヴォルフガンク・アマデウス・モーツァルト",
+      "sort-name": "ヴォルフガンク・アマデウス・モーツァルト",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
+      "name": "볼프강 아마데우스 모짜르트",
+      "sort-name": "모짜르트",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ko",
+      "primary": false
+     }
+    ]
+   },
+   "joinphrase": "; ",
+   "name": "Wolfgang Amadeus Mozart"
+  },
+  {
+   "artist": {
+    "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+    "name": "Daniel Barenboim",
+    "aliases": [
+     {
+      "name": "ダニエル・バレンボイム",
+      "sort-name": "ダニエル・バレンボイム",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": true
+     }
+    ]
+   },
+   "joinphrase": ", ",
+   "name": "Daniel Barenboim"
+  },
+  {
+   "artist": {
+    "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+    "name": "English Chamber Orchestra",
+    "aliases": [
+     {
+      "name": "E.C.O.",
+      "sort-name": "E.C.O.",
+      "type": "Search hint",
+      "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "ECO",
+      "sort-name": "ECO",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Members of the English Chamber Orchestra",
+      "sort-name": "English Chamber Orchestra, Members of the",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "The English Chamber Orchestra",
+      "sort-name": "English Chamber Orchestra, The",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "The Goldsborough Orchestra",
+      "sort-name": "Goldsborough Orchestra, The",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "The Goldsbrough Orchestra",
+      "sort-name": "Goldsbrough Orchestra, The",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": true,
+      "locale": null,
+      "primary": null
+     }
+    ]
+   },
+   "joinphrase": "",
+   "name": "English Chamber Orchestra"
+  }
+ ],
+ "release-events": [
+  {
+   "date": "1997-01-01"
+  }
+ ],
+ "cover-art-archive": {
+  "front": true
+ },
+ "release-group": {
+  "id": "2f7109d4-6597-30a2-ba9f-bc9191c62244",
+  "title": "Piano Concertos Nos. 22 & 23",
+  "first-release-date": "1988",
+  "primary-type": "Album",
+  "secondary-types": [],
+  "artist-credit": [
+   {
+    "artist": {
+     "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+     "name": "Wolfgang Amadeus Mozart"
+    },
+    "joinphrase": "; ",
+    "name": "Mozart"
+   },
+   {
+    "artist": {
+     "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+     "name": "English Chamber Orchestra"
+    },
+    "joinphrase": ", ",
+    "name": "English Chamber Orchestra"
+   },
+   {
+    "artist": {
+     "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+     "name": "Daniel Barenboim"
+    },
+    "joinphrase": "",
+    "name": "Daniel Barenboim"
+   }
+  ]
+ },
+ "label-info": [
+  {
+   "catalog-number": null,
+   "label": {
+    "name": "Warner Classics"
+   }
+  }
+ ],
+ "media": [
+  {
+   "position": 1,
+   "format": "Digital Media",
+   "tracks": [
+    {
+     "id": "249ef268-8e4b-4796-98ce-c9fcd4486341",
+     "position": 1,
+     "number": "1",
+     "title": "Piano Concerto no. 22 in E-flat major, K. 482: I. Allegro (cadenza by Barenboim)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "c91d6d1e-41f3-4b88-b775-a5c787f81990",
+      "title": "Concerto for Piano no. 22 in E-flat major, K. 482: I. Allegro",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    },
+    {
+     "id": "d85ec7af-9cf0-4b48-9137-daa403b6dbc4",
+     "position": 2,
+     "number": "2",
+     "title": "Piano Concerto no. 22 in E-flat major, K. 482: II. Andante",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "d95dc1c4-759c-4b8e-a8e0-09373d092b99",
+      "title": "Concerto for Piano no. 22 in E-flat major, K. 482: II. Andante",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    },
+    {
+     "id": "77896395-2f76-4aa9-9f84-ea6ff11ad8ed",
+     "position": 3,
+     "number": "3",
+     "title": "Piano Concerto no. 22 in E-flat major, K. 482: III. Allegro (cadenza by Edwin Fischer)",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "f5367720-88dc-4085-a4a3-5335ad4b75fa",
+      "title": "Concerto for Piano no. 22 in E-flat major, K. 482: III. Allegro",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    },
+    {
+     "id": "2b5d60b1-aaf4-4761-9fe2-a902674edd06",
+     "position": 4,
+     "number": "4",
+     "title": "Piano Concerto no. 23 in A major, K. 488: I. Allegro",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "20fcc167-87dc-4078-bc8b-06a9b7804f04",
+      "title": "Concerto for Piano no. 23 in A major, K. 488: I. Allegro",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    },
+    {
+     "id": "e84bc0ff-c935-4d56-abe3-75abd432bf60",
+     "position": 5,
+     "number": "5",
+     "title": "Piano Concerto no. 23 in A major, K. 488: II. Andante",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "6e0a16e4-af00-4718-8fac-bc9a434c2435",
+      "title": "Concerto for Piano no. 23 in A major, K. 488: II. Andante",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    },
+    {
+     "id": "e66ef166-db6d-4ade-a108-40e25735235d",
+     "position": 6,
+     "number": "6",
+     "title": "Piano Concerto no. 23 in A major, K. 488: III. Allegro assai",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+        "name": "Wolfgang Amadeus Mozart"
+       },
+       "joinphrase": "",
+       "name": "Wolfgang Amadeus Mozart"
+      }
+     ],
+     "recording": {
+      "id": "cab72121-2d0e-491f-890c-93aec028c4c7",
+      "title": "Concerto for Piano no. 23 in A major, K. 488: III. Allegro",
+      "first-release-date": "1977",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        },
+        "joinphrase": ", ",
+        "name": "Daniel Barenboim"
+       },
+       {
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        },
+        "joinphrase": "",
+        "name": "English Chamber Orchestra"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -61,8 +61,10 @@ defects, so it is counted apart), once for the alone stages, every store's wheth
 for the Picard merge and output stages, over every case with `[[picard_track]]` whether its Picard stage is recorded
 or the same as the Deezer one, and the count of each kind. Right means right on what `[right]` settles; guests are
 not judged yet. It
-never fails on a wrong credit. An output stage is judged on ALBUMARTIST and each track's ARTIST before its "(feat. ...)": the one
-release main there (or a `track_main` name in a track's ARTIST), and no `not_main` name.
+never fails on a wrong credit. An output stage is judged on ALBUMARTIST and each track's ARTIST before its "(feat. ...)": the release's
+mains there (ALBUMARTIST the one main, or crediting each of several; a track's ARTIST crediting each, or a
+`track_main` name), and no `not_main` name there. With several mains, another name in ALBUMARTIST is judged
+only as a `not_main` one.
 
 ## When a fix changes a credit
 

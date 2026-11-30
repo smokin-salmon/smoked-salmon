@@ -1,0 +1,520 @@
+{
+ "id": "008d96b6-cff0-318f-b0cd-4a258b2c5220",
+ "title": "I giorni",
+ "date": "2001",
+ "barcode": "743219746221",
+ "artist-credit": [
+  {
+   "artist": {
+    "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+    "name": "Ludovico Einaudi",
+    "aliases": [
+     {
+      "name": "Einaudi",
+      "sort-name": "Einaudi",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Einaudi, Ludovico",
+      "sort-name": "Einaudi, Ludovico",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     },
+     {
+      "name": "Ludovico Enaudi",
+      "sort-name": "Ludovico Enaudi",
+      "type": null,
+      "type-id": null,
+      "ended": false,
+      "locale": null,
+      "primary": null
+     }
+    ]
+   },
+   "joinphrase": "",
+   "name": "Ludovico Einaudi"
+  }
+ ],
+ "release-events": [
+  {
+   "date": "2001"
+  }
+ ],
+ "cover-art-archive": {
+  "front": true
+ },
+ "release-group": {
+  "id": "6f927452-06ad-3389-ac49-796d612e4a70",
+  "title": "I giorni",
+  "first-release-date": "2001",
+  "primary-type": "Album",
+  "secondary-types": [],
+  "artist-credit": [
+   {
+    "artist": {
+     "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+     "name": "Ludovico Einaudi"
+    },
+    "joinphrase": "",
+    "name": "Ludovico Einaudi"
+   }
+  ]
+ },
+ "label-info": [
+  {
+   "catalog-number": "74321974622",
+   "label": {
+    "name": "Ricordi"
+   }
+  }
+ ],
+ "media": [
+  {
+   "position": 1,
+   "format": "CD",
+   "tracks": [
+    {
+     "id": "03709a67-d164-3882-847b-b385ae912e48",
+     "position": 1,
+     "number": "1",
+     "title": "Melodia africana I",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "6395bf1e-679b-4806-a31c-5fc0d95ae6d6",
+      "title": "Melodia africana I",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "01043fe0-ca75-369b-86da-096332d359f8",
+     "position": 2,
+     "number": "2",
+     "title": "I due fiumi",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "6ab56345-c3a8-4386-8bcb-aef9c360a5c4",
+      "title": "I due fiumi",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "da822fd4-8245-359b-8bbe-e204358397af",
+     "position": 3,
+     "number": "3",
+     "title": "In un’altra vita",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "b6f393cb-3a98-4e05-b811-4d10e4e5c813",
+      "title": "In un’altra vita",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "d58de676-4431-3c7d-a648-6759733ba580",
+     "position": 4,
+     "number": "4",
+     "title": "Melodia africana II",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "7cc640da-eefc-445f-98b4-ab0fa37179df",
+      "title": "Melodia africana II",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "9661a23a-ac0d-300e-8317-cede2d17173a",
+     "position": 5,
+     "number": "5",
+     "title": "Stella del mattino",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "d78251f9-cb48-4c4b-b89d-dd9ce4898442",
+      "title": "Stella del mattino",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "2c51f1b7-2353-33ea-99e6-aa92e77d5aec",
+     "position": 6,
+     "number": "6",
+     "title": "I giorni",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "5c99e198-99a4-487e-ab05-5278aab3b2b8",
+      "title": "I giorni",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "58b43aca-bd36-31f7-a827-83a02d159e54",
+     "position": 7,
+     "number": "7",
+     "title": "Samba",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "298553ea-2f0a-4f80-81db-a338c9945b0f",
+      "title": "Samba",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "2b66c8f2-fdcc-347a-97af-70a763f77628",
+     "position": 8,
+     "number": "8",
+     "title": "Melodia africana III",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "0e4d2059-597c-450b-81bb-3955b5921e11",
+      "title": "Melodia africana III",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "59713ac7-72c4-3200-bea8-67e922ee83dd",
+     "position": 9,
+     "number": "9",
+     "title": "La nascita delle cose segrete",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "dec950c3-4538-437c-80c7-b13efa05b022",
+      "title": "La nascita delle cose segrete",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "ad10150c-41e4-3650-8440-4a658baee89b",
+     "position": 10,
+     "number": "10",
+     "title": "Quel che resta",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "9ca06bd0-10e1-48ad-8ac2-9b30aaf7a17e",
+      "title": "Quel che resta",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "a02db715-ee70-308f-bdbd-90d06aef573c",
+     "position": 11,
+     "number": "11",
+     "title": "Inizio",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "282620c5-3e99-40bb-a436-3c35c87b3d39",
+      "title": "Inizio",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "7caf51f8-69a7-30cf-8479-53cd03b9fd82",
+     "position": 12,
+     "number": "12",
+     "title": "Limbo",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "5c6c0ff6-9930-4486-b481-7bf198909c6c",
+      "title": "Limbo",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "53c92245-5506-312a-af5f-fa77ff3eb9ed",
+     "position": 13,
+     "number": "13",
+     "title": "Bella notte",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "cb312ced-1208-4853-9b76-7dc35aaac47a",
+      "title": "Bella notte",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    },
+    {
+     "id": "4944bb8e-fa1f-3645-98d6-86887f0859e4",
+     "position": 14,
+     "number": "14",
+     "title": "Canzone africana IV",
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+        "name": "Ludovico Einaudi"
+       },
+       "joinphrase": "",
+       "name": "Ludovico Einaudi"
+      }
+     ],
+     "recording": {
+      "id": "00841115-43ea-47d9-b7a2-c844c07c6e11",
+      "title": "Canzone africana IV",
+      "first-release-date": "2001",
+      "artist-credit": [
+       {
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        },
+        "joinphrase": "",
+        "name": "Ludovico Einaudi"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
