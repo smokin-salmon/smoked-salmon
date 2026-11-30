@@ -2,6 +2,8 @@
 the roles its relations give (#1136). The parse of whole releases: tests/test_sources_musicbrainz.py.
 """
 
+import itertools
+
 import anyio
 import pytest
 
@@ -147,6 +149,55 @@ def test_a_credited_main_who_also_remixes_keeps_main_for_the_merge_to_decide() -
     artists, _ = track_credits(recording)
 
     assert artists == [("Depeche Mode", "main"), ("Depeche Mode", "remixer")]
+
+
+def test_the_credits_do_not_depend_on_the_order_of_the_relations() -> None:
+    credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll", ", "), _credit("Chor", "Chor")]
+    relations = [
+        _relation("conductor", "Walter Hagen-Groll"),
+        _relation("chorus master", "Walter Hagen-Groll"),
+        _relation("remixer", "Chor"),
+        _relation("instrument", "Chor", ("piano",)),
+    ]
+
+    results = {repr(track_credits(_recording(credits, list(order)))) for order in itertools.permutations(relations)}
+
+    assert len(results) == 1
+
+
+def test_a_conductor_who_is_also_the_chorus_master_is_the_conductor() -> None:
+    credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll"), _credit("Chor", "Chor")]
+    relations = [_relation("conductor", "Walter Hagen-Groll"), _relation("chorus master", "Walter Hagen-Groll")]
+
+    artists, _ = track_credits(_recording(credits, relations))
+
+    assert artists == [("Walter Hagen-Groll", "conductor"), ("Chor", "main")]
+
+
+def test_a_conductor_who_also_plays_keeps_their_credit_as_a_performer() -> None:
+    # Barenboim at the piano, conducting the English Chamber Orchestra.
+    credits = [_credit("Daniel Barenboim", "Daniel Barenboim", ", "), _credit("English Chamber Orchestra", "ECO")]
+    relations = [_relation("instrument", "Daniel Barenboim", ("piano",)), _relation("conductor", "Daniel Barenboim")]
+
+    artists, _ = track_credits(_recording(credits, relations))
+
+    assert artists == [("Daniel Barenboim", "main"), ("Daniel Barenboim", "conductor"), ("ECO", "main")]
+
+
+def test_a_name_and_role_are_on_a_track_once() -> None:
+    credits = [_credit("A", "A", " & "), _credit("A", "A")]
+
+    artists, _ = track_credits(_recording(credits, [_relation("conductor", "A")]))
+
+    assert artists == [("A", "conductor")]
+
+
+def test_a_track_whose_only_credit_is_a_chorus_master_keeps_it() -> None:
+    credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll")]
+
+    artists, _ = track_credits(_recording(credits, [_relation("chorus master", "Walter Hagen-Groll")]))
+
+    assert artists == [("Walter Hagen-Groll", "main")]
 
 
 def test_a_credit_with_no_credited_name_has_no_variation() -> None:
