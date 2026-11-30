@@ -402,6 +402,32 @@ class SpectralUploads:
         self._path = shutil.move(self._path, os.path.join(self._scratch, "Spectrals"))
         carry_specs_claim(old_real, self._path)
 
+    def album_moved(self, old_real: str, new: str) -> None:
+        """Follow the album, moved from old_real (its real path before the move) to new, with salmon's spectrals.
+
+        A spectrals folder inside it has moved with it; one outside is named after the album, and moved to its new name.
+        """
+        old_album, self._album_path = self._album_path, new
+        if self._given is not None or self._scratch is not None:
+            return  # None made, or kept in a folder of this object's own
+        if is_within(os.path.abspath(self._path), os.path.abspath(old_album)):
+            inside = os.path.relpath(self._path, old_album)
+            new_path = os.path.join(new, inside)
+            carry_specs_claim(os.path.join(old_real, inside), new_path)
+        else:
+            new_path = get_spectrals_path(new)
+            if made_by_salmon(self._path):
+                # Local: the tagger imports the uploader package.
+                from salmon.tagger.foldername import _move_specs_folder
+
+                try:
+                    _move_specs_folder(self._path, new_path)
+                except (OSError, UploadError) as error:
+                    # Uploaded, and deleted at the end, from where they are.
+                    click.secho(f"The spectrals stay in {self._path}: {error}", fg="yellow")
+                    return
+        self._path = new_path
+
     async def close(self) -> None:
         """Delete the spectral files, if they are still there, unless they failed for a host: then they are kept, and
         close() says where. With spectrals given by URL, the run made none."""

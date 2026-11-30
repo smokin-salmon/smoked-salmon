@@ -53,6 +53,7 @@ from salmon.tagger.sources import without_tracking
 from salmon.tagger.tags import gather_tags, standardize_tags
 from salmon.trackers.connection import print_certificate_hint
 from salmon.uploader import record
+from salmon.uploader.album_follows import follow_upload, left_unseeded, say_unseeded
 from salmon.uploader.conversion_choice import (
     validate_conversions,
 )
@@ -1006,6 +1007,10 @@ async def _upload_staged(  # noqa: C901
             remove_downloaded_cover_image=remove_downloaded_cover_image,
             torrent_notes=torrent_notes,
         )
+        # Where the first tracker refused it: it follows the upload into a later tracker's folder (album_follows).
+        unseeded = left_unseeded(
+            path, source_folder, original, gazelle_site.site_code, gazelle_site.site_string, refused=first_listed
+        )
 
         try:
             while True:
@@ -1089,6 +1094,8 @@ async def _upload_staged(  # noqa: C901
                         continue
 
                 remaining_gazelle_sites.remove(tracker)
+                release, unseeded = follow_upload(release, unseeded, tracker, run)
+                path = release.path
 
                 turn = await upload_to_tracker(
                     release, gazelle_site, group_id, run, rechecked, only_missing=missing_group
@@ -1106,6 +1113,7 @@ async def _upload_staged(  # noqa: C901
                     click.secho("\nDone uploading this release.", fg="green")
                     break
             finished = True
+            say_unseeded(unseeded, run)
 
         except click.Abort:
             if not run.uploaded or dryrun.active():

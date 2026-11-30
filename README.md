@@ -463,9 +463,12 @@ A tracker without the key uses the global folder, and with no key set nothing ch
   salmon can leave that folder behind, or a placed conversion without the note of how it was made.
 * Ctrl-C (Cancel in salmon web) before the new folder is moved in leaves nothing behind. During a copy it takes
   effect when the copy ends: press Ctrl-C again to stop at once.
-* The album is renamed into the first tracker's folder even when that tracker then refuses it (its files, its
-  Do-Not-Upload list, or a failed dupe search), and the later trackers' folders are made from it. That folder then
-  has no torrent seeding it: to avoid that, put a tracker that takes the release first with `-t`.
+* When the first tracker refuses the release before anything is sent to it (its files, its Do-Not-Upload list, or a
+  failed dupe search), the album salmon renamed into its folder follows the upload: just before the next tracker's
+  turn, it is moved into that tracker's folder, where its torrent seeds from. Only a rename on one filesystem moves
+  it: across mounts it stays where it is, salmon prints its path, and the next tracker's folder is made from it as
+  usual. If no tracker takes the release, it stays in the first tracker's folder, and salmon says so. A folder you
+  gave salmon is never moved.
 * A tracker whose folder would be the album the run started from is skipped: to upload to it, put it first with
   `-t`, or use `salmon cross-upload`. Nothing is put in a folder that is or holds one of these directories.
 * Two questions still delete as soon as you say yes: `salmon tag`'s "replace it?" and a conversion's "Delete it and

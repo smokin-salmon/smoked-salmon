@@ -12,6 +12,7 @@ waits by itself (a question at the terminal and a copy don't), so there is a che
 or moves a folder into place, and once a placement has ended.
 """
 
+import errno
 import os
 import shutil
 import stat
@@ -135,6 +136,29 @@ async def place_folder(src: str, dest: str, *, ignore: Ignore | None = None) -> 
     except OSError as error:  # shutil.Error is one
         raise PlacementError(f"Could not make {dest} from {src}: {_reason(error)}") from error
     click.secho(f"{'Hardlinked' if linked else 'Copied'} folder to '{dest}'.", fg="yellow")
+
+
+def move_folder(src: str, dest: str, *held: str) -> str | None:
+    """Move the folder src to dest by a rename, which only one filesystem takes, never over a folder already there.
+
+    Args:
+        held: Folders dest must not be, hold or be inside (see overlap), as for a placement.
+
+    Returns:
+        None once it is moved, else why it was not: src is then as it was.
+    """
+    if (reason := never_placed(dest) or overlap(dest, *held)) is not None:
+        return reason
+    ensure_directory(os.path.dirname(dest))
+    # Nothing is awaited from here to the rename, which on POSIX silently replaces an empty folder.
+    if os.path.lexists(dest):
+        return "a folder is there already"
+    try:
+        _move(src, dest)
+    except OSError as error:
+        # EXDEV: another filesystem, or another bind mount of the same one, which st_dev can't tell apart.
+        return "it is on another filesystem" if error.errno == errno.EXDEV else str(error)
+    return None
 
 
 def _refuse(src: str, dest: str) -> None:
@@ -346,6 +370,10 @@ class PlacedFolders:
     def keep(self, *folders: str) -> None:
         """Add folders the run works from, once it knows them."""
         self._keep += folders
+
+    def moved(self, old: str, new: str) -> None:
+        """Follow a folder the run works from to the name it was moved to (see move_folder)."""
+        self._keep = tuple(new if folder == old else folder for folder in self._keep)
 
     def held(self) -> tuple[str, ...]:
         """The folders nothing may be made over or deleted: those the run works from, and those it made."""
