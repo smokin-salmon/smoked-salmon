@@ -250,31 +250,46 @@ def judge(right: dict[str, Any], today: dict[str, Any]) -> list[str] | None:
     wrong += ["a never-main name as main"] if set(right.get("not_main", [])) & set(mains) else []
     wrong += ["main and guest at once"] if {n for n, r in credits if r == "guest"} & set(mains) else []
     if "remixers" in right:
-        wrong += ["an invented remixer"] if {n for n, r in credits if r == "remixer"} != set(right["remixers"]) else []
+        remixing = {n for n, r in credits if r == "remixer"}
+        wrong += ["a right remixer missing"] if set(right["remixers"]) - remixing else []
+        wrong += ["an invented remixer"] if remixing - set(right["remixers"]) else []
     return wrong
 
 
 def _judge_written(right: dict[str, Any], today: dict[str, Any], forms: dict[str, str]) -> list[str]:
-    """A written stage by `right`: the one release main as ALBUMARTIST and in every track's ARTIST but where a
-    `track_main` name is credited there instead; no `not_main` name among a track's ARTIST before its "(feat. ...)"."""
+    """A written stage by `right`: the release's mains in ALBUMARTIST (the one main as ALBUMARTIST) and in every
+    track's ARTIST but where a `track_main` name is credited there instead; no `not_main` name in ALBUMARTIST or among a
+    track's ARTIST before its "(feat. ...)"."""
     wrong = []
     main = right.get("release_main", [])
     leads = [line.split(" | ")[0].split(" (feat. ")[0] for line in today["tracks"]]
     own = right.get("track_main", [])
-    if len(main) == 1:
-        wrong += (
-            ["ALBUMARTIST not the release's main"]
-            if forms.get(today["albumartist"], today["albumartist"]) != main[0]
-            else []
+    if main:
+        albumartist = today["albumartist"]
+        named = (
+            forms.get(albumartist, albumartist) == main[0]
+            if len(main) == 1
+            else all(_credited(name, albumartist, forms) for name in main)
         )
+        wrong += [] if named else ["ALBUMARTIST not the release's main"]
         wrong += (
             ["a track's ARTIST without the release's main"]
-            if any(not any(_credited(name, lead, forms) for name in [main[0], *own]) for lead in leads)
+            if any(
+                not all(_credited(name, lead, forms) for name in main)
+                and not any(_credited(name, lead, forms) for name in own)
+                for lead in leads
+            )
             else []
         )
+    never = right.get("not_main", [])
+    wrong += (
+        ["a never-main name in ALBUMARTIST"]
+        if any(_credited(name, today["albumartist"], forms) for name in never)
+        else []
+    )
     wrong += (
         ["a never-main name in a track's ARTIST"]
-        if any(_credited(name, lead, forms) for name in right.get("not_main", []) for lead in leads)
+        if any(_credited(name, lead, forms) for name in never for lead in leads)
         else []
     )
     return wrong
@@ -459,6 +474,41 @@ def test_a_name_holding_a_separator_is_judged_whole() -> None:
     assert judge(right, output) == []
     guest_as_main = {**output, "tracks": ["Tyler, The Creator & Earth, Wind & Fire"]}
     assert judge(right, guest_as_main) == ["a never-main name in a track's ARTIST"]
+
+
+def test_a_written_release_with_two_mains_is_judged_on_both() -> None:
+    # Barenboim and the English Chamber Orchestra: ALBUMARTIST and every track's ARTIST credit both release mains.
+    right = {"release_main": ["Daniel Barenboim", "English Chamber Orchestra"]}
+    both = "English Chamber Orchestra, Daniel Barenboim"
+    assert judge(right, {"albumartist": both, "tracks": [f"{both} | I. Allegro"]}) == []
+    orchestra = {
+        "albumartist": "English Chamber Orchestra",
+        "tracks": [f"{both} | I. Allegro", "English Chamber Orchestra | II. Adagio"],
+    }
+    assert judge(right, orchestra) == [
+        "ALBUMARTIST not the release's main",
+        "a track's ARTIST without the release's main",
+    ]
+    # With several mains ALBUMARTIST credits each, so an extra name there is only caught when it is never main.
+    right["not_main"] = ["Wolfgang Amadeus Mozart"]
+    composer = {"albumartist": f"{both} & Wolfgang Amadeus Mozart", "tracks": [f"{both} | I. Allegro"]}
+    assert judge(right, composer) == ["a never-main name in ALBUMARTIST"]
+
+
+def test_as_before_one_main_is_the_whole_albumartist() -> None:
+    right = {"release_main": ["Disclosure"]}
+    assert judge(right, {"albumartist": "Disclosure & Sam Smith", "tracks": ["Disclosure | Latch"]}) == [
+        "ALBUMARTIST not the release's main"
+    ]
+
+
+def test_a_missing_remixer_is_not_called_invented() -> None:
+    right = {"release_main": ["The Prodigy"], "remixers": ["Losers"]}
+    assert judge(right, {"release": ["The Prodigy (main)"], "tracks": 1}) == ["a right remixer missing"]
+    invented = {"release": ["The Prodigy (main)", "Losers (remixer)", "E (remixer)"], "tracks": 1}
+    assert judge(right, invented) == ["an invented remixer"]
+    both = {"release": ["The Prodigy (main)", "E (remixer)"], "tracks": 1}
+    assert judge(right, both) == ["a right remixer missing", "an invented remixer"]
 
 
 def _group(stage: str) -> str:
