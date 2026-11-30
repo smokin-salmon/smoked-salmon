@@ -98,6 +98,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "917270e7-246d-422a-8a82-5fa2dda4f582",
          "name": "Weird Genius"
@@ -140,6 +142,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "1190fe62-d9c9-4f3a-a249-0829a7358e49",
          "name": "kodeblooded"
@@ -182,6 +186,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "7a97a0fe-eeb1-4419-8658-24ed859e9815",
          "name": "Cass Dillon"
@@ -224,6 +230,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "1f5899c2-56f1-4945-8242-5f99e3c3fe03",
          "name": "Fairlane"
@@ -297,6 +305,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "f1e0c3fb-1ecb-49fa-bebd-5b0aedb33737",
          "name": "Sullivan King"

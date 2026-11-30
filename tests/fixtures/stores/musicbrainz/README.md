@@ -35,6 +35,11 @@ salmon moved to the JSON; the XML was then dropped.
 
 ## Trimmed
 
+The answers of the casebook's releases were fetched again on 2026-11-29 for the recording relations of #1136, and
+trimmed with them. Three of them had changed on MusicBrainz since they were first recorded (Pulp Fiction's release
+credit, and the track lists of *Settle* and *Funk Wav Bounces*), so they were left as first recorded and keep their
+remixer relations only.
+
 Each answer keeps only the fields salmon's parsers read:
 
 | Part | Kept |
@@ -44,7 +49,7 @@ Each answer keeps only the fields salmon's parsers read:
 | label info | label name, catalogue number |
 | medium | position, format |
 | track | id, position, number, title, artist credit |
-| recording | id, title, first release date, artist credit, remixer relations |
+| recording | id, title, first release date, artist credit, and its artist relations of type remixer, conductor and chorus master: type, direction, attributes, credited name (`target-credit`), the artist (#1136) |
 | artist credit | join phrase, credited name, artist id and name |
 | search result | id, title, artist credit, label info, track count, format |
 

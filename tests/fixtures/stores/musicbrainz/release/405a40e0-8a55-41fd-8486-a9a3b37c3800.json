@@ -554,6 +554,19 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
+        }
+       }
       ]
      }
     },
@@ -741,6 +754,19 @@
         "artist": {
          "id": "35ef61ca-43db-4772-ba27-0489e9ebcb69",
          "name": "Emmylou Harris"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
         }
        }
       ]

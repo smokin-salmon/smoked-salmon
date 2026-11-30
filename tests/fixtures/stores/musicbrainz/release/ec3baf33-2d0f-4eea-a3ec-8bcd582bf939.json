@@ -888,6 +888,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "0e240099-4c26-4da6-8088-605623476614",
          "name": "Richard “Humpty” Vission"
@@ -1143,6 +1145,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "e3a763fb-105b-41cf-9f3c-07d0776ba3ca",
          "name": "Chew Fu"
@@ -1185,6 +1189,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "612231ce-633b-4ebc-99bf-9b14e8d1cb74",
          "name": "Frankmusik"
@@ -1227,6 +1233,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "68a6a00d-ace3-4244-8a0a-b98ab2100667",
          "name": "Stuart Price"
@@ -1300,6 +1308,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "8eb58532-51a9-4f58-b4ca-4ac70a4a8fad",
          "name": "Starsmith"
@@ -1477,6 +1487,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "daeec599-bf5d-4428-994a-e76ba5f86e2f",
          "name": "Passion Pit"
@@ -1519,6 +1531,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "25d6c9b6-051e-4b98-8eb7-bf648889521a",
          "name": "The Sound of Arrows"
@@ -1561,6 +1575,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "07a0ce09-4e7b-499e-a223-5e094660a67e",
          "name": "Monarchy"

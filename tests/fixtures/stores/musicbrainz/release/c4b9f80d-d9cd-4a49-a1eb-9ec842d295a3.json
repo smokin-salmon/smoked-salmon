@@ -578,6 +578,19 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
       ]
      }
     },
@@ -612,6 +625,19 @@
        {
         "name": "Fritz Reiner",
         "joinphrase": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
@@ -656,6 +682,19 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
       ]
      }
     },
@@ -690,6 +729,19 @@
        {
         "name": "Fritz Reiner",
         "joinphrase": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
@@ -772,6 +824,19 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
       ]
      }
     },
@@ -806,6 +871,19 @@
        {
         "name": "Fritz Reiner",
         "joinphrase": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
@@ -850,6 +928,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
       ]
      }
     },
@@ -884,6 +986,19 @@
        {
         "name": "Fritz Reiner",
         "joinphrase": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
@@ -928,6 +1043,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
       ]
      }
     },
@@ -962,6 +1101,30 @@
        {
         "name": "Fritz Reiner",
         "joinphrase": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"

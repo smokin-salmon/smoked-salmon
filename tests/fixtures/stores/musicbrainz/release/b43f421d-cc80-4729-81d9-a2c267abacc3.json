@@ -764,6 +764,19 @@
          "name": "Maná"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "f9b259f3-6e87-4319-ab86-daf5f66669f5",
+         "name": "José Quintana"
+        }
+       }
       ]
      }
     },
