@@ -6,6 +6,7 @@ import anyio
 import pytest
 
 from salmon.tagger.sources import musicbrainz as musicbrainz_tagger
+from salmon.tagger.sources.musicbrainz_credits import parse_artists
 
 
 def _credit(name: str, joinphrase: str = "") -> dict:
@@ -17,20 +18,20 @@ def test_a_featured_join_makes_the_artists_after_it_guests(join) -> None:
     # Only " feat. " did: B after " ft. " or " featuring " was a main artist (#910).
     credits = [_credit("A", join), _credit("B")]
 
-    assert musicbrainz_tagger.parse_artists(credits) == [("A", "main"), ("B", "guest")]
+    assert parse_artists(credits) == [("A", "main"), ("B", "guest")]
 
 
 def test_a_null_join_phrase_is_no_join() -> None:
     credits = [{"name": "A", "joinphrase": None, "artist": {"name": "A"}}, _credit("B")]
 
-    assert musicbrainz_tagger.parse_artists(credits) == [("A", "main"), ("B", "main")]
+    assert parse_artists(credits) == [("A", "main"), ("B", "main")]
 
 
 @pytest.mark.parametrize("join", [" & ", ", ", " x ", " with "])
 def test_another_join_keeps_the_artists_after_it_main(join) -> None:
     credits = [_credit("A", join), _credit("B")]
 
-    assert musicbrainz_tagger.parse_artists(credits) == [("A", "main"), ("B", "main")]
+    assert parse_artists(credits) == [("A", "main"), ("B", "main")]
 
 
 def _track(number: str, recording_title: str, title: str) -> dict:
