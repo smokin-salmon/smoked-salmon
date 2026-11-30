@@ -9,6 +9,7 @@ from salmon.errors import ScrapeError
 from salmon.sources import MusicBrainzBase, is_placeholder_catno
 from salmon.sources.musicbrainz import NotFoundError
 from salmon.tagger.sources.base import MetadataMixin, add_track
+from salmon.tagger.sources.musicbrainz_credits import credited_names
 
 RELEASE_TYPES = {
     "Album": "Album",
@@ -44,6 +45,8 @@ def release_group_type(group: dict[str, Any]) -> str | None:
 
 
 class Scraper(MusicBrainzBase, MetadataMixin):
+    states_credits = True
+
     async def fetch_data(
         self,
         url: str,
@@ -152,7 +155,9 @@ class Scraper(MusicBrainzBase, MetadataMixin):
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):
                 try:
-                    artists = parse_artists(track["recording"]["artist-credit"])
+                    credits = track["recording"]["artist-credit"]
+                    artists = parse_artists(credits)
+                    variations = credited_names(credits, [role for _, role in artists])
                     credited_remixers = []
                     for relation in track["recording"].get("relations", []):
                         if relation["type"] == "remixer" and relation["target-type"] == "artist":
@@ -166,6 +171,8 @@ class Scraper(MusicBrainzBase, MetadataMixin):
                         credited_remixers=credited_remixers,
                         title=track["title"] if "title" in track else track["recording"]["title"],
                     )
+                    new_track["artist_variations"] = variations
+                    new_track["assumed_artists"] = []
                     add_track(tracks, str(disc["position"]), str(track["number"]), new_track)
                 except (ValueError, IndexError) as e:
                     raise ScrapeError("Could not parse tracks.") from e
