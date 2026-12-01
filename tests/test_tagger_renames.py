@@ -280,7 +280,7 @@ def test_a_file_replaced_during_its_rename_is_kept_and_both_names_given(
     def link_then_swap(old, new):
         link(old, new)
         linked = os.stat(old)
-        renames.os.unlink(old)
+        renames.os.rename(old, tmp_path / "moved away")  # The file keeps two links, as if it had not moved
         (tmp_path / "a").write_text(content)
         os.utime(old, ns=(linked.st_atime_ns, linked.st_mtime_ns + later_ns))
 
@@ -291,4 +291,39 @@ def test_a_file_replaced_during_its_rename_is_kept_and_both_names_given(
 
     assert (tmp_path / "a").read_text() == content
     assert (tmp_path / "b").read_text() == "a"
+    assert repr(b) in str(stopped.value)
+
+
+def test_a_new_name_replaced_after_the_link_never_costs_the_file_its_old_one(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    link = renames.os.link
+
+    def link_then_replace_new(old, new):
+        link(old, new)
+        linked = os.stat(new)
+        (tmp_path / "other").write_text("z")
+        os.utime(tmp_path / "other", ns=(linked.st_atime_ns, linked.st_mtime_ns))
+        os.replace(tmp_path / "other", new)
+
+    monkeypatch.setattr(renames.os, "link", link_then_replace_new)
+
+    with pytest.raises(RenameStopped, match="changed during its rename"):
+        rename_all([(a, b)])
+
+    assert (tmp_path / "a").read_text() == "a"
+
+
+def test_a_file_left_under_both_names_is_reported_under_both(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+
+    def no_unlink(path):
+        raise PermissionError(13, "Permission denied", path)
+
+    monkeypatch.setattr(renames.os, "unlink", no_unlink)
+
+    with pytest.raises(RenameStopped, match="left under both names") as stopped:
+        rename_all([(a, b)])
+
     assert repr(b) in str(stopped.value)
