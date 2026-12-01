@@ -25,6 +25,7 @@ from helpers.cross_upload import (
 
 from salmon import cfg
 from salmon.cross_upload import Release
+from salmon.errors import UploadError
 from salmon.same_tracker_conversions import most_requests
 from salmon.trackers import base
 from salmon.trackers.ops import OpsApi
@@ -108,9 +109,9 @@ def _holding(album: Path, *held: dict[str, Any], change=None):
     return prepare
 
 
-def _same_tracker(monkeypatch, dirs, args: list[str], *, prepare, input: str = "\n") -> Run:
+def _same_tracker(monkeypatch, dirs, args: list[str], *, prepare, input: str = "\n", transcode=_transcode) -> Run:
     return _cross_upload(
-        monkeypatch, dirs, args, input=input, source="OPS", target="OPS", prepare=prepare, transcode=_transcode
+        monkeypatch, dirs, args, input=input, source="OPS", target="OPS", prepare=prepare, transcode=transcode
     )
 
 
@@ -252,20 +253,76 @@ def test_an_original_release_goes_up_as_the_groups_edition_with_a_note(monkeypat
     )
 
 
-def test_a_source_that_is_not_a_flac_is_refused_before_its_group_is_read(monkeypatch, dirs) -> None:
+def test_an_edition_with_the_groups_year_and_no_label_goes_up_as_the_tracker_words_it(monkeypatch, dirs) -> None:
+    # OPS sends no remastered flag. Its torrent with the group's year and no title still has an edition of its own:
+    # not the group's label and catalogue number, which a cross-upload to another tracker gives it.
     album = _album(dirs.downloads / FOLDER)
 
-    def mp3(answer: dict[str, Any]) -> None:
-        answer["torrent"].update(format="MP3", encoding="320")
+    def bare(answer: dict[str, Any]) -> None:
+        answer["group"] = {**answer["group"], "recordLabel": "SAMPLE GARDEN", "catalogueNumber": "SG-1"}
+        answer["torrent"].update(remasterYear=2018, remasterRecordLabel="", remasterCatalogueNumber="")
 
+    v0_up = _in_edition(
+        600021, "MP3", "V0 (VBR)", remasterYear=2018, remasterRecordLabel="", remasterCatalogueNumber=""
+    )
     run = _same_tracker(
-        monkeypatch, dirs, [str(TORRENT_ID), "-yyy", "--transcode", "V0"], prepare=_holding(album, change=mp3)
+        monkeypatch, dirs, [str(TORRENT_ID), "--conversions", "V0,320"], prepare=_holding(album, v0_up, change=bare)
+    )
+
+    assert run.result.exit_code == 0, run.output
+    (post,) = run.target.posts()
+    assert _formats(run) == [("MP3", "320")]
+    assert post.fields["remaster_year"] == ["2018"]
+    assert post.fields.get("remaster_record_label", [""]) == [""]
+    assert post.fields.get("remaster_catalogue_number", [""]) == [""]
+    assert "original release" not in run.output
+
+
+def _mp3(answer: dict[str, Any]) -> None:
+    answer["torrent"].update(format="MP3", encoding="320")
+
+
+@pytest.mark.parametrize(
+    ("change", "asked", "said"),
+    [
+        (_mp3, ["--transcode", "V0"], "only a FLAC can be transcoded or downconverted"),
+        # A 16-bit FLAC has no 16-bit downconversion.
+        (None, ["--conversions", "16bit"], "none of the conversions asked for can be made of this FLAC"),
+    ],
+    ids=["not-a-flac", "nothing-it-can-give"],
+)
+def test_a_release_with_nothing_to_make_is_refused_before_its_group_is_read(
+    monkeypatch, dirs, change, asked: list[str], said: str
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    run = _same_tracker(monkeypatch, dirs, [str(TORRENT_ID), "-yyy", *asked], prepare=_holding(album, change=change))
+
+    assert run.result.exit_code == 1, run.output
+    assert said in run.output
+    assert "GET ajax.php?action=torrentgroup" not in run.target.steps()
+    assert run.target.posts() == []
+
+
+async def _no_v0(path: str, bitrate: str, *args: Any, **kwargs: Any) -> str:
+    """transcode_folder, but lame fails for the V0."""
+    if bitrate == "V0":
+        raise UploadError("lame failed")
+    return await _transcode(path, bitrate, *args, **kwargs)
+
+
+def test_a_conversion_that_could_not_be_made_fails_the_run_once_the_others_are_up(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    run = _same_tracker(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "-yyy", "--conversions", "V0,320"],
+        prepare=_holding(album),
+        transcode=_no_v0,
     )
 
     assert run.result.exit_code == 1, run.output
-    assert "only a FLAC can be transcoded or downconverted" in run.output
-    assert "GET ajax.php?action=torrentgroup" not in run.target.steps()
-    assert run.target.posts() == []
+    assert _formats(run) == [("MP3", "320")]
+    assert f"Not uploaded: 1 of the 2 conversions planned for {TORRENT_ID}." in run.output
 
 
 # The lossy report

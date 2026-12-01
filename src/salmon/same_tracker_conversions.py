@@ -64,8 +64,9 @@ async def run_same_tracker(
         raise Stopped("Nothing to upload.")
     missing = [release for release in releases if release.tasks]
     if not missing:
-        # Each release read has what was asked for, as its line said: no failure.
-        click.secho("\nNothing left to upload.", fg="green")
+        # Each release read has what was asked for, as its line said: no failure. Those refused said so too.
+        checked = "" if len(releases) == len(items) else " for the releases that passed their checks"
+        click.secho(f"\nNothing left to upload{checked}.", fg="green")
         return
     _print_plan(missing, site)
     if not await interaction.assume_defaults() and not await interaction.confirm(
@@ -73,10 +74,20 @@ async def run_same_tracker(
     ):
         raise click.Abort
 
+    short: list[str] = []  # The releases some of whose conversions could not be made or placed, as said then
+
     async def upload(release: Release, seedbox: UploadManager, uploaded: list[str], placed: PlacedFolders) -> None:
+        before = len(uploaded)
         await _upload(release, site, seedbox, uploaded, placed)
+        if (left := len(release.tasks) - (len(uploaded) - before)) > 0:
+            short.append(f"{left} of the {len(release.tasks)} conversions planned for {release.label}")
 
     await upload_each(missing, upload)
+    if short:
+        # The conversions are the whole run: one left out is a failure a script must see, once the others are up.
+        reason = f"Not uploaded: {'; '.join(short)}."
+        click.secho(f"\n{reason}", fg="red", bold=True)
+        raise Stopped(reason)
 
 
 async def _prepare(
@@ -88,7 +99,8 @@ async def _prepare(
 ) -> Release:
     """Read a release and check it, then keep the conversions asked for that its edition does not hold.
 
-    The group is read once the files are checked; the .torrent only when a conversion is missing.
+    The group is read once the files' names and sizes are checked, and before their pieces: a release with nothing
+    missing needs no .torrent, the costlier read.
 
     Raises:
         CrossUploadRefused: If the release cannot go, saying why.
@@ -102,7 +114,7 @@ async def _prepare(
     seen.add(torrent_id)
     release = Release(label=str(item), response=response, path=Path(), data={})
     release.notes = standing_notes(release.torrent, site)
-    release.data = compile_data(response, site, site)
+    release.data = compile_data(response, site, site) | _as_filed(release.torrent)
     # The list may have grown since the torrent went up: no conversion of a release it names now.
     if reason := do_not_upload_reason(site.site_code, Candidate.from_form(release.data)):
         raise CrossUploadRefused(reason)
@@ -111,7 +123,12 @@ async def _prepare(
         raise CrossUploadRefused(refusal)
     _verify_release_files(response, release.path, site)
     _check_invisible_names(release.path, _file_list(release.torrent), site)
-    release.tasks = await _missing(release, _conversion_tasks(release, options), site)
+    noted = len(release.notes)
+    if not (tasks := _conversion_tasks(release, options)):
+        # It noted a line for each kind asked for that this FLAC cannot give.
+        cannot = "; ".join(release.notes[noted:])
+        raise CrossUploadRefused(f"none of the conversions asked for can be made of this FLAC ({cannot})")
+    release.tasks = await _missing(release, tasks, site)
     if not release.tasks:
         return release
     await _check_pieces(release, given, site)
@@ -124,6 +141,22 @@ async def _prepare(
             f"{' / '.join(str(part) for part in edition if part)}"
         )
     return release
+
+
+def _as_filed(torrent: dict[str, Any]) -> dict[str, Any]:
+    """The form's edition fields as the tracker files the torrent, word for word; none for an original release.
+
+    compile_data gives an edition of the group's year with no title the group's label and catalogue number, as
+    another tracker should file it (OPS sends no remastered flag). Here the conversions go beside the torrent itself.
+    """
+    if (filed := site_edition(torrent)) is None:
+        return {}
+    return {
+        "remaster_year": filed["year"],
+        "remaster_title": filed["edition_title"],
+        "remaster_record_label": filed["label"],
+        "remaster_catalogue_number": filed["catno"],
+    }
 
 
 async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGazelleApi) -> list[dict[str, Any]]:

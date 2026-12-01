@@ -32,11 +32,16 @@ Three ways to offer it were weighed:
 
 1. `salmon cross-upload INPUT... TRACKER TRACKER` with the same tracker twice uploads, for each INPUT, only the
    requested conversions that the source torrent's edition does not hold yet. They go into the source torrent's
-   group, under its edition as the tracker words it. The source's own format is never uploaded.
+   group, under its edition as the tracker words it. The source's own format is never uploaded. A torrent filed as
+   an original release (RED's `remastered: false`) has no edition fields of its own. Its conversions go up as
+   `salmon up --skip-flac-upload` sends them, with the group's year, label and catalogue number, and the plan says
+   so: refusing would leave out older RED groups.
 2. A conversion option is required: without one, the command refuses before any request. `--group-id` is refused
    too, because the group is always the source torrent's.
 3. A requested conversion that the edition already holds is skipped, as `--all` skips one, and the run does not
-   stop for it. A run where nothing is missing sends nothing more, transcodes nothing, and exits 0.
+   stop for it. A run where nothing is missing sends nothing more, transcodes nothing, and exits 0. A conversion
+   that could not be made or placed fails the run with 1 once the others are up: here the conversions are the whole
+   run, unlike a cross-upload, where they follow the torrent and are only left out.
 4. What is held is decided from one read of the group, before the plan is shown.
 5. The logic lives in a module of its own, `salmon.same_tracker_conversions`, which `run_cross_upload` hands the
    case to. salmon web runs it through the same cross-upload job.

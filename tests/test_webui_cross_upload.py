@@ -555,6 +555,8 @@ def test_as_before_a_job_whose_seedbox_took_it_has_no_seedbox_failure(
         ({"target": "ops"}, "With the same tracker twice, salmon cross-upload uploads only conversions: say which "),
         ({"target": "ops", "conversions": ["V0"], "group_id": 5}, "--group-id: the conversions go into the source"),
         ({"target": "DIC"}, "Not configured: DIC. Add it under [tracker] in your config."),
+        # Said once, and before what the same tracker twice needs.
+        ({"source": "DIC", "target": "DIC"}, "Not configured: DIC. Add it under [tracker] in your config."),
         ({"source": "XYZ"}, "Not configured: XYZ. Add it under [tracker] in your config."),
         ({"inputs": []}, "Give at least one INPUT."),
         ({"inputs": [str(TORRENT_ID + n) for n in range(6)]}, "At most 5 releases per run, not 6."),

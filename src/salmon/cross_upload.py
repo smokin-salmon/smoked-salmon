@@ -216,15 +216,17 @@ class CrossUploadOptions:
 
         Checked before any tracker client is made.
         """
+        # Each tracker named once, the same twice included.
+        trackers = dict.fromkeys((self.source, self.target))
+        missing = [code for code in trackers if code not in salmon.trackers.tracker_list]
+        if missing:
+            return f"Not configured: {', '.join(missing)}. Add it under [tracker] in your config."
         if self.source == self.target:
             # Only the conversions go, into the source torrent's own group (ADR 0009).
             if not (self.transcodes or self.downconvert or self.all_formats or self.conversions):
                 return SAME_TRACKER_NEEDS_CONVERSIONS
             if self.group_id is not None:
                 return SAME_TRACKER_GROUP_ID
-        missing = [code for code in (self.source, self.target) if code not in salmon.trackers.tracker_list]
-        if missing:
-            return f"Not configured: {', '.join(missing)}. Add it under [tracker] in your config."
         if not self.inputs:
             return "Give at least one INPUT."
         if len(self.inputs) > MAX_RELEASES:
