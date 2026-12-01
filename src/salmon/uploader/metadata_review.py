@@ -26,6 +26,7 @@ from salmon.tagger.cover import (
     get_cover_from_path,
     has_flac_without_picture,
     offer_cover_rename,
+    remove_embedded_pictures,
 )
 from salmon.tagger.foldername import rename_folder
 from salmon.tagger.folderstructure import check_folder_structure
@@ -173,8 +174,7 @@ async def edit_metadata(
                 path, scene=metadata["scene"], assume_yes=await interaction.assume_defaults()
             )
 
-        if prepare_pictures:
-            await prepare_embedded_pictures(path, metadata)
+        added = await prepare_embedded_pictures(path, metadata) if prepare_pictures else None
 
         if await interaction.assume_defaults() or await interaction.confirm(
             click.style("\nWould you like to upload the torrent? (No to re-run metadata section)", fg="magenta"),
@@ -184,6 +184,9 @@ async def edit_metadata(
             metadata["tags"] = convert_genres(metadata["genres"], metadata.get("group_year"))
             break
 
+        if added is not None:
+            # The re-run's pick may have another cover: this pass's must not stand for it.
+            undo_embedded_cover(path, added)
         # Refresh tags to accomodate differences in file structure.
         tags = gather_tags(path)
         # The files now carry this pick: going back would leave its album tags in them.
@@ -194,19 +197,40 @@ async def edit_metadata(
     return path, metadata, tags, audio_info
 
 
-async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> None:
-    """Check the files' embedded pictures, and embed a missing cover when configured to."""
+async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> tuple[list[str], str | None]:
+    """Check the files' embedded pictures, and embed a missing cover when configured to.
+
+    Returns:
+        What undo_embedded_cover takes out: the FLACs the cover was embedded in, and the cover file downloaded for
+        it, if it was kept in the folder.
+    """
     # Before the upload question and before any torrent or transcode is made, so they all get the same files.
     await offer_cover_rename(path)
     check_embedded_pictures(path)
-    if cfg.image.embed_missing_cover:
-        cover_path, downloaded = None, False
-        if metadata["cover"] and has_flac_without_picture(path) and not get_cover_from_path(path):
-            cover_path, downloaded = await download_cover_if_nonexistent(path, metadata["cover"])
-        embed_missing_cover(path, cover_path)
-        if downloaded and cfg.image.remove_auto_downloaded_cover_image and cover_path:
-            # Not in the torrents; the cover upload downloads it again.
-            os.remove(cover_path)
+    if not cfg.image.embed_missing_cover:
+        return [], None
+    cover_path, downloaded = None, False
+    if metadata["cover"] and has_flac_without_picture(path) and not get_cover_from_path(path):
+        cover_path, downloaded = await download_cover_if_nonexistent(path, metadata["cover"])
+    embedded = embed_missing_cover(path, cover_path)
+    if not (downloaded and cover_path):
+        return embedded, None
+    if cfg.image.remove_auto_downloaded_cover_image:
+        # Not in the torrents; the cover upload downloads it again.
+        os.remove(cover_path)
+        return embedded, None
+    return embedded, cover_path
+
+
+def undo_embedded_cover(path: str, added: tuple[list[str], str | None]) -> None:
+    """Take out the cover prepare_embedded_pictures embedded, and the file it downloaded for it.
+
+    Pictures the files had before are kept, and so is a strip of oversized ones: neither depends on the metadata.
+    """
+    embedded, downloaded = added
+    remove_embedded_pictures(path, embedded)
+    if downloaded and os.path.exists(downloaded):
+        os.remove(downloaded)
 
 
 async def recheck_dupe(gazelle_site, searchstrs, metadata):

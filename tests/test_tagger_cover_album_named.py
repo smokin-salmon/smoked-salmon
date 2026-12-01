@@ -398,12 +398,74 @@ def test_the_upload_question_is_asked_on_the_files_with_their_artwork_shrunk(tmp
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    [(pictures, size)] = at_question
+    assert pictures == 1
+    assert size <= cover.MAX_PICTURES_AND_PADDING
+
+
+@pytest.mark.parametrize("remove_downloaded", [True, False])
+def test_a_rerun_with_another_cover_embeds_that_cover(tmp_path, monkeypatch, remove_downloaded: bool) -> None:
+    # The first pass's downloaded cover was embedded before the question; after a re-run the files had a picture, so
+    # the new pick's cover was never downloaded and the first one went up (#1224 review).
+    _write_flac(tmp_path / "01.flac", album="Tin Cup")
+    covers = {"https://store/a.jpg": _image(), "https://store/b.jpg": _image(2000)}
+    picks = iter(covers)
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    monkeypatch.setattr(cfg.image, "remove_auto_downloaded_cover_image", remove_downloaded)
+
+    async def review(metadata: dict[str, Any], *_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        return {**metadata, "cover": next(picks)}
+
+    async def download(path: str, url: str) -> tuple[str, bool]:
+        (Path(path) / "cover.jpg").write_bytes(covers[url])
+        return str(Path(path) / "cover.jpg"), True
+
+    answers = iter([False, True])  # Re-run the metadata step, then upload.
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        return next(answers)
+
+    monkeypatch.setattr(metadata_review, "review_metadata_with_ai", review)
+    monkeypatch.setattr(metadata_review, "download_cover_if_nonexistent", download)
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    assert [picture.data for picture in FLAC(tmp_path / "01.flac").pictures] == [covers["https://store/b.jpg"]]
+    assert (tmp_path / "cover.jpg").exists() is not remove_downloaded
+
+
+def test_a_rerun_keeps_the_pictures_the_files_had(album, monkeypatch) -> None:
+    _write_flac(album / "02.flac", pictures=(JPEG,), album="Tin Cup")
+    (album / "cover.jpg").write_bytes(_image(2000))
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    answers = iter([False, True])
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        return next(answers)
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    _review_with_pictures(album, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    # The undo takes out only what the first pass embedded: 02's own picture is kept, 01 gets the cover once.
+    assert [picture.data for picture in FLAC(album / "02.flac").pictures] == [JPEG]
+    assert [picture.data for picture in FLAC(album / "01.flac").pictures] == [_image(2000)]
+
+
+def _review_with_pictures(folder: Path, metadata: dict[str, Any]) -> None:
+    """Run the upload's metadata review over the folder, with its picture step, its questions in the terminal."""
+
     async def run() -> None:
         with interaction.assuming_defaults(False):
             await metadata_review.edit_metadata(
-                str(tmp_path),
+                str(folder),
                 {},
-                {"scene": False, "genres": ["Pop"], "cover": None},
+                metadata,
                 None,
                 "WEB",
                 {},
@@ -415,10 +477,6 @@ def test_the_upload_question_is_asked_on_the_files_with_their_artwork_shrunk(tmp
             )
 
     anyio.run(run)
-
-    [(pictures, size)] = at_question
-    assert pictures == 1
-    assert size <= cover.MAX_PICTURES_AND_PADDING
 
 
 def test_a_lone_image_does_not_stand_for_oversized_embedded_artwork(tmp_path) -> None:

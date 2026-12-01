@@ -618,7 +618,7 @@ def _prepare_cover(cover_file: str) -> tuple[str, bytes] | None:
     return "image/jpeg", shrunk
 
 
-def embed_missing_cover(path: str, cover_file: str | None = None) -> None:
+def embed_missing_cover(path: str, cover_file: str | None = None) -> list[str]:
     """Embed the folder's cover in every FLAC that has no picture, shrunk to fit under RED's 1 MiB limit.
 
     A FLAC that has a picture is left as it is, whatever its size (that is `check_embedded_pictures`'s job).
@@ -629,10 +629,13 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> None:
         path: The release folder, which must be safe to change.
         cover_file: The cover to embed, if it is not one `get_cover_from_path` finds (a downloaded one can
             have a query string in its name). Defaults to the folder's cover.
+
+    Returns:
+        The FLACs the cover was embedded in.
     """
     prepared: tuple[str, bytes] | None = None
     looked = False
-    embedded = 0
+    embedded: list[str] = []
     for filename in get_audio_files(path):
         if not filename.lower().endswith(".flac"):
             continue
@@ -654,8 +657,17 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> None:
         picture.type = PictureType.COVER_FRONT
         audio.add_picture(picture)
         audio.save(padding=get_8kib_padding)
-        embedded += 1
+        embedded.append(filename)
     if embedded and prepared is not None:
         # One line, not one per file: in salmon web, a line per track pushes the checks above off the log's tail.
         size = humanfriendly.format_size(len(prepared[1]), binary=True)
-        click.secho(f"Embedded the cover ({size}) in {embedded} file(s).", fg="bright_green")
+        click.secho(f"Embedded the cover ({size}) in {len(embedded)} file(s).", fg="bright_green")
+    return embedded
+
+
+def remove_embedded_pictures(path: str, filenames: Iterable[str]) -> None:
+    """Remove every embedded picture from these FLACs, keeping 8 KiB of padding."""
+    for filename in filenames:
+        audio = FLAC(os.path.join(path, filename))
+        audio.clear_pictures()
+        audio.save(padding=get_8kib_padding)
