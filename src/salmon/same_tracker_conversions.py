@@ -64,8 +64,8 @@ async def run_same_tracker(
         raise Stopped("Nothing to upload.")
     missing = [release for release in releases if release.tasks]
     if not missing:
-        # What was asked for is up: no failure.
-        click.secho("\nEvery conversion asked for is already up: nothing to upload.", fg="green")
+        # Each release read has what was asked for, as its line said: no failure.
+        click.secho("\nNothing left to upload.", fg="green")
         return
     _print_plan(missing, site)
     if not await interaction.assume_defaults() and not await interaction.confirm(

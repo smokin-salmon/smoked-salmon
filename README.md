@@ -415,10 +415,11 @@ salmon cross-upload 123456 OPS OPS --conversions V0,320
 ```
 salmon reads the torrent and checks its files as above, then reads its group once and leaves out each conversion its
 edition already has (the plan says which, with its torrent). The others are made from the files, into
-`download_directory`, and uploaded into the torrent's group under its edition as the tracker words it, each citing
-the source torrent. The torrent's own format is never uploaded again, and the album folder is only read. Say which
-conversions with `--conversions`, `--transcode`, `--downconvert` or `--all`: without one, or with `--group-id`, the
-command refuses. When every one asked for is already up, salmon says so, sends nothing more and exits with 0.
+`download_directory` (the tracker's own, when it has one), and uploaded into the torrent's group under its edition
+as the tracker words it, each citing the source torrent. The torrent's own format is never uploaded again, and the
+album folder is only read. Say which conversions with `--conversions`, `--transcode`, `--downconvert` or `--all`:
+without one, or with `--group-id`, the command refuses. When every one asked for is already up, salmon says so,
+sends nothing more and exits with 0.
 
 To run every check on an album folder before uploading it, without starting an upload:
 ```bash
