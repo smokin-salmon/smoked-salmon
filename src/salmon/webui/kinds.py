@@ -914,6 +914,9 @@ def _checks_title(params: ChecksParams) -> str:
 
 
 def _cross_upload_title(params: CrossUploadParams) -> str:
+    if params.source == params.target:
+        # Only the conversions go, into each torrent's own group (ADR 0009).
+        return f"Conversions on {params.source}: {', '.join(params.inputs)}"
     return f"Cross-upload {params.source} to {params.target}: {', '.join(params.inputs)}"
 
 
