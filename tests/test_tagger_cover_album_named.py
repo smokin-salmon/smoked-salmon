@@ -3,17 +3,19 @@
 import io
 import struct
 from pathlib import Path
+from typing import Any
 
 import anyio
 import pytest
+from helpers.interaction_typed_sites import edit_metadata_stubs
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import PictureType
 from PIL import Image
 
-from salmon import cfg, interaction, uploader
+from salmon import cfg, interaction
 from salmon.tagger import cover
 from salmon.trackers.red import RedApi
-from salmon.uploader import cover_upload
+from salmon.uploader import cover_upload, metadata_review
 
 KIB = 1024
 AUDIO = b"\xff\xf8 not really audio " * 1000
@@ -364,11 +366,11 @@ def test_prepare_pictures_offers_the_rename_before_checking_the_pictures(album, 
     async def offer(path: str) -> None:
         calls.append("offer")
 
-    monkeypatch.setattr(uploader, "offer_cover_rename", offer)
-    monkeypatch.setattr(uploader, "check_embedded_pictures", lambda path: calls.append("check"))
+    monkeypatch.setattr(metadata_review, "offer_cover_rename", offer)
+    monkeypatch.setattr(metadata_review, "check_embedded_pictures", lambda path: calls.append("check"))
     monkeypatch.setattr(cfg.image, "embed_missing_cover", False)
 
-    anyio.run(uploader._prepare_pictures, str(album), {"cover": None}, False)
+    anyio.run(metadata_review.prepare_embedded_pictures, str(album), {"cover": None})
 
     assert calls == ["offer", "check"]
 
@@ -378,6 +380,45 @@ def test_prepare_pictures_offers_the_rename_before_checking_the_pictures(album, 
 
 def _oversized(folder: Path) -> None:
     _write_flac(folder / "01.flac", pictures=(_image(1500 * KIB),), album="Tin Cup", albumartist="Artist")
+
+
+def test_the_upload_question_is_asked_on_the_files_with_their_artwork_shrunk(tmp_path, monkeypatch) -> None:
+    # The question was asked before the oversized artwork was stripped and embedded again: "Upload" agreed to files
+    # that were changed after it.
+    _oversized(tmp_path)
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "strip_oversized_pictures", True)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    at_question: list[tuple[int, int]] = []
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        audio = FLAC(tmp_path / "01.flac")
+        at_question.append((len(audio.pictures), cover.pictures_and_padding_size(audio)))
+        return True
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    async def run() -> None:
+        with interaction.assuming_defaults(False):
+            await metadata_review.edit_metadata(
+                str(tmp_path),
+                {},
+                {"scene": False, "genres": ["Pop"], "cover": None},
+                None,
+                "WEB",
+                {},
+                False,
+                False,
+                None,
+                skip_integrity_check=True,
+                prepare_pictures=True,
+            )
+
+    anyio.run(run)
+
+    [(pictures, size)] = at_question
+    assert pictures == 1
+    assert size <= cover.MAX_PICTURES_AND_PADDING
 
 
 def test_a_lone_image_does_not_stand_for_oversized_embedded_artwork(tmp_path) -> None:
@@ -431,7 +472,7 @@ def test_embed_missing_cover_embeds_a_lone_image(tmp_path) -> None:
 def _prepare(folder: Path) -> None:
     async def run() -> None:
         with interaction.assuming_defaults():
-            await uploader._prepare_pictures(str(folder), {"cover": None}, False)
+            await metadata_review.prepare_embedded_pictures(str(folder), {"cover": None})
 
     anyio.run(run)
 

@@ -37,14 +37,6 @@ from salmon.tagger.audio_info import (
     check_hybrid,
     gather_audio_info,
 )
-from salmon.tagger.cover import (
-    check_embedded_pictures,
-    download_cover_if_nonexistent,
-    embed_missing_cover,
-    get_cover_from_path,
-    has_flac_without_picture,
-    offer_cover_rename,
-)
 from salmon.tagger.foldername import files_only_in, remove_source_folder
 from salmon.tagger.metadata import MetadataSearch, get_metadata, pick_metadata
 from salmon.tagger.pre_data import construct_rls_data
@@ -876,6 +868,8 @@ async def _upload_staged(  # noqa: C901
                     reachable=reachable,
                 )
 
+            # Before the review: asked once, and not after the upload question that ends it.
+            torrent_notes = await ask_torrent_notes()
             path, metadata, tags, audio_info, source_url = await _review_until_confirmed(
                 path,
                 tags,
@@ -895,6 +889,7 @@ async def _upload_staged(  # noqa: C901
                 rename_into=rename_into,
                 original=original,
                 max_path_length=max_path_length,
+                prepare_pictures=not scene,
             )
 
             # Before anything is made or sent for the first tracker: its group, spectrals, cover and upload.
@@ -924,9 +919,6 @@ async def _upload_staged(  # noqa: C901
                 source_flac = await choose_source_flac(flac_group, metadata)
                 if source_flac is None:
                     raise click.Abort
-            if not scene:
-                await _prepare_pictures(path, metadata, remove_downloaded_cover_image)
-            torrent_notes = await ask_torrent_notes()
     except click.Abort:
         return click.secho("\nAborting upload...", fg="red")
     except AbortAndDeleteFolder as deletion:
@@ -1354,6 +1346,7 @@ async def _review_until_confirmed(
     rename_into: str | None,
     original: str | None,
     max_path_length: int,
+    prepare_pictures: bool,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, Any], str | None]:
     """Pick the metadata and review it until the user uploads, picking again from the results if asked.
 
@@ -1400,28 +1393,13 @@ async def _review_until_confirmed(
                     album_folder=original or path,
                 ),
                 offer_other_results=metadata_search.results is not None,
+                prepare_pictures=prepare_pictures,
             )
             break
         except PickOtherResults:
             # Raised at a review before anything was written to the files.
             metadata, picked_source_url = await pick_metadata(metadata_search, rls_data, path, len(tags))
     return path, metadata, tags, audio_info, source_url
-
-
-async def _prepare_pictures(path: str, metadata: dict[str, Any], remove_downloaded_cover_image: bool) -> None:
-    """Check the files' embedded pictures, and embed a missing cover when configured to."""
-    # Before any torrent or transcode is made from the folder, so they all get the same files.
-    await offer_cover_rename(path)
-    check_embedded_pictures(path)
-    if cfg.image.embed_missing_cover:
-        # A missing cover is downloaded from the metadata first, as the per-tracker step used to.
-        cover_path, downloaded = None, False
-        if metadata["cover"] and has_flac_without_picture(path) and not get_cover_from_path(path):
-            cover_path, downloaded = await download_cover_if_nonexistent(path, metadata["cover"])
-        embed_missing_cover(path, cover_path)
-        if downloaded and remove_downloaded_cover_image and cover_path:
-            # Not in the torrents; the cover upload downloads it again.
-            os.remove(cover_path)
 
 
 async def _delete_after_abort(

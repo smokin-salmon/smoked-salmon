@@ -632,6 +632,7 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> None:
     """
     prepared: tuple[str, bytes] | None = None
     looked = False
+    embedded = 0
     for filename in get_audio_files(path):
         if not filename.lower().endswith(".flac"):
             continue
@@ -653,4 +654,8 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> None:
         picture.type = PictureType.COVER_FRONT
         audio.add_picture(picture)
         audio.save(padding=get_8kib_padding)
-        click.secho(f"Embedded the cover in {filename}", fg="bright_green")
+        embedded += 1
+    if embedded and prepared is not None:
+        # One line, not one per file: in salmon web, a line per track pushes the checks above off the log's tail.
+        size = humanfriendly.format_size(len(prepared[1]), binary=True)
+        click.secho(f"Embedded the cover ({size}) in {embedded} file(s).", fg="bright_green")

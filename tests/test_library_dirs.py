@@ -444,12 +444,13 @@ def test_abort_and_delete_keeps_the_library_album_and_deletes_the_copy(monkeypat
     async def delete_before(*_args: Any, **_kwargs: Any) -> None:
         raise AbortAndDeleteFolder
 
-    def delete_after(path: str) -> None:
-        deleted.append(path)
+    def delete_after(*_args: Any) -> None:
+        # The first step after the review, which renamed the copy into download_directory.
+        deleted.append("after the review")
         raise AbortAndDeleteFolder
 
     fakes: dict[str, Any] = (
-        {"check_spectrals": delete_before} if when == "before the rename" else {"check_embedded_pictures": delete_after}
+        {"check_spectrals": delete_before} if when == "before the rename" else {"concat_track_data": delete_after}
     )
     monkeypatch.setattr(cfg.upload, "windows_use_recycle_bin", False)
 
@@ -461,7 +462,7 @@ def test_abort_and_delete_keeps_the_library_album_and_deletes_the_copy(monkeypat
     assert f"Deleting the copy the upload worked on. {album} is kept." in result.output
     assert "Deleted folder" in result.output
     # What was deleted is the copy: nothing of this run is left in download_directory.
-    assert deleted == ([] if when == "before the rename" else [str(downloads / RENAMED)])
+    assert deleted == ([] if when == "before the rename" else ["after the review"])
     assert os.listdir(downloads) == [staging.STAGING_DIR]
     assert os.listdir(downloads / staging.STAGING_DIR) == []
 
@@ -490,10 +491,10 @@ def test_abort_and_delete_after_the_rename_says_the_source_is_kept(monkeypatch, 
     monkeypatch.setattr(cfg.upload.formatting, "remove_source_dir", True)
     monkeypatch.setattr(cfg.upload, "windows_use_recycle_bin", False)
 
-    def delete_after(_path: str) -> None:
+    def delete_after(*_args: Any) -> None:
         raise AbortAndDeleteFolder
 
-    result, uploads, _transcodes = _run_up(monkeypatch, album, check_embedded_pictures=delete_after)
+    result, uploads, _transcodes = _run_up(monkeypatch, album, concat_track_data=delete_after)
 
     assert result.exit_code == 0, result.output
     assert uploads == []

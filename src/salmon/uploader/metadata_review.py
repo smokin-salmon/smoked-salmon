@@ -19,6 +19,14 @@ from salmon.errors import InvalidMetadataError, RequestError, UploadError
 from salmon.tagger import metadata_validator_base
 from salmon.tagger.ai_review import review_metadata_with_ai
 from salmon.tagger.audio_info import gather_audio_info, recompress_path
+from salmon.tagger.cover import (
+    check_embedded_pictures,
+    download_cover_if_nonexistent,
+    embed_missing_cover,
+    get_cover_from_path,
+    has_flac_without_picture,
+    offer_cover_rename,
+)
 from salmon.tagger.foldername import rename_folder
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.tagger.retagger import collect_album_data, rename_files, tag_files
@@ -56,6 +64,7 @@ async def edit_metadata(
     max_path_length: int = 180,
     rls_type_hint: str | None = None,
     offer_other_results: bool = False,
+    prepare_pictures: bool = False,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, dict[str, Any]]]:
     """Edit release metadata in an interactive loop until the user confirms.
 
@@ -80,6 +89,8 @@ async def edit_metadata(
         max_path_length: The longest in-torrent path the folder structure check allows.
         rls_type_hint: The release type prompt's default, when the release type has to be asked.
         offer_other_results: Offer [b]ack to the metadata results at the reviews before the files are first written.
+        prepare_pictures: Check the embedded pictures and embed a missing cover (prepare_embedded_pictures) before the
+            upload question, so the answer is given on the files that go up. Never for a scene release.
 
     Returns:
         A tuple of (path, metadata, tags, audio_info) after editing is complete.
@@ -162,6 +173,9 @@ async def edit_metadata(
                 path, scene=metadata["scene"], assume_yes=await interaction.assume_defaults()
             )
 
+        if prepare_pictures:
+            await prepare_embedded_pictures(path, metadata)
+
         if await interaction.assume_defaults() or await interaction.confirm(
             click.style("\nWould you like to upload the torrent? (No to re-run metadata section)", fg="magenta"),
             default=True,
@@ -178,6 +192,21 @@ async def edit_metadata(
     tags = gather_tags(path)
     audio_info = gather_audio_info(path)
     return path, metadata, tags, audio_info
+
+
+async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> None:
+    """Check the files' embedded pictures, and embed a missing cover when configured to."""
+    # Before the upload question and before any torrent or transcode is made, so they all get the same files.
+    await offer_cover_rename(path)
+    check_embedded_pictures(path)
+    if cfg.image.embed_missing_cover:
+        cover_path, downloaded = None, False
+        if metadata["cover"] and has_flac_without_picture(path) and not get_cover_from_path(path):
+            cover_path, downloaded = await download_cover_if_nonexistent(path, metadata["cover"])
+        embed_missing_cover(path, cover_path)
+        if downloaded and cfg.image.remove_auto_downloaded_cover_image and cover_path:
+            # Not in the torrents; the cover upload downloads it again.
+            os.remove(cover_path)
 
 
 async def recheck_dupe(gazelle_site, searchstrs, metadata):
