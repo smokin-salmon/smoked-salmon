@@ -8,6 +8,27 @@ from salmon.tagger.sources.apple_music import Scraper, _decide_main_artists
 from salmon.tagger.sources.base import generate_artists
 
 
+def release(tracks: dict) -> dict:
+    return {
+        "artists": [],
+        "title": "An Album",
+        "group_year": "2026",
+        "year": "2026",
+        "date": None,
+        "edition_title": None,
+        "label": None,
+        "catno": None,
+        "rls_type": "Album",
+        "genres": [],
+        "source": "WEB",
+        "cover": None,
+        "upc": None,
+        "comment": None,
+        "urls": [],
+        "tracks": tracks,
+    }
+
+
 def soup(artist_names: list[str], title: str = "A Track", include_artists: bool = True) -> dict:
     """Build an amp-api shaped soup, with the artists one by one as Apple includes them."""
     artists = [{"type": "artists", "id": f"a{i}", "attributes": {"name": name}} for i, name in enumerate(artist_names)]
@@ -75,6 +96,7 @@ def test_a_whole_name_on_another_track_does_not_join_two_explicit_artists() -> N
 
     artists, tracks = generate_artists(tracks)
 
+    assert tracks is not None
     assert artists == [("A", "main"), ("B", "main"), ("AB", "main")]
     assert tracks["1"][1]["artists"] == [("A", "main"), ("B", "main")]
     assert tracks["1"][1]["explicit_main_artists"] is True
@@ -91,6 +113,7 @@ def test_exemption_survives_repeated_generate_artists_passes() -> None:
     for _ in range(2):
         artists, tracks = generate_artists(tracks)
 
+    assert tracks is not None
     assert artists == [("A", "main"), ("B", "main"), ("AB", "main")]
     assert tracks["1"][1]["artists"] == [("A", "main"), ("B", "main")]
 
@@ -105,6 +128,7 @@ def test_title_guests_are_repaired_even_when_mains_are_explicit() -> None:
     tracks = anyio.run(Scraper().parse_tracks, {"tracks": first["tracks"] + second["tracks"]})
     _artists, tracks = generate_artists(tracks)
 
+    assert tracks is not None
     assert tracks["1"][1]["artists"] == [("X", "main"), ("Simon & Garfunkel", "guest")]
     assert tracks["1"][2]["artists"] == [("Simon & Garfunkel", "main")]
 
@@ -237,31 +261,40 @@ def test_explicit_main_artists_survive_merge_onto_file_base() -> None:
     base_tracks["1"]["2"]["artists"] = []
     base_tracks["1"]["2"]["title"] = "Second"
 
-    def release(tracks: dict) -> dict:
-        return {
-            "artists": [],
-            "title": "An Album",
-            "group_year": "2026",
-            "year": "2026",
-            "date": None,
-            "edition_title": None,
-            "label": None,
-            "catno": None,
-            "rls_type": "Album",
-            "genres": [],
-            "source": "WEB",
-            "cover": None,
-            "upc": None,
-            "comment": None,
-            "urls": [],
-            "tracks": tracks,
-        }
-
     merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
 
     assert merged["artists"] == [("A", "main"), ("B", "main"), ("AB", "main")]
     assert merged["tracks"]["1"]["1"]["artists"] == [("A", "main"), ("B", "main")]
     assert merged["tracks"]["1"]["1"]["explicit_main_artists"] is True
+
+
+def test_explicit_main_artists_survive_fragment_removal_in_merge() -> None:
+    apple_tracks = anyio.run(Scraper().parse_tracks, soup(["John", "John Smith"]))
+    base_tracks = make_tracks({"1": ["1"]}, isrc_prefix=None)
+    base_tracks["1"]["1"]["artists"] = []
+    base_tracks["1"]["1"]["title"] = "A Track"
+
+    merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
+
+    assert merged["tracks"]["1"]["1"]["artists"] == [("John", "main"), ("John Smith", "main")]
+
+
+def test_with_between_relationship_guests_is_not_an_artist() -> None:
+    s = soup(["Main", "Guest A", "Guest B"], title="Song (feat. Guest A with Guest B)")
+    s["tracks"][0]["attributes"]["artistName"] = "Main"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main", "main"), ("Guest A", "guest"), ("Guest B", "guest")]
+
+
+@pytest.mark.parametrize("include_artists", [True, False])
+def test_a_free_text_guest_name_containing_with_stays_whole(include_artists: bool) -> None:
+    s = soup(["Main Artist"], title="Song (feat. Sleeping with Sirens)", include_artists=include_artists)
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main Artist", "main"), ("Sleeping with Sirens", "guest")]
 
 
 def test_featured_guests_from_the_title_are_still_split() -> None:

@@ -309,7 +309,7 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
     seen: set[str] = set()
     pos = 0
     for start, end, name in matched:
-        for guest in _parse_guest_artists(feat_text[pos:start]):
+        for guest in _parse_unmatched_guests(feat_text[pos:start]):
             guest = guest.strip(" &,;/\\")
             if guest and guest.casefold() not in seen:
                 seen.add(guest.casefold())
@@ -318,12 +318,19 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
             seen.add(name.casefold())
             guests.append(name)
         pos = end
-    for guest in _parse_guest_artists(feat_text[pos:]):
+    for guest in _parse_unmatched_guests(feat_text[pos:]):
         guest = guest.strip(" &,;/\\")
         if guest and guest.casefold() not in seen:
             seen.add(guest.casefold())
             guests.append(guest)
     return guests
+
+
+def _parse_unmatched_guests(text: str) -> list[str]:
+    """Parse free text beside matched relationship names, consuming only the separators at those boundaries."""
+    text = _RE_GUEST_SEP_START.sub("", text)
+    text = _RE_GUEST_SEP_END.sub("", text)
+    return _parse_guest_artists(text)
 
 
 def _parse_guest_artists(artist_string: str) -> list[str]:

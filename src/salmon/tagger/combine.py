@@ -698,7 +698,14 @@ def _drop_fragments(tracks, claims):
     for track in (track for disc in tracks.values() for track in disc.values() if id(track) in claims):
         variations = _credited_names(track)
         guesses = _guesses(track["artists"], claims[id(track)], variations)
-        track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
+        if track.get("explicit_main_artists"):
+            # Apple's relationship already stated the main-credit boundaries; do not infer one name is a
+            # fragment of another. Free-text guests and the other roles still get the fragment check.
+            mains = [credit for credit in track["artists"] if credit[1] == "main"]
+            others = [credit for credit in track["artists"] if credit[1] != "main"]
+            track["artists"] = mains + check_for_artist_fragments(others, variations, guesses)
+        else:
+            track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
 
 
 def _decide_credits(tracks, claims, base_source, corrected=False):
