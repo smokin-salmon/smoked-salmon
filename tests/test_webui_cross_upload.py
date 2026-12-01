@@ -508,7 +508,8 @@ def test_as_before_a_job_whose_seedbox_took_it_has_no_seedbox_failure(
 @pytest.mark.parametrize(
     ("params", "detail"),
     [
-        ({"target": "ops"}, "SOURCE_TRACKER and TARGET_TRACKER must be different trackers."),
+        ({"target": "ops"}, "With the same tracker twice, salmon cross-upload uploads only conversions: say which "),
+        ({"target": "ops", "conversions": ["V0"], "group_id": 5}, "--group-id: the conversions go into the source"),
         ({"target": "DIC"}, "Not configured: DIC. Add it under [tracker] in your config."),
         ({"source": "XYZ"}, "Not configured: XYZ. Add it under [tracker] in your config."),
         ({"inputs": []}, "Give at least one INPUT."),
