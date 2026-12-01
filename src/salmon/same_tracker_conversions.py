@@ -25,6 +25,7 @@ from salmon.cross_upload import (
     _conversion_tasks,
     _edition,
     _file_list,
+    _lossy_approval,
     _release_path,
     _source_response,
     _track_data,
@@ -114,6 +115,7 @@ async def _prepare(
     if not release.tasks:
         return release
     await _check_pieces(release, given, site)
+    release.lossy_report = await _lossy_report(release, site)
     if site_edition(release.torrent) is None:
         data = release.data
         edition = (data["remaster_year"], data["remaster_record_label"], data["remaster_catalogue_number"])
@@ -143,6 +145,33 @@ async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGaze
         )
     release.notes.extend(f"already up: {name} (torrentid={torrent.get('id')})" for name, torrent in held.items())
     return missing
+
+
+async def _lossy_report(release: Release, site: BaseGazelleApi) -> str | None:
+    """The lossy report each conversion gets after its upload, quoting the source's approval; None for none.
+
+    A source approved as lossy master or lossy WEB has its conversions reported, as `up` reports those of a torrent
+    it reports. The tracker shows that approval itself, so no comment is asked for. When it cannot be told, the user
+    is asked, no by default, and no report goes under -yyy.
+    """
+    page = _source_url(release, site)
+    approved = await _lossy_approval(release, site)
+    if approved is None:
+        click.secho(
+            f"Could not tell whether {site.site_string} approved torrent {release.torrent['id']} as lossy master or "
+            "lossy WEB.",
+            fg="yellow",
+        )
+        if await interaction.assume_defaults():
+            release.notes.append(f"lossy approval unknown on {site.site_string}: no lossy report, check {page}")
+            return None
+        approved = await interaction.confirm(
+            click.style(f"Report its conversions as lossy on {site.site_string}?", fg="magenta"), default=False
+        )
+    if not approved:
+        return None
+    release.notes.append(f"approved as lossy on {site.site_string}: each conversion is reported after its upload")
+    return f"Approved as lossy on {site.site_string}: {page}"
 
 
 def _listed(names: list[str]) -> str:

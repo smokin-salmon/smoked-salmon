@@ -123,20 +123,21 @@ _READS = {
     "GET ajax.php?action=torrent": 1,
     "GET ajax.php?action=torrentgroup": 1,
 }
-# The .torrent, whose pieces the files are checked against: read only when something is to be uploaded.
-_DOT_TORRENT = {"GET ajax.php?action=download": 1}
+# Read only when something is to be uploaded: the .torrent, whose pieces the files are checked against, and OPS's
+# group page, for whether it approved the torrent as lossy (with a session cookie).
+_TO_UPLOAD = {"GET ajax.php?action=download": 1, "GET torrents.php": 1}
 
 
 @pytest.mark.parametrize(
     ("held", "steps", "uploaded"),
     [
-        ((), {**_READS, **_DOT_TORRENT, "POST ajax.php?action=upload": 2}, ["320", "V0"]),
-        ((MP3_320_UP,), {**_READS, **_DOT_TORRENT, "POST ajax.php?action=upload": 1}, ["V0"]),
+        ((), {**_READS, **_TO_UPLOAD, "POST ajax.php?action=upload": 2}, ["320", "V0"]),
+        ((MP3_320_UP,), {**_READS, **_TO_UPLOAD, "POST ajax.php?action=upload": 1}, ["V0"]),
         ((MP3_320_UP, V0_UP), _READS, []),
         # Up under another catalogue number: another pressing than the source's, so not this edition's.
         (
             ({**MP3_320_UP, "remasterCatalogueNumber": "OTHER-1"},),
-            {**_READS, **_DOT_TORRENT, "POST ajax.php?action=upload": 2},
+            {**_READS, **_TO_UPLOAD, "POST ajax.php?action=upload": 2},
             ["320", "V0"],
         ),
     ],
@@ -199,8 +200,9 @@ def test_a_complete_release_and_a_missing_one_go_in_one_run(monkeypatch, dirs) -
         _put(tracker, complete, TORRENT_ID, (MP3_320_UP,))
         _put(tracker, missing, TORRENT_ID + 1, (), in_group(500003))
 
+    # The fixture's group page has no row for the second torrent: its lossy question is answered no, by default.
     run = _same_tracker(
-        monkeypatch, dirs, [str(TORRENT_ID), str(TORRENT_ID + 1), "--transcode", "320"], prepare=prepare
+        monkeypatch, dirs, [str(TORRENT_ID), str(TORRENT_ID + 1), "--transcode", "320"], prepare=prepare, input="\n\n"
     )
 
     assert run.result.exit_code == 0, run.output
@@ -264,6 +266,58 @@ def test_a_source_that_is_not_a_flac_is_refused_before_its_group_is_read(monkeyp
     assert "only a FLAC can be transcoded or downconverted" in run.output
     assert "GET ajax.php?action=torrentgroup" not in run.target.steps()
     assert run.target.posts() == []
+
+
+# The lossy report
+
+
+def test_each_conversion_of_a_lossy_approved_flac_is_reported_once_quoting_it(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER)
+
+    def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
+        # The fixture's group page labels torrent 600011 Lossy Master Approved.
+        _put(tracker, album, 600011, ())
+
+    run = _same_tracker(monkeypatch, dirs, ["600011", "-yyy", "--transcode", "320"], prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert [sent.step for sent in run.target.posts()] == [
+        "POST ajax.php?action=upload",
+        "POST reportsv2.php?action=takereport",
+    ]
+    (report,) = run.target.reports()
+    assert report.fields["torrentid"] == ["700001"]
+    page = f"{run.target.url}/torrents.php?torrentid=600011"
+    assert report.fields["extra"][0].startswith(
+        f"Transcode of {page}\n[hide=Lossy comment of original torrent]Approved as lossy on OPS: {page}"
+    )
+    # The tracker shows the approval itself: no comment is asked for.
+    assert "Comment for the lossy report" not in run.output
+    # The lookup of a lost upload, and the two pages the report redirects to.
+    assert "at most 4 GET and 2 POST to OPS" in run.output
+
+
+@pytest.mark.parametrize(
+    ("args", "input", "reports"),
+    [(["-yyy"], "", 0), ([], "\n\n", 0), ([], "y\n\n", 1)],
+    ids=["yyy", "default-no", "yes"],
+)
+def test_an_approval_that_cannot_be_told_is_asked_about(monkeypatch, dirs, args, input: str, reports: int) -> None:
+    album = _album(dirs.downloads / FOLDER)
+
+    def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
+        _put(tracker, album, TORRENT_ID, ())
+        tracker.group_page = "<html></html>"  # No row for the torrent: its label cannot be read
+
+    run = _same_tracker(monkeypatch, dirs, [str(TORRENT_ID), *args, "--transcode", "320"], prepare=prepare, input=input)
+
+    assert run.result.exit_code == 0, run.output
+    assert len(run.target.reports()) == reports
+    page = f"{run.target.url}/torrents.php?torrentid={TORRENT_ID}"
+    if args:
+        assert f"lossy approval unknown on OPS: no lossy report, check {page}" in run.output
+    else:
+        assert "Report its conversions as lossy on OPS?" in run.output
 
 
 def test_a_dry_run_reads_the_tracker_and_sends_nothing(monkeypatch, dirs) -> None:
