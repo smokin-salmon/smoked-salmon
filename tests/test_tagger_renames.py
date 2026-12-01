@@ -264,15 +264,16 @@ def test_a_file_is_renamed_on_a_volume_giving_each_name_its_own_inode(tmp_path, 
 
 
 @pytest.mark.parametrize(
-    ("an_inode_per_name", "content", "later_ns"),
-    [(True, "someone else's", 0), (True, "z", 1_000_000_000), (False, "z", 0)],
-    ids=["inode-per-name-other-size", "inode-per-name-other-time", "other-inode-only"],
+    ("an_inode_per_name", "file_keeps_its_links", "content", "later_ns"),
+    [(True, True, "someone else's", 0), (True, True, "z", 1_000_000_000), (True, False, "z", 0), (False, True, "z", 0)],
+    ids=["inode-per-name-other-size", "inode-per-name-other-time", "inode-per-name-one-link-less", "other-inode-only"],
 )
 def test_a_file_replaced_during_its_rename_is_kept_and_both_names_given(
-    tmp_path, monkeypatch, an_inode_per_name: bool, content: str, later_ns: int
+    tmp_path, monkeypatch, an_inode_per_name: bool, file_keeps_its_links: bool, content: str, later_ns: int
 ) -> None:
     (a,) = _files(tmp_path, "a")
     b = str(tmp_path / "b")
+    renames.os.link(a, tmp_path / "seeding")  # Two links before the rename, as a file also seeding has
     if an_inode_per_name:
         _an_inode_per_name(monkeypatch, tmp_path)
     link = renames.os.link
@@ -280,8 +281,13 @@ def test_a_file_replaced_during_its_rename_is_kept_and_both_names_given(
     def link_then_swap(old, new):
         link(old, new)
         linked = os.stat(old)
-        renames.os.rename(old, tmp_path / "moved away")  # The file keeps two links, as if it had not moved
+        if file_keeps_its_links:
+            renames.os.rename(old, tmp_path / "moved away")
+        else:
+            renames.os.unlink(old)
         (tmp_path / "a").write_text(content)
+        for other_name in ("a's second name", "a's third name"):  # The file put there has as many links
+            link(old, tmp_path / other_name)
         os.utime(old, ns=(linked.st_atime_ns, linked.st_mtime_ns + later_ns))
 
     monkeypatch.setattr(renames.os, "link", link_then_swap)

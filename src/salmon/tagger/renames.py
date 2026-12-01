@@ -106,15 +106,17 @@ def _linked(before: os.stat_result, old: os.stat_result, new: os.stat_result) ->
 
     Most volumes give a file one inode under all its names. Some give each name its own (a FUSE filesystem without
     use_ino, mergerfs with inodecalc=path-hash, CIFS mounted with noserverino), so the two names never match. Then
-    ``old`` must report the inode it had before the link and the size and time of ``new``, and ``new`` more than one
-    link. A file put at the old name in the meantime fails the inode, or where the inode is a hash of the path
-    (mergerfs), only the size and time; one put at the new name fails the link count. Only such a file with the same
-    size and time, and at the new name a second link of its own, gets past.
+    ``old`` must report the inode it had before the link, both names the same size and time, and ``new`` more links
+    than ``old`` had before the link. Only ``new``'s count is read: FUSE (Linux 5.16 on) keeps the count from before
+    the link for ``old`` until its attributes expire. A file put at the old name in the meantime fails the inode (where
+    the inode is a hash of the path, as on mergerfs, only the size or time); one put at the new name fails the size,
+    time or link count. One put at the new name with the file's size and time and a link of its own gets past: as
+    one put there after this check would on any volume, between it and the unlink.
     """
     return os.path.samestat(old, new) or (
         os.path.samestat(before, old)
         and (old.st_size, old.st_mtime_ns) == (new.st_size, new.st_mtime_ns)
-        and new.st_nlink > 1
+        and new.st_nlink > before.st_nlink
     )
 
 
@@ -126,8 +128,9 @@ def _rename_no_clobber(old: str, new: str) -> None:
 
     Once linked, the old name is removed only if it still names the file linked (``_linked``). On a volume that gives
     each name of a file its own inode, the two names cannot be compared by inode: the old name must report the inode
-    it had before the link and the size and time of the new name, which must have more than one link. When they fail
-    that, both names are left and the error gives both.
+    it had before the link, both names the same size and time, and the new name more links than the file had before.
+    When they fail that, both names are left and the error gives both. A volume that reports no true link count (one
+    link for every file) fails it too.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
