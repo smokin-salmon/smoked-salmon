@@ -101,15 +101,34 @@ def plan_renames(renames: Sequence[Rename]) -> tuple[list[Rename], list[str]]:
     return ordered, []
 
 
+def _linked(before: os.stat_result, old: os.stat_result, new: os.stat_result) -> bool:
+    """Whether ``new``, just linked to ``old`` (``before`` the link), names the file ``old`` still names.
+
+    Most volumes give a file one inode under all its names. Some give each name its own (a FUSE filesystem without
+    use_ino, mergerfs with inodecalc=path-hash, CIFS mounted with noserverino), so the two names never match: there,
+    ``old`` must report the inode it did before the link, and the size and time of ``new``.
+    """
+    return os.path.samestat(old, new) or (
+        os.path.samestat(before, old) and (old.st_size, old.st_mtime_ns) == (new.st_size, new.st_mtime_ns)
+    )
+
+
 def _rename_no_clobber(old: str, new: str) -> None:
     """``os.rename`` by a hard link, which fails on a name in use where a rename replaces the file there.
 
     A folder or a symlink, which have no hard link here, the file itself under another case, and a file on a volume
     without hard links are renamed with os.rename.
+
+    Once linked, the old name is removed only if it still names the file linked (``_linked``). On a volume that gives
+    each name of a file its own inode, the two names cannot be compared by inode: the old name must report the inode
+    it had before the link, and the size and time of the new name. Only another file put at the old name in that
+    moment, with the same size and time, would get past that. When the old name fails it, both names are left and the
+    error gives both.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
         return
+    before = os.lstat(old)
     try:
         os.link(old, new)
     except OSError as e:
@@ -119,11 +138,12 @@ def _rename_no_clobber(old: str, new: str) -> None:
         os.rename(old, new)
         return
     try:
-        linked = os.path.samestat(os.lstat(old), os.lstat(new))
+        linked = _linked(before, os.lstat(old), os.lstat(new))
     except FileNotFoundError:
         return  # The old name went in the meantime: the link is the rename.
     if not linked:
-        raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old)
+        # The new name holds the file as it was linked; the old one, whatever replaced it. Neither can be removed.
+        raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old, None, new)
     try:
         os.unlink(old)
     except OSError as e:
@@ -139,9 +159,11 @@ def rename_all(renames: Sequence[Rename]) -> None:
     """Rename each pair in turn, its new path checked just before, so a path that already exists is never replaced.
 
     The file itself under another case is not in the way. A file created between the check and the rename is not
-    replaced either: a file is renamed by a hard link, which fails on a name in use (``_rename_no_clobber``). A
-    folder, a symlink, or a file on a volume without hard links is renamed with os.rename, which can still replace
-    what appears at its new name in that moment; nothing else writes into the folder.
+    replaced either: a file is renamed by a hard link, which fails on a name in use, then its old name is removed
+    (``_rename_no_clobber``). A folder, a symlink, or a file on a volume without hard links is renamed with os.rename,
+    which can still replace what appears at its new name in that moment; nothing else writes into the folder. On a
+    volume that gives each name of a file its own inode (some FUSE filesystems, CIFS with noserverino), the file at
+    the old name is known to be the one linked by the inode it had before the link, and the size and time of the new.
 
     Raises:
         RenameStopped: A rename failed, or its new path was in use; the renames after it were not made.

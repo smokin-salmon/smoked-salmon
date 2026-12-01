@@ -1,6 +1,8 @@
 """Renaming a batch without replacing a file: the plan before the first rename, and the check at each."""
 
 import errno
+import os
+import zlib
 
 import pytest
 
@@ -226,3 +228,67 @@ def test_a_file_left_under_both_names_is_reported_so(tmp_path, monkeypatch) -> N
 
     with pytest.raises(RenameStopped, match="left under both names"):
         rename_all([(a, str(tmp_path / "b"))])
+
+
+# What os.stat_result takes by name beside its tuple, whose fields are these then three times in whole seconds.
+_IN_THE_TUPLE = {"st_mode", "st_ino", "st_dev", "st_nlink", "st_uid", "st_gid", "st_size"}
+_NOT_IN_THE_TUPLE = {name for name in dir(os.stat_result) if name.startswith("st_")} - _IN_THE_TUPLE
+
+
+def _an_inode_per_name(monkeypatch, root) -> None:
+    """Make the volume under root give each name of a file its own inode number.
+
+    As a FUSE filesystem without use_ino does (mergerfs with inodecalc=path-hash), or CIFS mounted with noserverino.
+    """
+    lstat = os.lstat
+
+    def per_name(path, *args, **kwargs):
+        found = lstat(path, *args, **kwargs)
+        if not os.fspath(path).startswith(str(root)):
+            return found
+        fields = list(found)
+        fields[1] = zlib.crc32(os.fsencode(path))
+        return os.stat_result(fields, {name: getattr(found, name) for name in _NOT_IN_THE_TUPLE})
+
+    monkeypatch.setattr(renames.os, "lstat", per_name)
+
+
+def test_a_file_is_renamed_on_a_volume_giving_each_name_its_own_inode(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    _an_inode_per_name(monkeypatch, tmp_path)
+
+    rename_all([(a, str(tmp_path / "b"))])
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["b"]
+    assert (tmp_path / "b").read_text() == "a"
+
+
+@pytest.mark.parametrize(
+    ("an_inode_per_name", "content", "later_ns"),
+    [(True, "someone else's", 0), (True, "z", 1_000_000_000), (False, "z", 0)],
+    ids=["inode-per-name-other-size", "inode-per-name-other-time", "other-inode-only"],
+)
+def test_a_file_replaced_during_its_rename_is_kept_and_both_names_given(
+    tmp_path, monkeypatch, an_inode_per_name: bool, content: str, later_ns: int
+) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    if an_inode_per_name:
+        _an_inode_per_name(monkeypatch, tmp_path)
+    link = renames.os.link
+
+    def link_then_swap(old, new):
+        link(old, new)
+        linked = os.stat(old)
+        renames.os.unlink(old)
+        (tmp_path / "a").write_text(content)
+        os.utime(old, ns=(linked.st_atime_ns, linked.st_mtime_ns + later_ns))
+
+    monkeypatch.setattr(renames.os, "link", link_then_swap)
+
+    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+        rename_all([(a, b)])
+
+    assert (tmp_path / "a").read_text() == content
+    assert (tmp_path / "b").read_text() == "a"
+    assert repr(b) in str(stopped.value)
