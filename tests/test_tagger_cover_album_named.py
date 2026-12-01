@@ -3,17 +3,19 @@
 import io
 import struct
 from pathlib import Path
+from typing import Any
 
 import anyio
 import pytest
+from helpers.interaction_typed_sites import edit_metadata_stubs
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import PictureType
 from PIL import Image
 
-from salmon import cfg, interaction, uploader
+from salmon import cfg, interaction
 from salmon.tagger import cover
 from salmon.trackers.red import RedApi
-from salmon.uploader import cover_upload
+from salmon.uploader import cover_upload, metadata_review
 
 KIB = 1024
 AUDIO = b"\xff\xf8 not really audio " * 1000
@@ -364,11 +366,11 @@ def test_prepare_pictures_offers_the_rename_before_checking_the_pictures(album, 
     async def offer(path: str) -> None:
         calls.append("offer")
 
-    monkeypatch.setattr(uploader, "offer_cover_rename", offer)
-    monkeypatch.setattr(uploader, "check_embedded_pictures", lambda path: calls.append("check"))
+    monkeypatch.setattr(metadata_review, "offer_cover_rename", offer)
+    monkeypatch.setattr(metadata_review, "check_embedded_pictures", lambda path: calls.append("check"))
     monkeypatch.setattr(cfg.image, "embed_missing_cover", False)
 
-    anyio.run(uploader._prepare_pictures, str(album), {"cover": None}, False)
+    anyio.run(metadata_review.prepare_embedded_pictures, str(album), {"cover": None})
 
     assert calls == ["offer", "check"]
 
@@ -378,6 +380,103 @@ def test_prepare_pictures_offers_the_rename_before_checking_the_pictures(album, 
 
 def _oversized(folder: Path) -> None:
     _write_flac(folder / "01.flac", pictures=(_image(1500 * KIB),), album="Tin Cup", albumartist="Artist")
+
+
+def test_the_upload_question_is_asked_on_the_files_with_their_artwork_shrunk(tmp_path, monkeypatch) -> None:
+    # The question was asked before the oversized artwork was stripped and embedded again: "Upload" agreed to files
+    # that were changed after it.
+    _oversized(tmp_path)
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "strip_oversized_pictures", True)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    at_question: list[tuple[int, int]] = []
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        audio = FLAC(tmp_path / "01.flac")
+        at_question.append((len(audio.pictures), cover.pictures_and_padding_size(audio)))
+        return True
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    [(pictures, size)] = at_question
+    assert pictures == 1
+    assert size <= cover.MAX_PICTURES_AND_PADDING
+
+
+@pytest.mark.parametrize("remove_downloaded", [True, False])
+def test_a_rerun_with_another_cover_embeds_that_cover(tmp_path, monkeypatch, remove_downloaded: bool) -> None:
+    # The first pass's downloaded cover was embedded before the question; after a re-run the files had a picture, so
+    # the new pick's cover was never downloaded and the first one went up (#1224 review).
+    _write_flac(tmp_path / "01.flac", album="Tin Cup")
+    covers = {"https://store/a.jpg": _image(), "https://store/b.jpg": _image(2000)}
+    picks = iter(covers)
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    monkeypatch.setattr(cfg.image, "remove_auto_downloaded_cover_image", remove_downloaded)
+
+    async def review(metadata: dict[str, Any], *_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        return {**metadata, "cover": next(picks)}
+
+    async def download(path: str, url: str) -> tuple[str, bool]:
+        (Path(path) / "cover.jpg").write_bytes(covers[url])
+        return str(Path(path) / "cover.jpg"), True
+
+    answers = iter([False, True])  # Re-run the metadata step, then upload.
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        return next(answers)
+
+    monkeypatch.setattr(metadata_review, "review_metadata_with_ai", review)
+    monkeypatch.setattr(metadata_review, "download_cover_if_nonexistent", download)
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    assert [picture.data for picture in FLAC(tmp_path / "01.flac").pictures] == [covers["https://store/b.jpg"]]
+    assert (tmp_path / "cover.jpg").exists() is not remove_downloaded
+
+
+def test_a_rerun_keeps_the_pictures_the_files_had(album, monkeypatch) -> None:
+    _write_flac(album / "02.flac", pictures=(JPEG,), album="Tin Cup")
+    (album / "cover.jpg").write_bytes(_image(2000))
+    edit_metadata_stubs(monkeypatch)
+    monkeypatch.setattr(cfg.image, "embed_missing_cover", True)
+    answers = iter([False, True])
+
+    async def confirm(_text: str, **_kwargs: Any) -> bool:
+        return next(answers)
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    _review_with_pictures(album, {"scene": False, "genres": ["Pop"], "cover": None})
+
+    # The undo takes out only what the first pass embedded: 02's own picture is kept, 01 gets the cover once.
+    assert [picture.data for picture in FLAC(album / "02.flac").pictures] == [JPEG]
+    assert [picture.data for picture in FLAC(album / "01.flac").pictures] == [_image(2000)]
+
+
+def _review_with_pictures(folder: Path, metadata: dict[str, Any]) -> None:
+    """Run the upload's metadata review over the folder, with its picture step, its questions in the terminal."""
+
+    async def run() -> None:
+        with interaction.assuming_defaults(False):
+            await metadata_review.edit_metadata(
+                str(folder),
+                {},
+                metadata,
+                None,
+                "WEB",
+                {},
+                False,
+                False,
+                None,
+                skip_integrity_check=True,
+                prepare_pictures=True,
+            )
+
+    anyio.run(run)
 
 
 def test_a_lone_image_does_not_stand_for_oversized_embedded_artwork(tmp_path) -> None:
@@ -431,7 +530,7 @@ def test_embed_missing_cover_embeds_a_lone_image(tmp_path) -> None:
 def _prepare(folder: Path) -> None:
     async def run() -> None:
         with interaction.assuming_defaults():
-            await uploader._prepare_pictures(str(folder), {"cover": None}, False)
+            await metadata_review.prepare_embedded_pictures(str(folder), {"cover": None})
 
     anyio.run(run)
 
