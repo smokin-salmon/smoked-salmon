@@ -8,6 +8,9 @@ first linked or copied into TARGET's: a release whose folder there is declined i
 its end. A conversion kept from being overwritten at the re-transcode question, or that couldn't be made, is only
 left out.
 
+The same tracker as SOURCE and TARGET uploads only a FLAC torrent's missing conversions, into its own group:
+``same_tracker_conversions`` runs it (ADR 0009).
+
 salmon web's cross-upload job runs the same ``run_cross_upload`` as the command, with the same options.
 
 Ported from chodeus's fork (cross_upload.py), the version used on the live trackers: the form, the order of
@@ -99,6 +102,12 @@ MAX_RELEASES = 5
 TRANSCODES = ("320", "V0")
 # The most images one release may need fetched from SOURCE and uploaded again.
 MAX_REHOSTED_IMAGES = 10
+# The usage errors of the same tracker twice, which uploads only conversions (ADR 0009).
+SAME_TRACKER_NEEDS_CONVERSIONS = (
+    "With the same tracker twice, salmon cross-upload uploads only conversions: say which with --conversions, "
+    "--transcode, --downconvert or --all."
+)
+SAME_TRACKER_GROUP_ID = "--group-id: the conversions go into the source torrent's group, with the same tracker twice."
 
 # The Gazelle musicInfo key of each artist role, in the order the form gets them.
 ARTIST_FIELDS = {
@@ -207,11 +216,17 @@ class CrossUploadOptions:
 
         Checked before any tracker client is made.
         """
-        if self.source == self.target:
-            return "SOURCE_TRACKER and TARGET_TRACKER must be different trackers."
-        missing = [code for code in (self.source, self.target) if code not in salmon.trackers.tracker_list]
+        # Each tracker named once, the same twice included.
+        trackers = dict.fromkeys((self.source, self.target))
+        missing = [code for code in trackers if code not in salmon.trackers.tracker_list]
         if missing:
             return f"Not configured: {', '.join(missing)}. Add it under [tracker] in your config."
+        if self.source == self.target:
+            # Only the conversions go, into the source torrent's own group (ADR 0009).
+            if not (self.transcodes or self.downconvert or self.all_formats or self.conversions):
+                return SAME_TRACKER_NEEDS_CONVERSIONS
+            if self.group_id is not None:
+                return SAME_TRACKER_GROUP_ID
         if not self.inputs:
             return "Give at least one INPUT."
         if len(self.inputs) > MAX_RELEASES:
@@ -307,10 +322,14 @@ async def cross_upload(
     the torrent's, unchanged, in SOURCE_TRACKER's download_directory or the global one (or at --path). When any
     tracker has a download_directory of its own, they are hardlinked or copied into TARGET_TRACKER's.
 
+    The same tracker twice uploads only the conversions of a FLAC torrent that its edition is missing, into its
+    group: say which with --conversions, --transcode, --downconvert or --all. Those already up are skipped.
+
     \b
     Examples:
       salmon cross-upload 456 RED OPS
       salmon cross-upload 456 789 OPS RED --dry-run
+      salmon cross-upload 456 OPS OPS --conversions V0,320
     """
     options = CrossUploadOptions(
         inputs=inputs,
@@ -348,7 +367,9 @@ async def run_cross_upload(options: CrossUploadOptions, *, claim_folder: FolderC
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
     source_site = salmon.trackers.get_class(options.source)()
-    target_site = salmon.trackers.get_class(options.target)()
+    # The same tracker twice: one client, which reads the torrent and uploads its conversions.
+    same = options.source == options.target
+    target_site = source_site if same else salmon.trackers.get_class(options.target)()
     # Its .torrent files, and its conversions', go where cross_upload_dottorrents_dir says, when it is set.
     if folder := cfg.cross_upload_dottorrents_dir(target_site.site_code):
         target_site.dot_torrents_dir = folder
@@ -356,9 +377,16 @@ async def run_cross_upload(options: CrossUploadOptions, *, claim_folder: FolderC
     target_site.skip_upload_marks()
     # The same ID or file given twice is read once.
     items = list(dict.fromkeys(_input_item(value, source_site) for value in options.inputs))
-    if dryrun.active():
-        dryrun.say("reading from both trackers and sending nothing. Each upload's form is printed instead.")
-    await _run(items, source_site, target_site, options, claim_folder)
+    if same:
+        from salmon.same_tracker_conversions import run_same_tracker  # It imports this module
+
+        if dryrun.active():
+            dryrun.say(f"reading from {source_site.site_string} and sending nothing. Each upload's form is printed.")
+        await run_same_tracker(items, source_site, options, claim_folder)
+    else:
+        if dryrun.active():
+            dryrun.say("reading from both trackers and sending nothing. Each upload's form is printed instead.")
+        await _run(items, source_site, target_site, options, claim_folder)
     if dryrun.active():
         dryrun.say("done. Nothing was sent.")
 
@@ -419,29 +447,13 @@ async def _run(
             skipped with PlacementDeclined (once the others are done).
     """
     group_id = options.group_id
-    releases: list[Release] = []
     seen: set[int] = set()
-    skipped: list[str] = []  # Those skipped for want of their folder in TARGET's directory: the run fails at its end
-    for item in items:
-        label = str(item)
-        click.secho(f"\nReading {source.site_string} torrent {label}...", fg="cyan", bold=True)
-        try:
-            releases.append(await _prepare(item, source, target, seen, options, claim_folder))
-        except PlacementDeclined as declined:
-            # Known before anything goes to TARGET: the release is left out of the plan, and the others go on.
-            click.secho(f"\nSkipping {label}: {declined}", fg="red", bold=True)
-            skipped.append(label)
-        except (CrossUploadRefused, RequestFailedError, click.Abort) as error:
-            # Only this release: SOURCE answered, about it.
-            reason = str(error) or "stopped"
-            click.secho(f"Not cross-uploading {label}: {reason}", fg="red", bold=True)
-        except RequestError as error:
-            # SOURCE itself (a rate limit, an outage, the login, TLS): every later release would fail the same way,
-            # after sending its own requests. Nothing has gone to TARGET yet.
-            reason = f"{source.site_string} could not be read ({error})"
-            click.secho(f"\nStopping: {reason}.", fg="red", bold=True)
-            raise Stopped(reason) from error
 
+    async def read(item: int | Path) -> Release:
+        return await _prepare(item, source, target, seen, options, claim_folder)
+
+    # Those skipped for want of their folder in TARGET's directory: the run fails at its end.
+    releases, skipped = await read_each(items, source, read, refused="Not cross-uploading")
     if not releases:
         click.secho("\nNothing to cross-upload.", fg="red")
         raise Stopped("Nothing to cross-upload.")
@@ -454,7 +466,74 @@ async def _run(
     ):
         raise click.Abort
 
-    # Torrents and conversions go into a directory of the run's own in a dry run, removed when it ends.
+    async def upload(release: Release, seedbox: UploadManager, uploaded: list[str], placed: PlacedFolders) -> None:
+        await _upload(release, source, target, seedbox, uploaded, group_id=group_id, placed=placed)
+
+    skipped += await upload_each(releases, upload)
+    if skipped:
+        # A no is no failure of TARGET, but a script must not see 0.
+        reason = f"Not cross-uploaded, for want of their folder for {target.site_string}: {', '.join(skipped)}."
+        click.secho(f"\n{reason}", fg="red", bold=True)
+        raise Stopped(reason)
+
+
+async def read_each[T](
+    items: list[int | Path], source: "BaseGazelleApi", read_one: Callable[[int | Path], Awaitable[T]], *, refused: str
+) -> tuple[list[T], list[str]]:
+    """Read and check each release in turn, before anything is sent to TARGET.
+
+    A release that cannot go is said and left out, and the others go on.
+
+    Args:
+        read_one: Reads and checks one release.
+        refused: How the line saying a release cannot go starts, before its label.
+
+    Returns:
+        The releases that passed, and the labels of those skipped with PlacementDeclined.
+
+    Raises:
+        Stopped: SOURCE itself could not be read.
+    """
+    releases: list[T] = []
+    skipped: list[str] = []
+    for item in items:
+        label = str(item)
+        click.secho(f"\nReading {source.site_string} torrent {label}...", fg="cyan", bold=True)
+        try:
+            releases.append(await read_one(item))
+        except PlacementDeclined as declined:
+            # Known before anything goes to TARGET: the release is left out of the plan, and the others go on.
+            click.secho(f"\nSkipping {label}: {declined}", fg="red", bold=True)
+            skipped.append(label)
+        except (CrossUploadRefused, RequestFailedError, click.Abort) as error:
+            # Only this release: SOURCE answered, about it.
+            reason = str(error) or "stopped"
+            click.secho(f"{refused} {label}: {reason}", fg="red", bold=True)
+        except RequestError as error:
+            # SOURCE itself (a rate limit, an outage, the login, TLS): every later release would fail the same way,
+            # after sending its own requests. Nothing has gone to TARGET yet.
+            reason = f"{source.site_string} could not be read ({error})"
+            click.secho(f"\nStopping: {reason}.", fg="red", bold=True)
+            raise Stopped(reason) from error
+    return releases, skipped
+
+
+# Uploads one release and what goes with it: (release, seedbox, the URLs uploaded so far, the run's placed folders).
+UploadOne = Callable[[Release, UploadManager, list[str], PlacedFolders], Awaitable[None]]
+
+
+async def upload_each(releases: list[Release], upload_one: UploadOne) -> list[str]:
+    """Upload each release in turn, then hand the seedboxes what went up, even when a step failed.
+
+    In a dry run, torrents and conversions go into a directory of the run's own, removed when it ends.
+
+    Returns:
+        The labels of the releases skipped because their folder in TARGET's directory was declined: the others went.
+
+    Raises:
+        Stopped: A step failed. Nothing more is uploaded, and what already is is listed.
+    """
+    skipped: list[str] = []
     scratch = run_directory(str(releases[0].path)) if dryrun.active() else nullcontext(None)
     with scratch as scratch_dir, dryrun.writing_into(scratch_dir):
         seedbox = UploadManager(cross_upload=True)
@@ -463,7 +542,7 @@ async def _run(
         try:
             for release in releases:
                 try:
-                    await _upload(release, source, target, seedbox, uploaded, group_id=group_id, placed=placed)
+                    await upload_one(release, seedbox, uploaded, placed)
                 except PlacementDeclined as declined:
                     # Only this release, and not a tracker failure: the others go on.
                     click.secho(f"\nSkipping {release.label}: {declined}", fg="red", bold=True)
@@ -478,11 +557,7 @@ async def _run(
             raise Stopped(reason) from error
         finally:
             await seedbox.execute_upload()
-        if skipped:
-            # A no is no failure of TARGET, but a script must not see 0.
-            reason = f"Not cross-uploaded, for want of their folder for {target.site_string}: {', '.join(skipped)}."
-            click.secho(f"\n{reason}", fg="red", bold=True)
-            raise Stopped(reason)
+    return skipped
 
 
 # Phase B: SOURCE reads and local checks, nothing sent to TARGET.
@@ -610,13 +685,21 @@ def _check_torrent(response: dict[str, Any], source: "BaseGazelleApi", target: "
             if "logChecksum" in torrent:
                 checksum = ", checksum good" if torrent["logChecksum"] else ", checksum missing or bad"
             notes.append(f"log score {torrent.get('logScore')} {on_source}{checksum}")
+    notes += standing_notes(torrent, source)
+    if group.get("vanityHouse"):
+        notes.append(f"Vanity House {on_source}: sent to {target.site_string} without the flag")
+    return notes
+
+
+def standing_notes(torrent: dict[str, Any], source: "BaseGazelleApi") -> list[str]:
+    """What the plan says about the torrent's standing on SOURCE: trumpable (and why), reported."""
+    on_source = f"on {source.site_string}"
+    notes = []
     if torrent.get("trumpable"):
         reasons = ", ".join(str(reason) for reason in torrent.get("trumpable_reasons") or [])
         notes.append(f"trumpable {on_source}{f': {reasons}' if reasons else ''}")
     if torrent.get("reported"):
         notes.append(f"reported {on_source}")
-    if group.get("vanityHouse"):
-        notes.append(f"Vanity House {on_source}: sent to {target.site_string} without the flag")
     return notes
 
 
@@ -1247,6 +1330,17 @@ def most_requests(
     gets += 1  # The group, for the editions it holds, when the upload goes into one
     if release.tasks:
         gets += 1  # The group, for the formats it already has
+    upload_gets, posts = upload_requests(uploads, target, lossy_report=release.lossy_report is not None)
+    gets += upload_gets
+    source_gets = len({url for _, url in release.rehost})
+    if source_gets and source.SIGNED_IMAGES:
+        source_gets += 1  # The call for the image host's credentials
+    return gets, posts, source_gets
+
+
+def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: bool) -> tuple[int, int]:
+    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with their lossy reports."""
+    gets = 0
     if not target.api_key:
         # Without an API key an upload goes through the upload page (DIC's always), which redirects to the new
         # torrent's page.
@@ -1255,13 +1349,10 @@ def most_requests(
             gets += uploads  # RED's upload page, which an upload into an existing group fills its form from
     gets += 2  # Looking up an upload whose answer was lost (then the run stops)
     posts = uploads
-    if release.lossy_report is not None:
+    if lossy_report:
         posts += uploads  # The lossy report of each upload, never sent again
         gets += 2 * uploads  # The pages each redirects to
-    source_gets = len({url for _, url in release.rehost})
-    if source_gets and source.SIGNED_IMAGES:
-        source_gets += 1  # The call for the image host's credentials
-    return gets, posts, source_gets
+    return gets, posts
 
 
 def _searchstrs(data: dict[str, Any]) -> list[str]:

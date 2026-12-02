@@ -2528,7 +2528,8 @@ def test_a_torrent_salmon_made_for_the_source_and_saved_with_no_announce_is_know
 @pytest.mark.parametrize(
     ("args", "said"),
     [
-        (["1", "RED", "RED"], "must be different trackers"),
+        (["1", "RED", "RED"], "With the same tracker twice, salmon cross-upload uploads only conversions"),
+        (["1", "-g", "5", "--transcode", "V0", "RED", "RED"], "--group-id: the conversions go into the source"),
         (["1", "OPS", "MTV"], "Invalid value for 'TARGET_TRACKER': 'MTV' is not one of"),
         (["1", "2", "--path", ".", "OPS", "RED"], "--path and --group-id go with a single INPUT"),
     ],

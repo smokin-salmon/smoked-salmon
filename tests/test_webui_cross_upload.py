@@ -52,6 +52,7 @@ from test_cross_upload import (
     dirs,  # noqa: F401
     settings,  # noqa: F401
 )
+from test_cross_upload_same_tracker import _holding as same_tracker_holding
 
 import salmon.cross_upload as cross_upload_module
 import salmon.trackers
@@ -237,6 +238,49 @@ def test_a_web_cross_upload_sends_what_the_command_sends(
     # The real forms: the torrent file in each.
     for sent in uploads:
         assert sent.files["file_input"][0].startswith(b"d")
+    assert _snapshot(web_album) == _snapshot(cli_album)
+
+
+def test_a_same_tracker_job_uploads_the_missing_conversion_as_the_command_does(
+    monkeypatch: pytest.MonkeyPatch,
+    dirs: SimpleNamespace,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    # salmon cross-upload 600012 OPS OPS --conversions V0, its question answered with the default.
+    cli_album = _album(_downloads_of_its_own(monkeypatch, tmp_path) / FOLDER)
+    cli = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--conversions", "V0"],
+        input="\n",
+        source="OPS",
+        target="OPS",
+        prepare=same_tracker_holding(cli_album),
+        transcode=_transcode,
+    )
+    assert cli.result.exit_code == 0, cli.output
+    monkeypatch.setattr(cfg.directory, "download_directory", str(dirs.downloads))
+
+    # The same, as a web job.
+    web_album = _album(dirs.downloads / FOLDER)
+    world = cross_upload_world(monkeypatch, dirs, source="OPS", target="OPS", transcode=_transcode)
+    ops = world.trackers["OPS"]
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        async with world.serving():
+            same_tracker_holding(web_album)(ops, ops)
+            job_id = await _start(client, params={"target": "OPS", "conversions": ["V0"]})
+            assert manager.jobs[job_id].title == f"Conversions on OPS: {TORRENT_ID}"
+            job, asked = await _drive(client, manager, job_id)
+            assert job.status == "done", (job.error, _log(job))
+            assert [click.unstyle(question["text"]).strip() for question in asked] == [
+                "Upload these conversions to OPS?"
+            ]
+            new = f"{ops.url}/torrents.php?torrentid=700001"
+            assert job.result["uploads"] == [{"tracker": "OPS", "format": "MP3", "url": new}]
+
+    _with_app(test)
+    assert _requests(ops, ops) == _requests(cli.source, cli.target)
     assert _snapshot(web_album) == _snapshot(cli_album)
 
 
@@ -508,8 +552,11 @@ def test_as_before_a_job_whose_seedbox_took_it_has_no_seedbox_failure(
 @pytest.mark.parametrize(
     ("params", "detail"),
     [
-        ({"target": "ops"}, "SOURCE_TRACKER and TARGET_TRACKER must be different trackers."),
+        ({"target": "ops"}, "With the same tracker twice, salmon cross-upload uploads only conversions: say which "),
+        ({"target": "ops", "conversions": ["V0"], "group_id": 5}, "--group-id: the conversions go into the source"),
         ({"target": "DIC"}, "Not configured: DIC. Add it under [tracker] in your config."),
+        # Said once, and before what the same tracker twice needs.
+        ({"source": "DIC", "target": "DIC"}, "Not configured: DIC. Add it under [tracker] in your config."),
         ({"source": "XYZ"}, "Not configured: XYZ. Add it under [tracker] in your config."),
         ({"inputs": []}, "Give at least one INPUT."),
         ({"inputs": [str(TORRENT_ID + n) for n in range(6)]}, "At most 5 releases per run, not 6."),
