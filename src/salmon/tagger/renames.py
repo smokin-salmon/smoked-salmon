@@ -113,7 +113,7 @@ def _counts_no_links(path: str, other: str) -> bool:
     False when the probe tells nothing, because it could not be made or read. It is removed in every case.
 
     Raises:
-        OSError: The probe is left in the folder; the error gives it, with ``path`` and ``other``, left there too.
+        OSError: The probe could not be removed; the error gives it, with ``path`` and ``other``, left there too.
     """
     probe = os.path.join(os.path.dirname(path), f".salmon-probe-{secrets.token_hex(8)}")
     try:
@@ -128,7 +128,11 @@ def _counts_no_links(path: str, other: str) -> bool:
             pass  # It was not made.
         except OSError as e:
             raise OSError(
-                e.errno, f"{e.strerror}; the file is left under both names and as {probe!r}", path, None, other
+                e.errno,
+                f"{e.strerror}; the file is left under both names, and its link {probe!r} could not be removed",
+                path,
+                None,
+                other,
             ) from e
 
 
@@ -151,7 +155,7 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
 
     Raises:
         FileNotFoundError: One of the two names went in the meantime.
-        OSError: A name could not be read, or the probe of ``_counts_no_links`` is left in the folder.
+        OSError: A name could not be read, or the probe of ``_counts_no_links`` could not be removed.
     """
     now, made = os.lstat(old), os.lstat(new)
     if os.path.samestat(now, made):
@@ -162,8 +166,9 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
         return True
     if made.st_mtime_ns % 1_000_000_000:
         return False  # Finer than SFTP sends: not a volume whose link count says nothing.
-    # Looked at again: the probe took a few round trips, and the old name is removed on this.
-    return _counts_no_links(old, new) and _alike(before, os.lstat(old), os.lstat(new))
+    count_means_nothing = _counts_no_links(old, new)
+    # Looked at again whatever it told: the probe took a few round trips, and the old name may have gone.
+    return _alike(before, os.lstat(old), os.lstat(new)) and count_means_nothing
 
 
 def _rename_no_clobber(old: str, new: str) -> None:

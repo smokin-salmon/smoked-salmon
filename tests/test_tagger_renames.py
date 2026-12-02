@@ -459,6 +459,24 @@ def test_a_probe_that_tells_nothing_leaves_both_names(tmp_path, monkeypatch, fai
     assert repr(b) in str(stopped.value)
 
 
+def test_an_old_name_gone_at_the_probe_leaves_the_rename_made(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    link = renames.os.link
+
+    def link_once_the_old_name_went(old, new):
+        if new != b:
+            renames.os.unlink(old)
+        link(old, new)
+
+    monkeypatch.setattr(renames.os, "link", link_once_the_old_name_went)
+
+    rename_all([(a, b)])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["b"]
+
+
 def test_a_probe_that_cannot_be_removed_stops_the_rename_and_is_named(tmp_path, monkeypatch) -> None:
     (a,) = _files(tmp_path, "a")
     b = str(tmp_path / "b")
