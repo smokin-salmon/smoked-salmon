@@ -15,6 +15,10 @@ from salmon.hardlinks import no_hard_links
 
 Rename = tuple[str, str]
 
+# What os.unlink raises when it refuses: the name is still there. After another error (EIO, ENOTCONN) it may have gone.
+# On sshfs EPERM is less sure: it also stands for any error of the server that SFTP has no code for, its EIO included.
+_REFUSALS = frozenset({errno.EACCES, errno.EPERM, errno.EROFS, errno.EBUSY})
+
 
 class RenameStopped(Exception):
     """A rename of a batch failed: the ones before it were made, it and the ones after it were not."""
@@ -194,6 +198,10 @@ def _rename_no_clobber(old: str, new: str) -> None:
     fails, the volume may count no links (sshfs): a probe link made beside the old name and removed again tells, and
     the other checks then decide alone. A probe that cannot be removed stops the rename with both names left, and the
     error gives all three.
+
+    When the old name cannot be removed, the new one is removed only if that was a refusal, which leaves the old name
+    there. After any other error the old name may have gone (a network mount that lost the reply), so nothing more is
+    removed and the error gives both names.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
@@ -222,6 +230,10 @@ def _rename_no_clobber(old: str, new: str) -> None:
     except FileNotFoundError:
         return  # Gone since the check: the link is the rename, and the new name may be the file's last.
     except OSError as e:
+        if e.errno not in _REFUSALS:
+            # A network mount can lose the reply of a removal the server made, and still show the old name from what it
+            # keeps: the new name may be the file's last.
+            raise OSError(e.errno, f"{e.strerror}; the file may be left under both names", old, None, new) from e
         # One file under both names would be uploaded twice.
         try:
             os.unlink(new)

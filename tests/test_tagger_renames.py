@@ -140,13 +140,14 @@ def test_a_link_refused_for_another_reason_renames_nothing(tmp_path, monkeypatch
     assert sorted(path.name for path in tmp_path.iterdir()) == ["a"]
 
 
-def test_a_file_whose_old_name_cannot_go_keeps_only_that_name(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("refusal", ["EACCES", "EPERM", "EROFS", "EBUSY"])
+def test_a_file_whose_old_name_cannot_go_keeps_only_that_name(tmp_path, monkeypatch, refusal: str) -> None:
     (a,) = _files(tmp_path, "a")
     unlink = renames.os.unlink
 
     def unlink_but_not_a(path):
         if path == a:
-            raise PermissionError(13, "Permission denied", path)
+            raise OSError(getattr(errno, refusal), "Refused", path)
         unlink(path)
 
     monkeypatch.setattr(renames.os, "unlink", unlink_but_not_a)
@@ -533,6 +534,31 @@ def test_an_old_name_gone_right_after_the_link_leaves_the_rename_made(tmp_path, 
     assert [path.name for path in tmp_path.iterdir()] == ["b"]
 
 
+@pytest.mark.parametrize("removed", [True, False])
+def test_an_unsure_removal_of_the_old_name_never_costs_the_new_one(tmp_path, monkeypatch, removed: bool) -> None:
+    # A network mount can lose the reply of a removal the server made.
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    unlink = os.unlink
+
+    def unlink_and_lose_the_reply(path):
+        if path == a:
+            if removed:
+                unlink(path)
+            raise OSError(errno.EIO, "Input/output error", path)
+        unlink(path)
+
+    monkeypatch.setattr(renames.os, "unlink", unlink_and_lose_the_reply)
+
+    with pytest.raises(RenameStopped) as stopped:
+        rename_all([(a, b)])
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == (["b"] if removed else ["a", "b"])
+    assert (tmp_path / "b").read_text() == "a"
+    for name in ("Input/output error; the file may be left under both names", repr(a), repr(b)):
+        assert name in str(stopped.value)
+
+
 def test_an_old_name_gone_before_its_removal_never_costs_the_new_one(tmp_path, monkeypatch) -> None:
     (a,) = _files(tmp_path, "a")
     unlink = os.unlink
@@ -547,6 +573,26 @@ def test_an_old_name_gone_before_its_removal_never_costs_the_new_one(tmp_path, m
     rename_all([(a, str(tmp_path / "b"))])
 
     assert [path.name for path in tmp_path.iterdir()] == ["b"]
+
+
+def test_a_probe_made_by_a_link_that_failed_is_removed(tmp_path, monkeypatch) -> None:
+    # A network mount can lose the reply of a link the server made.
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    link = renames.os.link
+
+    def link_and_lose_the_reply_for_the_probe(old, new):
+        link(old, new)
+        if new != b:
+            raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(renames.os, "link", link_and_lose_the_reply_for_the_probe)
+
+    with pytest.raises(RenameStopped, match="changed during its rename"):
+        rename_all([(a, b)])
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a", "b"]
 
 
 def test_a_probe_that_cannot_be_removed_stops_the_rename_and_is_named(tmp_path, monkeypatch) -> None:
