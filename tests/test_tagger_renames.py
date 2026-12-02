@@ -500,6 +500,39 @@ def test_a_new_name_gone_at_the_probe_is_no_rename(tmp_path, monkeypatch, probe_
     assert [path.name for path in tmp_path.iterdir()] == ["a"]
 
 
+def test_a_new_name_gone_right_after_the_link_is_no_rename(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    link = renames.os.link
+
+    def link_then_lose_the_new_name(old, new):
+        link(old, new)
+        renames.os.unlink(new)
+
+    monkeypatch.setattr(renames.os, "link", link_then_lose_the_new_name)
+
+    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+        rename_all([(a, b)])
+
+    assert stopped.value.done == []
+    assert [path.name for path in tmp_path.iterdir()] == ["a"]
+
+
+def test_an_old_name_gone_right_after_the_link_leaves_the_rename_made(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    link = renames.os.link
+
+    def link_then_lose_the_old_name(old, new):
+        link(old, new)
+        renames.os.unlink(old)
+
+    monkeypatch.setattr(renames.os, "link", link_then_lose_the_old_name)
+
+    rename_all([(a, str(tmp_path / "b"))])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["b"]
+
+
 def test_an_old_name_gone_before_its_removal_never_costs_the_new_one(tmp_path, monkeypatch) -> None:
     (a,) = _files(tmp_path, "a")
     unlink = os.unlink

@@ -155,10 +155,14 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     times is refused.
 
     Raises:
-        FileNotFoundError: ``old`` went in the meantime, or ``new`` did before the first look at it.
+        FileNotFoundError: ``old`` went in the meantime. A missing ``new`` is False: the file was not renamed.
         OSError: A name could not be read, or the probe of ``_counts_no_links`` could not be removed.
     """
-    now, made = os.lstat(old), os.lstat(new)
+    now = os.lstat(old)
+    try:
+        made = os.lstat(new)
+    except FileNotFoundError:
+        return False  # The new name went: the old one may be the file's last.
     if os.path.samestat(now, made):
         return True
     if not _alike(before, now, made):
@@ -173,7 +177,7 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     try:
         made = os.lstat(new)
     except FileNotFoundError:
-        return False  # The new name went: the old one may be the file's last.
+        return False
     return count_means_nothing and _alike(before, now, made)
 
 
@@ -207,7 +211,8 @@ def _rename_no_clobber(old: str, new: str) -> None:
     except FileNotFoundError:
         return  # The old name went in the meantime: the link is the rename.
     if not linked:
-        # The new name holds the file as it was linked; the old one, whatever replaced it. Neither can be removed.
+        # The new name holds the file as it was linked, unless it went; the old one, the file or what replaced it.
+        # Neither can be removed.
         raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old, None, new)
     try:
         os.unlink(old)
