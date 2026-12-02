@@ -190,9 +190,10 @@ def _rename_no_clobber(old: str, new: str) -> None:
     Once linked, the old name is removed only if it still names the file linked (``_linked``). On a volume that gives
     each name of a file its own inode, the two names cannot be compared by inode: the old name must report the inode
     it had before the link, both names the same size and time, and the new name more links than the file had before.
-    When they fail that, both names are left and the error gives both. Where only the link count fails, the volume may
-    count no links (sshfs): a probe link made beside the old name and removed again tells, and the other checks then
-    decide alone. A probe that cannot be removed stops the rename with both names left, and the error gives all three.
+    When they fail that, or the new name went, neither is removed and the error gives both. Where only the link count
+    fails, the volume may count no links (sshfs): a probe link made beside the old name and removed again tells, and
+    the other checks then decide alone. A probe that cannot be removed stops the rename with both names left, and the
+    error gives all three.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
@@ -213,7 +214,9 @@ def _rename_no_clobber(old: str, new: str) -> None:
     if not linked:
         # The new name holds the file as it was linked, unless it went; the old one, the file or what replaced it.
         # Neither can be removed.
-        raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old, None, new)
+        raise OSError(
+            errno.EPERM, "The file changed during its rename; it may be left under both names", old, None, new
+        )
     try:
         os.unlink(old)
     except FileNotFoundError:

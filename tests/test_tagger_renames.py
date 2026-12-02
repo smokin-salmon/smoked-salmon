@@ -511,7 +511,7 @@ def test_a_new_name_gone_right_after_the_link_is_no_rename(tmp_path, monkeypatch
 
     monkeypatch.setattr(renames.os, "link", link_then_lose_the_new_name)
 
-    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+    with pytest.raises(RenameStopped, match="it may be left under both names") as stopped:
         rename_all([(a, b)])
 
     assert stopped.value.done == []
