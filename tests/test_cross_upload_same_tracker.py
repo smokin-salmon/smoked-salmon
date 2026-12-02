@@ -215,6 +215,32 @@ def test_a_complete_release_and_a_missing_one_go_in_one_run(monkeypatch, dirs) -
     assert [post.fields["groupid"] for post in run.target.posts()] == [["500003"]]
 
 
+def test_two_flacs_of_one_edition_upload_a_conversion_they_both_miss_once(monkeypatch, dirs) -> None:
+    sixteen = _album(dirs.downloads / FOLDER)
+    hi_res = _album(dirs.downloads / "sample3000 - SAMPLE VOL. I (RMX) (2023) [WEB FLAC 24]", 96000, bits=24)
+
+    def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
+        _put(tracker, sixteen, TORRENT_ID, ())
+        _put(tracker, hi_res, TORRENT_ID + 1, ())
+        tracker.torrents[TORRENT_ID + 1]["torrent"]["encoding"] = "24bit Lossless"
+        # One group, one edition, holding both FLACs: each reads it before anything is uploaded.
+        listed = [{key: tracker.torrents[id_]["torrent"].get(key) for key in _LISTED} for id_ in tracker.torrents]
+        tracker.groups[GROUP_ID]["torrents"] = listed
+
+    run = _same_tracker(
+        monkeypatch, dirs, [str(TORRENT_ID), str(TORRENT_ID + 1), "-yyy", "--transcode", "320"], prepare=prepare
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert _formats(run) == [("MP3", "320")]
+    assert (
+        f"Not uploading MP3 320 of torrent {TORRENT_ID + 1}: torrent {TORRENT_ID}'s goes up in this run, into the "
+        "same edition." in run.output
+    )
+    # The second has nothing left to upload: its .torrent is never read.
+    assert run.target.steps()["GET ajax.php?action=download"] == 1
+
+
 def test_a_24bit_flac_with_all_leaves_out_its_downconversion_already_up(monkeypatch, dirs) -> None:
     album = _album(dirs.downloads / FOLDER, 96000, bits=24)
 

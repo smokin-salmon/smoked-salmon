@@ -40,6 +40,7 @@ from salmon.placement import PlacedFolders
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.conversion_choice import downconversion_format
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
+from salmon.uploader.dupe_checker import filed_edition
 from salmon.uploader.held_edition import site_edition
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.seedbox import UploadManager
@@ -54,9 +55,10 @@ async def run_same_tracker(
         Stopped: No release could be read and checked, the tracker could not be read, or an upload failed.
     """
     seen: set[int] = set()
+    planned: Planned = {}
 
     async def read(item: int | Path) -> Release:
-        return await _prepare(item, site, seen, options, claim_folder)
+        return await _prepare(item, site, seen, planned, options, claim_folder)
 
     releases, _ = await read_each(items, site, read, refused="Not uploading the conversions of")
     if not releases:
@@ -94,6 +96,7 @@ async def _prepare(
     item: int | Path,
     site: BaseGazelleApi,
     seen: set[int],
+    planned: "Planned",
     options: CrossUploadOptions,
     claim_folder: FolderClaim | None,
 ) -> Release:
@@ -128,7 +131,7 @@ async def _prepare(
         # It noted a line for each kind asked for that this FLAC cannot give.
         cannot = "; ".join(release.notes[noted:])
         raise CrossUploadRefused(f"none of the conversions asked for can be made of this FLAC ({cannot})")
-    release.tasks = await _missing(release, tasks, site)
+    release.tasks = _not_planned(release, await _missing(release, tasks, site), planned)
     if not release.tasks:
         return release
     await _check_pieces(release, given, site)
@@ -140,7 +143,33 @@ async def _prepare(
             f"filed as an original release on {site.site_string}: the conversions go up as edition "
             f"{' / '.join(str(part) for part in edition if part)}"
         )
+    # Planned once the release has passed every check: a release refused takes nothing from a later one.
+    planned.update(dict.fromkeys((_conversion_key(release, task) for task in release.tasks), torrent_id))
     return release
+
+
+# The conversions the releases read so far upload (see _conversion_key), with the torrent each is made from.
+Planned = dict[tuple[Any, ...], int]
+
+
+def _conversion_key(release: Release, task: dict[str, Any]) -> tuple[Any, ...]:
+    """A conversion as its edition holds it: group, the edition the source is filed under, media, format, encoding."""
+    edition = filed_edition(release.torrent, release.response)
+    return (release.group["id"], edition, release.torrent["media"], *downconversion_format(task))
+
+
+def _not_planned(release: Release, tasks: list[dict[str, Any]], planned: Planned) -> list[dict[str, Any]]:
+    """The tasks no release read before uploads into the same edition: two FLACs of one edition, given in one run,
+    each miss a conversion until the first has uploaded it, and the group is read before any upload."""
+    kept: list[dict[str, Any]] = []
+    for task in tasks:
+        if (other := planned.get(_conversion_key(release, task))) is None:
+            kept.append(task)
+            continue
+        line = f"{task['name']} of torrent {release.torrent['id']}: torrent {other}'s goes up in this run"
+        click.secho(f"Not uploading {line}, into the same edition.", fg="yellow")
+        release.notes.append(f"not uploading {line}")
+    return kept
 
 
 def _as_filed(torrent: dict[str, Any]) -> dict[str, Any]:
