@@ -236,10 +236,12 @@ def _failing_for(folder: str | None):
         (None, None, [TORRENT_ID]),
         # The first's could not be made: the second's goes instead.
         (None, FOLDER, [TORRENT_ID + 1]),
-        # Editions the tracker keeps apart, though they compare alike: each gets its own.
-        ("0000-0000-0002", None, [TORRENT_ID, TORRENT_ID + 1]),
+        # One edition written two ways: the held check counts them as one (filed_edition), and so does the run.
+        ("0000-0000-0002", None, [TORRENT_ID]),
+        # Another catalogue number, another edition: each gets its own.
+        ("SG-2", None, [TORRENT_ID, TORRENT_ID + 1]),
     ],
-    ids=["one-edition", "first-fails", "editions-apart"],
+    ids=["one-edition", "first-fails", "one-edition-written-two-ways", "editions-apart"],
 )
 def test_two_flacs_of_one_edition_upload_a_conversion_they_both_miss_once(
     monkeypatch, dirs, second_catno: str | None, failing: str | None, made_from: list[int]
@@ -269,7 +271,7 @@ def test_two_flacs_of_one_edition_upload_a_conversion_they_both_miss_once(
     assert run.result.exit_code == 0, run.output
     sources = [post.fields["release_desc"][0].split("torrentid=")[1].split("\n")[0] for post in run.target.posts()]
     assert sources == [str(torrent_id) for torrent_id in made_from]
-    if second_catno is None:
+    if len(made_from) == 1:
         assert f"MP3 320: torrent {TORRENT_ID}'s goes up first in this run, this one's only if that fails" in run.output
     if made_from == [TORRENT_ID]:
         assert f"Not uploading MP3 320 of torrent {TORRENT_ID + 1}: torrent {TORRENT_ID}'s went up." in run.output

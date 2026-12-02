@@ -40,6 +40,7 @@ from salmon.placement import PlacedFolders
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.conversion_choice import downconversion_format
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
+from salmon.uploader.dupe_checker import filed_edition
 from salmon.uploader.held_edition import site_edition
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.seedbox import UploadManager
@@ -147,10 +148,10 @@ Made = dict[tuple[Any, ...], int]
 
 
 def _conversion_key(release: Release, task: dict[str, Any]) -> tuple[Any, ...]:
-    """A conversion as the tracker files it: group, edition as the form words it, media, format and encoding."""
-    edition = _edition(release)
-    words = (str(edition["year"]), edition["edition_title"] or "", edition["label"], edition["catno"])
-    return (release.group["id"], *words, edition["source"], *downconversion_format(task))
+    """A conversion as the held check sees it: group, the source's edition as filed_edition compares it (CAT1 and
+    CAT-1 name one release), media, format and encoding. A run never uploads what a later run would call held."""
+    edition = filed_edition(release.torrent, release.response)
+    return (release.group["id"], edition, release.torrent["media"], *downconversion_format(task))
 
 
 def _note_shared(releases: list[Release]) -> None:
