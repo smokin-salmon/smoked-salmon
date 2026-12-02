@@ -477,6 +477,44 @@ def test_an_old_name_gone_at_the_probe_leaves_the_rename_made(tmp_path, monkeypa
     assert [path.name for path in tmp_path.iterdir()] == ["b"]
 
 
+@pytest.mark.parametrize("probe_made", [True, False])
+def test_a_new_name_gone_at_the_probe_is_no_rename(tmp_path, monkeypatch, probe_made: bool) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    link = renames.os.link
+
+    def link_once_the_new_name_went(old, new):
+        if new != b:
+            renames.os.unlink(b)
+            if not probe_made:
+                raise PermissionError(errno.EACCES, "Permission denied")
+        link(old, new)
+
+    monkeypatch.setattr(renames.os, "link", link_once_the_new_name_went)
+
+    with pytest.raises(RenameStopped):
+        rename_all([(a, b)])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["a"]
+
+
+def test_an_old_name_gone_before_its_removal_never_costs_the_new_one(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    unlink = os.unlink
+
+    def unlink_once_the_old_name_went(path):
+        if path == a:
+            unlink(a)
+        unlink(path)
+
+    monkeypatch.setattr(renames.os, "unlink", unlink_once_the_old_name_went)
+
+    rename_all([(a, str(tmp_path / "b"))])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["b"]
+
+
 def test_a_probe_that_cannot_be_removed_stops_the_rename_and_is_named(tmp_path, monkeypatch) -> None:
     (a,) = _files(tmp_path, "a")
     b = str(tmp_path / "b")

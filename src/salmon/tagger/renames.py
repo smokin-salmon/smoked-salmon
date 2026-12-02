@@ -151,7 +151,8 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     sshfs also reports one link for every file, as SFTP sends no count. When only the count fails, and the time is in
     whole seconds as SFTP's are, the volume is asked whether it counts links (``_counts_no_links``); if not, the other
     checks decide. They are weaker there: sshfs keeps attributes for some seconds, and a file put at either name in
-    that instant with the same size and the same second can get past.
+    that instant with the same size and the same second can get past. A volume that counts no links but has finer
+    times is refused.
 
     Raises:
         FileNotFoundError: One of the two names went in the meantime.
@@ -167,8 +168,9 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     if made.st_mtime_ns % 1_000_000_000:
         return False  # Finer than SFTP sends: not a volume whose link count says nothing.
     count_means_nothing = _counts_no_links(old, new)
-    # Looked at again whatever it told: the probe took a few round trips, and the old name may have gone.
-    return _alike(before, os.lstat(old), os.lstat(new)) and count_means_nothing
+    # Looked at again: the probe took a few round trips. An old name that went is reported whatever the probe told.
+    now = os.lstat(old)
+    return count_means_nothing and os.path.lexists(new) and _alike(before, now, os.lstat(new))
 
 
 def _rename_no_clobber(old: str, new: str) -> None:
@@ -205,6 +207,8 @@ def _rename_no_clobber(old: str, new: str) -> None:
         raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old, None, new)
     try:
         os.unlink(old)
+    except FileNotFoundError:
+        return  # Gone since the check: the link is the rename, and the new name may be the file's last.
     except OSError as e:
         # One file under both names would be uploaded twice.
         try:
