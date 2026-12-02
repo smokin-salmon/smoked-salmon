@@ -6,6 +6,7 @@ right before it is renamed (``rename_all``). A rename that fails stops the batch
 
 import errno
 import os
+import secrets
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -101,7 +102,37 @@ def plan_renames(renames: Sequence[Rename]) -> tuple[list[Rename], list[str]]:
     return ordered, []
 
 
-def _linked(before: os.stat_result, old: os.stat_result, new: os.stat_result) -> bool:
+def _alike(before: os.stat_result, old: os.stat_result, new: os.stat_result) -> bool:
+    """Whether ``old`` has the inode it had ``before`` the link, and ``new`` its size and time."""
+    return os.path.samestat(before, old) and (old.st_size, old.st_mtime_ns) == (new.st_size, new.st_mtime_ns)
+
+
+def _counts_no_links(path: str, other: str) -> bool:
+    """Whether the volume reports one link for a file that has two: ``path``, linked to a probe beside it.
+
+    False when the probe tells nothing, because it could not be made or read. It is removed in every case.
+
+    Raises:
+        OSError: The probe is left in the folder; the error gives it, with ``path`` and ``other``, left there too.
+    """
+    probe = os.path.join(os.path.dirname(path), f".salmon-probe-{secrets.token_hex(8)}")
+    try:
+        os.link(path, probe)
+        return os.lstat(probe).st_nlink <= 1
+    except OSError:
+        return False
+    finally:
+        try:
+            os.unlink(probe)
+        except FileNotFoundError:
+            pass  # It was not made.
+        except OSError as e:
+            raise OSError(
+                e.errno, f"{e.strerror}; the file is left under both names and as {probe!r}", path, None, other
+            ) from e
+
+
+def _linked(before: os.stat_result, old: str, new: str) -> bool:
     """Whether ``new``, just linked to ``old`` (``before`` the link), names the file ``old`` still names.
 
     Most volumes give a file one inode under all its names. Some give each name its own (a FUSE filesystem without
@@ -112,12 +143,27 @@ def _linked(before: os.stat_result, old: os.stat_result, new: os.stat_result) ->
     the inode is a hash of the path, as on mergerfs, only the size or time); one put at the new name fails the size,
     time or link count. One put at the new name with the file's size and time and a link of its own gets past: as
     one put there after this check would on any volume, between it and the unlink.
+
+    sshfs also reports one link for every file, as SFTP sends no count. When only the count fails, and the time is in
+    whole seconds as SFTP's are, the volume is asked whether it counts links (``_counts_no_links``); if not, the other
+    checks decide. They are weaker there: sshfs keeps attributes for some seconds, and a file put at either name in
+    that instant with the same size and the same second can get past.
+
+    Raises:
+        FileNotFoundError: One of the two names went in the meantime.
+        OSError: A name could not be read, or the probe of ``_counts_no_links`` is left in the folder.
     """
-    return os.path.samestat(old, new) or (
-        os.path.samestat(before, old)
-        and (old.st_size, old.st_mtime_ns) == (new.st_size, new.st_mtime_ns)
-        and new.st_nlink > before.st_nlink
-    )
+    now, made = os.lstat(old), os.lstat(new)
+    if os.path.samestat(now, made):
+        return True
+    if not _alike(before, now, made):
+        return False
+    if made.st_nlink > before.st_nlink:
+        return True
+    if made.st_mtime_ns % 1_000_000_000:
+        return False  # Finer than SFTP sends: not a volume whose link count says nothing.
+    # Looked at again: the probe took a few round trips, and the old name is removed on this.
+    return _counts_no_links(old, new) and _alike(before, os.lstat(old), os.lstat(new))
 
 
 def _rename_no_clobber(old: str, new: str) -> None:
@@ -129,8 +175,9 @@ def _rename_no_clobber(old: str, new: str) -> None:
     Once linked, the old name is removed only if it still names the file linked (``_linked``). On a volume that gives
     each name of a file its own inode, the two names cannot be compared by inode: the old name must report the inode
     it had before the link, both names the same size and time, and the new name more links than the file had before.
-    When they fail that, both names are left and the error gives both. A volume that reports no true link count (one
-    link for every file) fails it too.
+    When they fail that, both names are left and the error gives both. Where only the link count fails, the volume may
+    count no links (sshfs): a probe link made beside the old name and removed again tells, and the other checks then
+    decide alone. A probe that cannot be removed stops the rename with both names left, and the error gives all three.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
@@ -145,7 +192,7 @@ def _rename_no_clobber(old: str, new: str) -> None:
         os.rename(old, new)
         return
     try:
-        linked = _linked(before, os.lstat(old), os.lstat(new))
+        linked = _linked(before, old, new)
     except FileNotFoundError:
         return  # The old name went in the meantime: the link is the rename.
     if not linked:
@@ -170,7 +217,8 @@ def rename_all(renames: Sequence[Rename]) -> None:
     (``_rename_no_clobber``). A folder, a symlink, or a file on a volume without hard links is renamed with os.rename,
     which can still replace what appears at its new name in that moment; nothing else writes into the folder. On a
     volume that gives each name of a file its own inode (some FUSE filesystems, CIFS with noserverino), the two names
-    are known to be one file by the old name's inode before the link, their size and time, and the new name's links.
+    are known to be one file by the old name's inode before the link, their size and time, and the new name's links
+    (on one that counts no links, such as sshfs, without these: ``_linked`` says what can get past there).
 
     Raises:
         RenameStopped: A rename failed, or its new path was in use; the renames after it were not made.

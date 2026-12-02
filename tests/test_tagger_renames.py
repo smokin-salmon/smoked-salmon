@@ -235,10 +235,11 @@ _IN_THE_TUPLE = {"st_mode", "st_ino", "st_dev", "st_nlink", "st_uid", "st_gid", 
 _NOT_IN_THE_TUPLE = {name for name in dir(os.stat_result) if name.startswith("st_")} - _IN_THE_TUPLE
 
 
-def _an_inode_per_name(monkeypatch, root) -> None:
+def _an_inode_per_name(monkeypatch, root, *, like_sshfs: bool = False) -> None:
     """Make the volume under root give each name of a file its own inode number.
 
     As a FUSE filesystem without use_ino does (mergerfs with inodecalc=path-hash), or CIFS mounted with noserverino.
+    ``like_sshfs``: it also reports one link for every file, and times in whole seconds (SFTP sends nothing finer).
     """
     lstat = os.lstat
 
@@ -248,9 +249,28 @@ def _an_inode_per_name(monkeypatch, root) -> None:
             return found
         fields = list(found)
         fields[1] = zlib.crc32(os.fsencode(path))
-        return os.stat_result(fields, {name: getattr(found, name) for name in _NOT_IN_THE_TUPLE})
+        others = {name: getattr(found, name) for name in _NOT_IN_THE_TUPLE}
+        if like_sshfs:
+            fields[3] = 1
+            for time in ("st_atime", "st_mtime", "st_ctime"):
+                seconds = others[f"{time}_ns"] // 1_000_000_000
+                others |= {time: float(seconds), f"{time}_ns": seconds * 1_000_000_000}
+        return os.stat_result(fields, others)
 
     monkeypatch.setattr(renames.os, "lstat", per_name)
+
+
+def _links_made(monkeypatch) -> list[str]:
+    """The name of every link made from here on."""
+    made: list[str] = []
+    link = renames.os.link
+
+    def recorded(old, new):
+        link(old, new)
+        made.append(str(new))
+
+    monkeypatch.setattr(renames.os, "link", recorded)
+    return made
 
 
 def test_a_file_is_renamed_on_a_volume_giving_each_name_its_own_inode(tmp_path, monkeypatch) -> None:
@@ -333,3 +353,130 @@ def test_a_file_left_under_both_names_is_reported_under_both(tmp_path, monkeypat
         rename_all([(a, b)])
 
     assert repr(b) in str(stopped.value)
+
+
+def test_a_file_is_renamed_on_a_volume_counting_no_links(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+
+    rename_all([(a, str(tmp_path / "b"))])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["b"]
+    assert (tmp_path / "b").read_text() == "a"
+
+
+@pytest.mark.parametrize("an_inode_per_name", [False, True], ids=["normal-volume", "inode-per-name"])
+def test_a_rename_that_goes_well_makes_no_link_but_the_new_name(tmp_path, monkeypatch, an_inode_per_name: bool) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    if an_inode_per_name:
+        _an_inode_per_name(monkeypatch, tmp_path)
+    made = _links_made(monkeypatch)
+
+    rename_all([(a, b)])
+
+    assert made == [b]
+
+
+@pytest.mark.parametrize(
+    ("content", "later_ns"), [("someone else's", 0), ("z", 1_000_000_000)], ids=["other-size", "other-time"]
+)
+@pytest.mark.parametrize("replaced_after", ["the new name", "the probe"])
+def test_a_file_replaced_on_a_volume_counting_no_links_is_kept(
+    tmp_path, monkeypatch, replaced_after: str, content: str, later_ns: int
+) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    link = renames.os.link
+
+    def link_then_swap(old, new):
+        link(old, new)
+        if (new == b) == (replaced_after == "the new name"):
+            linked = os.stat(old)
+            renames.os.unlink(old)
+            (tmp_path / "a").write_text(content)
+            os.utime(old, ns=(linked.st_atime_ns, linked.st_mtime_ns + later_ns))
+
+    monkeypatch.setattr(renames.os, "link", link_then_swap)
+
+    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+        rename_all([(a, b)])
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a", "b"]
+    assert (tmp_path / "a").read_text() == content
+    assert (tmp_path / "b").read_text() == "a"
+    assert repr(b) in str(stopped.value)
+
+
+def test_a_link_count_too_low_is_refused_where_the_volume_counts_links(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    os.utime(a, (1_000_000_000, 1_000_000_000))  # Whole seconds, as on sshfs: only the link count tells them apart
+    _an_inode_per_name(monkeypatch, tmp_path)
+    made = _links_made(monkeypatch)
+    link = renames.os.link
+
+    def link_then_replace_new(old, new):
+        link(old, new)
+        if new == b:
+            (tmp_path / "other").write_text("z")
+            os.utime(tmp_path / "other", (1_000_000_000, 1_000_000_000))
+            os.replace(tmp_path / "other", new)
+
+    monkeypatch.setattr(renames.os, "link", link_then_replace_new)
+
+    with pytest.raises(RenameStopped, match="changed during its rename"):
+        rename_all([(a, b)])
+
+    assert len(made) == 2  # The new name, then the probe
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a", "b"]
+    assert (tmp_path / "a").read_text() == "a"
+
+
+@pytest.mark.parametrize("error", [PermissionError(errno.EACCES, "Denied"), FileNotFoundError(errno.ENOENT, "Gone")])
+@pytest.mark.parametrize("failing", ["link", "lstat"])
+def test_a_probe_that_tells_nothing_leaves_both_names(tmp_path, monkeypatch, failing: str, error: OSError) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    does = getattr(os, failing)
+    probed: list[str] = []
+
+    def but_not_the_probe(*paths):
+        if paths[-1] not in (a, b):
+            probed.append(paths[-1])
+            raise error
+        return does(*paths)
+
+    monkeypatch.setattr(renames.os, failing, but_not_the_probe)
+
+    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+        rename_all([(a, b)])
+
+    assert len(probed) == 1
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a", "b"]
+    assert repr(b) in str(stopped.value)
+
+
+def test_a_probe_that_cannot_be_removed_stops_the_rename_and_is_named(tmp_path, monkeypatch) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    _an_inode_per_name(monkeypatch, tmp_path, like_sshfs=True)
+    unlink = os.unlink
+
+    def unlink_but_not_the_probe(path):
+        if path not in (a, b):
+            raise PermissionError(errno.EACCES, "Permission denied", path)
+        unlink(path)
+
+    monkeypatch.setattr(renames.os, "unlink", unlink_but_not_the_probe)
+
+    with pytest.raises(RenameStopped, match="Permission denied") as stopped:
+        rename_all([(a, b)])
+
+    names = {path.name for path in tmp_path.iterdir()}
+    assert names > {"a", "b"}
+    (probe,) = names - {"a", "b"}
+    for name in (a, b, str(tmp_path / probe)):
+        assert repr(name) in str(stopped.value)
