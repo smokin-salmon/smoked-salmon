@@ -155,7 +155,7 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     times is refused.
 
     Raises:
-        FileNotFoundError: One of the two names went in the meantime.
+        FileNotFoundError: ``old`` went in the meantime, or ``new`` did before the first look at it.
         OSError: A name could not be read, or the probe of ``_counts_no_links`` could not be removed.
     """
     now, made = os.lstat(old), os.lstat(new)
@@ -170,7 +170,11 @@ def _linked(before: os.stat_result, old: str, new: str) -> bool:
     count_means_nothing = _counts_no_links(old, new)
     # Looked at again: the probe took a few round trips. An old name that went is reported whatever the probe told.
     now = os.lstat(old)
-    return count_means_nothing and os.path.lexists(new) and _alike(before, now, os.lstat(new))
+    try:
+        made = os.lstat(new)
+    except FileNotFoundError:
+        return False  # The new name went: the old one may be the file's last.
+    return count_means_nothing and _alike(before, now, made)
 
 
 def _rename_no_clobber(old: str, new: str) -> None:

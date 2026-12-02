@@ -487,6 +487,7 @@ def test_a_new_name_gone_at_the_probe_is_no_rename(tmp_path, monkeypatch, probe_
     def link_once_the_new_name_went(old, new):
         if new != b:
             renames.os.unlink(b)
+            monkeypatch.setattr(renames.os.path, "lexists", lambda _path: True)  # As if b went just after such a look
             if not probe_made:
                 raise PermissionError(errno.EACCES, "Permission denied")
         link(old, new)
