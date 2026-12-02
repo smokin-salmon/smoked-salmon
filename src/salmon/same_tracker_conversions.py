@@ -40,7 +40,6 @@ from salmon.placement import PlacedFolders
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.conversion_choice import downconversion_format
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
-from salmon.uploader.dupe_checker import filed_edition
 from salmon.uploader.held_edition import site_edition
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.seedbox import UploadManager
@@ -55,10 +54,9 @@ async def run_same_tracker(
         Stopped: No release could be read and checked, the tracker could not be read, or an upload failed.
     """
     seen: set[int] = set()
-    planned: Planned = {}
 
     async def read(item: int | Path) -> Release:
-        return await _prepare(item, site, seen, planned, options, claim_folder)
+        return await _prepare(item, site, seen, options, claim_folder)
 
     releases, _ = await read_each(items, site, read, refused="Not uploading the conversions of")
     if not releases:
@@ -70,24 +68,22 @@ async def run_same_tracker(
         checked = "" if len(releases) == len(items) else " for the releases that passed their checks"
         click.secho(f"\nNothing left to upload{checked}.", fg="green")
         return
+    _note_shared(missing)
     _print_plan(missing, site)
     if not await interaction.assume_defaults() and not await interaction.confirm(
         click.style(f"\nUpload these conversions to {site.site_string}?", fg="magenta"), default=True
     ):
         raise click.Abort
 
-    short: list[str] = []  # The releases some of whose conversions could not be made or placed, as said then
+    made: Made = {}
 
     async def upload(release: Release, seedbox: UploadManager, uploaded: list[str], placed: PlacedFolders) -> None:
-        before = len(uploaded)
-        await _upload(release, site, seedbox, uploaded, placed)
-        if (left := len(release.tasks) - (len(uploaded) - before)) > 0:
-            short.append(f"{left} of the {len(release.tasks)} conversions planned for {release.label}")
+        await _upload(release, site, seedbox, uploaded, placed, made)
 
     await upload_each(missing, upload)
-    if short:
+    if left := _left_out(missing, made):
         # The conversions are the whole run: one left out is a failure a script must see, once the others are up.
-        reason = f"Not uploaded: {'; '.join(short)}."
+        reason = f"Not uploaded: {'; '.join(left)}."
         click.secho(f"\n{reason}", fg="red", bold=True)
         raise Stopped(reason)
 
@@ -96,7 +92,6 @@ async def _prepare(
     item: int | Path,
     site: BaseGazelleApi,
     seen: set[int],
-    planned: "Planned",
     options: CrossUploadOptions,
     claim_folder: FolderClaim | None,
 ) -> Release:
@@ -131,7 +126,7 @@ async def _prepare(
         # It noted a line for each kind asked for that this FLAC cannot give.
         cannot = "; ".join(release.notes[noted:])
         raise CrossUploadRefused(f"none of the conversions asked for can be made of this FLAC ({cannot})")
-    release.tasks = _not_planned(release, await _missing(release, tasks, site), planned)
+    release.tasks = await _missing(release, tasks, site)
     if not release.tasks:
         return release
     await _check_pieces(release, given, site)
@@ -143,33 +138,41 @@ async def _prepare(
             f"filed as an original release on {site.site_string}: the conversions go up as edition "
             f"{' / '.join(str(part) for part in edition if part)}"
         )
-    # Planned once the release has passed every check: a release refused takes nothing from a later one.
-    planned.update(dict.fromkeys((_conversion_key(release, task) for task in release.tasks), torrent_id))
     return release
 
 
-# The conversions the releases read so far upload (see _conversion_key), with the torrent each is made from.
-Planned = dict[tuple[Any, ...], int]
+# Two FLACs of one edition, given in one run, each miss a conversion until one has uploaded it: the group is read
+# before any upload. Each conversion that went up in the run, by _conversion_key, with the torrent it was made from.
+Made = dict[tuple[Any, ...], int]
 
 
 def _conversion_key(release: Release, task: dict[str, Any]) -> tuple[Any, ...]:
-    """A conversion as its edition holds it: group, the edition the source is filed under, media, format, encoding."""
-    edition = filed_edition(release.torrent, release.response)
-    return (release.group["id"], edition, release.torrent["media"], *downconversion_format(task))
+    """A conversion as the tracker files it: group, edition as the form words it, media, format and encoding."""
+    edition = _edition(release)
+    words = (str(edition["year"]), edition["edition_title"] or "", edition["label"], edition["catno"])
+    return (release.group["id"], *words, edition["source"], *downconversion_format(task))
 
 
-def _not_planned(release: Release, tasks: list[dict[str, Any]], planned: Planned) -> list[dict[str, Any]]:
-    """The tasks no release read before uploads into the same edition: two FLACs of one edition, given in one run,
-    each miss a conversion until the first has uploaded it, and the group is read before any upload."""
-    kept: list[dict[str, Any]] = []
-    for task in tasks:
-        if (other := planned.get(_conversion_key(release, task))) is None:
-            kept.append(task)
-            continue
-        line = f"{task['name']} of torrent {release.torrent['id']}: torrent {other}'s goes up in this run"
-        click.secho(f"Not uploading {line}, into the same edition.", fg="yellow")
-        release.notes.append(f"not uploading {line}")
-    return kept
+def _note_shared(releases: list[Release]) -> None:
+    """Note in the plan each conversion a release shares with one given before it: the first one's goes up first."""
+    first: Made = {}
+    for release in releases:
+        torrent_id = int(release.torrent["id"])
+        for task in release.tasks:
+            if (other := first.setdefault(_conversion_key(release, task), torrent_id)) != torrent_id:
+                release.notes.append(
+                    f"{task['name']}: torrent {other}'s goes up first in this run, this one's only if that fails"
+                )
+
+
+def _left_out(releases: list[Release], made: Made) -> list[str]:
+    """Each conversion planned that no release of the run uploaded, named once, by the first release planning it."""
+    left: dict[tuple[Any, ...], str] = {}
+    for release in releases:
+        for task in release.tasks:
+            if (key := _conversion_key(release, task)) not in made:
+                left.setdefault(key, f"{task['name']} of {release.label}")
+    return list(left.values())
 
 
 def _as_filed(torrent: dict[str, Any]) -> dict[str, Any]:
@@ -271,29 +274,51 @@ def _print_plan(releases: list[Release], site: BaseGazelleApi) -> None:
 
 
 async def _upload(
-    release: Release, site: BaseGazelleApi, seedbox: UploadManager, uploaded: list[str], placed: PlacedFolders
+    release: Release,
+    site: BaseGazelleApi,
+    seedbox: UploadManager,
+    uploaded: list[str],
+    placed: PlacedFolders,
+    made: Made,
 ) -> None:
-    """Make each missing conversion from the album folder, which is only read, and upload it into the group."""
+    """Make each missing conversion from the album folder, which is only read, and upload it into the group, but one
+    an earlier release of the run uploaded into the same edition. Adds each one uploaded to made.
+
+    A conversion that cannot be made or placed is said and left out (execute_downconversion_tasks): a later release
+    of the same edition then makes it.
+    """
     click.secho(f"\nUploading the conversions of {release.data['title']} to {site.site_string}", fg="cyan", bold=True)
-    await execute_downconversion_tasks(
-        release.tasks,
-        str(release.path),
-        site,
-        int(release.group["id"]),
-        _edition(release),
-        cover_url=None,
-        track_data=_track_data(release),
-        hybrid=False,
-        lossy_master=release.lossy_report is not None,
-        spectral_urls=None,
-        spectral_ids=None,
-        lossy_comment=release.lossy_report,
-        request_id=None,
-        source_url=None,
-        seedbox_uploader=seedbox,
-        source=release.torrent["media"],
-        base_url=_source_url(release, site),
-        uploaded=uploaded,
-        max_path_length=site.TAG_RULES.max_path_length,
-        placed=placed,
-    )
+    torrent_id = int(release.torrent["id"])
+    for task in release.tasks:
+        key = _conversion_key(release, task)
+        if (other := made.get(key)) is not None:
+            click.secho(
+                f"Not uploading {task['name']} of torrent {torrent_id}: torrent {other}'s went up.", fg="yellow"
+            )
+            continue
+        before = len(uploaded)
+        # One at a time, to know which went up.
+        await execute_downconversion_tasks(
+            [task],
+            str(release.path),
+            site,
+            int(release.group["id"]),
+            _edition(release),
+            cover_url=None,
+            track_data=_track_data(release),
+            hybrid=False,
+            lossy_master=release.lossy_report is not None,
+            spectral_urls=None,
+            spectral_ids=None,
+            lossy_comment=release.lossy_report,
+            request_id=None,
+            source_url=None,
+            seedbox_uploader=seedbox,
+            source=release.torrent["media"],
+            base_url=_source_url(release, site),
+            uploaded=uploaded,
+            max_path_length=site.TAG_RULES.max_path_length,
+            placed=placed,
+        )
+        if len(uploaded) > before:
+            made[key] = torrent_id

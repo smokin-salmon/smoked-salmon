@@ -421,7 +421,9 @@ fields: its conversions go up as `salmon up` sends them, as the group's year, la
 plan says so. The torrent's own format is never uploaded again, and the album folder is only read. Say which
 conversions with `--conversions`, `--transcode`, `--downconvert` or `--all`: without one, or with `--group-id`, the
 command refuses. When every one asked for is already up, salmon says so, sends nothing more and exits with 0. One
-that can't be made is left out, and the command then exits with 1 once the others are up.
+that can't be made is left out, and the command then exits with 1 once the others are up. Two torrents of one
+edition given together upload a conversion they both miss once: the first one given makes it, the second only if
+the first's could not be made.
 
 To run every check on an album folder before uploading it, without starting an upload:
 ```bash

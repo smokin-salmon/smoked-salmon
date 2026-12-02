@@ -215,30 +215,64 @@ def test_a_complete_release_and_a_missing_one_go_in_one_run(monkeypatch, dirs) -
     assert [post.fields["groupid"] for post in run.target.posts()] == [["500003"]]
 
 
-def test_two_flacs_of_one_edition_upload_a_conversion_they_both_miss_once(monkeypatch, dirs) -> None:
+HI_RES = "sample3000 - SAMPLE VOL. I (RMX) (2023) [WEB FLAC 24]"
+
+
+def _failing_for(folder: str | None):
+    """transcode_folder, but lame fails on the album named folder."""
+
+    async def transcode(path: str, bitrate: str, *args: Any, **kwargs: Any) -> str:
+        if Path(path).name == folder:
+            raise UploadError("lame failed")
+        return await _transcode(path, bitrate, *args, **kwargs)
+
+    return transcode
+
+
+@pytest.mark.parametrize(
+    ("second_catno", "failing", "made_from"),
+    [
+        # One edition: the first given makes it, and the second's is not uploaded.
+        (None, None, [TORRENT_ID]),
+        # The first's could not be made: the second's goes instead.
+        (None, FOLDER, [TORRENT_ID + 1]),
+        # Editions the tracker keeps apart, though they compare alike: each gets its own.
+        ("0000-0000-0002", None, [TORRENT_ID, TORRENT_ID + 1]),
+    ],
+    ids=["one-edition", "first-fails", "editions-apart"],
+)
+def test_two_flacs_of_one_edition_upload_a_conversion_they_both_miss_once(
+    monkeypatch, dirs, second_catno: str | None, failing: str | None, made_from: list[int]
+) -> None:
     sixteen = _album(dirs.downloads / FOLDER)
-    hi_res = _album(dirs.downloads / "sample3000 - SAMPLE VOL. I (RMX) (2023) [WEB FLAC 24]", 96000, bits=24)
+    hi_res = _album(dirs.downloads / HI_RES, 96000, bits=24)
 
     def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
         _put(tracker, sixteen, TORRENT_ID, ())
         _put(tracker, hi_res, TORRENT_ID + 1, ())
-        tracker.torrents[TORRENT_ID + 1]["torrent"]["encoding"] = "24bit Lossless"
-        # One group, one edition, holding both FLACs: each reads it before anything is uploaded.
+        second = tracker.torrents[TORRENT_ID + 1]["torrent"]
+        second["encoding"] = "24bit Lossless"
+        if second_catno is not None:
+            second["remasterCatalogueNumber"] = second_catno
+        # One group holding both FLACs: each reads it before anything is uploaded.
         listed = [{key: tracker.torrents[id_]["torrent"].get(key) for key in _LISTED} for id_ in tracker.torrents]
         tracker.groups[GROUP_ID]["torrents"] = listed
 
     run = _same_tracker(
-        monkeypatch, dirs, [str(TORRENT_ID), str(TORRENT_ID + 1), "-yyy", "--transcode", "320"], prepare=prepare
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), str(TORRENT_ID + 1), "-yyy", "--transcode", "320"],
+        prepare=prepare,
+        transcode=_failing_for(failing),
     )
 
     assert run.result.exit_code == 0, run.output
-    assert _formats(run) == [("MP3", "320")]
-    assert (
-        f"Not uploading MP3 320 of torrent {TORRENT_ID + 1}: torrent {TORRENT_ID}'s goes up in this run, into the "
-        "same edition." in run.output
-    )
-    # The second has nothing left to upload: its .torrent is never read.
-    assert run.target.steps()["GET ajax.php?action=download"] == 1
+    sources = [post.fields["release_desc"][0].split("torrentid=")[1].split("\n")[0] for post in run.target.posts()]
+    assert sources == [str(torrent_id) for torrent_id in made_from]
+    if second_catno is None:
+        assert f"MP3 320: torrent {TORRENT_ID}'s goes up first in this run, this one's only if that fails" in run.output
+    if made_from == [TORRENT_ID]:
+        assert f"Not uploading MP3 320 of torrent {TORRENT_ID + 1}: torrent {TORRENT_ID}'s went up." in run.output
 
 
 def test_a_24bit_flac_with_all_leaves_out_its_downconversion_already_up(monkeypatch, dirs) -> None:
@@ -348,7 +382,7 @@ def test_a_conversion_that_could_not_be_made_fails_the_run_once_the_others_are_u
 
     assert run.result.exit_code == 1, run.output
     assert _formats(run) == [("MP3", "320")]
-    assert f"Not uploaded: 1 of the 2 conversions planned for {TORRENT_ID}." in run.output
+    assert f"Not uploaded: MP3 V0 of {TORRENT_ID}." in run.output
 
 
 # The lossy report
