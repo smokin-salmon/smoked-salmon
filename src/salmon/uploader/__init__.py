@@ -88,7 +88,7 @@ from salmon.uploader.upload_checks import (
     _lossy_master_without_spectrals,
     _warn_about_provenance,
 )
-from salmon.uploader.user_scripts import check_programs, run_pre_upload
+from salmon.uploader.user_scripts import check_programs, run_pre_torrent, run_pre_upload
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
@@ -934,6 +934,20 @@ async def _upload_staged(  # noqa: C901
         path, _trackers_for_run(gazelle_site.site_code, flac_group, reachable), given=given_spectral_urls
     )
     try:
+        # Before anything is uploaded: a script that fails leaves no image on a host and no torrent up.
+        await run_pre_torrent(
+            path,
+            metadata,
+            spectral_uploads,
+            source=source,
+            source_folder=source_folder,
+            original=original,
+            flac_group=flac_group,
+            keep_cover=not remove_downloaded_cover_image,
+            essential_only=essential_only,
+            max_path_length=max_path_length,
+            skip_log_check=skip_log_check,
+        )
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:

@@ -11,13 +11,35 @@ import pytest
 from helpers.uploader_dry_run import RENAMED, Run, _album, _returning_async, _run_up, _snapshot
 from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
-    dirs,  # noqa: F401 (a fixture)
-    image_uploads,  # noqa: F401 (a fixture)
+    image_uploads,  # noqa: F401 (a fixture: see images)
 )
 from torf import Torrent
 
+from salmon import cfg
+from salmon.tagger.folderstructure import check_folder_structure
+from salmon.uploader.spectrals import SpectralUploads
+
 # Covers and spectrals go to the fake image host.
 pytestmark = pytest.mark.usefixtures("image_uploads")
+
+
+@pytest.fixture
+def dirs(monkeypatch, tmp_path) -> tuple[Path, Path, Path]:
+    """A library, a download_directory and a dot_torrents_dir, configured."""
+    library, downloads, torrents = tmp_path / "library", tmp_path / "downloads", tmp_path / "torrents"
+    for folder in (library, downloads, torrents):
+        folder.mkdir()
+    monkeypatch.setattr(cfg.directory, "download_directory", str(downloads))
+    monkeypatch.setattr(cfg.directory, "tmp_dir", None)
+    monkeypatch.setattr(cfg.directory, "library_dirs", [str(library)])
+    return library, downloads, torrents
+
+
+@pytest.fixture
+def images(image_uploads) -> list[tuple[str, str]]:  # noqa: F811
+    """The (file name, URL) of each image uploaded."""
+    return image_uploads
+
 
 ADD_A_FILE = "(folder / 'mine.txt').write_text('mine')\n"
 
@@ -63,7 +85,7 @@ def test_pre_upload_runs_once_before_the_files_are_read_and_its_changes_go_up(mo
     assert all("mine.txt" in files for name, files in uploaded if name == RENAMED)
 
 
-def test_a_failed_pre_upload_sends_nothing(monkeypatch, dirs, image_uploads) -> None:  # noqa: F811
+def test_a_failed_pre_upload_sends_nothing(monkeypatch, dirs, images) -> None:
     _library, downloads, torrents = dirs
     script = Script(downloads.parent / "mine.py", "sys.exit(1)")
     configure(monkeypatch, pre_upload=script.command)
@@ -72,7 +94,7 @@ def test_a_failed_pre_upload_sends_nothing(monkeypatch, dirs, image_uploads) -> 
 
     assert "pre_upload failed: it exited with code 1." in str(run.result.exception)
     assert run.tracker.sent == []
-    assert image_uploads == []
+    assert images == []
 
 
 def test_pre_upload_works_on_the_copy_of_a_library_album(monkeypatch, dirs) -> None:
@@ -129,6 +151,197 @@ def test_a_scene_release_runs_no_script_and_needs_no_program(monkeypatch, dirs) 
     assert run.result.exit_code == 0, run.result.output
     assert script.runs == []
     assert "Not running pre_upload: this is a scene release" in run.result.output
+
+
+# pre_torrent, on the album
+
+ALBUM_ONLY = ("--conversions", "none")
+FINAL_FILES = ["01. one.flac", "02. two.flac", "cover.jpg"]
+
+
+def test_pre_torrent_runs_once_on_the_final_album_and_its_files_go_up_everywhere(
+    monkeypatch,
+    dirs,
+    images,
+) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents, args=ALBUM_ONLY)
+
+    assert run.result.exit_code == 0, run.result.output
+    (ran,) = script.runs
+    assert ran["argv"] == [str(downloads / RENAMED)]
+    # The names the review gave the tracks, and salmon's own spectrals out of the way: they are in no torrent.
+    assert ran["files"] == FINAL_FILES
+    told = {name: ran["env"].get(f"SALMON_{name}") for name in ("STAGE", "SOURCE", "FORMAT", "ENCODING", "CONVERSION")}
+    assert told == {
+        "STAGE": "pre_torrent",
+        "SOURCE": "WEB",
+        "FORMAT": "FLAC",
+        "ENCODING": "Lossless",
+        "CONVERSION": None,
+    }
+    assert _torrents(run) == [(RENAMED, [*FINAL_FILES, "mine.txt"])] * 2  # RED's and OPS's
+    assert {name for name, _url in images} == {"cover.jpg", "01 Full.png", "01 Zoom.png"}
+
+
+@pytest.mark.parametrize("removed_again", [False, True])
+def test_a_cover_that_stays_in_the_folder_is_there_for_pre_torrent(monkeypatch, dirs, removed_again: bool) -> None:
+    _library, downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    (album / "cover.jpg").unlink()
+    script = Script(downloads.parent / "mine.py")
+    configure(monkeypatch, pre_torrent=script.command)
+    monkeypatch.setattr(cfg.image, "remove_auto_downloaded_cover_image", removed_again)
+
+    async def download(path: str, _url: str | None) -> tuple[str, bool]:
+        cover = Path(path, "cover.jpg")
+        downloaded = not cover.exists()
+        cover.write_bytes(b"jpeg")
+        return str(cover), downloaded
+
+    run = _run_up(monkeypatch, album, torrents, args=ALBUM_ONLY, download_cover_if_nonexistent=download)
+
+    assert run.result.exit_code == 0, run.result.output
+    expected = FINAL_FILES[:2] if removed_again else FINAL_FILES
+    assert script.runs[0]["files"] == expected
+    assert dict(_torrents(run))[RENAMED] == expected
+
+
+def test_a_failed_pre_torrent_uploads_no_image_and_no_torrent(monkeypatch, dirs, images) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", "sys.exit(1)")
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents)
+
+    assert "pre_torrent failed: it exited with code 1." in str(run.result.exception)
+    assert len(script.runs) == 1
+    assert _posts(run) == []
+    assert images == []
+
+
+_SAME_SIZE_AND_DATE = """
+track = folder / "01. one.flac"
+was, data = track.stat(), track.read_bytes()
+track.write_bytes(data.replace(b"One", b"Two"))
+os.utime(track, ns=(was.st_atime_ns, was.st_mtime_ns))
+assert (track.stat().st_size, track.stat().st_mtime_ns) == (was.st_size, was.st_mtime_ns)
+"""
+
+
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        (_SAME_SIZE_AND_DATE, "changed 01. one.flac"),
+        ("(folder / '02. two.flac').unlink()", "removed 02. two.flac"),
+        ("(folder / '01. one.flac').rename(folder / 'One.flac')", "removed 01. one.flac, added One.flac"),
+        ("(folder / 'Extra').mkdir(); (folder / 'Extra' / '3.MP3').write_bytes(b'mp3')", "added Extra/3.MP3"),
+        ("(folder / 'book.m4b').write_bytes(b'm4b')", "added book.m4b"),
+    ],
+)
+def test_pre_torrent_may_not_touch_the_audio(
+    monkeypatch,
+    dirs,
+    images,
+    body: str,
+    said: str,
+) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", body)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents)
+
+    assert said in str(run.result.exception).replace("\\", "/")
+    assert len(script.runs) == 1
+    assert _posts(run) == []
+    assert images == []
+
+
+def test_a_name_no_tracker_takes_is_caught_after_pre_torrent(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", "(folder / 'what?.txt').write_text('mine')")
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=ALBUM_ONLY,
+        check_folder_structure=check_folder_structure,  # The real one
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _torrents(run) == [(RENAMED, [*FINAL_FILES, "what_.txt"])] * 2
+
+
+@pytest.mark.parametrize(
+    ("body", "args", "checks"),
+    [
+        ("(folder / 'rip.log').write_text('edited')", (), 2),
+        ("(folder / 'new.log').write_text('made up')", (), 3),  # Both logs, the second time
+        ("(folder / 'rip.log').rename(folder / 'Album.log')", (), 1),
+        ("(folder / 'rip.log').write_text('edited')", ("--skip-log-check",), 0),
+        ("(folder / 'rip.log').write_text('edited')", ("-s", "WEB"), 0),
+    ],
+)
+def test_a_log_pre_torrent_changed_is_checked_again(
+    monkeypatch, dirs, body: str, args: tuple[str, ...], checks: int
+) -> None:
+    _library, downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    (album / "rip.log").write_text("as ripped")
+    configure(monkeypatch, pre_torrent=Script(downloads.parent / "mine.py", body).command)
+    checked: list[str] = []
+
+    async def check_log(log: str, _album: str) -> None:
+        checked.append(log)
+
+    run = _run_up(monkeypatch, album, torrents, args=("-s", "CD", *ALBUM_ONLY, *args), check_log_cambia=check_log)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert len(checked) == checks
+
+
+def test_skip_flac_upload_has_no_album_torrent_to_run_pre_torrent_for(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py")
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=("-g", "55", "--skip-flac-upload"),
+        input="y\n",
+        check_spectrals=_returning_async((False, None)),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _torrents(run)
+    assert RENAMED not in script.folders
+
+
+def test_without_a_script_the_spectrals_are_dealt_with_when_they_were(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    configure(monkeypatch)
+    moved: list[bool] = []
+    monkeypatch.setattr(SpectralUploads, "keep_out_of_album", lambda _self: moved.append(True))
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=ALBUM_ONLY,
+        multi_tracker_upload=False,
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert moved == []
+    assert _torrents(run) == [(RENAMED, FINAL_FILES)]
 
 
 def _scene_review(changes: dict[str, Any]):

@@ -1,25 +1,36 @@
 """The user's own programs an upload runs on the album folder (#1225, ADR 0010): [upload.scripts].
 
-pre_upload runs before salmon reads or changes anything, so every check comes after it.
+pre_upload runs before salmon reads or changes anything, so every check comes after it. pre_torrent runs once a folder
+is as its torrent will have it, and before anything is uploaded for it: what it changes is checked again, and it may
+not touch the audio, which is not.
 
 A script gets the folder's path as its last argument and no secret of salmon's, and is never run through a shell. Its
 working directory is salmon's, not the album: some programs load code from there, and an album is often downloaded.
 """
 
 import errno
+import hashlib
 import os
 import shutil
 import signal
 import subprocess
-from typing import Literal
+from collections.abc import Iterable
+from typing import Any, Literal
 
 import anyio
 import anyio.abc
+import anyio.to_thread
 import asyncclick as click
 
 from salmon import cfg, dryrun, interaction
+from salmon.common.constants import AUDIO_EXTENSIONS
+from salmon.common.files import album_files, same_folder, unreadable_error
 from salmon.common.processes import each_line
 from salmon.errors import UploadError
+from salmon.tagger.cover import download_cover_if_nonexistent
+from salmon.tagger.folderstructure import check_folder_structure
+from salmon.uploader.spectrals import SpectralUploads
+from salmon.uploader.upload_checks import _check_logs
 
 Stage = Literal["pre_upload", "pre_torrent"]
 
@@ -31,6 +42,10 @@ DRAIN_SECONDS = 1.0
 
 # What a script is told. One inherited (a script that runs salmon) is dropped when this run does not set it.
 _VARIABLES = ("STAGE", "SOURCE", "FORMAT", "ENCODING", "CONVERSION", "DRY_RUN")
+# With the audio salmon reads, what else of it check_folder_structure lets through: it stops any other.
+_AUDIO = AUDIO_EXTENSIONS | {".ac3", ".dts", ".m4b"}
+# The most audio files an error names.
+_SHOWN = 5
 
 
 class ScriptFailed(UploadError):
@@ -67,19 +82,119 @@ async def run_pre_upload(path: str, *, source: str | None, scene: bool) -> None:
     Raises:
         ScriptFailed: It failed, and the user did not choose to run it again, or the folder is gone.
     """
-    if _skipped("pre_upload", scene):
+    if not _command("pre_upload") or _scene("pre_upload", scene):
         return
     await _run("pre_upload", path, {"SOURCE": source}, stop="Stop the upload")
+
+
+async def run_pre_torrent(
+    path: str,
+    metadata: dict[str, Any],
+    spectral_uploads: SpectralUploads,
+    *,
+    source: str,
+    source_folder: str,
+    original: str | None,
+    flac_group: dict[str, Any] | None,
+    keep_cover: bool,
+    essential_only: bool,
+    max_path_length: int,
+    skip_log_check: bool,
+) -> None:
+    """Run pre_torrent on the reviewed album, if it is configured, before anything is uploaded for any tracker.
+
+    The album is as its torrents will have it: the cover is there if it stays, and salmon's spectrals are not. What the
+    script changed is then checked as the review checked the folder.
+
+    Args:
+        source_folder: The folder the run started from, and original the one the user gave, when that is a copy of it.
+        flac_group: The group that holds the FLAC already, with --skip-flac-upload: the album then gets no torrent, and
+            nothing is run.
+        keep_cover: Whether a cover salmon downloads stays in the folder.
+
+    Raises:
+        ScriptFailed: It failed, and the user did not choose to run it again, or it changed the audio.
+        click.Abort: A check of what it changed stopped the upload.
+    """
+    if not _command("pre_torrent") or flac_group is not None or _scene("pre_torrent", metadata["scene"]):
+        return
+    if keep_cover:
+        await download_cover_if_nonexistent(path, metadata["cover"])
+    spectral_uploads.keep_out_of_album()
+    logs = await _digests(path, (".log",))
+    await _run_keeping_audio(path, metadata, source, None, stop="Stop the upload")
+    await check_folder_structure(
+        path,
+        False,
+        essential_only=essential_only,
+        max_path_length=max_path_length,
+        album_itself=original is None and same_folder(path, source_folder),
+    )
+    # A log only renamed was checked. An edited one must not go up on the strength of the check before it.
+    unchecked = set((await _digests(path, (".log",))).values()) - set(logs.values())
+    if unchecked and source == "CD" and not skip_log_check:
+        click.secho("\npre_torrent changed or added a log.", fg="yellow")
+        await _check_logs(path)
+
+
+async def _run_keeping_audio(
+    folder: str, metadata: dict[str, Any], source: str | None, conversion: str | None, *, stop: str
+) -> None:
+    """Run pre_torrent on a folder, and refuse what it did to the audio, if anything.
+
+    By then the tags are reviewed and the audio checked, and the tracklist is built from what was read.
+
+    Raises:
+        ScriptFailed: As _run, or an audio file was added, removed, renamed or changed, its tags included.
+    """
+    before = await _digests(folder, _AUDIO)
+    told = {
+        "SOURCE": source,
+        "FORMAT": metadata["format"],
+        "ENCODING": metadata["encoding"],
+        "CONVERSION": conversion,
+    }
+    await _run("pre_torrent", folder, told, stop=stop)
+    if changes := _changes(before, await _digests(folder, _AUDIO)):
+        shown = ", ".join(changes[:_SHOWN]) + (f" and {len(changes) - _SHOWN} more" if len(changes) > _SHOWN else "")
+        raise ScriptFailed(
+            f"pre_torrent must leave the audio files as they are, and it {shown}. Not uploading {folder}: its files "
+            "were checked before that. Change audio files in pre_upload instead."
+        )
+
+
+async def _digests(folder: str, extensions: Iterable[str]) -> dict[str, str]:
+    """A digest of each file of these extensions under folder, by its path in it. By content: a program can put a
+    file's size and date back."""
+
+    def read() -> dict[str, str]:
+        digests = {}
+        for path in album_files(folder, extensions):
+            try:
+                with open(path, "rb") as file:
+                    digests[os.path.relpath(path, folder)] = hashlib.file_digest(file, "sha256").hexdigest()
+            except OSError as error:
+                raise unreadable_error(error, folder) from error
+        return digests
+
+    return await anyio.to_thread.run_sync(read)
+
+
+def _changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """What became of the files, each in words: "changed 01.flac"."""
+    return (
+        [f"removed {name}" for name in before if name not in after]
+        + [f"added {name}" for name in after if name not in before]
+        + [f"changed {name}" for name, digest in before.items() if after.get(name, digest) != digest]
+    )
 
 
 def _command(stage: Stage) -> list[str]:
     return getattr(cfg.upload.scripts, stage)
 
 
-def _skipped(stage: Stage, scene: bool) -> bool:
-    """Whether there is nothing to run: no script, or a scene release, which is said."""
-    if not _command(stage):
-        return True
+def _scene(stage: Stage, scene: bool) -> bool:
+    """Whether the release is a scene one, on which no script runs: said when it is."""
     if scene:
         click.secho(f"\nNot running {stage}: this is a scene release, which must stay as it is.", fg="yellow")
     return scene
