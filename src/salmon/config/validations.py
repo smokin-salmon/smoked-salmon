@@ -469,6 +469,32 @@ class UploadAiReview(BaseStruct):
             raise ValueError("upload.ai_review.api_key must be set when AI review is enabled")
 
 
+def _script(key: str, command: list[str]) -> list[str]:
+    """A user's script as configured, with ~ expanded in the program and in its arguments.
+
+    Whether the program is there is checked when a run starts, not here: a missing one must not stop other commands.
+    """
+    if any(not entry.strip() for entry in command):
+        raise ValueError(f"upload.scripts.{key} has an empty entry")
+    command = [os.path.expanduser(entry) for entry in command]
+    if command and not os.path.isabs(command[0]) and os.path.basename(command[0]) != command[0]:
+        raise ValueError(
+            f"upload.scripts.{key}: give {command[0]!r} as a full path (or ~/...), or as a bare name found on PATH"
+        )
+    return command
+
+
+class UploadScripts(BaseStruct):
+    """Programs of the user's an upload runs on the album folder (ADR 0010): each the program, then its arguments."""
+
+    pre_upload: list[str] = msgspec.field(default_factory=list)
+    pre_torrent: list[str] = msgspec.field(default_factory=list)
+
+    def __post_init__(self):
+        self.pre_upload = _script("pre_upload", self.pre_upload)
+        self.pre_torrent = _script("pre_torrent", self.pre_torrent)
+
+
 # The conversions salmon up offers after a FLAC, by a name that holds whatever the release's rates are.
 CONVERSION_KINDS = ("24bit", "16bit", "320", "V0")
 
@@ -543,6 +569,7 @@ class Upload(BaseStruct):
     requests: UploadRequests = msgspec.field(default_factory=UploadRequests)
     compression: UploadCompression = msgspec.field(default_factory=UploadCompression)
     ai_review: UploadAiReview = msgspec.field(default_factory=UploadAiReview)
+    scripts: UploadScripts = msgspec.field(default_factory=UploadScripts)
 
     def __post_init__(self):
         valid_normalizations = ("", "none", "NFC", "NFD")
