@@ -1721,8 +1721,14 @@ async def _go_on_after_failed_spectrals(
     click.secho(f"\n{failure}", fg="red", bold=True)
     permalink = f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id}"
     folder = os.path.dirname(os.path.abspath(album))
+    # Without a session cookie checkspecs cannot edit the description either: it prints the BBCode.
+    later = (
+        "add them later with"
+        if gazelle_site.has_session_cookie
+        else "get the BBCode to paste into its description later with"
+    )
     click.secho(
-        f'{permalink} is up without its spectrals: add them later with salmon checkspecs -i {permalink} "{folder}"',
+        f'{permalink} is up without its spectrals: {later} salmon checkspecs -i {permalink} "{folder}"',
         fg="yellow",
     )
     if not lossy_master:
