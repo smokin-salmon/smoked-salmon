@@ -1,0 +1,287 @@
+"""Running a user's script on a folder (#1225, ADR 0010): what it is given, what it prints, and how it can end.
+
+The scripts are real programs. Where an upload runs them is in test_uploader_user_scripts_upload.py.
+"""
+
+import os
+import sys
+import time
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import anyio
+import pytest
+from helpers.album_files import album
+from helpers.tracker_dirs import answer
+from helpers.user_scripts import Script, configure
+
+from salmon import dryrun, interaction
+from salmon.errors import UploadError
+from salmon.uploader import user_scripts
+from salmon.uploader.user_scripts import ScriptFailed, check_programs, run_pre_upload
+
+
+@pytest.fixture
+def folder(tmp_path) -> Path:
+    return album(tmp_path / "it's an $(album) & more")
+
+
+def _run(folder: Path, *, source: str | None = "WEB", scene: bool = False) -> None:
+    anyio.run(partial(run_pre_upload, str(folder), source=source, scene=scene))
+
+
+# What it is given
+
+
+def test_the_folder_is_the_last_argument_and_not_the_working_directory(monkeypatch, tmp_path, folder) -> None:
+    script = Script(tmp_path / "mine.py", "", "--flag", "two words")
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder)
+
+    (run,) = script.runs
+    assert run["argv"] == ["--flag", "two words", str(folder)]
+    assert run["cwd"] == os.getcwd()
+
+
+def test_it_gets_salmons_environment_without_its_secret_and_with_what_the_run_knows(
+    monkeypatch, tmp_path, folder
+) -> None:
+    monkeypatch.setenv("SALMON_WEB_TOKEN", "t" * 40)
+    monkeypatch.setenv("SALMON_CONFIG_DIR", "/config")  # For a script that runs salmon
+    # As when a script runs salmon: that run's values must not pass for this one's.
+    monkeypatch.setenv("SALMON_CONVERSION", "V0")
+    monkeypatch.setenv("SALMON_DRY_RUN", "1")
+    script = Script(tmp_path / "mine.py")
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder, source="CD")
+
+    (run,) = script.runs
+    assert "t" * 40 not in str(run)
+    ours = {name: value for name, value in run["env"].items() if name.startswith("SALMON_")}
+    assert ours == {"SALMON_CONFIG_DIR": "/config", "SALMON_STAGE": "pre_upload", "SALMON_SOURCE": "CD"}
+
+
+def test_a_dry_run_is_said_to_the_script_and_the_source_only_when_known(monkeypatch, tmp_path, folder, capsys) -> None:
+    script = Script(tmp_path / "mine.py")
+    configure(monkeypatch, pre_upload=script.command)
+
+    with dryrun.mode():
+        _run(folder, source=None)
+
+    (run,) = script.runs
+    assert run["env"]["SALMON_DRY_RUN"] == "1"
+    assert "SALMON_SOURCE" not in run["env"]
+    assert "Dry run: pre_upload runs" in capsys.readouterr().out
+
+
+def test_it_gets_no_input(monkeypatch, tmp_path, folder) -> None:
+    script = Script(tmp_path / "mine.py", "sys.exit(len(sys.stdin.read()))")
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder)
+
+    assert len(script.runs) == 1
+
+
+# What it prints
+
+
+def test_its_output_is_printed_by_line_whatever_its_bytes(monkeypatch, tmp_path, folder, capsys) -> None:
+    body = (
+        "sys.stdout.buffer.write(b'caf\\xe9\\n'); sys.stdout.flush()\n"
+        "sys.stderr.write('a warning\\n'); sys.stderr.flush()\n"
+        "sys.stdout.write('no end')"
+    )
+    script = Script(tmp_path / "mine.py", body, "--token", "hunter2")
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder)
+
+    out = capsys.readouterr().out
+    assert "caf�\na warning\nno end\n" in out
+    assert str(folder) in out
+    # An argument may be a secret of the user's.
+    assert "hunter2" not in out
+
+
+# How it can end
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        ("sys.exit(3)", "it exited with code 3"),
+        pytest.param(
+            "import signal; os.kill(os.getpid(), signal.SIGKILL)",
+            "it was stopped by signal 9",
+            marks=pytest.mark.skipif(os.name == "nt", reason="no signals"),
+        ),
+    ],
+)
+def test_a_failure_asks_whether_to_run_it_again_and_no_stops(
+    monkeypatch, tmp_path, folder, body: str, reason: str, capsys
+) -> None:
+    script = Script(tmp_path / "mine.py", body)
+    configure(monkeypatch, pre_upload=script.command)
+    asked = answer(monkeypatch, False)
+
+    with pytest.raises(ScriptFailed, match=f"pre_upload failed: {reason}"):
+        _run(folder)
+
+    assert len(script.runs) == len(asked) == 1
+    assert asked[0][1]["default"] is False
+    assert reason in capsys.readouterr().out
+
+
+def test_a_fixed_script_can_be_run_again(monkeypatch, tmp_path, folder) -> None:
+    script = Script(tmp_path / "mine.py", "sys.exit(1)")
+    configure(monkeypatch, pre_upload=script.command)
+
+    async def fix_it(*_args: Any, **_kwargs: Any) -> bool:
+        script.path.write_text(script.path.read_text().replace("sys.exit(1)", ""))
+        return True
+
+    monkeypatch.setattr(interaction, "confirm", fix_it)
+
+    _run(folder)
+
+    assert len(script.runs) == 2
+
+
+def test_with_yyy_a_failure_stops_without_asking(monkeypatch, tmp_path, folder) -> None:
+    script = Script(tmp_path / "mine.py", "sys.exit(1)")
+    configure(monkeypatch, pre_upload=script.command)
+    answer(monkeypatch)  # Any question fails the test
+
+    with interaction.assuming_defaults(), pytest.raises(ScriptFailed):
+        _run(folder)
+
+    assert len(script.runs) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows goes by the extension, not the first line")
+def test_a_script_with_no_first_line_naming_its_program_fails_with_a_hint(monkeypatch, tmp_path, folder) -> None:
+    program = tmp_path / "mine"
+    program.write_text("echo hello\n")
+    program.chmod(0o755)
+    configure(monkeypatch, pre_upload=[str(program)])
+    answer(monkeypatch, False)
+
+    with pytest.raises(ScriptFailed, match="could not be started.*#!"):
+        _run(folder)
+
+
+def test_a_folder_the_script_moved_stops_the_run_without_asking(monkeypatch, tmp_path, folder) -> None:
+    script = Script(tmp_path / "mine.py", "folder.rename(folder.with_name('Other'))")
+    configure(monkeypatch, pre_upload=script.command)
+    answer(monkeypatch)
+
+    with pytest.raises(ScriptFailed, match="is no longer there"):
+        _run(folder)
+
+
+def test_a_program_it_leaves_running_does_not_hold_the_run_up(monkeypatch, tmp_path, folder, capsys) -> None:
+    # The child keeps the script's output open.
+    body = (
+        "import subprocess\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'])\n"
+        "print('started it')\n"
+    )
+    script = Script(tmp_path / "mine.py", body)
+    configure(monkeypatch, pre_upload=script.command)
+
+    began = time.monotonic()
+    _run(folder)
+
+    assert time.monotonic() - began < 10
+    assert "started it" in capsys.readouterr().out
+
+
+_BEATING = """
+import subprocess, time
+beat = "import sys, time\\nwhile True:\\n open(sys.argv[1], 'a').write('.')\\n time.sleep(0.02)"
+subprocess.Popen([sys.executable, "-c", beat, __file__ + ".child"])
+while True:
+    open(__file__ + ".own", "a").write(".")
+    time.sleep(0.02)
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is stopped")
+@pytest.mark.parametrize("before", ["", "import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"])
+def test_cancelling_stops_the_script_and_what_it_started(monkeypatch, tmp_path, folder, before: str) -> None:
+    monkeypatch.setattr(user_scripts, "STOP_SECONDS", 0.3)
+    script = Script(tmp_path / "mine.py", before + _BEATING)
+    configure(monkeypatch, pre_upload=script.command)
+    beats = [Path(f"{script.path}.own"), Path(f"{script.path}.child")]
+
+    async def run() -> None:
+        with anyio.fail_after(20):
+            async with anyio.create_task_group() as group:
+                group.start_soon(partial(run_pre_upload, str(folder), source=None, scene=False))
+                while not all(beat.exists() for beat in beats):
+                    await anyio.sleep(0.02)
+                group.cancel_scope.cancel()
+        sizes = [beat.stat().st_size for beat in beats]
+        await anyio.sleep(0.3)
+        assert [beat.stat().st_size for beat in beats] == sizes
+
+    anyio.run(run)
+
+
+# Before the run
+
+
+def test_a_missing_program_is_named_with_its_key(monkeypatch, tmp_path) -> None:
+    missing = str(tmp_path / "missing.py")
+    configure(monkeypatch, pre_upload=[sys.executable], pre_torrent=[missing])
+
+    check_programs("pre_upload")
+    with pytest.raises(UploadError, match=r"upload\.scripts\.pre_torrent.*missing\.py"):
+        check_programs("pre_upload", "pre_torrent")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no execute permission there")
+def test_a_program_without_the_execute_permission_is_refused(monkeypatch, tmp_path) -> None:
+    program = tmp_path / "mine.py"
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o644)
+    configure(monkeypatch, pre_upload=[str(program)])
+
+    with pytest.raises(UploadError, match="executable"):
+        check_programs("pre_upload")
+
+
+@pytest.mark.parametrize("name", ["mine.bat", "mine.CMD"])
+def test_on_windows_a_batch_file_is_refused(monkeypatch, tmp_path, name: str) -> None:
+    # Windows runs one through cmd.exe, which would read an album's name as commands.
+    program = tmp_path / name
+    program.write_text("")
+    program.chmod(0o755)
+    configure(monkeypatch, pre_upload=[str(program)])
+    monkeypatch.setattr(user_scripts, "WINDOWS", True)
+
+    with pytest.raises(UploadError, match="batch"):
+        check_programs("pre_upload")
+
+
+def test_a_scene_release_is_left_alone_and_said(monkeypatch, tmp_path, folder, capsys) -> None:
+    script = Script(tmp_path / "mine.py")
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder, scene=True)
+
+    assert script.runs == []
+    assert "Not running pre_upload: this is a scene release" in capsys.readouterr().out
+
+
+def test_nothing_configured_prints_and_runs_nothing(monkeypatch, folder, capsys) -> None:
+    configure(monkeypatch)
+
+    check_programs("pre_upload", "pre_torrent")
+    _run(folder, scene=True)
+
+    assert capsys.readouterr().out == ""
