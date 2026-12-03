@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from helpers.cross_upload import (
     FOLDER,
+    SESSIONS,
     TORRENT_ID,
     FakeTracker,
     Run,
@@ -437,6 +438,23 @@ def test_an_approval_that_cannot_be_told_is_asked_about(monkeypatch, dirs, args,
         assert f"lossy approval unknown on OPS: no lossy report, check {page}" in run.output
     else:
         assert "Report its conversions as lossy on OPS?" in run.output
+
+
+def test_without_a_session_cookie_the_plan_promises_and_counts_no_report(monkeypatch, dirs) -> None:
+    monkeypatch.setitem(SESSIONS, "OPS", "")
+    album = _album(dirs.downloads / FOLDER)
+    # Without a cookie OPS's group page is not read, so the approval is asked about: yes, then the plan.
+    run = _same_tracker(
+        monkeypatch, dirs, [str(TORRENT_ID), "--transcode", "320"], prepare=_holding(album), input="y\ny\n"
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert "no lossy report is sent: each one is printed after its upload, to file by hand" in run.output
+    assert "each conversion is reported after its upload" not in run.output
+    # The lookup of a lost upload alone: no report, and none of the pages one redirects to.
+    assert "at most 2 GET and 1 POST to OPS" in run.output
+    assert [sent.step for sent in run.target.posts()] == ["POST ajax.php?action=upload"]
+    assert "No lossy master report was sent for" in run.output
 
 
 def test_a_dry_run_reads_the_tracker_and_sends_nothing(monkeypatch, dirs) -> None:

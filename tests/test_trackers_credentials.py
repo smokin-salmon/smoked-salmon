@@ -52,8 +52,11 @@ def test_snapshot_reaches_tasks_started_inside() -> None:
 def test_removed_tracker_raises_on_client(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(salmon.trackers, "tracker_list", ["RED", "OPS"])
 
-    with using({"OPS": Credentials("ops-cookie")}), pytest.raises(TrackerRemovedError, match="restarts"):
+    with using({"OPS": Credentials("ops-cookie")}), pytest.raises(TrackerRemovedError, match="restarts") as raised:
         RedApi()
+
+    # A table still there but with its cookie and key blanked is left out of the job's config the same way.
+    assert "or has nothing there to log in with" in str(raised.value)
 
 
 def test_secrets_of_includes_cookie_forms_and_key() -> None:

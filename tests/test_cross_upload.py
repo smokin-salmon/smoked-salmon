@@ -1716,6 +1716,11 @@ def test_without_reds_session_cookie_each_lossy_report_is_printed_to_file_by_han
     )
 
     assert run.result.exit_code == 0, run.output
+    # The plan promises no report, and counts none.
+    assert "no lossy report is sent to RED: each one is printed after its upload, to file by hand" in run.output
+    assert "a lossy report goes to RED" not in run.output
+    assert "and 2 POST to RED" in run.output
+    assert _within_the_plans_bound(run)
     # Both torrents go up, with the API key, and no report is sent for either.
     assert [sent.step for sent in run.target.posts()] == ["POST ajax.php?action=upload"] * 2
     assert not any(sent.cookie for sent in run.target.sent)
