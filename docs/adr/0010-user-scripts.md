@@ -1,0 +1,58 @@
+# 0010. An upload runs the user's scripts at two points, and a late one may not touch the audio
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+- **Links:** #1225
+
+## Context
+
+Users have habits of their own (renaming a `.cue` after an EAC run, adding checksums), and asked for a way to run a
+program on the album folder while `salmon up` works on it, instead of a setting for each habit (#1225).
+
+Such a program can change files after salmon has checked them, and what goes up is on the user's account. It also runs
+with whatever salmon gives it, and salmon holds tracker cookies, API keys and passkeys.
+
+Three places for the late script were weighed:
+
+- **A. Right after the "upload the torrent?" question, before anything is uploaded.** A script that fails costs
+  nothing: no image is on a host and no torrent is up. It runs once, however many trackers follow.
+- **B. In the first tracker's turn, just before its torrent.** The cover and the spectrals are then where they are
+  today. A failure leaves unused images on the hosts, and salmon has to remember across trackers that it ran.
+- **C. Each time a torrent is made.** The later trackers' folders are hardlinks to the first, which seeds by then: a
+  script would change files under a torrent.
+
+## Decision
+
+1. `[upload.scripts]` has two keys, each a list (a program, then its arguments). `pre_upload` runs on the folder
+   `staged_source` gives, before salmon reads anything in it, so it may change anything: every check comes after it.
+   `pre_torrent` runs at A on the album, and on each conversion before its first torrent.
+2. `pre_torrent` may change any file but the audio. An audio file added, removed, renamed or changed by a single byte
+   stops that folder's upload, compared by content, as a program can put a date back. By then the tags are reviewed,
+   the integrity check has passed and the tracklist is built. The other files are checked again: the folder structure
+   always, the logs of a CD if one changed.
+3. It runs only on a conversion this run made: a torrent may seed from one that was there already. A conversion it
+   fails on is removed, as the next run would find it finished and upload it without the script.
+4. A script gets the folder's path as its last argument, a few `SALMON_*` variables (the stage, the media, the format,
+   the conversion, whether it is a dry run), and salmon's environment without salmon web's token. It gets no tracker,
+   no secret and no input. It is started from the list, never through a shell, and not in the album folder: some
+   programs load code from their working directory, and an album is often downloaded.
+5. A script that fails stops the upload, or leaves its conversion out. The user may fix it and run it again, so that a
+   failure does not cost the review. There is no timeout: cancelling the run stops the script and what it started.
+6. A dry run runs the scripts, on its copy of the album, and tells them so. It is where a user tries a new one. salmon
+   says that it can't tell what they send.
+7. A scene release runs neither. `cross-upload` runs `pre_torrent` on the conversions it makes, and nothing on its
+   album, which must stay what the source torrent holds.
+8. The scripts are set in the config file only. salmon web runs them and has no way to set them, so its token never
+   lets anyone choose a program that runs on the machine.
+
+## Consequences
+
+- With `pre_torrent` set, salmon downloads a cover that is to stay and moves its spectrals out of the album before the
+  script runs, earlier than without it. With nothing set, nothing moves.
+- A late script that retags or re-encodes is refused: that belongs in `pre_upload`. Allowing more later would break no
+  one's script, and allowing less would.
+- The audio files of each folder are read in full twice when `pre_torrent` is set.
+- A conversion starts from the album as `pre_torrent` left it, so a checksum file of the FLACs is copied into the MP3
+  folder, and the script has to replace it there.
+- A script after the upload (with the torrent's link), metadata passed as JSON, and scripts per tracker are left out
+  until someone needs them.

@@ -21,6 +21,7 @@ than a good PR description.
 | [0007](0007-artist-credit-claims.md) | Artist credits are claims from each source, decided once per release by one function that gives its reason | Accepted |
 | [0008](0008-web-tracker-credentials.md) | salmon web edits tracker credentials in config.toml, through one route; each job reads them when it starts | Accepted |
 | [0009](0009-same-tracker-cross-upload.md) | cross-upload with the same tracker twice uploads only the missing conversions, into the source's group and edition | Accepted |
+| [0010](0010-user-scripts.md) | An upload runs the user's scripts at two points: one before any check, which may change anything, and one before the first torrent, which may not touch the audio | Accepted |
 
 ## Template
 
