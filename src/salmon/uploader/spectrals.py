@@ -352,7 +352,8 @@ class SpectralUploads:
         self, gazelle_site: "BaseGazelleApi", spectral_ids: dict[int, str] | None, *, lossy_master: bool
     ) -> dict[int, list[str]] | None:
         """Get the spectral URLs for an upload to a tracker (see urls_for), or, when they failed, ask whether to upload
-        without them: see go_on_without. For a lossy master, the question says its report goes without them too.
+        without them: see go_on_without. For a lossy master, the question says its report goes without them too, or,
+        without a session cookie, that it is printed for filing by hand.
 
         Raises:
             SpectralsDeclined: They failed, and the user did not choose to upload without them. Nothing was sent to the
@@ -362,7 +363,13 @@ class SpectralUploads:
             return await self.urls_for(gazelle_site.site_code, spectral_ids)
         except SpectralsNotUploaded as failure:
             click.secho(f"\n{failure}", fg="red", bold=True)
-            report = ", and send its lossy master report," if lossy_master else ""
+            report = ""
+            if lossy_master:
+                report = (
+                    ", and send its lossy master report,"
+                    if gazelle_site.has_session_cookie
+                    else ", and print its lossy master report to file by hand,"
+                )
             question = f"Upload to {gazelle_site.site_string}{report} without spectrals?"
             if await self.go_on_without(gazelle_site.site_code, question):
                 return None
@@ -1706,9 +1713,10 @@ async def _go_on_after_failed_spectrals(
 ) -> bool:
     """After the upload, the spectrals failed: say how to add them later, and whether to send the lossy master report
     without them, which the user is asked (no by default, and with -yyy). Nothing is added to the description.
+    Without a session cookie the report is printed, not sent: see report_lossy_master.
 
     Returns:
-        Whether to send the lossy master report: False with no report to send.
+        Whether to go on to report_lossy_master: False with no report to make.
     """
     click.secho(f"\n{failure}", fg="red", bold=True)
     permalink = f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id}"
@@ -1719,7 +1727,11 @@ async def _go_on_after_failed_spectrals(
     )
     if not lossy_master:
         return False
-    question = f"Send the lossy master report to {gazelle_site.site_string} without spectrals?"
+    question = (
+        f"Send the lossy master report to {gazelle_site.site_string} without spectrals?"
+        if gazelle_site.has_session_cookie
+        else f"Print the lossy master report for {gazelle_site.site_string} without spectrals, to file by hand?"
+    )
     if await uploads.go_on_without(gazelle_site.site_code, question):
         return True
     click.secho(
