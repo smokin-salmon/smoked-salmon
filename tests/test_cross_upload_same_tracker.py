@@ -17,11 +17,15 @@ from helpers.cross_upload import (
     FakeTracker,
     Run,
     _album,
+    _converted,
     _cross_upload,
     _ops_answer,
     _snapshot,
     _transcode,
 )
+from helpers.uploader_fakes import stub_uploader
+from helpers.user_scripts import Script, configure
+from torf import Torrent
 
 from salmon import cfg
 from salmon.cross_upload import Release
@@ -501,3 +505,54 @@ def test_the_plan_counts_what_the_uploads_can_still_send(site, api_key: str, tas
     tracker.api_key = api_key
 
     assert most_requests(_release(tasks, lossy=lossy), tracker) == requests
+
+
+# The user's scripts (#1225, ADR 0010)
+
+
+def test_pre_torrent_runs_on_the_conversions_and_never_on_the_album(monkeypatch, dirs, tmp_path) -> None:
+    album = _album(dirs.downloads / HI_RES, 96000, bits=24)
+    before = _snapshot(album)
+    script = Script(tmp_path / "mine.py", "(folder / 'mine.txt').write_text('mine')")
+    configure(monkeypatch, pre_torrent=script.command, pre_upload=[str(tmp_path / "never-run")])
+    stub_uploader(monkeypatch, {"convert_folder": _converted})
+
+    run = _same_tracker(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--conversions", "16bit,V0"],
+        prepare=_holding(album, change=lambda answer: answer["torrent"].update(encoding="24bit Lossless")),
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert script.folders == [f"{HI_RES} [16-48000]", f"{HI_RES} [V0]"]
+    assert [ran["env"]["SALMON_CONVERSION"] for ran in script.runs] == ["16bit", "V0"]
+    uploaded = [Torrent.read_stream(post.files["file_input"][0]) for post in run.target.posts()]
+    assert [str(torrent.name) for torrent in uploaded] == script.folders
+    assert all("mine.txt" in {file.name for file in torrent.files} for torrent in uploaded)
+    assert _snapshot(album) == before
+
+
+@pytest.mark.parametrize(
+    ("target", "args", "refused"),
+    [
+        ("OPS", ("--conversions", "V0"), True),
+        ("RED", ("--conversions", "V0"), True),
+        ("RED", ("--transcode", "320"), True),
+        ("RED", ("--downconvert",), True),
+        ("RED", ("--all",), True),
+        ("RED", (), False),
+    ],
+)
+def test_a_missing_program_stops_a_run_that_makes_conversions_before_it_reads_anything(
+    monkeypatch, dirs, target: str, args: tuple[str, ...], refused: bool
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    configure(monkeypatch, pre_torrent=[str(dirs.downloads / "missing.py")])
+
+    run = _cross_upload(
+        monkeypatch, dirs, [str(TORRENT_ID), *args], input="n\n", target=target, prepare=_holding(album)
+    )
+
+    assert ("upload.scripts.pre_torrent" in str(run.result.exception)) is refused
+    assert (run.source.sent == []) is refused

@@ -541,6 +541,7 @@ async def transcode_folder(
     essential_only: bool = False,
     output_dir: str | None = None,
     held: Sequence[str] = (),
+    made: set[str] | None = None,
 ) -> str:
     """Transcode a lossless folder to MP3 at the specified bitrate.
 
@@ -552,6 +553,7 @@ async def transcode_folder(
         output_dir: Directory the output goes into; the source's own directory by default.
         held: Folders the run keeps (PlacedFolders.held): an output that is, holds or is inside one is refused,
             unless it is this transcode, finished.
+        made: Where to add the output's path when this call made it, not when it was there already.
 
     Returns:
         Path to the newly created transcoded directory.
@@ -618,6 +620,8 @@ async def transcode_folder(
             # A source the snapshot could not read counts as one that changed, as _fingerprint reads it: "".
             source_fingerprints={name: fingerprints.get(name, "") for name in files},
         )
+    if made is not None:
+        made.add(new_path)
     return new_path
 
 

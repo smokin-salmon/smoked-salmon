@@ -179,7 +179,7 @@ def _downconvert_24bit(monkeypatch, tmp_path: Path, converted_names) -> list[dic
     source_track_data = _track_data(192000, 192000)
     converted = tmp_path / "converted"
 
-    async def convert_folder(path, bit_depth, sample_rate, output_dir):
+    async def convert_folder(path, bit_depth, sample_rate, output_dir, **_kwargs):
         for name in converted_names(source_track_data):
             _write_flac(converted / name, sample_rate)
         return sample_rate, str(converted)

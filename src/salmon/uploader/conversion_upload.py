@@ -18,6 +18,7 @@ from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
+from salmon.uploader.user_scripts import run_on_conversion
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -71,9 +72,31 @@ def _output_dir(placed: PlacedFolders, album: str, task: dict[str, Any], site_co
 
 
 async def _placed_conversion(
-    placed: PlacedFolders, album: str, task: dict[str, Any], made: str, gazelle_site: "BaseGazelleApi"
+    placed: PlacedFolders,
+    album: str,
+    task: dict[str, Any],
+    made: str,
+    gazelle_site: "BaseGazelleApi",
+    metadata: dict[str, Any],
+    *,
+    source: str | None,
+    max_path_length: int,
 ) -> str | None:
-    """The folder this tracker uploads the conversion at made from; None when it can't have one."""
+    """The folder this tracker uploads the conversion at made from; None when it can't have one.
+
+    The user's script runs on it first, once a run: the other trackers' folders are copies of this one, or it.
+    """
+    if made not in placed.scripted:
+        if not await run_on_conversion(
+            made,
+            conversion_kind(task),
+            metadata,
+            made=made in placed.converted,
+            source=source,
+            max_path_length=max_path_length,
+        ):
+            return None
+        placed.scripted.add(made)
     if dryrun.active():
         return made
     placed.made_conversion(album, conversion_kind(task), made)
@@ -163,6 +186,7 @@ async def execute_downconversion_tasks(
                     bit_depth=task["target_bitdepth"],
                     sample_rate=task["target_sample_rate"],
                     output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
+                    made=placed.converted,
                 )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
@@ -205,7 +229,17 @@ async def execute_downconversion_tasks(
             description = generate_conversion_description(base_url, sample_rate, task["target_bitdepth"])
             click.secho(f"  Generated description: {description[:100]}...", fg="blue")
             await check_folder_structure(new_path, conversion_metadata["scene"], max_path_length=max_path_length)
-            if (folder := await _placed_conversion(placed, base_path, task, new_path, gazelle_site)) is None:
+            folder = await _placed_conversion(
+                placed,
+                base_path,
+                task,
+                new_path,
+                gazelle_site,
+                conversion_metadata,
+                source=source,
+                max_path_length=max_path_length,
+            )
+            if folder is None:
                 continue
 
             # Upload the converted version
@@ -241,7 +275,11 @@ async def execute_downconversion_tasks(
             try:
                 output_dir = _output_dir(placed, base_path, task, gazelle_site.site_code)
                 transcoded_path = await transcode_folder(
-                    base_path, task["encoding"], output_dir=output_dir, held=placed.held()
+                    base_path,
+                    task["encoding"],
+                    output_dir=output_dir,
+                    held=placed.held(),
+                    made=placed.converted,
                 )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
@@ -257,7 +295,17 @@ async def execute_downconversion_tasks(
             description = generate_transcode_description(base_url, task["encoding"])
             click.secho(f"  Generated description: {description[:100]}...", fg="blue")
             await check_folder_structure(transcoded_path, transcode_metadata["scene"], max_path_length=max_path_length)
-            if (folder := await _placed_conversion(placed, base_path, task, transcoded_path, gazelle_site)) is None:
+            folder = await _placed_conversion(
+                placed,
+                base_path,
+                task,
+                transcoded_path,
+                gazelle_site,
+                transcode_metadata,
+                source=source,
+                max_path_length=max_path_length,
+            )
+            if folder is None:
                 continue
 
             # Upload the transcoded version

@@ -26,6 +26,7 @@ from salmon import cfg, dryrun, interaction
 from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.files import album_files, same_folder, unreadable_error
 from salmon.common.processes import each_line
+from salmon.converter.conversions import forget_conversion
 from salmon.errors import UploadError
 from salmon.tagger.cover import download_cover_if_nonexistent
 from salmon.tagger.folderstructure import check_folder_structure
@@ -135,6 +136,65 @@ async def run_pre_torrent(
     if unchecked and source == "CD" and not skip_log_check:
         click.secho("\npre_torrent changed or added a log.", fg="yellow")
         await _check_logs(path)
+
+
+async def run_on_conversion(
+    folder: str, kind: str, metadata: dict[str, Any], *, made: bool, source: str | None, max_path_length: int
+) -> bool:
+    """Run pre_torrent on a conversion this run made, if it is configured, before any torrent is made of it.
+
+    One it fails on is removed: a later run would find it finished, and upload it without the script.
+
+    Args:
+        folder: The conversion, where the converter made it.
+        kind: Its conversion_kind.
+        metadata: The release's, with the conversion's format and encoding.
+        made: Whether this run made it. A torrent may seed from one that was there already, so that is left alone.
+
+    Returns:
+        False when the conversion is to be left out.
+
+    Raises:
+        click.Abort: The user stopped the run, or a check of what the script changed did.
+    """
+    if not _command("pre_torrent") or _scene("pre_torrent", metadata["scene"]):
+        return True
+    if not made:
+        click.secho(
+            f"\nNot running pre_torrent on {folder}: it was there already, and a torrent may seed from it. "
+            "If none does, remove it and run again to have it made anew.",
+            fg="yellow",
+        )
+        return True
+    try:
+        await _run_keeping_audio(folder, metadata, source, kind, stop="Leave the conversion out")
+    except UploadError as failure:
+        click.secho(f"\n{failure}", fg="red", bold=True)
+        _remove_conversion(folder)
+        return False
+    except BaseException:
+        _remove_conversion(folder)
+        raise
+    await check_folder_structure(folder, False, max_path_length=max_path_length)
+    return True
+
+
+def _remove_conversion(folder: str) -> None:
+    """Remove a conversion this run made, with its record."""
+    reason = None
+    if cfg.directory.protects(folder):
+        reason = "it is in library_dirs, or holds one"
+    elif os.path.lexists(folder):
+        try:
+            shutil.rmtree(folder)
+        except OSError as error:
+            reason = str(error)
+    if reason is None:
+        forget_conversion(folder)
+        return
+    click.secho(
+        f"{folder} was not removed ({reason}). Remove it yourself: another run would upload it as it is.", fg="yellow"
+    )
 
 
 async def _run_keeping_audio(

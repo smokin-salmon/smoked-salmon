@@ -11,15 +11,17 @@ from pathlib import Path
 from typing import Any
 
 import anyio
+import asyncclick as click
 import pytest
 from helpers.album_files import album
 from helpers.tracker_dirs import answer
 from helpers.user_scripts import Script, configure
 
-from salmon import dryrun, interaction
+from salmon import cfg, dryrun, interaction
+from salmon.converter.conversions import conversion_of, record_conversion
 from salmon.errors import UploadError
 from salmon.uploader import user_scripts
-from salmon.uploader.user_scripts import ScriptFailed, check_programs, run_pre_upload
+from salmon.uploader.user_scripts import ScriptFailed, check_programs, run_on_conversion, run_pre_upload
 
 
 @pytest.fixture
@@ -230,6 +232,62 @@ def test_cancelling_stops_the_script_and_what_it_started(monkeypatch, tmp_path, 
         assert [beat.stat().st_size for beat in beats] == sizes
 
     anyio.run(run)
+
+
+# On a conversion
+
+
+@pytest.fixture
+def conversion(tmp_path) -> Path:
+    folder = tmp_path / "Album [V0]"
+    folder.mkdir()
+    (folder / "01.mp3").write_bytes(b"mp3")
+    record_conversion(str(folder), source=str(tmp_path / "Album"), kind="transcode", bitrate="V0")
+    return folder
+
+
+def _run_on(conversion: Path) -> bool:
+    metadata = {"scene": False, "format": "MP3", "encoding": "V0 (VBR)"}
+    return anyio.run(
+        partial(run_on_conversion, str(conversion), "V0", metadata, made=True, source="WEB", max_path_length=180)
+    )
+
+
+@pytest.mark.parametrize("body", ["sys.exit(1)", "(folder / '01.mp3').write_bytes(b'other')"])
+def test_a_conversion_it_fails_on_goes_with_its_record(monkeypatch, tmp_path, conversion, body: str) -> None:
+    configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", body).command)
+    asked = answer(monkeypatch, False)
+
+    assert not _run_on(conversion)
+
+    assert not conversion.exists()
+    assert conversion_of(str(conversion)) is None
+    assert len(asked) == (body == "sys.exit(1)")  # Changed audio can't be made right by running it again
+
+
+def test_an_abort_at_the_question_removes_the_conversion_and_goes_on_up(monkeypatch, tmp_path, conversion) -> None:
+    configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", "sys.exit(1)").command)
+
+    async def abort(*_args: Any, **_kwargs: Any) -> bool:
+        raise click.Abort
+
+    monkeypatch.setattr(interaction, "confirm", abort)
+
+    with pytest.raises(click.Abort):
+        _run_on(conversion)
+
+    assert not conversion.exists()
+
+
+def test_a_conversion_in_a_library_is_never_removed(monkeypatch, tmp_path, conversion, capsys) -> None:
+    configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", "sys.exit(1)").command)
+    monkeypatch.setattr(cfg.directory, "library_dirs", [str(tmp_path)])
+    answer(monkeypatch, False)
+
+    assert not _run_on(conversion)
+
+    assert conversion.exists()
+    assert f"{conversion} was not removed" in capsys.readouterr().out
 
 
 # Before the run

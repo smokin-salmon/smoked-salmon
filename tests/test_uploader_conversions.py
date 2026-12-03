@@ -313,7 +313,7 @@ def _run_conversion_up(
     rls_data = {**RELEASE_24BIT, "artists": [("Artist", "main")], "title": "Album", "catno": "CAT1"}
     source_tracks = {name: track(i, 24, 48000) for i, name in enumerate(names, 1)}
 
-    async def convert_folder(path, bit_depth, sample_rate, output_dir):
+    async def convert_folder(path, bit_depth, sample_rate, output_dir, **_kwargs):
         folder = Path(output_dir) / f"converted {bit_depth}"
         folder.mkdir(parents=True, exist_ok=True)
         for name in names:

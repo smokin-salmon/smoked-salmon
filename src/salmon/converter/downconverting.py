@@ -403,6 +403,7 @@ async def convert_folder(
     sample_rate: int | None = None,
     essential_only: bool = False,
     output_dir: str | None = None,
+    made: set[str] | None = None,
 ) -> tuple[int | None, str]:
     """Convert a folder of 24-bit FLAC files to the target bit depth.
 
@@ -413,6 +414,7 @@ async def convert_folder(
         essential_only: If True, only image files are copied; all other extra
             files (scans, cues, logs, etc.) are skipped.
         output_dir: Directory the output goes into; the source's own directory by default.
+        made: Where to add the output's path when this call made it, not when it was there already.
 
     Returns:
         Tuple of (final_sample_rate, new_folder_path).
@@ -455,6 +457,8 @@ async def convert_folder(
             album_files=album_files,
             source_fingerprints=fingerprints,
         )
+    if made is not None:
+        made.add(new_path)
     return final_rate or sample_rate, new_path
 
 

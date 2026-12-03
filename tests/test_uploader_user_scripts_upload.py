@@ -344,6 +344,60 @@ def test_without_a_script_the_spectrals_are_dealt_with_when_they_were(monkeypatc
     assert _torrents(run) == [(RENAMED, FINAL_FILES)]
 
 
+# pre_torrent, on the conversions
+
+WITH_V0 = ("--conversions", "V0")
+V0 = f"{RENAMED} [V0]"
+MP3S = ["01. one.mp3", "02. two.mp3"]
+
+
+def test_pre_torrent_runs_once_on_a_new_conversion_and_its_files_go_up_everywhere(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents, args=WITH_V0)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert script.folders == [RENAMED, V0]
+    env = script.runs[1]["env"]
+    told = {name: env.get(f"SALMON_{name}") for name in ("SOURCE", "FORMAT", "ENCODING", "CONVERSION")}
+    assert told == {"SOURCE": "WEB", "FORMAT": "MP3", "ENCODING": "V0 (VBR)", "CONVERSION": "V0"}
+    each = [(RENAMED, [*FINAL_FILES, "mine.txt"]), (V0, [*MP3S, "mine.txt"])]
+    assert _torrents(run) == each * 2  # RED's and OPS's
+    # The second tracker's turn finds the first's, on which it ran: nothing to say.
+    assert "was there already" not in run.result.output
+
+
+def test_a_conversion_that_was_there_already_is_left_alone_and_said(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    (downloads / V0).mkdir()
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents, args=WITH_V0)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert script.folders == [RENAMED]
+    assert dict(_torrents(run))[V0] == MP3S
+    assert f"Not running pre_torrent on {downloads / V0}: it was there already" in run.result.output
+
+
+def test_a_conversion_pre_torrent_fails_on_is_left_out_and_the_album_stays_up(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", "sys.exit(1 if folder.name.endswith('[V0]') else 0)")
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, _album(downloads.parent / "ripped" / "Album"), torrents, args=WITH_V0)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert [name for name, _files in _torrents(run)] == [RENAMED, RENAMED]
+    # Made and tried again for the second tracker. The next run would upload it, without the script, if it stayed.
+    assert script.folders == [RENAMED, V0, V0]
+    assert not (downloads / V0).exists()
+    assert "pre_torrent failed: it exited with code 1." in run.result.output
+
+
 def _scene_review(changes: dict[str, Any]):
     async def review(metadata: dict[str, Any], *_args: Any, **_kwargs: Any) -> dict[str, Any]:
         metadata.update(changes)

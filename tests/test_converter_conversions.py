@@ -2,6 +2,7 @@
 
 import json
 import os
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -202,6 +203,22 @@ def test_convert_folder_records_its_output(tmp_path, monkeypatch) -> None:
     }
 
 
+def test_convert_folder_tells_a_conversion_it_made_from_one_already_there(tmp_path, monkeypatch) -> None:
+    src = tmp_path / "Album [WEB 24bit FLAC]"
+    src.mkdir()
+    out = tmp_path / "Album [WEB FLAC]"
+    _stub_convert(monkeypatch, out, [SimpleNamespace(src="01.flac", dst=str(out / "01.flac"), target_rate=44100)])
+    first: set[str] = set()
+    second: set[str] = set()
+
+    anyio.run(partial(dc.convert_folder, str(src), 16, 44100, made=first))
+    out.mkdir(exist_ok=True)
+    monkeypatch.setattr(dc, "_check_finished_conversion", lambda *_a: None)
+    anyio.run(partial(dc.convert_folder, str(src), 16, 44100, made=second))
+
+    assert (first, second) == ({str(out)}, set())
+
+
 def test_a_mixed_family_folder_records_every_target_rate(tmp_path, monkeypatch) -> None:
     src = tmp_path / "Album [WEB 24bit FLAC]"
     src.mkdir()
@@ -330,6 +347,22 @@ def test_transcode_folder_records_its_output(tmp_path, monkeypatch) -> None:
         # The stubbed source is not on disk: its fingerprint is that of a file that cannot be read.
         "source_fingerprints": {"01.flac": ""},
     }
+
+
+def test_transcode_folder_tells_a_transcode_it_made_from_one_already_there(tmp_path, monkeypatch) -> None:
+    src = tmp_path / "Album [WEB FLAC]"
+    src.mkdir()
+    out = tmp_path / "Album [WEB MP3 V0]"
+    _stub_transcode(monkeypatch, out, [SimpleNamespace(src=str(src / "01.flac"), dst=str(out / "01.mp3"))])
+    first: set[str] = set()
+    second: set[str] = set()
+
+    anyio.run(partial(tc.transcode_folder, str(src), "V0", made=first))
+    out.mkdir(exist_ok=True)
+    (out / "01.mp3").write_bytes(b"mp3")
+    anyio.run(partial(tc.transcode_folder, str(src), "V0", made=second))
+
+    assert (first, second) == ({str(out)}, set())
 
 
 def test_transcode_of_nothing_records_nothing(tmp_path, monkeypatch) -> None:

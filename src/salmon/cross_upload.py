@@ -94,6 +94,7 @@ from salmon.uploader.upload import (
     generate_torrent,
 )
 from salmon.uploader.upload_checks import _check_logs
+from salmon.uploader.user_scripts import check_programs
 
 # The trackers a release can go between.
 TRACKERS = ("RED", "OPS", "DIC")
@@ -211,6 +212,9 @@ class CrossUploadOptions:
     all_formats: bool = False
     conversions: tuple[str, ...] = ()
 
+    def asks_for_conversions(self) -> bool:
+        return bool(self.transcodes or self.downconvert or self.all_formats or self.conversions)
+
     def usage_error(self) -> str | None:
         """Why these options cannot go together, as ``salmon cross-upload`` says it; None when they can.
 
@@ -223,7 +227,7 @@ class CrossUploadOptions:
             return f"Not configured: {', '.join(missing)}. Add it under [tracker] in your config."
         if self.source == self.target:
             # Only the conversions go, into the source torrent's own group (ADR 0009).
-            if not (self.transcodes or self.downconvert or self.all_formats or self.conversions):
+            if not self.asks_for_conversions():
                 return SAME_TRACKER_NEEDS_CONVERSIONS
             if self.group_id is not None:
                 return SAME_TRACKER_GROUP_ID
@@ -363,9 +367,12 @@ async def run_cross_upload(options: CrossUploadOptions, *, claim_folder: FolderC
 
     Raises:
         click.UsageError: An INPUT is none of a SOURCE torrent ID, URL or .torrent file. Nothing is sent.
+        UploadError: The user's script for the conversions can't be run. Nothing is sent.
         Stopped: The run stopped, having said why.
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
+    if options.asks_for_conversions():
+        check_programs("pre_torrent")
     source_site = salmon.trackers.get_class(options.source)()
     # The same tracker twice: one client, which reads the torrent and uploads its conversions.
     same = options.source == options.target
