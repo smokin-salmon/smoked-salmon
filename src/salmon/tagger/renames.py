@@ -105,11 +105,12 @@ def _rename_no_clobber(old: str, new: str) -> None:
     """``os.rename`` by a hard link, which fails on a name in use where a rename replaces the file there.
 
     A folder or a symlink, which have no hard link here, the file itself under another case, and a file on a volume
-    without hard links are renamed with os.rename.
+    without hard links, or giving each name of a file its own inode, are renamed with os.rename.
     """
     if os.path.islink(old) or os.path.isdir(old) or _same_entry(old, new):
         os.rename(old, new)
         return
+    before = os.lstat(old)
     try:
         os.link(old, new)
     except OSError as e:
@@ -119,11 +120,17 @@ def _rename_no_clobber(old: str, new: str) -> None:
         os.rename(old, new)
         return
     try:
-        linked = os.path.samestat(os.lstat(old), os.lstat(new))
+        at_old, at_new = os.lstat(old), os.lstat(new)
     except FileNotFoundError:
         return  # The old name went in the meantime: the link is the rename.
-    if not linked:
-        raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old)
+    if not os.path.samestat(at_old, at_new):
+        same_content = (at_old.st_size, at_old.st_mtime_ns) == (at_new.st_size, at_new.st_mtime_ns)
+        if not (os.path.samestat(before, at_old) and same_content):
+            raise OSError(errno.EPERM, "The file changed during its rename; both names are left", old, None, new)
+        # A volume giving each name its own inode (sshfs, some mergerfs and CIFS mounts): as without hard links.
+        os.unlink(new)
+        os.rename(old, new)
+        return
     try:
         os.unlink(old)
     except OSError as e:
@@ -140,8 +147,8 @@ def rename_all(renames: Sequence[Rename]) -> None:
 
     The file itself under another case is not in the way. A file created between the check and the rename is not
     replaced either: a file is renamed by a hard link, which fails on a name in use (``_rename_no_clobber``). A
-    folder, a symlink, or a file on a volume without hard links is renamed with os.rename, which can still replace
-    what appears at its new name in that moment; nothing else writes into the folder.
+    folder, a symlink, or a file on a volume without hard links, or giving each name its own inode, is renamed with
+    os.rename, which can still replace what appears at its new name in that moment; nothing else writes into the folder.
 
     Raises:
         RenameStopped: A rename failed, or its new path was in use; the renames after it were not made.

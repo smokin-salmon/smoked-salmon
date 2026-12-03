@@ -1,6 +1,9 @@
 """Renaming a batch without replacing a file: the plan before the first rename, and the check at each."""
 
 import errno
+import os
+import zlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -226,3 +229,81 @@ def test_a_file_left_under_both_names_is_reported_so(tmp_path, monkeypatch) -> N
 
     with pytest.raises(RenameStopped, match="left under both names"):
         rename_all([(a, str(tmp_path / "b"))])
+
+
+def _an_inode_per_name(monkeypatch, *, like_sshfs: bool = False) -> None:
+    """Give each name of a file its own inode number; ``like_sshfs``: one link for every file and whole seconds too."""
+    lstat = os.lstat
+
+    def per_name(path):
+        found = lstat(path)
+        return SimpleNamespace(
+            st_mode=found.st_mode,
+            st_dev=found.st_dev,
+            st_ino=zlib.crc32(os.fsencode(path)),
+            st_nlink=1 if like_sshfs else found.st_nlink,
+            st_size=found.st_size,
+            st_mtime_ns=found.st_mtime_ns // 10**9 * 10**9 if like_sshfs else found.st_mtime_ns,
+        )
+
+    monkeypatch.setattr(renames.os, "lstat", per_name)
+
+
+@pytest.mark.parametrize("like_sshfs", [False, True], ids=["links-counted", "sshfs"])
+def test_a_file_is_renamed_where_each_name_has_its_own_inode(tmp_path, monkeypatch, like_sshfs: bool) -> None:
+    (a,) = _files(tmp_path, "a")
+    _an_inode_per_name(monkeypatch, like_sshfs=like_sshfs)
+
+    rename_all([(a, str(tmp_path / "b"))])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["b"]
+    assert (tmp_path / "b").read_text() == "a"
+
+
+@pytest.mark.parametrize(
+    ("inode_per_name", "content", "later"),
+    [(True, "longer", 0), (True, "x", 1), (False, "x", 0)],
+    ids=["other-size", "other-time", "other-inode"],
+)
+def test_another_file_at_the_old_name_is_kept_and_both_names_given(
+    tmp_path, monkeypatch, inode_per_name: bool, content: str, later: int
+) -> None:
+    (a,) = _files(tmp_path, "a")
+    b = str(tmp_path / "b")
+    link, mtime = os.link, os.stat(a).st_mtime_ns
+
+    def link_then_swap(old, new):
+        link(old, new)
+        os.rename(old, tmp_path / "moved away")
+        (tmp_path / "a").write_text(content)
+        os.utime(old, ns=(mtime, mtime + later))
+
+    monkeypatch.setattr(renames.os, "link", link_then_swap)
+    if inode_per_name:
+        _an_inode_per_name(monkeypatch)
+
+    with pytest.raises(RenameStopped, match="changed during its rename") as stopped:
+        rename_all([(a, b)])
+
+    assert (stopped.value.error.filename, stopped.value.error.filename2) == (a, b)
+    assert (tmp_path / "a").read_text() == content
+    assert (tmp_path / "b").read_text() == "a"
+
+
+@pytest.mark.parametrize(("failing", "left"), [("unlink", ["a", "b"]), ("rename", ["a"])])
+def test_a_file_whose_names_have_their_own_inodes_survives_a_failed_rename(
+    tmp_path, monkeypatch, failing: str, left: list[str]
+) -> None:
+    (a,) = _files(tmp_path, "a")
+    _an_inode_per_name(monkeypatch)
+
+    def refused(*_paths):
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(renames.os, failing, refused)
+
+    with pytest.raises(RenameStopped, match="Permission denied"):
+        rename_all([(a, str(tmp_path / "b"))])
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == left
+    assert (tmp_path / "a").read_text() == "a"
