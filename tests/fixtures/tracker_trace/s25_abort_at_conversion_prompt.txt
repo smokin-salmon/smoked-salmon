@@ -50,7 +50,7 @@ POST /ajax.php action=upload [API key]
       Released on [b]2020-01-01[/b]
       [b]Source:[/b] [pad=0|3][url=https://store.test/album/1][img]https://i.ibb.co/jd8Ysrm/bandcamp.png[/img] Bandcamp[/url][/pad]
       [hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon][b]smoked-salmon[/b] v<version>[/url]
-POST /reportsv2.php action=takereport [no auth] -> 302
+POST /reportsv2.php action=takereport [cookie] -> 302
   torrentid: 77
   categoryid: 1
   type: lossywebapproval
@@ -63,7 +63,7 @@ POST /reportsv2.php action=takereport [no auth] -> 302
       [/hide]
       
   submit: True
-GET /torrents.php torrentid=77 [no auth]
+GET /torrents.php torrentid=77 [cookie]
 GET /ajax.php action=torrentgroup id=55 [API key]
 
 == images ==
@@ -98,7 +98,6 @@ Unaliased the following tags for 01 - one.flac: year
 Unaliased the following tags for 02 - two.flac: year
 Checking for MQA release (every FLAC file)
 No MQA release detected
-Skipping the RED log check for recent uploads: it needs a session cookie (tracker.red.session), and none is set.
 
 No groups found on RED matching this release.
 Would you like to upload to an existing group?

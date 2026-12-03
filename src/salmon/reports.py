@@ -158,6 +158,12 @@ async def run_lossy_report(
             click.echo("Print only: spectral images were neither generated nor uploaded.")
         click.echo("Print only: FLAC eligibility and authenticated ownership were not verified; nothing was submitted.")
         return text
+    # The report, and the check that the torrent is the cookie account's upload, both go by the session cookie.
+    if not trackers.get_class(tracker)().has_session_cookie:
+        raise click.ClickException(
+            f"Reporting to {tracker} needs a session cookie (tracker.{tracker.lower()}.session), and none is set: "
+            "nothing was sent. You can file the text above by hand."
+        )
     question = "Verify this FLAC belongs to your authenticated account?"
     if folder:
         question = "Verify this FLAC is yours and upload spectral images from the displayed folder if eligible?"

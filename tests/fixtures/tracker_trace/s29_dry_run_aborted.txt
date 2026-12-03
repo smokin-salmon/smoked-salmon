@@ -40,7 +40,6 @@ Unaliased the following tags for 01 - one.flac: year
 Unaliased the following tags for 02 - two.flac: year
 Checking for MQA release (every FLAC file)
 No MQA release detected
-Skipping the RED log check for recent uploads: it needs a session cookie (tracker.red.session), and none is set.
 
 No groups found on RED matching this release.
 Would you like to upload to an existing group?
@@ -189,7 +188,6 @@ Dry run: not copying it to a seedbox or adding it to a torrent client.
 
 Next tracker: OPS
 Uploading to <OPS>
-Skipping the OPS log check for recent uploads: it needs a session cookie (tracker.ops.session), and none is set.
 
 No groups found on OPS matching this release.
 Would you like to upload to an existing group?

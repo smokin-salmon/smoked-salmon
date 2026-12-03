@@ -119,7 +119,7 @@ def test_the_short_template_as_shipped_needs_a_tracker(tmp_path: Path) -> None:
     music, torrents = _folders(tmp_path)
     path = tmp_path / "config.toml"
     path.write_text(_short_template(music, torrents), encoding="utf-8")
-    with pytest.raises(msgspec.ValidationError, match="tracker session cookie"):
+    with pytest.raises(msgspec.ValidationError, match="tracker session cookie or API key"):
         _parse_config(path)
 
 

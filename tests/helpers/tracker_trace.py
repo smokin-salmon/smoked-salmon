@@ -110,7 +110,7 @@ class Site:
     fail: Mapping[str, int] = field(default_factory=dict)
     # The answer to each upload POST in turn: None as usual, or "refused", "lost" (a 500) or "no group".
     uploads: tuple[str | None, ...] = ()
-    cookie: str = ""
+    cookie: str = "test-session"
 
 
 class Server(FakeTracker):

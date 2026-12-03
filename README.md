@@ -117,7 +117,8 @@ smoked-salmon is a command-line program: run every `salmon` command in a termina
 
 1. Run salmon for the first time. With no config, it asks for the two folders it needs (offering to create them),
    the trackers you use and each one's session cookie and API key, writes the config file, prints where it is, and
-   offers to check the connection to those trackers:
+   offers to check the connection to those trackers. RED and OPS work with an API key alone
+   ([what that leaves out](#red-and-ops-without-a-session-cookie)); DIC needs its session cookie:
 	```
 	salmon-user@salmon:~$ salmon
 	No config found at /home/salmon-user/.config/smoked-salmon/config.toml.
@@ -141,6 +142,16 @@ smoked-salmon is a command-line program: run every `salmon` command in a termina
 	salmon health
 	```
 
+#### RED and OPS without a session cookie
+With an API key and no `session`, salmon uploads, searches and downloads `.torrent` files, and sends no request that
+needs the cookie:
+* The site log is not checked for recent uploads, so an upload the search has not indexed yet is not caught as a dupe.
+* The lossy master/WEB report is printed, with the torrent's link, for you to file by hand.
+* The spectrals are still uploaded to the image host, and their BBCode is printed for you to paste into the
+  torrent's description.
+* `salmon report` sends nothing: `--dry-run` prints the text to file by hand.
+* `salmon cross-upload` from OPS cannot read whether a torrent is approved as lossy, and asks you.
+
 ### 🐳 Docker Installation
 
 A Docker image is generated per release (`:latest`) and on every push to `master` (`:alpha`).  
@@ -159,7 +170,7 @@ Feedback on this guide is welcome.
    > The examples below use the `latest` tag. Replace with `alpha` to use the latest development version.
 
 2. Copy the content of the file [`config.toml`](https://github.com/smokin-salmon/smoked-salmon/blob/master/src/salmon/data/config.default.toml) to `config.toml` in a directory on your host server; this directory gets mounted at `/config` in the container.
-   Edit the `config.toml` file with your preferred text editor to add your API keys, session cookies and update your preferences (see the [Configuration Wiki](https://github.com/smokin-salmon/smoked-salmon/wiki/Configuration)).
+   Edit the `config.toml` file with your preferred text editor to add each tracker's API key and session cookie ([RED and OPS work with the key alone](#red-and-ops-without-a-session-cookie)) and update your preferences (see the [Configuration Wiki](https://github.com/smokin-salmon/smoked-salmon/wiki/Configuration)).
 
 3. Configure rclone if needed by copying your host's rclone config (`rclone config file` prints its path) into the same directory, as `/config/rclone.conf`.
 
@@ -447,6 +458,8 @@ You can get help directly from the CLI by appending --help to any command. This 
 ### Request lossy approval after uploading
 
 Run `salmon report 12345 --tracker RED` or pass a RED or OPS torrent permalink to report your own FLAC upload. RED selects Lossy WEB or Lossy Master from the torrent’s media. OPS uses one approval category.
+
+Submitting needs the tracker's session cookie.
 
 Add `--folder PATH` to upload spectral evidence before final confirmation. Use `--dry-run` to preview the report without contacting the tracker. The same workflow is available under **Tools → Lossy approval report**.
 

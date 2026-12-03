@@ -273,3 +273,46 @@ def test_refused_save_masks_its_value_in_the_error_only(tmp_path: Path, monkeypa
         assert NEW_COOKIE in app[server.REDACTOR].text(f"cookie {NEW_COOKIE} sent")
 
     _with_client(config, test)
+
+
+# --- A tracker with only an API key (#692) ------------------------------------------------
+
+
+def _key_only_config(tmp_path: Path) -> Path:
+    path = _config(tmp_path)
+    text = path.read_text(encoding="utf-8")
+    assert text.count(RED_TABLE) == 1
+    path.write_text(text.replace(RED_TABLE, "\n[tracker.red]\napi_key = 'an-old-key-0123456789'\n"), encoding="utf-8")
+    return path
+
+
+def test_removing_the_only_credential_is_refused_and_the_file_kept(tmp_path: Path) -> None:
+    config = _key_only_config(tmp_path)
+    before = config.read_bytes()
+
+    async def test(client: TestClient, _app: Any) -> None:
+        response = await client.post("/api/settings/trackers/RED", json={"api_key": None}, headers=AUTH)
+        assert response.status == 422
+        detail = (await response.json())["detail"]
+        assert "RED would have no session cookie and no API key" in detail
+        assert "an-old-key-0123456789" not in detail
+
+    _with_client(config, test)
+
+    assert config.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "body", [{"session": NEW_COOKIE}, {"api_key": "a-new-key-0123456789"}], ids=["cookie", "api key"]
+)
+def test_a_save_on_a_table_with_no_session_line_works(tmp_path: Path, body: dict[str, str]) -> None:
+    config = _key_only_config(tmp_path)
+
+    async def test(client: TestClient, _app: Any) -> None:
+        response = await client.post("/api/settings/trackers/RED", json=body, headers=AUTH)
+        assert response.status == 200, await response.text()
+        red = _tracker(await response.json(), "RED")
+        assert red["session"]["set"] is ("session" in body)
+        assert red["api_key"]["set"] is True
+
+    _with_client(config, test)

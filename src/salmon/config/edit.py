@@ -32,7 +32,7 @@ _writing = threading.Lock()
 class Credentials(msgspec.Struct, frozen=True):
     """A tracker's session cookie and API key, as the config gives them."""
 
-    session: str
+    session: str = ""
     api_key: str | None = None
 
 
@@ -132,6 +132,12 @@ def _edited(text: str, path: Path, code: str, update: CredentialsUpdate) -> str:
             table["api_key"] = _string(table.get("api_key"), update.api_key)
         elif "api_key" in table:
             del table["api_key"]
+    # A start would leave the tracker out, with only a warning: refused here instead.
+    if compat.has_no_login(code.lower(), table):
+        raise ConfigEditError(
+            f"{code} would have no session cookie and no API key, and salmon would leave it out: save a session "
+            f"cookie for it first. {path} was not changed."
+        )
     return tomlkit.dumps(doc)
 
 

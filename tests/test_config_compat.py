@@ -21,6 +21,7 @@ import salmon.release_notification
 import salmon.trackers.credentials
 import salmon.trackers.ops
 import salmon.trackers.red
+from salmon.common import UploadFiles
 from salmon.config import compat
 from salmon.config.validations import Cfg
 from salmon.trackers.base import BaseGazelleApi
@@ -281,7 +282,7 @@ def test_a_placeholder_tracker_is_not_offered(tmp_path: Path) -> None:
 def test_every_tracker_a_placeholder_is_no_tracker(tmp_path: Path, capsys) -> None:
     raw = _base(tmp_path)
     raw["tracker"] = {code: {"session": "get-from-site-cookie"} for code in ("red", "ops", "dic")}
-    with pytest.raises(msgspec.ValidationError, match="You need a tracker session cookie"):
+    with pytest.raises(msgspec.ValidationError, match="You need a tracker session cookie or API key"):
         _load(tmp_path, raw, capsys)
 
 
@@ -437,3 +438,121 @@ def test_a_warning_is_printed_once_per_config_path(tmp_path: Path, capsys, monke
     assert len(first) == 1
     assert second == []
     assert compat.config_warnings == first
+
+
+# --- A tracker with nothing to log in with (#692) -----------------------------------------
+
+
+@pytest.mark.parametrize("code", ["red", "ops"])
+def test_a_tracker_with_only_an_api_key_loads_without_a_session_line(tmp_path: Path, capsys, code: str) -> None:
+    raw = _base(tmp_path)
+    raw["tracker"][code] = {"api_key": "a-real-key"}
+    cfg, warnings = _load(tmp_path, raw, capsys)
+    kept = getattr(cfg.tracker, code)
+    assert kept is not None and (kept.session, kept.api_key) == ("", "a-real-key")
+    assert warnings == []
+
+
+@pytest.mark.parametrize(
+    "table",
+    [{}, {"session": ""}, {"session": "  "}, {"session": "", "api_key": "  "}, {"dottorrents_dir": "x"}],
+    ids=["empty table", "empty cookie", "blank cookie", "blank key too", "other keys only"],
+)
+@pytest.mark.parametrize("code", ["red", "ops"])
+def test_a_tracker_with_nothing_to_log_in_with_is_left_out(
+    tmp_path: Path, capsys, code: str, table: dict[str, str]
+) -> None:
+    raw = _base(tmp_path)
+    other = "ops" if code == "red" else "red"
+    raw["tracker"] = {other: {"session": "a-real-cookie"}, code: table, "default_trackers": [code.upper()]}
+    cfg, warnings = _load(tmp_path, raw, capsys)
+    assert getattr(cfg.tracker, code) is None
+    assert cfg.tracker.default_trackers == []
+    assert warnings == [
+        f"tracker.{code} has no session cookie and no API key: {code.upper()} is left out. "
+        f"Set tracker.{code}.session or tracker.{code}.api_key, or remove [tracker.{code}].",
+        f"tracker.default_trackers names {code.upper()}, which is left out: it is ignored, so salmon asks which "
+        "tracker to upload to.",
+    ]
+
+
+@pytest.mark.parametrize("session", [None, "", " "], ids=["no cookie line", "empty", "blank"])
+def test_dic_with_only_an_api_key_is_left_out(tmp_path: Path, capsys, session: str | None) -> None:
+    raw = _base(tmp_path)
+    raw["tracker"]["dic"] = {"api_key": "a-real-key", **({} if session is None else {"session": session})}
+    cfg, warnings = _load(tmp_path, raw, capsys)
+    assert cfg.tracker.dic is None
+    assert warnings == [
+        "tracker.dic has no session cookie: DIC is left out. Set tracker.dic.session or remove [tracker.dic]."
+    ]
+
+
+def test_a_cookie_without_an_api_key_is_unchanged(tmp_path: Path, capsys) -> None:
+    cfg, warnings = _load(tmp_path, _base(tmp_path), capsys)
+    assert cfg.tracker.red is not None
+    assert (cfg.tracker.red.session, cfg.tracker.red.api_key) == ("a-real-cookie", None)
+    assert warnings == []
+
+
+def test_a_config_whose_only_tracker_has_nothing_to_log_in_with_does_not_load(tmp_path: Path, capsys) -> None:
+    raw = _base(tmp_path)
+    raw["tracker"] = {"red": {"session": ""}}
+    with pytest.raises(msgspec.ValidationError, match="You need a tracker session cookie or API key"):
+        _load(tmp_path, raw, capsys)
+
+
+@pytest.mark.parametrize("table", [{"session": 5}, {"api_key": 5}], ids=["cookie", "key"])
+def test_a_value_of_the_wrong_type_is_refused_not_left_out(tmp_path: Path, capsys, table: dict[str, int]) -> None:
+    raw = _base(tmp_path)
+    raw["tracker"]["ops"] = table
+    with pytest.raises(msgspec.ValidationError, match="tracker.ops"):
+        _load(tmp_path, raw, capsys)
+
+
+class _KeyOnlyTracker:
+    """A local tracker taking the index call and an API upload, which records each request's credentials."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str, str | None, str | None]] = []
+
+    async def handle(self, request: web.Request) -> web.Response:
+        await request.read()
+        action = request.query.get("action", "")
+        headers = request.headers
+        self.sent.append((request.method, action, headers.get("Authorization"), headers.get("Cookie")))
+        if action == "upload":
+            return web.json_response({"status": "success", "response": {"torrentid": 11, "groupid": 22}})
+        return web.json_response({"status": "success", "response": {"authkey": "auth", "passkey": "pass", "id": 7}})
+
+
+async def _upload_with_only_a_key(api: BaseGazelleApi, tracker: _KeyOnlyTracker) -> tuple[int, int]:
+    app = web.Application()
+    app.router.add_route("*", "/{tail:.*}", tracker.handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", 0).start()
+    api.base_url = f"http://127.0.0.1:{runner.addresses[0][1]}"
+    api._rate_limiter = AsyncLimiter(100, 1)
+    try:
+        await api.ensure_authenticated()
+        return await api.upload({}, UploadFiles(torrent_data=b"torrent", log_files=[]))
+    finally:
+        await api.close()
+        await runner.cleanup()
+
+
+@pytest.mark.parametrize("code", ["red", "ops"])
+def test_an_upload_with_only_an_api_key_sends_no_cookie(
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, code: str
+) -> None:
+    raw = _base(tmp_path)
+    raw["tracker"] = {code: {"api_key": "a-real-key"}}
+    cfg, _ = _load(tmp_path, raw, capsys)
+    for module in (salmon.trackers.red, salmon.trackers.ops, salmon.trackers.credentials):
+        monkeypatch.setattr(module, "cfg", cfg)
+    api = salmon.trackers.red.RedApi() if code == "red" else salmon.trackers.ops.OpsApi()
+    tracker = _KeyOnlyTracker()
+
+    assert anyio.run(_upload_with_only_a_key, api, tracker) == (11, 22)
+
+    assert tracker.sent == [("GET", "index", "a-real-key", None), ("POST", "upload", "a-real-key", None)]
