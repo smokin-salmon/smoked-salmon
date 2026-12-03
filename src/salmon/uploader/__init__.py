@@ -88,6 +88,7 @@ from salmon.uploader.upload_checks import (
     _lossy_master_without_spectrals,
     _warn_about_provenance,
 )
+from salmon.uploader.user_scripts import check_programs, run_pre_upload
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
@@ -467,9 +468,12 @@ async def run_up(options: UpOptions) -> None:
     A dry run and -yyy are the caller's, set around the call (``dryrun.mode``, ``interaction.assuming_defaults``).
 
     Raises:
+        UploadError: One of the user's scripts can't be run; nothing was read or sent.
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
     path = options.path
+    if not options.scene:
+        check_programs("pre_upload", "pre_torrent")
     if dryrun.active():
         dryrun.say("the upload runs on a copy of the album and sends nothing. Each upload's form is printed instead.")
     # --skip-flac-upload uploads to one tracker: the first of the config's list.
@@ -619,6 +623,7 @@ async def upload(
         dryrun.writing_into(rename_into),
     ):
         original = path if staged != path else None
+        await run_pre_upload(staged, source=source, scene=scene)
         # In this order: with no key set, rename_into stays None. A scratch run keeps its scratch directory.
         if rename_into is None and cfg.per_tracker_directories():
             rename_into = cfg.download_directory_for(gazelle_site.site_code)
