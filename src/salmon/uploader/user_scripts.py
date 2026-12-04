@@ -5,7 +5,8 @@ is as its torrent will have it, and before anything is uploaded for it: what it 
 not touch the audio, which is not.
 
 A script gets the folder's path as its last argument and no secret of salmon's, and is never run through a shell. Its
-working directory is salmon's, not the album: some programs load code from there, and an album is often downloaded.
+working directory is an empty one: some programs load code from there, and salmon may have been started in the album,
+which is often downloaded.
 """
 
 import errno
@@ -31,6 +32,7 @@ from salmon.common.files import album_files, get_audio_files, rewrite_refusal, s
 from salmon.common.processes import each_line
 from salmon.converter.conversions import audio_identity, forget_conversion
 from salmon.errors import UploadError
+from salmon.placement import PlacedFolders
 from salmon.tagger.cover import download_cover_if_nonexistent
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.uploader.spectrals import SpectralUploads
@@ -41,7 +43,8 @@ Stage = Literal["pre_upload", "pre_torrent"]
 WINDOWS = os.name == "nt"
 # How long a cancelled script has to end by itself before it is killed.
 STOP_SECONDS = 5.0
-# How long the output is still read once the script has ended: a program it left running may hold it open for good.
+# How long the output is still read once the script has ended, as a program it left running may hold it open for good,
+# and how long such a program then has to end by itself.
 DRAIN_SECONDS = 1.0
 
 # What a script is told. One inherited (a script that runs salmon) is dropped when this run does not set it.
@@ -227,15 +230,17 @@ async def run_on_conversion(
 
 
 @contextmanager
-def removed_unless_scripted(folder: str, metadata: dict[str, Any], *, new: bool) -> Iterator[None]:
-    """Remove a conversion this run made when the block, which runs pre_torrent on it, fails or is cancelled: a later
-    run would find it finished, and upload it without the script. Without one, and for one not new, nothing is removed.
+def removed_unless_scripted(placed: PlacedFolders, metadata: dict[str, Any]) -> Iterator[None]:
+    """Remove each conversion the run made that pre_torrent is not done with, when the block fails or is cancelled: a
+    later run would find it finished, and upload it without the script. Everything from the converter's start to the
+    script's end goes in such a block. With no script, and for a conversion that was there already, nothing is removed.
     """
     try:
         yield
     except BaseException:
-        if new and _command("pre_torrent") and not metadata["scene"]:
-            _remove_conversion(folder)
+        if _command("pre_torrent") and not metadata["scene"]:
+            for folder in placed.converted - placed.scripted:
+                _remove_conversion(folder)
         raise
 
 
@@ -352,7 +357,7 @@ async def _run(stage: Stage, folder: str, told: dict[str, str | None], *, stop: 
     while True:
         # Never the arguments: one may be a secret of the user's.
         click.secho(f"\nRunning {stage} ({os.path.basename(command[0])}) on {folder}...", fg="cyan", bold=True)
-        reason = await _run_once(command, environment)
+        reason = await _run_once(stage, command, environment)
         if not os.path.isdir(folder):
             raise ScriptFailed(f"{stage} failed: {folder} is no longer there. A script must leave the folder in place.")
         if reason is None:
@@ -379,12 +384,25 @@ def _environment(told: dict[str, str | None]) -> dict[str, str]:
     return environment | {f"SALMON_{name}": value for name, value in told.items() if value}
 
 
-async def _run_once(command: list[str], environment: dict[str, str]) -> str | None:
-    """Run the command, printing what it prints, and stop it if the run is cancelled.
+async def _run_once(stage: Stage, command: list[str], environment: dict[str, str]) -> str | None:
+    """Run the command in an empty folder, removed after it.
 
     Returns:
         None when it succeeded, else why it failed.
     """
+    try:
+        elsewhere = tempfile.mkdtemp(prefix="salmon-script-")
+    except OSError as error:
+        return f"no folder could be made for it to work in ({error.strerror})"
+    try:
+        return await _run_in(elsewhere, stage, command, environment)
+    finally:
+        shutil.rmtree(elsewhere, ignore_errors=True)
+
+
+async def _run_in(working_directory: str, stage: Stage, command: list[str], environment: dict[str, str]) -> str | None:
+    """Run the command, printing what it prints, and stop it and what it started if the run is cancelled. Returns as
+    _run_once."""
     try:
         # A session of its own, so that all it started can be stopped with it.
         process = await anyio.open_process(
@@ -393,6 +411,7 @@ async def _run_once(command: list[str], environment: dict[str, str]) -> str | No
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             env=environment,
+            cwd=working_directory,
             start_new_session=not WINDOWS,
         )
     except OSError as error:
@@ -400,6 +419,7 @@ async def _run_once(command: list[str], environment: dict[str, str]) -> str | No
     async with process:
         try:
             code = await _printing(process)
+            await _stop_what_it_left(stage, process)
         except BaseException:
             with anyio.CancelScope(shield=True):
                 await _stop(process)
@@ -431,6 +451,23 @@ def _print_line(line: bytes) -> None:
     click.echo(line.decode(errors="replace").rstrip("\r"))
 
 
+async def _stop_what_it_left(stage: Stage, process: anyio.abc.Process) -> None:
+    """Stop what a script that has ended left running, after DRAIN_SECONDS: it could change a file salmon has checked,
+    or one a torrent is being made of. On Windows nothing tells what a program started."""
+    if WINDOWS:
+        return
+    with anyio.move_on_after(DRAIN_SECONDS):
+        while _running(process):
+            await anyio.sleep(0.05)
+        return
+    await _stop(process)
+    click.secho(
+        f"{stage} left a program running, which was stopped: it could have changed the files after their check. Let "
+        "the script wait for what it starts.",
+        fg="yellow",
+    )
+
+
 async def _stop(process: anyio.abc.Process) -> None:
     """End the script and, but on Windows, what it started: asked to first, killed after STOP_SECONDS."""
     if WINDOWS:
@@ -438,13 +475,23 @@ async def _stop(process: anyio.abc.Process) -> None:
             process.kill()
         return
     # Also once the script itself has ended: what it left running is still in its group.
-    with anyio.move_on_after(STOP_SECONDS):
-        running = _signal_group(process.pid, signal.SIGTERM)
-        while running:
-            await anyio.sleep(0.05)
-            running = _signal_group(process.pid, 0)
-        return
-    _signal_group(process.pid, signal.SIGKILL)
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        _signal_group(process.pid, number)
+        with anyio.move_on_after(STOP_SECONDS):
+            while _running(process):
+                await anyio.sleep(0.05)
+            return
+
+
+def _running(process: anyio.abc.Process) -> bool:
+    """Whether the script, or anything it started, still runs."""
+    if process.returncode is not None:
+        # Where salmon is PID 1, as in Docker, it inherits what the script left, which stays in the group once it has
+        # ended until salmon waits for it.
+        with suppress(ChildProcessError):
+            while os.waitpid(-process.pid, os.WNOHANG)[0]:
+                pass
+    return _signal_group(process.pid, 0)
 
 
 def _signal_group(group: int, number: int) -> bool:

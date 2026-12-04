@@ -414,7 +414,7 @@ async def convert_folder(
         essential_only: If True, only image files are copied; all other extra
             files (scans, cues, logs, etc.) are skipped.
         output_dir: Directory the output goes into; the source's own directory by default.
-        made: Where to add the output's path when this call made it, not when it was there already.
+        made: Where to add the output's path once this call starts to make it, not when it was there already.
 
     Returns:
         Tuple of (final_sample_rate, new_folder_path).
@@ -438,6 +438,8 @@ async def convert_folder(
         return sample_rate, new_path
 
     convert_srcs = frozenset(item.src for item in items)
+    if made is not None:
+        made.add(new_path)
     _copy_extra_files(path, new_path, convert_srcs, essential_only=essential_only)
     await _convert_audio_files(items, bit_depth)
 
@@ -457,8 +459,6 @@ async def convert_folder(
             album_files=album_files,
             source_fingerprints=fingerprints,
         )
-    if made is not None:
-        made.add(new_path)
     return final_rate or sample_rate, new_path
 
 

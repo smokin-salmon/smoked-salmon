@@ -10,7 +10,7 @@ from typing import Any
 
 import asyncclick as click
 import pytest
-from helpers.uploader_dry_run import RENAMED, Run, _album, _returning_async, _run_up, _snapshot
+from helpers.uploader_dry_run import RENAMED, Run, _album, _returning_async, _run_up, _snapshot, _transcode
 from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see images)
@@ -488,6 +488,29 @@ def test_a_new_conversion_goes_when_the_run_stops_before_its_script_is_done(
     assert [name for name, _files in _torrents(run)] == [RENAMED]
     # The next run would find it finished, and upload it without the script.
     assert (downloads / V0).exists() is not configured
+
+
+def test_a_transcode_that_fails_once_its_files_are_there_is_not_left_for_the_next_run(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    async def transcode(*args: Any, **kwargs: Any) -> str:
+        await _transcode(*args, **kwargs)
+        raise OSError("No space left on device")  # Its record could not be written
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=WITH_V0,
+        transcode_folder=transcode,
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert [name for name, _files in _torrents(run)] == [RENAMED, RENAMED]
+    # The next run would find it finished, and upload it without the script.
+    assert not (downloads / V0).exists()
 
 
 def _scene_review(changes: dict[str, Any]):

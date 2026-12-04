@@ -32,14 +32,17 @@ Three places for the late script were weighed:
    the integrity check has passed and the tracklist is built. The other files are checked again: the folder structure
    always, the logs of a CD if one changed.
 3. It runs only on a conversion this run made: a torrent may seed from one that was there already. A new conversion
-   is removed when the script fails on it, or the run stops before the script is done: the next run would find it
-   finished, and upload it without the script.
+   is removed when anything fails between its first file and the end of the script, or the run stops there: the next
+   run would find it finished, and upload it without the script.
 4. A script gets the folder's path as its last argument, a few `SALMON_*` variables (the stage, the media, the format,
    the conversion, whether it is a dry run), and salmon's environment without salmon web's token. It gets no tracker,
-   no secret and no input. It is started from the list, never through a shell, and not in the album folder: some
-   programs load code from their working directory, and an album is often downloaded.
+   no secret and no input. It is started from the list, never through a shell, and in an empty folder: some programs
+   load code from their working directory, and salmon may have been started in the album, which is often downloaded.
 5. A script that fails stops the upload, or leaves its conversion out. The user may fix it and run it again, so that a
-   failure does not cost the review. There is no timeout: cancelling the run stops the script and what it started.
+   failure does not cost the review. There is no timeout: cancelling the run stops the script and what it started. What
+   it left running when it ended is stopped too, after a second, as it could change files salmon has checked. On
+   Windows only the program itself is stopped, and what it left running is not known: there the script has to wait for
+   what it starts.
 6. A dry run runs the scripts, on its copy of the album, and tells them so. It is where a user tries a new one. salmon
    says that it can't tell what they send.
 7. A scene release runs neither. `cross-upload` runs `pre_torrent` on the conversions it makes, and nothing on its

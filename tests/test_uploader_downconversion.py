@@ -9,6 +9,7 @@ import anyio
 import pytest
 from helpers.uploader_downconversion import SOURCE_NAMES, _write_flac
 from helpers.uploader_fakes import stub_uploader
+from helpers.user_scripts import Script, configure
 
 import salmon.trackers
 import salmon.uploader as uploader
@@ -121,6 +122,30 @@ def test_unreadable_converted_folder_is_skipped_and_the_next_task_runs(
     assert f"Could not read {tmp_path / 'converted 24'}" in out
     assert reason in out
     assert "not uploading it" in out
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_a_new_conversion_that_is_not_uploaded_goes_when_pre_torrent_has_not_run_on_it(
+    monkeypatch, tmp_path: Path, configured: bool
+) -> None:
+    uploads = _fake_conversion(monkeypatch, tmp_path, _unreadable_flac)
+    script = Script(tmp_path / "mine.py")
+    configure(monkeypatch, pre_torrent=script.command if configured else None)
+    convert_folder = conversion_upload.convert_folder
+
+    async def making(*args: Any, made: set[str], **kwargs: Any) -> tuple[int | None, str]:
+        rate, folder = await convert_folder(*args, **kwargs)
+        made.add(folder)
+        return rate, folder
+
+    monkeypatch.setattr(conversion_upload, "convert_folder", making)
+
+    _run_downconversions()
+
+    assert [Path(folder).name for folder, _bits in uploads] == ["converted 16"]
+    assert script.folders == (["converted 16"] if configured else [])
+    # Once it can be read again, the next run would upload it without the script.
+    assert (tmp_path / "converted 24").exists() is not configured
 
 
 def _refused_as_incomplete(folder: Path) -> None:

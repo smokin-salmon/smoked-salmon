@@ -3,6 +3,7 @@
 The scripts are real programs. Where an upload runs them is in test_uploader_user_scripts_upload.py.
 """
 
+import ctypes
 import os
 import sys
 import time
@@ -20,6 +21,7 @@ from helpers.user_scripts import Script, configure
 from salmon import cfg, dryrun, interaction
 from salmon.converter.conversions import conversion_of, record_conversion
 from salmon.errors import UploadError
+from salmon.placement import PlacedFolders
 from salmon.uploader import user_scripts
 from salmon.uploader.user_scripts import (
     ScriptFailed,
@@ -48,7 +50,7 @@ async def _pre_upload(
 # What it is given
 
 
-def test_the_folder_is_the_last_argument_and_not_the_working_directory(monkeypatch, tmp_path, folder) -> None:
+def test_the_folder_is_the_last_argument(monkeypatch, tmp_path, folder) -> None:
     script = Script(tmp_path / "mine.py", "", "--flag", "two words")
     configure(monkeypatch, pre_upload=script.command)
 
@@ -56,7 +58,20 @@ def test_the_folder_is_the_last_argument_and_not_the_working_directory(monkeypat
 
     (run,) = script.runs
     assert run["argv"] == ["--flag", "two words", str(folder)]
-    assert run["cwd"] == os.getcwd()
+
+
+def test_it_works_in_an_empty_folder_so_it_loads_no_code_from_the_album(monkeypatch, tmp_path, folder) -> None:
+    (folder / "checks.py").write_text("print('from the album')")
+    monkeypatch.chdir(folder)  # salmon up .
+    script = Script(tmp_path / "mine.py", "open('listed', 'w').close(); assert os.listdir() == ['listed']")
+    configure(monkeypatch, pre_upload=script.command)
+    with interaction.assuming_defaults():
+        _run(folder)
+    assert not Path(script.runs[0]["cwd"]).exists()  # Gone with what the script wrote there
+
+    configure(monkeypatch, pre_upload=[sys.executable, "-m", "checks"])
+    with interaction.assuming_defaults(), pytest.raises(ScriptFailed, match="it exited with code 1"):
+        _run(folder)
 
 
 def test_it_gets_salmons_environment_without_its_secret_and_with_what_the_run_knows(
@@ -250,6 +265,52 @@ def test_a_program_it_leaves_running_does_not_hold_the_run_up(monkeypatch, tmp_p
     assert "started it" in capsys.readouterr().out
 
 
+def _leaving(code: str) -> str:
+    """A script that ends and leaves this running, with its output elsewhere."""
+    return (
+        "import subprocess\n"
+        f"subprocess.Popen([sys.executable, '-c', {code!r}, str(folder), __file__], stdout=subprocess.DEVNULL, "
+        "stderr=subprocess.DEVNULL)\n"
+    )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is known")
+def test_what_it_leaves_running_is_stopped_and_said(monkeypatch, tmp_path, folder, capsys) -> None:
+    monkeypatch.setattr(user_scripts, "DRAIN_SECONDS", 0.5)
+    beat = "import sys, time\nwhile True:\n open(sys.argv[2] + '.child', 'a').write('.')\n time.sleep(0.02)"
+    script = Script(
+        tmp_path / "mine.py", _leaving(beat) + f"while not os.path.exists({str(tmp_path)!r} + '/mine.py.child'): pass"
+    )
+    configure(monkeypatch, pre_upload=script.command)
+
+    _run(folder)
+
+    size = Path(f"{script.path}.child").stat().st_size
+    time.sleep(0.3)
+    assert Path(f"{script.path}.child").stat().st_size == size
+    assert "pre_upload left a program running, which was stopped" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs a process that inherits orphans, as PID 1 does")
+def test_what_it_left_that_ended_by_itself_is_not_waited_for_where_salmon_is_pid_1(
+    monkeypatch, tmp_path, folder, capsys
+) -> None:
+    # In Docker nothing else waits for an orphan, which stays in its process group until something does.
+    monkeypatch.setattr(user_scripts, "DRAIN_SECONDS", 5)
+    configure(monkeypatch, pre_upload=Script(tmp_path / "mine.py", _leaving("import time; time.sleep(0.3)")).command)
+    prctl, set_child_subreaper = ctypes.CDLL(None).prctl, 36
+
+    assert prctl(set_child_subreaper, 1, 0, 0, 0) == 0
+    try:
+        began = time.monotonic()
+        _run(folder)
+    finally:
+        prctl(set_child_subreaper, 0, 0, 0, 0)
+
+    assert time.monotonic() - began < 4
+    assert "left a program running" not in capsys.readouterr().out
+
+
 _BEATING = """
 import subprocess, time
 beat = "import sys, time\\nwhile True:\\n open(sys.argv[1], 'a').write('.')\\n time.sleep(0.02)"
@@ -330,8 +391,11 @@ def conversion(tmp_path) -> Path:
 def _run_on(conversion: Path) -> None:
     metadata = {"scene": False, "format": "MP3", "encoding": "V0 (VBR)"}
 
+    placed = PlacedFolders()
+    placed.converted.add(str(conversion))
+
     async def run() -> None:
-        with removed_unless_scripted(str(conversion), metadata, new=True):
+        with removed_unless_scripted(placed, metadata):
             await run_on_conversion(str(conversion), "V0", metadata, new=True, source="WEB", max_path_length=180)
 
     anyio.run(run)
@@ -348,6 +412,15 @@ def test_a_conversion_it_fails_on_goes_with_its_record(monkeypatch, tmp_path, co
     assert not conversion.exists()
     assert conversion_of(str(conversion)) is None
     assert len(asked) == (body == "sys.exit(1)")  # Changed audio can't be made right by running it again
+
+
+@pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is known")
+def test_audio_changed_by_what_it_left_running_is_refused(monkeypatch, tmp_path, conversion) -> None:
+    late = "import pathlib, sys, time; time.sleep(0.3); pathlib.Path(sys.argv[1], '01.mp3').write_bytes(b'late')"
+    configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", _leaving(late)).command)
+
+    with pytest.raises(ScriptFailed, match="it changed 01.mp3"):
+        _run_on(conversion)
 
 
 def test_an_abort_at_the_question_removes_the_conversion_and_goes_on_up(monkeypatch, tmp_path, conversion) -> None:

@@ -57,6 +57,29 @@ def _by_source_name(folder: str, audio_info: dict[str, Any]) -> dict[str, Any]:
     return {source: audio_info[path] for source, path in files.items()}
 
 
+def _converted_track_data(folder: str, task: dict[str, Any], track_data: dict[str, Any]) -> dict[str, Any]:
+    """The album's track data with what the converted files hold instead (their sample rate, for one).
+
+    Raises:
+        UploadError: folder is not this conversion: one that was there already may hold other files.
+    """
+    try:
+        converted_info = _by_source_name(folder, gather_audio_info(folder))
+    except UploadError as e:
+        raise UploadError(f"Could not read {folder} ({e}): not uploading it.") from e
+    if converted_info.keys() != track_data.keys():
+        raise UploadError(f"{folder} does not hold the same audio files as the source: not uploading it.")
+    # Nor is it this conversion if its files are not in the format the task makes.
+    expected = (task["target_bitdepth"], task["target_sample_rate"])
+    found = sorted({(info["precision"], info["sample rate"]) for info in converted_info.values()})
+    if found != [expected]:
+        found_formats = ", ".join(f"{bits} bit {rate / 1000:g} kHz" for bits, rate in found)
+        raise UploadError(
+            f"{folder} holds {found_formats} files, not {expected[0]} bit {expected[1] / 1000:g} kHz: not uploading it."
+        )
+    return {name: {**track, **converted_info[name]} for name, track in track_data.items()}
+
+
 def _output_dir(placed: PlacedFolders, album: str, task: dict[str, Any], site_code: str) -> str:
     """Where this conversion of album is made for this tracker, created if it is not there.
 
@@ -86,9 +109,9 @@ async def _placed_conversion(
 
     The user's script runs on it first, once a run: the other trackers' folders are copies of this one, or it.
     """
-    new = made in placed.converted and made not in placed.scripted
+    new = made in placed.converted
     try:
-        with removed_unless_scripted(made, metadata, new=new):
+        with removed_unless_scripted(placed, metadata):
             await anyio.sleep(0.1)
             await check_folder_structure(made, metadata["scene"], max_path_length=max_path_length)
             if made not in placed.scripted:
@@ -184,44 +207,24 @@ async def execute_downconversion_tasks(
         if task["action"] == "downconvert":
             # Execute downconversion
             try:
-                sample_rate, new_path = await convert_folder(
-                    base_path,
-                    bit_depth=task["target_bitdepth"],
-                    sample_rate=task["target_sample_rate"],
-                    output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
-                    made=placed.converted,
-                )
+                with removed_unless_scripted(placed, metadata):
+                    sample_rate, new_path = await convert_folder(
+                        base_path,
+                        bit_depth=task["target_bitdepth"],
+                        sample_rate=task["target_sample_rate"],
+                        output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
+                        made=placed.converted,
+                    )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
 
-            # The upload describes the converted files (their sample rate, for one), not the source's.
-            # A folder that was already there may hold other files: then it is not this conversion.
             try:
-                converted_info = _by_source_name(new_path, gather_audio_info(new_path))
+                with removed_unless_scripted(placed, metadata):
+                    conversion_track_data = _converted_track_data(new_path, task, track_data)
             except UploadError as e:
-                click.secho(f"  Could not read {new_path} ({e}): not uploading it.", fg="red", bold=True)
+                click.secho(f"  {e}", fg="red", bold=True)
                 continue
-            if converted_info.keys() != track_data.keys():
-                click.secho(
-                    f"  {new_path} does not hold the same audio files as the source: not uploading it.",
-                    fg="red",
-                    bold=True,
-                )
-                continue
-            # Nor is it this conversion if its files are not in the format the task makes.
-            expected = (task["target_bitdepth"], task["target_sample_rate"])
-            found = sorted({(info["precision"], info["sample rate"]) for info in converted_info.values()})
-            if found != [expected]:
-                found_formats = ", ".join(f"{bits} bit {rate / 1000:g} kHz" for bits, rate in found)
-                click.secho(
-                    f"  {new_path} holds {found_formats} files, not {expected[0]} bit {expected[1] / 1000:g} kHz: "
-                    "not uploading it.",
-                    fg="red",
-                    bold=True,
-                )
-                continue
-            conversion_track_data = {name: {**track, **converted_info[name]} for name, track in track_data.items()}
 
             # Update metadata for this conversion
             conversion_metadata = metadata.copy()
@@ -275,13 +278,14 @@ async def execute_downconversion_tasks(
             # Execute transcoding
             try:
                 output_dir = _output_dir(placed, base_path, task, gazelle_site.site_code)
-                transcoded_path = await transcode_folder(
-                    base_path,
-                    task["encoding"],
-                    output_dir=output_dir,
-                    held=placed.held(),
-                    made=placed.converted,
-                )
+                with removed_unless_scripted(placed, metadata):
+                    transcoded_path = await transcode_folder(
+                        base_path,
+                        task["encoding"],
+                        output_dir=output_dir,
+                        held=placed.held(),
+                        made=placed.converted,
+                    )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue

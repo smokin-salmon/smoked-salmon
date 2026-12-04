@@ -431,13 +431,17 @@
 # uploaded.
 #
 # A script that fails (any exit code but 0) stops the upload, or leaves its conversion out; salmon asks first whether
-# to run it again, except with -yyy. It gets no input, and can't ask anything. Its environment has SALMON_STAGE
-# (pre_upload or pre_torrent), SALMON_SOURCE (CD, WEB...; in pre_upload only with -s), and in pre_torrent SALMON_FORMAT
-# and SALMON_ENCODING, plus SALMON_CONVERSION (24bit, 16bit, 320 or V0) on a conversion. A dry run runs the scripts on
-# its copy of the album, with SALMON_DRY_RUN=1. Scene releases skip both.
+# to run it again, except with -yyy. It gets no input, and can't ask anything. It starts in an empty folder, so give
+# full paths in its arguments. Let it wait for what it starts: salmon stops what it leaves running, and all of it when
+# you cancel (on Windows, only the script itself).
+#
+# Its environment has SALMON_STAGE (pre_upload or pre_torrent), SALMON_SOURCE (CD, WEB...; in pre_upload only with -s),
+# and in pre_torrent SALMON_FORMAT and SALMON_ENCODING, plus SALMON_CONVERSION (24bit, 16bit, 320 or V0) on a
+# conversion. A dry run runs the scripts on its copy of the album, with SALMON_DRY_RUN=1. Scene releases skip both.
 #
 # Write it so that running it again on the same folder does no harm: a second salmon up does that. A conversion is made
-# from the album as pre_torrent left it, so a checksum file of the FLACs is copied into the MP3 folder: replace it there.
+# from the album as pre_torrent left it, so a checksum file of the FLACs is copied into the MP3 folder: replace it
+# there.
 # With remove_source_dir on, a folder that holds the only original of a file pre_torrent edited is kept.
 # In Docker, the program and all it needs must be in the container. On Windows, name python or powershell as the
 # program: .bat and .cmd files are refused.
