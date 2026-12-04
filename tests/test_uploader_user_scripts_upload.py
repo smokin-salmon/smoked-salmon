@@ -127,7 +127,7 @@ def test_a_track_of_spectral_url_gone_since_pre_upload_stops_the_run(monkeypatch
         args=("--spectral-url", "2=https://files.catbox.moe/abc123.png"),
     )
 
-    assert "--spectral-url: track 2 is not one of the album's" in str(run.result.exception)
+    assert "--spectral-url: track 2 is not the file it was" in str(run.result.exception)
     assert _posts(run) == []
 
 
@@ -340,6 +340,34 @@ def test_what_pre_torrent_writes_into_a_file_is_not_written_into_the_album_given
     assert (final / "notes.txt").read_text() == "edited"
     assert (album / "notes.txt").read_text() == "the only copy"
     assert sorted(entry.name for entry in final.iterdir()) == [*FINAL_FILES, "notes.txt"]
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs a folder salmon can't write in")
+def test_a_hardlinked_file_that_can_not_be_copied_is_said_and_the_script_runs(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    (album / "Scans").mkdir()
+    (album / "Scans" / "notes.txt").write_text("scanned")
+    (album / "Scans").chmod(0o555)
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, album, torrents, args=ALBUM_ONLY)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert dict(_torrents(run))[RENAMED] == [*FINAL_FILES[:2], "Scans/notes.txt", "cover.jpg", "mine.txt"]
+    assert f"{downloads / RENAMED / 'Scans' / 'notes.txt'} stays hardlinked" in run.result.output
+
+
+def test_audio_changed_through_a_hardlink_is_said_to_be_changed_in_the_album_given_too(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    script = Script(downloads.parent / "mine.py", _SAME_SIZE_AND_DATE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, album, torrents, args=ALBUM_ONLY)
+
+    assert f"hardlinked to {album}, so it changed there too" in str(run.result.exception)
 
 
 def test_skip_flac_upload_has_no_album_torrent_to_run_pre_torrent_for(monkeypatch, dirs) -> None:

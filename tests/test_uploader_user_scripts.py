@@ -39,8 +39,10 @@ def _run(folder: Path, *, source: str | None = "WEB", scene: bool = False) -> No
     anyio.run(partial(_pre_upload, folder, source=source, scene=scene))
 
 
-async def _pre_upload(folder: Path, *, source: str | None = None, scene: bool = False) -> None:
-    await run_pre_upload(str(folder), source=source, scene=scene, spectral_tracks=())
+async def _pre_upload(
+    folder: Path, *, source: str | None = None, scene: bool = False, spectral_tracks: tuple[int, ...] = ()
+) -> None:
+    await run_pre_upload(str(folder), source=source, scene=scene, spectral_tracks=spectral_tracks)
 
 
 # What it is given
@@ -202,6 +204,33 @@ def test_pre_upload_may_not_link_the_albums_files_elsewhere(monkeypatch, tmp_pat
 
     with pytest.raises(ScriptFailed, match="shares files with another folder"):
         _run(folder)
+
+
+@pytest.mark.parametrize(
+    ("body", "stops"),
+    [
+        # The numbers of --spectral-url were read before: track 1 is now what was track 2.
+        ("(folder / '01.flac').unlink()", True),
+        ("(folder / '01.flac').rename(folder / '03.flac')", True),
+        ("(folder / '01.flac').rename(folder / '01 - One.flac')", False),
+    ],
+)
+def test_a_track_of_spectral_url_is_the_same_audio_after_pre_upload(
+    monkeypatch, tmp_path, folder, body: str, stops: bool
+) -> None:
+    for number in (1, 2):
+        track = folder / f"{number:02d}.flac"
+        data = bytearray(track.read_bytes())
+        data[26:42] = bytes([number]) * 16  # STREAMINFO's MD5 of the audio
+        track.write_bytes(data)
+    configure(monkeypatch, pre_upload=Script(tmp_path / "mine.py", body).command)
+    run = partial(_pre_upload, folder, spectral_tracks=(1,))
+
+    if not stops:
+        anyio.run(run)
+        return
+    with pytest.raises(ScriptFailed, match="--spectral-url: track 1 is not the file it was"):
+        anyio.run(run)
 
 
 def test_a_program_it_leaves_running_does_not_hold_the_run_up(monkeypatch, tmp_path, folder, capsys) -> None:

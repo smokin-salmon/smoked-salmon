@@ -13,9 +13,10 @@ import hashlib
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any, Literal
 
@@ -28,11 +29,10 @@ from salmon import cfg, dryrun, interaction
 from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.files import album_files, get_audio_files, rewrite_refusal, same_folder, unreadable_error
 from salmon.common.processes import each_line
-from salmon.converter.conversions import forget_conversion
+from salmon.converter.conversions import audio_identity, forget_conversion
 from salmon.errors import UploadError
 from salmon.tagger.cover import download_cover_if_nonexistent
 from salmon.tagger.folderstructure import check_folder_structure
-from salmon.uploader.given_images import track_refusal
 from salmon.uploader.spectrals import SpectralUploads
 from salmon.uploader.upload_checks import _check_logs
 
@@ -76,13 +76,13 @@ def check_programs(*stages: Stage) -> None:
             )
 
 
-async def run_pre_upload(path: str, *, source: str | None, scene: bool, spectral_tracks: Iterable[int]) -> None:
+async def run_pre_upload(path: str, *, source: str | None, scene: bool, spectral_tracks: Collection[int]) -> None:
     """Run pre_upload on the folder the upload works on, if it is configured.
 
     Args:
         path: The folder staged_source gave: the user's own, or a copy of it.
         source: The release's media, if the run was told it.
-        spectral_tracks: The tracks --spectral-url gave, which were checked on the folder as it was before.
+        spectral_tracks: The tracks --spectral-url gave, by their numbers in the folder as it is before the script.
 
     Raises:
         ScriptFailed: It failed, and the user did not choose to run it again, or the run can't go on with the folder
@@ -90,6 +90,7 @@ async def run_pre_upload(path: str, *, source: str | None, scene: bool, spectral
     """
     if not _command("pre_upload") or _scene("pre_upload", scene):
         return
+    numbered = _audio_in_order(path) if spectral_tracks else []
     await _run("pre_upload", path, {"SOURCE": source}, stop="Stop the upload")
     # staged_source checked this before the script ran: a backup made with hardlinks, say, shares the files since.
     if (refusal := rewrite_refusal(path)) is not None:
@@ -97,8 +98,19 @@ async def run_pre_upload(path: str, *, source: str | None, scene: bool, spectral
             f"Not uploading {path}: since pre_upload ran, {refusal}, and salmon would change the files there too. "
             "Let the script make copies, not links."
         )
-    if (refusal := track_refusal(spectral_tracks, get_audio_files(path))) is not None:
-        raise ScriptFailed(f"--spectral-url: {refusal}, since pre_upload ran.")
+    now = _audio_in_order(path) if spectral_tracks else []
+    for track in spectral_tracks:
+        if now[track - 1 : track] != numbered[track - 1 : track]:
+            raise ScriptFailed(
+                f"--spectral-url: track {track} is not the file it was before pre_upload ran. Number the spectrals by "
+                "the files as the script leaves them."
+            )
+
+
+def _audio_in_order(path: str) -> list[Any]:
+    """What tells each audio file of path from the others, in track order: its audio, whatever its name and tags, or
+    its name where that can't be read."""
+    return [audio_identity(os.path.join(path, name)) or name for name in get_audio_files(path)]
 
 
 async def run_pre_torrent(
@@ -137,7 +149,8 @@ async def run_pre_torrent(
     spectral_uploads.keep_out_of_album()
     await anyio.to_thread.run_sync(_unlink_others, path)
     logs = await _digests(path, (".log",))
-    await _run_keeping_audio(path, metadata, source, None, stop="Stop the upload")
+    linked_to = source_folder if original is None else None
+    await _run_keeping_audio(path, metadata, source, None, stop="Stop the upload", linked_to=linked_to)
     await check_folder_structure(
         path,
         False,
@@ -156,10 +169,8 @@ def _unlink_others(folder: str) -> None:
     """Give folder its own copy of each file it shares through a hardlink, the audio aside.
 
     The review's rename hardlinks the album into download_directory: a script that writes into a rip log there would
-    change the only other copy of it too. It may not change the audio, which would take long to copy.
-
-    Raises:
-        ScriptFailed: A file could not be copied.
+    change the only other copy of it too. It may not change the audio, which would take long to copy. A file that can't
+    be copied (in a read-only folder, say) stays linked, and is said.
     """
     for root, _folders, names in os.walk(folder):
         for path in (os.path.join(root, name) for name in names if not name.lower().endswith(tuple(_AUDIO))):
@@ -167,10 +178,11 @@ def _unlink_others(folder: str) -> None:
                 if os.lstat(path).st_nlink > 1:
                     _replace_with_copy(path)
             except OSError as error:
-                raise ScriptFailed(
-                    f"Not running pre_torrent: {path} is hardlinked to another file, and could not be given a copy of "
-                    f"its own ({error.strerror or error})."
-                ) from error
+                click.secho(
+                    f"{path} stays hardlinked to another file, as it could not be copied ({error.strerror or error}): "
+                    "if pre_torrent writes into it, both change.",
+                    fg="yellow",
+                )
 
 
 def _replace_with_copy(path: str) -> None:
@@ -181,6 +193,7 @@ def _replace_with_copy(path: str) -> None:
         os.replace(copy, path)
     except BaseException:
         with suppress(OSError):
+            os.chmod(copy, stat.S_IWRITE)  # Windows removes no read-only file, which a copy of one is
             os.remove(copy)
         raise
 
@@ -245,11 +258,20 @@ def _remove_conversion(folder: str) -> None:
 
 
 async def _run_keeping_audio(
-    folder: str, metadata: dict[str, Any], source: str | None, conversion: str | None, *, stop: str
+    folder: str,
+    metadata: dict[str, Any],
+    source: str | None,
+    conversion: str | None,
+    *,
+    stop: str,
+    linked_to: str | None = None,
 ) -> None:
     """Run pre_torrent on a folder, and refuse what it did to the audio, if anything.
 
     By then the tags are reviewed and the audio checked, and the tracklist is built from what was read.
+
+    Args:
+        linked_to: The user's folder that folder's files may be hardlinked to, for the error to say.
 
     Raises:
         ScriptFailed: As _run, or an audio file was added, removed, renamed or changed, its tags included.
@@ -262,11 +284,17 @@ async def _run_keeping_audio(
         "CONVERSION": conversion,
     }
     await _run("pre_torrent", folder, told, stop=stop)
-    if changes := _changes(before, await _digests(folder, _AUDIO)):
+    after = await _digests(folder, _AUDIO)
+    if changes := _changes(before, after):
         shown = ", ".join(changes[:_SHOWN]) + (f" and {len(changes) - _SHOWN} more" if len(changes) > _SHOWN else "")
+        written = [name for name in before if after.get(name, before[name]) != before[name]]
+        shared = [name for name in written if os.stat(os.path.join(folder, name)).st_nlink > 1]
+        there_too = (
+            f" {shared[0]} is hardlinked to {linked_to}, so it changed there too." if shared and linked_to else ""
+        )
         raise ScriptFailed(
             f"pre_torrent must leave the audio files as they are, and it {shown}. Not uploading {folder}: its files "
-            "were checked before that. Change audio files in pre_upload instead."
+            f"were checked before that.{there_too} Change audio files in pre_upload instead."
         )
 
 

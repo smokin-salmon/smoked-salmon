@@ -422,7 +422,8 @@
 # last one: pre_torrent = ["python3", "~/checksums.py"] runs python3 ~/checksums.py "/music/Artist - Album".
 #
 # pre_upload runs before salmon reads or changes anything, and may change anything in the folder: that is your own
-# folder, unless the album is in library_dirs or hardlinked elsewhere (then it is salmon's copy).
+# folder, unless the album is in library_dirs or hardlinked elsewhere (then it is salmon's copy). If the script makes a
+# backup, let it copy the files: one that hardlinks them stops the upload, as salmon's tags would go into both.
 #
 # pre_torrent runs when everything else is done: once on the album, after the "upload the torrent?" question, and once
 # on each conversion the run makes, cross-upload's included (one already there is left alone, as you may be seeding it).
@@ -437,6 +438,7 @@
 #
 # Write it so that running it again on the same folder does no harm: a second salmon up does that. A conversion is made
 # from the album as pre_torrent left it, so a checksum file of the FLACs is copied into the MP3 folder: replace it there.
+# With remove_source_dir on, a folder that holds the only original of a file pre_torrent edited is kept.
 # In Docker, the program and all it needs must be in the container. On Windows, name python or powershell as the
 # program: .bat and .cmd files are refused.
 # pre_upload = []

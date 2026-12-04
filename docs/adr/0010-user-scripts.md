@@ -55,7 +55,9 @@ Three places for the late script were weighed:
   one's script, and allowing less would.
 - The audio files of each folder are read in full twice when `pre_torrent` is set. The album's other files are
   copied first where the review's rename hardlinked them to the album given, so that a script that writes into a rip
-  log does not change the only other copy of it.
+  log does not change the only other copy of it. With `remove_source_dir` on, an album given whose file the script
+  edited is then kept, as it holds the only original. The audio stays linked: a script that writes into it all the same
+  changes the album given too, and the error says so.
 - What `salmon web` prepares for a queued upload is made before `pre_upload` runs. It is dropped for a file whose size
   or date changed since, as for any change made while the upload waits.
 - A conversion starts from the album as `pre_torrent` left it, so a checksum file of the FLACs is copied into the MP3
