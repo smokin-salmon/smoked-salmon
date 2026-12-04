@@ -337,12 +337,12 @@ class SpectralUploads:
                     self._unusable = True
                     self._failed |= self._hosts
                 # Kept for the user, and out of any torrent the run goes on to make.
-                self._keep_out_of_album()
+                self.keep_out_of_album()
             else:
                 if not spectral_ids or self._hosts <= self._urls.keys():
                     await self.close()
                 else:
-                    self._keep_out_of_album()
+                    self.keep_out_of_album()
         if host in self._failed:
             # A dry run's spectrals go with its run directory.
             raise SpectralsNotUploaded(None if self._unusable else host, None if dryrun.active() else self._path)
@@ -397,7 +397,7 @@ class SpectralUploads:
         """Whether the user chose, for any tracker, not to send something without the spectrals that failed for it."""
         return bool(self._declined)
 
-    def _keep_out_of_album(self) -> None:
+    def keep_out_of_album(self) -> None:
         """Move the spectrals folder out of the album folder, if it is inside it, to where close() deletes it (or keeps
         it, after a failure)."""
         if self._scratch is not None or not os.path.isdir(self._path):

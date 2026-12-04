@@ -248,9 +248,13 @@ async def _lossy_with_spectrals(path: str, *_args: Any, **_kwargs: Any) -> tuple
     return True, {1: "01. one.flac"}
 
 
-async def _transcode(path: str, bitrate: str, *_args: Any, output_dir: str | None = None, **_kw: Any) -> str:
+async def _transcode(
+    path: str, bitrate: str, *_args: Any, output_dir: str | None = None, made: set[str] | None = None, **_kw: Any
+) -> str:
     """Stands in for transcode_folder: writes MP3s with made-up content."""
     new_path = Path(output_dir or os.path.dirname(path), f"{os.path.basename(path)} [{bitrate}]")
+    if made is not None and not new_path.exists():
+        made.add(str(new_path))
     new_path.mkdir(exist_ok=True)
     for name in ("01. one.mp3", "02. two.mp3"):
         (new_path / name).write_bytes(bitrate.encode() * 1000)

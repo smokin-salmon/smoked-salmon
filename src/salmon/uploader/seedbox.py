@@ -12,6 +12,7 @@ import anyio.abc
 import asyncclick as click
 
 from salmon import cfg, dryrun
+from salmon.common.processes import each_line
 from salmon.common.redaction import redact_command, redact_secrets, secret_values, url_secrets
 from salmon.config.validations import Seedbox
 from salmon.containment import is_within
@@ -158,13 +159,7 @@ async def _run_rclone(commands: list[str], secrets: list[str]) -> int:
 
 async def _print_rclone_output(stream: anyio.abc.ByteReceiveStream, secrets: list[str], err: bool) -> None:
     """Print what rclone writes to `stream` a line at a time, to salmon's stderr (or stdout), masked."""
-    pending = b""
-    async for chunk in stream:
-        *lines, pending = (pending + chunk).split(b"\n")
-        for line in lines:
-            _print_rclone_line(line, secrets, err)
-    if pending:
-        _print_rclone_line(pending, secrets, err)
+    await each_line(stream, lambda line: _print_rclone_line(line, secrets, err))
 
 
 def _print_rclone_line(line: bytes, secrets: list[str], err: bool = True) -> None:

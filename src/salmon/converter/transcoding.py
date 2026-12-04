@@ -541,6 +541,7 @@ async def transcode_folder(
     essential_only: bool = False,
     output_dir: str | None = None,
     held: Sequence[str] = (),
+    made: set[str] | None = None,
 ) -> str:
     """Transcode a lossless folder to MP3 at the specified bitrate.
 
@@ -552,6 +553,7 @@ async def transcode_folder(
         output_dir: Directory the output goes into; the source's own directory by default.
         held: Folders the run keeps (PlacedFolders.held): an output that is, holds or is inside one is refused,
             unless it is this transcode, finished.
+        made: Where to add the output's path once this call starts to make it, not when it was there already.
 
     Returns:
         Path to the newly created transcoded directory.
@@ -603,6 +605,8 @@ async def transcode_folder(
         )
         shutil.rmtree(new_path)
 
+    if made is not None:
+        made.add(new_path)
     _copy_extra_files(path, new_path, essential_only=essential_only)
     _warn_if_no_cover(new_path, items)
     await _transcode_audio_files(items, bitrate)

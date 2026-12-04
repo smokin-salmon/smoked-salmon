@@ -62,6 +62,7 @@ from salmon.uploader.dupe_checker import (
 )
 from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url_refusal
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
+from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
@@ -88,6 +89,7 @@ from salmon.uploader.upload_checks import (
     _lossy_master_without_spectrals,
     _warn_about_provenance,
 )
+from salmon.uploader.user_scripts import check_programs, run_pre_torrent, run_pre_upload
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
@@ -467,9 +469,12 @@ async def run_up(options: UpOptions) -> None:
     A dry run and -yyy are the caller's, set around the call (``dryrun.mode``, ``interaction.assuming_defaults``).
 
     Raises:
+        UploadError: One of the user's scripts can't be run; nothing was read or sent.
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
     path = options.path
+    if not options.scene:
+        check_programs("pre_upload", "pre_torrent")
     if dryrun.active():
         dryrun.say("the upload runs on a copy of the album and sends nothing. Each upload's form is printed instead.")
     # --skip-flac-upload uploads to one tracker: the first of the config's list.
@@ -619,6 +624,7 @@ async def upload(
         dryrun.writing_into(rename_into),
     ):
         original = path if staged != path else None
+        await run_pre_upload(staged, source=source, scene=scene, spectral_tracks=given_spectral_urls or ())
         # In this order: with no key set, rename_into stays None. A scratch run keeps its scratch directory.
         if rename_into is None and cfg.per_tracker_directories():
             rename_into = cfg.download_directory_for(gazelle_site.site_code)
@@ -698,6 +704,30 @@ def _trackers_for_run(
 def _another_can_follow(first_tracker: str, flac_group: dict[str, Any] | None, reachable: list[str] | None) -> bool:
     """Whether the run can go on to a tracker after first_tracker."""
     return len(_trackers_for_run(first_tracker, flac_group, reachable)) > 1
+
+
+def _album_may_go_up(
+    first_tracker: str,
+    flac_group: dict[str, Any] | None,
+    reachable: list[str] | None,
+    metadata: dict[str, Any],
+    missing_group: dict[str, Any] | None,
+    *,
+    first_skipped: bool,
+) -> bool:
+    """Whether a tracker may still get the album's own torrent, as known once the first tracker's group is settled.
+
+    One that can follow may: what it holds is only asked in its turn.
+
+    Args:
+        missing_group: The first tracker's group, when only what its edition is missing goes up there.
+        first_skipped: Whether the first tracker gets nothing.
+    """
+    if flac_group is not None:
+        return False
+    if _another_can_follow(first_tracker, flac_group, reachable):
+        return True
+    return not first_skipped and (missing_group is None or not held_sources(missing_group, metadata))
 
 
 def _reachable_trackers(trackers: list[str] | None, offer_others: bool) -> list[str] | None:
@@ -929,6 +959,22 @@ async def _upload_staged(  # noqa: C901
         path, _trackers_for_run(gazelle_site.site_code, flac_group, reachable), given=given_spectral_urls
     )
     try:
+        # Before anything is uploaded: a script that fails leaves no image on a host and no torrent up.
+        await run_pre_torrent(
+            path,
+            metadata,
+            spectral_uploads,
+            source=source,
+            source_folder=source_folder,
+            original=original,
+            gets_torrent=_album_may_go_up(
+                gazelle_site.site_code, flac_group, reachable, metadata, missing_group, first_skipped=first_listed
+            ),
+            keep_cover=not remove_downloaded_cover_image,
+            essential_only=essential_only,
+            max_path_length=max_path_length,
+            skip_log_check=skip_log_check,
+        )
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:

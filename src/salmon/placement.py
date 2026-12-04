@@ -385,6 +385,10 @@ class PlacedFolders:
         self._skipped: list[str] = []  # The destinations a tracker was skipped over, whatever the reason
         self._made: dict[str, str] = {}  # Each folder the run made, and the one it was made from
         self._conversion_dirs: dict[tuple[str, str], str] = {}
+        # Conversions by path: those the run made, or began to, that pre_torrent is not done with, and those it is.
+        # One made again is in both.
+        self.converted: set[str] = set()
+        self.scripted: set[str] = set()
 
     def keep(self, *folders: str) -> None:
         """Add folders the run works from, once it knows them."""

@@ -23,7 +23,7 @@ from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
-from salmon.uploader.missing_formats import EditionHoldings, edition_holdings, holdings_for_turn
+from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import SpectralsDeclined, SpectralUploads, post_upload_spectral_check
@@ -131,7 +131,7 @@ async def _only_missing(
     """
     site = gazelle_site.site_string
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
-    sources = edition_holdings(group, release.metadata, {}).source.torrents
+    sources = held_sources(group, release.metadata)
     held_source = sources[0] if len(sources) == 1 else None
     if len(sources) > 1 and (held_source := await choose_source_flac(group, release.metadata)) is None:
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)

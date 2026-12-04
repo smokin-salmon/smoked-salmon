@@ -152,7 +152,7 @@ def test_as_before_spectrals_move_out_only_when_they_resolve_inside_the_album(
     monkeypatch.setattr(spectrals.tempfile, "mkdtemp", lambda **_kwargs: str(scratch))
     uploads = _spectral_uploads(_spelled(tree, spelled), str(tree / "elsewhere" / "music"))
 
-    uploads._keep_out_of_album()
+    uploads.keep_out_of_album()
 
     assert (uploads._scratch is not None) is inside
 

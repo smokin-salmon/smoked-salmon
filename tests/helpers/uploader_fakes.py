@@ -6,7 +6,15 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import salmon.uploader
-from salmon.uploader import conversion_upload, cover_upload, metadata_review, spectrals, tracker_run, upload_checks
+from salmon.uploader import (
+    conversion_upload,
+    cover_upload,
+    metadata_review,
+    spectrals,
+    tracker_run,
+    upload_checks,
+    user_scripts,
+)
 
 # Not `from salmon.uploader import upload`: that is the function salmon.uploader defines, which hides the module.
 upload = importlib.import_module("salmon.uploader.upload")
@@ -15,7 +23,7 @@ upload = importlib.import_module("salmon.uploader.upload")
 # of them, as it did when they were all salmon.uploader's. Any other name is called from salmon.uploader only; a
 # name salmon.uploader no longer holds fails to patch there, rather than missing the code that calls it.
 CALLED_FROM = {
-    "check_folder_structure": (metadata_review, conversion_upload),
+    "check_folder_structure": (metadata_review, conversion_upload, user_scripts),
     "conversion_of": (salmon.uploader, conversion_upload),
     "gather_audio_info": (salmon.uploader, metadata_review, conversion_upload),
     "upload_and_report": (tracker_run, conversion_upload),
@@ -30,7 +38,7 @@ CALLED_FROM = {
     "generate_transcode_description": (conversion_upload,),
     "transcode_folder": (conversion_upload,),
     "check_existing_group": (salmon.uploader, metadata_review),
-    "download_cover_if_nonexistent": (metadata_review, cover_upload),
+    "download_cover_if_nonexistent": (metadata_review, cover_upload, user_scripts),
     "check_embedded_pictures": (metadata_review,),
     "generate_dupe_check_searchstrs": (salmon.uploader, metadata_review),
     "check_log_cambia": (upload_checks,),
