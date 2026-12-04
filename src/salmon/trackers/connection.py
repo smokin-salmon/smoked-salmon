@@ -1,8 +1,9 @@
 """The connection check of one tracker: what ``salmon checkconf -t`` and salmon web's connection check both run.
 
-It sends at most two requests, the index call with the session cookie and then, when an API key is set and the
-TLS certificate did not fail, the index call with the API key, through ``BaseGazelleApi._request`` like any other
-request. The command and the job print from the same functions here; the command adds its CA certificate hint.
+It sends at most two requests, the index call with the session cookie when one is set and then, when an API key
+is set and the TLS certificate did not fail, the index call with the API key, through ``BaseGazelleApi._request``
+like any other request. The command and the job print from the same functions here; the command adds its CA
+certificate hint.
 
 The shape of the check is from the fork's ``checks/connection.py`` (chodeus, 0b29d2d5, 9bfdddc3 and 75e5a3d9).
 """
@@ -40,8 +41,8 @@ class ConnectionResult(msgspec.Struct, kw_only=True):
 
     Attributes:
         tracker: The site code.
-        cookie: ``ok``, ``failed`` (with ``cookie_error``), or ``not_checked`` when the TLS certificate
-            failed first.
+        cookie: ``ok``, ``failed`` (with ``cookie_error``), ``not_set``, or ``not_checked`` when the TLS
+            certificate failed first.
         key: ``ok``, ``failed`` (with ``key_error``), ``not_set``, or ``not_checked`` when the TLS
             certificate failed first.
         tls_error: Why the certificate of the site does not verify, if it does not.
@@ -52,7 +53,7 @@ class ConnectionResult(msgspec.Struct, kw_only=True):
     """
 
     tracker: str
-    cookie: Literal["ok", "failed", "not_checked"]
+    cookie: Literal["ok", "failed", "not_set", "not_checked"]
     cookie_error: str | None = None
     key: Literal["ok", "failed", "not_set", "not_checked"]
     key_error: str | None = None
@@ -87,21 +88,24 @@ async def check_connection(
         api: The tracker's client.
         on_step: Called with ``SESSION_COOKIE`` or ``API_KEY`` and its error (None: it passed) as each check ends,
             before the next request goes out. Not called for a check that is not made (a certificate that failed
-            first, or no API key).
+            first, no session cookie, or no API key).
     """
     index = f"{api.base_url}/ajax.php"
-    cookie: Literal["ok", "failed", "not_checked"] = "ok"
+    cookie: Literal["ok", "failed", "not_set", "not_checked"] = "ok"
     cookie_error: str | None = None
     tls_error: str | None = None
-    # The session cookie check is independent of API key authentication.
-    try:
-        await api._request("GET", index, params={"action": "index"}, prefer_api_key=False)
-    except TLSCertificateError as err:
-        cookie, tls_error = "not_checked", str(err)
-    except Exception as err:
-        cookie, cookie_error = "failed", str(err)
-    if tls_error is None and on_step is not None:
-        on_step(SESSION_COOKIE, cookie_error)
+    if not api.has_session_cookie:
+        cookie = "not_set"
+    else:
+        # The session cookie check is independent of API key authentication.
+        try:
+            await api._request("GET", index, params={"action": "index"}, prefer_api_key=False)
+        except TLSCertificateError as err:
+            cookie, tls_error = "not_checked", str(err)
+        except Exception as err:
+            cookie, cookie_error = "failed", str(err)
+        if tls_error is None and on_step is not None:
+            on_step(SESSION_COOKIE, cookie_error)
 
     api_key: Literal["ok", "failed", "not_set", "not_checked"] = "ok"
     key_error: str | None = None
@@ -113,9 +117,15 @@ async def check_connection(
     else:
         try:
             await api._request("GET", index, params={"action": "index"}, prefer_api_key=True)
+        except TLSCertificateError as err:
+            if cookie == "not_set":
+                # The first request to the host: its certificate, not the key.
+                api_key, tls_error = "not_checked", str(err)
+            else:
+                api_key, key_error = "failed", str(err)
         except Exception as err:
             api_key, key_error = "failed", str(err)
-        if on_step is not None:
+        if tls_error is None and on_step is not None:
             on_step(API_KEY, key_error)
     return ConnectionResult(
         tracker=code,
@@ -131,8 +141,16 @@ def print_tracker_header(code: str) -> None:
     click.secho(f"\n[ Testing Tracker: {code} ]", fg="cyan", bold=True)
 
 
-def print_session_cookie_header() -> None:
+def print_session_cookie_header(api: BaseGazelleApi) -> None:
+    """The header over a tracker's checks, and what is off when it has no session cookie to check."""
     click.secho("\n[ Testing Session Cookie ]", fg="cyan", bold=True)
+    if not api.has_session_cookie:
+        click.secho("  - Session cookie: not set", fg="yellow")
+        click.secho(
+            "    Without it, salmon skips the recent-uploads check in the site log, and leaves the lossy master/WEB"
+            " report and adding spectrals to a description after the upload for you to do by hand.",
+            fg="yellow",
+        )
 
 
 def print_step(step: str, error: str | None) -> None:
@@ -207,7 +225,7 @@ async def check_trackers(codes: Sequence[str]) -> list[ConnectionResult]:
             print_tracker_header(code)
             api = salmon.trackers.get_class(code)()
             try:
-                print_session_cookie_header()
+                print_session_cookie_header(api)
                 found = await check_connection(code, api, print_step)
             finally:
                 await api.close()

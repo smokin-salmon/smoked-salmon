@@ -174,7 +174,7 @@ def _client(cls: type[BaseGazelleApi], tracker: FakeTracker, torrents: Path) -> 
     site = cls()
     site.base_url = tracker.url
     site.api_key = API_KEYS[site.site_code]
-    site.cookie = ""
+    site.cookie = "test-session"
     site.dot_torrents_dir = str(torrents)
     # Shadow the shared 5-per-10s limiter: the run sends a few dozen requests.
     site._rate_limiter = AsyncLimiter(1000, 1)
@@ -394,6 +394,8 @@ def fake_upload_world(
     monkeypatch.setattr(cfg.upload, "multi_tracker_upload", multi_tracker_upload)
     monkeypatch.setattr(cfg.upload, "upload_to_seedbox", True)
     monkeypatch.setattr(cfg.upload.requests, "check_requests", True)
+    # No site log reads: the clients have a session cookie, and the fake tracker serves no log.php.
+    monkeypatch.setattr(cfg.upload.requests, "check_recent_uploads", False)
     monkeypatch.setattr(cfg.upload.requests, "last_minute_dupe_check", False)
     monkeypatch.setattr(cfg.image, "embed_missing_cover", False)
     queued: list[tuple[Any, ...]] = []

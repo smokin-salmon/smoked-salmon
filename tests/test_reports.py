@@ -6,6 +6,7 @@ import anyio
 import pytest
 from aiolimiter import AsyncLimiter
 from asyncclick.testing import CliRunner
+from helpers.session_cookie import SiteTracker
 
 from salmon.reports import report
 
@@ -360,3 +361,41 @@ def test_cookie_only_ownership(uploader, passes):
     else:
         with pytest.raises(RequestError):
             anyio.run(verified_report_media, client, 123)
+
+
+@pytest.mark.parametrize("code", ["RED", "OPS"])
+def test_report_without_a_session_cookie_prints_the_text_and_sends_nothing(monkeypatch, code):
+    from salmon import trackers
+
+    tracker = SiteTracker()
+    results = []
+
+    async def scenario():
+        async with tracker.client(code, "") as client:
+            monkeypatch.setattr(trackers, "get_class", lambda _: lambda: client)
+            args = ["123", "--tracker", code, "--comment", "Evidence", "--source-url", "https://example.org"]
+            # "y" to any question: none must be asked.
+            results.append(await CliRunner().invoke(report, args, input="y\ny\n"))
+
+    anyio.run(scenario)
+
+    (result,) = results
+    assert result.exit_code == 1, result.output
+    assert "Evidence\n\nSourced from: https://example.org" in result.output
+    assert f"needs a session cookie (tracker.{code.lower()}.session)" in result.output
+    assert "file the text above by hand" in result.output
+    assert "Verify" not in result.output
+    assert tracker.sent == []
+
+
+def test_report_dry_run_works_without_a_session_cookie(monkeypatch):
+    from salmon import cfg
+
+    assert cfg.tracker.red is not None
+    monkeypatch.setattr(cfg.tracker.red, "session", "")
+
+    result = run("123", "--tracker", "RED", "--comment", "Evidence", "--source-url", "", "--dry-run")
+
+    assert result.exit_code == 0, result.output
+    assert "Evidence" in result.output
+    assert "session cookie" not in result.output

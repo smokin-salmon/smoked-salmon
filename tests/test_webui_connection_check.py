@@ -408,3 +408,29 @@ def test_no_secret_is_in_any_event_or_the_result(planted: None, monkeypatch: pyt
 
     _web(fakes, test)
     assert fakes["RED"].sent == REQUESTS_WITH_KEY
+
+
+# --- Without a session cookie (#692) ------------------------------------------------------
+
+
+def test_a_job_without_a_cookie_sends_only_the_api_key_request(
+    red: Callable[[str | None], None],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    red(KEY)
+    assert cfg.tracker.red is not None
+    monkeypatch.setattr(cfg.tracker.red, "session", "")
+    fake = FakeTracker()
+    point_at(monkeypatch, {"RED": fake})
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        job = await _check(client, manager, "RED")
+        (found,) = job.result["trackers"]
+        assert (found["ok"], found["cookie"], found["key"]) == (True, "not_set", "ok")
+        log = "\n".join(_log(job))
+        assert "Session cookie: not set" in log
+        assert "lossy master/WEB report" in log
+
+    _web({"RED": fake}, test)
+
+    assert fake.sent == [("index", "api key")]

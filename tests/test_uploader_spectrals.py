@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import anyio
 import pytest
+from helpers.session_cookie import SiteTracker
 
-from salmon import interaction
+from salmon import dryrun, interaction
 from salmon.errors import RequestFailedError
 from salmon.uploader import spectrals
 
@@ -185,12 +186,94 @@ def test_spectrals_given_on_the_command_line_are_compressed(release) -> None:
     assert sorted(compressed) == _images(*picked)
 
 
+def _lossy_check_after_upload(
+    monkeypatch, release, code: str, cookie: str
+) -> tuple[SiteTracker, str, tuple[bool, str | None, dict[int, list[str]] | None, dict[int, str] | None]]:
+    """The check after an upload, of a lossy master with one spectral picked, against a fake tracker."""
+    path, audio_info, _compressed = release
+    _pick(monkeypatch, "2")
+
+    async def lossy(*_args, **_kwargs) -> bool:
+        return True
+
+    async def upload(_spectrals_path, spectral_ids, _tracker, **_kwargs) -> dict[int, list[str]]:
+        return {spec_id: [f"{spec_id}-full.png", f"{spec_id}-zoom.png"] for spec_id in spectral_ids}
+
+    monkeypatch.setattr(spectrals, "prompt_lossy_master", lossy)
+    monkeypatch.setattr(spectrals, "upload_spectrals", upload)
+    tracker = SiteTracker()
+    urls: list[str] = []
+
+    async def run():
+        async with tracker.client(code, cookie) as api:
+            urls.append(api.base_url)
+            return await spectrals.post_upload_spectral_check(
+                api, path, 1, None, audio_info, "WEB", "https://store.test/album"
+            )
+
+    result = anyio.run(run)
+    return tracker, urls[0], result
+
+
+@pytest.mark.parametrize("code", ["RED", "OPS"])
+def test_without_a_session_cookie_the_steps_after_upload_send_nothing(monkeypatch, release, capsys, code: str) -> None:
+    tracker, url, (lossy_master, comment, spectral_urls, _ids) = _lossy_check_after_upload(
+        monkeypatch, release, code, ""
+    )
+
+    assert tracker.sent == []
+    # The flow goes on as after a successful check: the next tracker and the conversions get these.
+    assert lossy_master is True and comment == "2" and spectral_urls is not None
+    out = capsys.readouterr().out
+    permalink = f"{url}/torrents.php?torrentid=1"
+    needs = f"needs a session cookie (tracker.{code.lower()}.session), and none is set"
+    edit, report = out.split("No lossy master report was sent")
+    assert f"The spectrals were not added to the description of {permalink}: editing it {needs}" in edit
+    assert "[hide=Spectrals]" in edit and "[img=2-full.png]" in edit
+    assert permalink in report and f"a report {needs}" in report
+    assert "2\n\nSourced from: https://store.test/album" in report and "[img=2-full.png]" in report
+
+
+@pytest.mark.parametrize("code", ["RED", "OPS"])
+def test_with_a_session_cookie_the_steps_after_upload_send_what_they_did(
+    monkeypatch, release, capsys, code: str
+) -> None:
+    tracker, _url, _result = _lossy_check_after_upload(monkeypatch, release, code, "a-cookie")
+
+    assert tracker.sent == [
+        ("GET", "/torrents.php", True),
+        ("POST", "/torrents.php", True),
+        # The fresh client's index call, by API key.
+        ("GET", "/ajax.php", False),
+        ("POST", "/reportsv2.php", True),
+        ("GET", "/torrents.php", True),
+    ]
+    assert "none is set" not in capsys.readouterr().out
+
+
+def test_a_dry_run_without_a_session_cookie_prints_the_report_as_before(capsys) -> None:
+    tracker = SiteTracker()
+
+    async def run() -> None:
+        async with tracker.client("RED", "") as api:
+            with dryrun.mode():
+                await spectrals.report_lossy_master(api, 1, None, None, "WEB", "The evidence")
+
+    anyio.run(run)
+
+    assert tracker.sent == []
+    out = capsys.readouterr().out
+    assert "not reporting the torrent" in out and "The evidence" in out
+    assert "session cookie" not in out
+
+
 class _FailingDescriptionEditSite:
     """A fake site whose description edit always fails, to prove the flow survives it."""
 
     base_url = "https://fake.test"
     site_string = "Fake"
     site_code = "RED"
+    has_session_cookie = True
 
     def __init__(self) -> None:
         self.description_edit_calls = 0

@@ -425,3 +425,75 @@ def test_job_start_waits_for_an_in_place_write(tmp_path: Path, monkeypatch: pyte
     reader.join()
 
     assert found == [LONG_COOKIE]
+
+
+# --- A table with no session line, and the last credential (#692) -------------------------
+
+
+def _red_table(tmp_path: Path, *lines: str) -> Path:
+    """The template with these lines as its whole [tracker.red] table."""
+    text = _template(tmp_path)
+    assert text.count(RED_TABLE) == 1
+    table = "\n[tracker.red]\n" + "".join(f"{line}\n" for line in lines)
+    return _config(tmp_path, text.replace(RED_TABLE, table))
+
+
+def test_a_table_with_no_session_line_is_read(tmp_path: Path) -> None:
+    path = _red_table(tmp_path, "api_key = 'a-key'")
+    assert read_credentials(path)["RED"] == edit.Credentials("", "a-key")
+
+
+@pytest.mark.parametrize(
+    ("update", "saved"),
+    [
+        (CredentialsUpdate(session="new-cookie"), edit.Credentials("new-cookie", "a-key")),
+        (CredentialsUpdate(api_key="another-key"), edit.Credentials("", "another-key")),
+    ],
+    ids=["cookie", "key"],
+)
+def test_saving_on_a_table_with_no_session_line_works(
+    tmp_path: Path, update: CredentialsUpdate, saved: edit.Credentials
+) -> None:
+    path = _red_table(tmp_path, "api_key = 'a-key'")
+
+    update_credentials(path, "RED", update)
+
+    assert read_credentials(path)["RED"] == saved
+
+
+@pytest.mark.parametrize(
+    "session",
+    [None, "''", "'  '", "'get-from-site-cookie'"],
+    ids=["no cookie line", "empty", "blank", "the old placeholder"],
+)
+@pytest.mark.parametrize("removal", [None, ""], ids=["null", "empty"])
+def test_removing_the_key_of_a_tracker_with_no_cookie_is_refused(
+    tmp_path: Path, session: str | None, removal: str | None
+) -> None:
+    lines = ["api_key = 'a-key'"] + ([] if session is None else [f"session = {session}"])
+    path = _red_table(tmp_path, *lines)
+    before = path.read_bytes()
+
+    with pytest.raises(ConfigEditError, match="RED would have no session cookie and no API key"):
+        update_credentials(path, "RED", CredentialsUpdate(api_key=removal))
+
+    assert path.read_bytes() == before
+    assert _leftovers(tmp_path) == []
+
+
+def test_removing_the_key_of_the_only_tracker_with_no_cookie_says_the_same(tmp_path: Path) -> None:
+    text = _template(tmp_path).split("\n[tracker.red]\n")[0] + "\n[tracker.red]\napi_key = 'a-key'\n"
+    path = _config(tmp_path, text)
+
+    with pytest.raises(ConfigEditError, match="RED would have no session cookie and no API key"):
+        update_credentials(path, "RED", CredentialsUpdate(api_key=None))
+
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_removing_the_key_while_setting_a_cookie_works(tmp_path: Path) -> None:
+    path = _red_table(tmp_path, "api_key = 'a-key'")
+
+    update_credentials(path, "RED", CredentialsUpdate(session="new-cookie", api_key=None))
+
+    assert read_credentials(path)["RED"] == edit.Credentials("new-cookie", None)

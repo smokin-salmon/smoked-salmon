@@ -174,11 +174,18 @@
 # Print every tracker request and response, with secrets masked
 # debug_connection = false
 
-# Authentication. A tracker needs its session, so a tracker's header is commented out here, directly above its
+# Authentication. A tracker needs a way to log in, so a tracker's header is commented out here, directly above its
 # keys: uncomment the header together with its keys, for each tracker you use. At least one is required.
+# RED and OPS take a session cookie, an API key or both. DIC needs a session cookie. A tracker with nothing to log in
+# with is left out, with a warning.
+# RED or OPS without a session cookie:
+# - the site log is not checked for recent uploads, so an upload the search has not indexed yet is not caught as a dupe;
+# - the lossy master/WEB report and adding the spectrals to a torrent's description are printed for you to do by hand;
+# - salmon report only previews its text (--dry-run);
+# - salmon cross-upload from OPS cannot read whether a torrent is approved as lossy, and asks.
 # [tracker.red]
-# session = 'get-from-site-cookie' # Required for now (waiting on API support)
-# api_key = 'red-api-key'          # Needs uploading privileges (optional for now)
+# session = 'get-from-site-cookie' # Optional with an api_key (see above)
+# api_key = 'red-api-key'          # Needs uploading privileges. Optional with a session cookie
 # In case you want separate output folders for .torrent files
 # dottorrents_dir = 'path to dir'
 # salmon cross-upload's own folder for this tracker's .torrent files (see directory.cross_upload_dottorrents_dir)
@@ -192,8 +199,8 @@
 # download_directory = 'path to dir'
 
 # [tracker.ops]
-# session = 'get-from-site-cookie'
-# api_key = 'ops-api-key'          # Needs uploading privileges (optional for now)
+# session = 'get-from-site-cookie' # Optional with an api_key (see above)
+# api_key = 'ops-api-key'          # Needs uploading privileges. Optional with a session cookie
 # In case you want separate output folders for .torrent files
 # dottorrents_dir = 'path to ops dir'
 # salmon cross-upload's own folder for this tracker's .torrent files (see directory.cross_upload_dottorrents_dir)

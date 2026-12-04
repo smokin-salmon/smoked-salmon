@@ -1264,9 +1264,14 @@ async def _check_lossy_approval(release: Release, source: "BaseGazelleApi", targ
         )
     note = f"Approved as lossy on {source.site_string}: {page}"
     release.lossy_report = f"{comment}\n\n{note}" if comment else note
-    release.notes.append(
-        f"approved as lossy on {source.site_string}: a lossy report goes to {target.site_string} after the upload"
+    then = (
+        f"a lossy report goes to {target.site_string} after the upload"
+        if target.has_session_cookie
+        # report_lossy_master prints it instead.
+        else f"with no session cookie, no lossy report is sent to {target.site_string}: each one is printed after its "
+        "upload, to file by hand"
     )
+    release.notes.append(f"approved as lossy on {source.site_string}: {then}")
 
 
 def _shows_spectrals(description: str) -> bool:
@@ -1339,7 +1344,10 @@ def most_requests(
 
 
 def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: bool) -> tuple[int, int]:
-    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with their lossy reports."""
+    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with their lossy reports.
+
+    A report needs a session cookie: without one none is sent.
+    """
     gets = 0
     if not target.api_key:
         # Without an API key an upload goes through the upload page (DIC's always), which redirects to the new
@@ -1349,7 +1357,7 @@ def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: boo
             gets += uploads  # RED's upload page, which an upload into an existing group fills its form from
     gets += 2  # Looking up an upload whose answer was lost (then the run stops)
     posts = uploads
-    if lossy_report:
+    if lossy_report and target.has_session_cookie:
         posts += uploads  # The lossy report of each upload, never sent again
         gets += 2 * uploads  # The pages each redirects to
     return gets, posts

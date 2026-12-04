@@ -688,6 +688,7 @@ def test_a_description_edit_with_a_lost_answer_is_recorded(monkeypatch: pytest.M
     class Site:
         site_code = site_string = "RED"
         base_url = "http://127.0.0.1:9"
+        has_session_cookie = True
 
         async def append_to_torrent_description(self, *_args: Any) -> None:
             raise lost

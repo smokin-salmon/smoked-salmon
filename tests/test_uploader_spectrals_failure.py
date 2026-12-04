@@ -33,8 +33,15 @@ if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
 
 SPECTRALS = ("01 Full.png", "01 Zoom.png")
-# Only its code and name are read.
-RED = cast("BaseGazelleApi", cast("object", SimpleNamespace(site_code="RED", site_string="RED")))
+
+
+def _red(*, cookie: bool) -> "BaseGazelleApi":
+    """A client of which only the code, the name, the address and whether it has a session cookie are read."""
+    site = SimpleNamespace(site_code="RED", site_string="RED", base_url="http://127.0.0.1:9", has_session_cookie=cookie)
+    return cast("BaseGazelleApi", cast("object", site))
+
+
+RED = _red(cookie=True)
 IDS = {1: "01. one.flac"}
 
 
@@ -196,6 +203,46 @@ def test_a_lossy_masters_question_says_its_report_goes_without_them_too(monkeypa
         anyio.run(partial(uploads.urls_for_upload, RED, IDS, lossy_master=True))
 
     assert "Upload to RED, and send its lossy master report, without spectrals?" in asked[0]
+
+
+@pytest.mark.parametrize(
+    ("cookie", "before", "after", "later"),
+    [
+        (
+            True,
+            "Upload to RED, and send its lossy master report, without spectrals?",
+            "Send the lossy master report to RED without spectrals?",
+            "add them later with salmon checkspecs -i",
+        ),
+        (
+            False,
+            "Upload to RED, and print its lossy master report to file by hand, without spectrals?",
+            "Print the lossy master report for RED without spectrals, to file by hand?",
+            "get the BBCode to paste into its description later with salmon checkspecs -i",
+        ),
+    ],
+    ids=["cookie", "api key only"],
+)
+def test_the_messages_after_failed_spectrals_say_what_salmon_will_do(
+    monkeypatch, tmp_path, scratch, tries, capsys, cookie: bool, before: str, after: str, later: str
+) -> None:
+    asked: list[str] = []
+
+    async def no(text: str, **_kwargs) -> bool:
+        asked.append(text)
+        return False
+
+    monkeypatch.setattr(interaction, "confirm", no)
+    site = _red(cookie=cookie)
+    uploads = SpectralUploads(str(_album(tmp_path)), ["RED"])
+
+    with pytest.raises(SpectralsDeclined):
+        anyio.run(partial(uploads.urls_for_upload, site, IDS, lossy_master=True))
+    failure = SpectralsNotUploaded("testhost", None)
+    anyio.run(spectrals._go_on_after_failed_spectrals, site, str(tmp_path / "Album"), 1, failure, True, uploads)
+
+    assert [question in text for question, text in zip((before, after), asked, strict=True)] == [True, True]
+    assert f"is up without its spectrals: {later}" in capsys.readouterr().out
 
 
 def test_an_unusable_spectral_is_checked_once_and_blamed_on_no_host(monkeypatch, tmp_path, scratch, capsys) -> None:

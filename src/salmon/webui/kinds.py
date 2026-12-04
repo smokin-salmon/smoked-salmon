@@ -31,8 +31,8 @@ picked, ``spectrals_refusal`` honoured. Image hosts are public: nothing but an i
 a file a request names for it outside what ``image_file`` lets through.
 
 The connection check is ``salmon checkconf -t`` for the trackers asked for: at most two requests each (the index
-call with the session cookie, then with the API key when one is set), through salmon web's request loop, and only
-when the user starts it, never on page load. Metadata sources and seedboxes stay with the command.
+call with the session cookie, then with the API key, each when one is set), through salmon web's request loop, and
+only when the user starts it, never on page load. Metadata sources and seedboxes stay with the command.
 
 Ported from the fork's ``routers/spectrals.py``, ``routers/checks.py`` (chodeus, d6ac6372, 9bfdddc3 and 889cc4f5),
 ``routers/upload.py`` (styx-techno 637ee666, chodeus 0b29d2d5 and 6f846b37), ``routers/convert.py`` (chodeus
@@ -779,7 +779,7 @@ async def connection_check(params: ConnectionCheckParams) -> dict[str, Any]:
         print_tracker_header(code)
         api = salmon.trackers.get_class(code)()
         try:
-            print_session_cookie_header()
+            print_session_cookie_header(api)
             result = await check_connection(code, api, print_step)
         finally:
             await api.close()

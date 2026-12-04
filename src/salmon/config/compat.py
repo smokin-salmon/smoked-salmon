@@ -1,11 +1,11 @@
-"""Old config keys and old template values, read with a warning (ADR 0005).
+"""Old config keys and old template values, read with a warning (ADR 0005), and trackers with no login left out.
 
 ``apply`` rewrites the decoded TOML in place before the typed decode: a moved or renamed key is read under its old
 name until ``refused_from``, a removed one is dropped, and a value left over from the old template counts as unset.
 The rest of salmon reads only the new names. The user's file is never rewritten.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -207,10 +207,44 @@ def _drop_removed(raw: dict[str, Any], entry: Removed, value: Any, config_path: 
     warn(config_path, f"{entry.old} is no longer used, remove it: {entry.reason}. See {UPGRADE_PAGE}")
 
 
-def _drop_placeholder_trackers(raw: dict[str, Any], config_path: Path) -> None:
-    """Leave out each tracker whose session is the old template's placeholder, and each default naming one.
+def _blank(value: Any) -> bool:
+    """Whether a credential is missing: not there, empty or only spaces. Any other type is for the decode to refuse."""
+    return value is None or (isinstance(value, str) and not value.strip())
 
-    RED and OPS take an API key on its own, so one that has a key stays, with no cookie. DIC takes none.
+
+def has_no_login(code: str, table: Mapping[str, Any]) -> bool:
+    """Whether the tracker ``code`` ("red") has nothing in its table to log in with.
+
+    No session cookie (the old template's placeholder is none) and, for RED and OPS, which take an API key on its
+    own, no API key either. DIC takes none.
+    """
+    session = table.get("session")
+    if not (_blank(session) or session == _SESSION_PLACEHOLDER):
+        return False
+    return code == "dic" or _blank(table.get("api_key"))
+
+
+def _left_out_warning(code: str, table: Mapping[str, Any]) -> str:
+    name = code.upper()
+    if table.get("session") == _SESSION_PLACEHOLDER:
+        return (
+            f"tracker.{code}.session is still the old template's placeholder '{_SESSION_PLACEHOLDER}'. "
+            f"{name} is left out: set its cookie or remove [tracker.{code}]."
+        )
+    if code == "dic":
+        return (
+            f"tracker.dic has no session cookie: {name} is left out. Set tracker.dic.session or remove [tracker.dic]."
+        )
+    return (
+        f"tracker.{code} has no session cookie and no API key: {name} is left out. "
+        f"Set tracker.{code}.session or tracker.{code}.api_key, or remove [tracker.{code}]."
+    )
+
+
+def _drop_trackers_without_login(raw: dict[str, Any], config_path: Path) -> None:
+    """Leave out each tracker with nothing to log in with (``has_no_login``), and each default naming one.
+
+    A tracker that stays on its API key has the old template's placeholder, if that is its session, read as unset.
     """
     tracker = raw.get("tracker")
     if not isinstance(tracker, dict):
@@ -218,24 +252,19 @@ def _drop_placeholder_trackers(raw: dict[str, Any], config_path: Path) -> None:
     dropped: list[str] = []
     for code in _TRACKER_CODES:
         table = tracker.get(code)
-        if not isinstance(table, dict) or table.get("session") != _SESSION_PLACEHOLDER:
+        if not isinstance(table, dict):
             continue
-        api_key = table.get("api_key")
-        if code != "dic" and isinstance(api_key, str) and api_key.strip():
+        if has_no_login(code, table):
+            del tracker[code]
+            dropped.append(code)
+            warn(config_path, _left_out_warning(code, table))
+        elif table.get("session") == _SESSION_PLACEHOLDER:
             table["session"] = ""
             warn(
                 config_path,
                 f"tracker.{code}.session is still the old template's placeholder '{_SESSION_PLACEHOLDER}': "
                 f"salmon treats it as unset, so {code.upper()} uses only its API key.",
             )
-            continue
-        del tracker[code]
-        dropped.append(code)
-        warn(
-            config_path,
-            f"tracker.{code}.session is still the old template's placeholder '{_SESSION_PLACEHOLDER}'. "
-            f"{code.upper()} is left out: set its cookie or remove [tracker.{code}].",
-        )
     defaults = tracker.get("default_trackers")
     if not isinstance(defaults, list):
         return
@@ -249,7 +278,7 @@ def _drop_placeholder_trackers(raw: dict[str, Any], config_path: Path) -> None:
 
 
 def _drop_placeholders(raw: dict[str, Any], config_path: Path) -> None:
-    _drop_placeholder_trackers(raw, config_path)
+    _drop_trackers_without_login(raw, config_path)
     for path, value in PLACEHOLDERS.items():
         if path.startswith("tracker.") or _get(raw, path) != value:
             continue
@@ -263,7 +292,8 @@ def _drop_placeholders(raw: dict[str, Any], config_path: Path) -> None:
 
 
 def apply(raw: dict[str, Any], config_path: Path) -> None:
-    """Rewrite the decoded config in place: old keys under their new names, old placeholders unset.
+    """Rewrite the decoded config in place: old keys under their new names, old placeholders unset, trackers with
+    nothing to log in with left out.
 
     Raises:
         ValueError: A moved key is set with its new name, or this salmon no longer honours its old name, or a

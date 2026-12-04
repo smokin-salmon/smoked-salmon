@@ -272,7 +272,8 @@ class Metadata(BaseStruct):
 
 
 class GazelleTrackerSettings(BaseStruct):
-    session: str
+    # Optional for RED and OPS with an api_key: compat leaves out a tracker with nothing to log in with.
+    session: str = ""
     api_key: str | None = None
     # TODO: validate this
     dottorrents_dir: str | None = None
@@ -300,7 +301,7 @@ class Tracker(BaseStruct):
 
     def __post_init__(self):
         if (self.red is None) and (self.ops is None) and (self.dic is None):
-            raise ValueError("You need a tracker session cookie in your config!")
+            raise ValueError("You need a tracker session cookie or API key in your config!")
 
         self.default_trackers = list(
             dict.fromkeys(code.strip().upper() for code in self.default_trackers if code.strip())

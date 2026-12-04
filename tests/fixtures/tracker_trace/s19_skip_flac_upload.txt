@@ -29,7 +29,7 @@ POST /ajax.php action=upload [API key]
   release_desc: [b]Source:[/b] <RED>/torrents.php?torrentid=11
       [b]Transcode process:[/b] [code]flac -Vdsc -- input.flac | lame -S -h -b 320 --ignore-tag-errors - output.mp3[/code]
       [hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon][b]smoked-salmon[/b] v<version>[/url]
-POST /reportsv2.php action=takereport [no auth] -> 302
+POST /reportsv2.php action=takereport [cookie] -> 302
   torrentid: 77
   categoryid: 1
   type: lossywebapproval
@@ -42,7 +42,7 @@ POST /reportsv2.php action=takereport [no auth] -> 302
       [/hide]
       
   submit: True
-GET /torrents.php torrentid=77 [no auth]
+GET /torrents.php torrentid=77 [cookie]
 POST /ajax.php action=upload [API key]
   file_input: meowmeow.torrent: infohash <infohash 2>, private True, announce flacsfor.me
   The torrent: Artist - Album (2020) [WEB FLAC] [V0], 2 file(s), 3.91 KiB, piece size 16 KiB, source RED
@@ -62,7 +62,7 @@ POST /ajax.php action=upload [API key]
   release_desc: [b]Source:[/b] <RED>/torrents.php?torrentid=11
       [b]Transcode process:[/b] [code]flac -Vdsc -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]
       [hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon][b]smoked-salmon[/b] v<version>[/url]
-POST /reportsv2.php action=takereport [no auth] -> 302
+POST /reportsv2.php action=takereport [cookie] -> 302
   torrentid: 78
   categoryid: 1
   type: lossywebapproval
@@ -75,7 +75,7 @@ POST /reportsv2.php action=takereport [no auth] -> 302
       [/hide]
       
   submit: True
-GET /torrents.php torrentid=78 [no auth]
+GET /torrents.php torrentid=78 [cookie]
 
 == images ==
 01 Full.png

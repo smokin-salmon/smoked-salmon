@@ -1,6 +1,6 @@
 """The guided first run: what salmon does when it finds no config (#761).
 
-In a terminal, salmon asks for the two folders and the cookie (and API key) of each tracker, writes the short
+In a terminal, salmon asks for the two folders and the cookie and API key of each tracker, writes the short
 config (config.default.toml) with them, and offers the connection check ``salmon checkconf -t`` runs. Without a
 terminal (Docker without ``-it``, a service), it copies the short config and says what to fill in. It never
 overwrites a file.
@@ -34,6 +34,7 @@ FOLDERS = (
 
 class TrackerAnswer(msgspec.Struct, frozen=True):
     code: str
+    # "" for a RED or OPS tracker used with its API key only.
     session: str
     api_key: str | None = None
 
@@ -72,6 +73,7 @@ def copy_and_explain(template: Path, dest: Path) -> None:
     write_new(dest, template.read_text(encoding="utf-8"))
     click.secho(f"Created a config to fill in at {dest}. salmon cannot start until it is edited:", fg="yellow")
     click.echo("  1. Uncomment the [tracker.<name>] block of each tracker you use and set its session cookie.")
+    click.echo("     RED and OPS also work with an API key alone: some steps are then yours to do by hand.")
     click.echo("  2. Set download_directory and dottorrents_dir to folders that exist.")
     click.echo("  Then run salmon again. In a terminal, salmon asks for these itself when there is no config.")
 
@@ -101,7 +103,7 @@ def _tracker_block(answer: TrackerAnswer) -> Any:
         lines = [f"[tracker.{answer.code.lower()}]"]
         for line in match.group("keys").splitlines():
             key = line.removeprefix("# ").split("=", 1)[0].strip()
-            if key == "session":
+            if key == "session" and answer.session:
                 lines.append(_toml_line("session", answer.session))
             elif key == "api_key" and answer.api_key:
                 lines.append(_toml_line("api_key", answer.api_key))
@@ -147,8 +149,34 @@ async def ask_folder(key: str, label: str, default: str) -> str:
         click.secho(f"salmon needs {key} to start: give a folder that exists, or agree to create it.", fg="yellow")
 
 
+async def ask_login(code: str) -> TrackerAnswer:
+    """Ask for a tracker's session cookie and API key: DIC needs the cookie, RED and OPS one of the two."""
+    click.echo(f"{code}: the value of the 'session' cookie your browser has for {SITES[code]}, while logged in.")
+    if code not in TAKES_API_KEY:
+        session = ""
+        while not session:
+            session = str(await interaction.prompt(f"{code} session cookie", hide_input=True)).strip()
+        return TrackerAnswer(code=code, session=session)
+
+    click.echo(
+        f"With an API key, {code} needs no cookie: the recent-uploads check in the site log is then skipped, and the "
+        "lossy master/WEB report and adding spectrals to a description after the upload are yours to do by hand."
+    )
+    session = str(
+        await interaction.prompt(
+            f"{code} session cookie (Enter to use an API key only)", default="", show_default=False, hide_input=True
+        )
+    ).strip()
+    question = f"{code} API key ({'Enter to skip' if session else 'needed without a session cookie'})"
+    while True:
+        key = str(await interaction.prompt(question, default="", show_default=False, hide_input=True)).strip()
+        if key or session:
+            return TrackerAnswer(code=code, session=session, api_key=key or None)
+        click.secho(f"{code} needs a session cookie or an API key.", fg="red")
+
+
 async def ask_trackers() -> list[TrackerAnswer]:
-    """Ask which trackers, then each one's session cookie (required) and API key (optional)."""
+    """Ask which trackers, then each one's session cookie and API key (``ask_login``)."""
     while True:
         answer = str(await interaction.prompt(f"Trackers you upload to ({', '.join(TRACKERS)}; separate with commas)"))
         codes = list(dict.fromkeys(word.upper() for word in re.split(r"[\s,]+", answer) if word))
@@ -162,17 +190,7 @@ async def ask_trackers() -> list[TrackerAnswer]:
 
     trackers: list[TrackerAnswer] = []
     for code in codes:
-        click.echo(f"{code}: the value of the 'session' cookie your browser has for {SITES[code]}, while logged in.")
-        session = ""
-        while not session:
-            session = str(await interaction.prompt(f"{code} session cookie", hide_input=True)).strip()
-        api_key = None
-        if code in TAKES_API_KEY:
-            key = await interaction.prompt(
-                f"{code} API key (Enter to skip)", default="", show_default=False, hide_input=True
-            )
-            api_key = str(key).strip() or None
-        trackers.append(TrackerAnswer(code=code, session=session, api_key=api_key))
+        trackers.append(await ask_login(code))
     return trackers
 
 

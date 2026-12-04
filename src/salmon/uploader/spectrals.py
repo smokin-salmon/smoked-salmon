@@ -352,7 +352,8 @@ class SpectralUploads:
         self, gazelle_site: "BaseGazelleApi", spectral_ids: dict[int, str] | None, *, lossy_master: bool
     ) -> dict[int, list[str]] | None:
         """Get the spectral URLs for an upload to a tracker (see urls_for), or, when they failed, ask whether to upload
-        without them: see go_on_without. For a lossy master, the question says its report goes without them too.
+        without them: see go_on_without. For a lossy master, the question says its report goes without them too, or,
+        without a session cookie, that it is printed for filing by hand.
 
         Raises:
             SpectralsDeclined: They failed, and the user did not choose to upload without them. Nothing was sent to the
@@ -362,7 +363,13 @@ class SpectralUploads:
             return await self.urls_for(gazelle_site.site_code, spectral_ids)
         except SpectralsNotUploaded as failure:
             click.secho(f"\n{failure}", fg="red", bold=True)
-            report = ", and send its lossy master report," if lossy_master else ""
+            report = ""
+            if lossy_master:
+                report = (
+                    ", and send its lossy master report,"
+                    if gazelle_site.has_session_cookie
+                    else ", and print its lossy master report to file by hand,"
+                )
             question = f"Upload to {gazelle_site.site_string}{report} without spectrals?"
             if await self.go_on_without(gazelle_site.site_code, question):
                 return None
@@ -1580,6 +1587,11 @@ async def prompt_lossy_master(force_prompt_lossy_master=False, offer_deletion=Tr
             raise AbortAndDeleteFolder
 
 
+def _needs_session_cookie(gazelle_site: "BaseGazelleApi") -> str:
+    """Why a step that only a session cookie allows is not taken, for a tracker without one."""
+    return f"needs a session cookie (tracker.{gazelle_site.site_code.lower()}.session), and none is set"
+
+
 async def report_lossy_master(
     gazelle_site: "BaseGazelleApi",
     torrent_id: int,
@@ -1589,7 +1601,8 @@ async def report_lossy_master(
     comment: str | None,
     source_url: str | None = None,
 ) -> None:
-    """Report torrent for lossy WEB/master approval. A dry run prints the report instead.
+    """Report torrent for lossy WEB/master approval. A dry run prints the report instead, and so does a tracker
+    with no session cookie, for filing by hand: nothing is sent to it.
 
     Args:
         gazelle_site: The tracker API instance.
@@ -1607,6 +1620,14 @@ async def report_lossy_master(
     if dryrun.active():
         dryrun.say(f"not reporting the torrent to {gazelle_site.site_string} for lossy master approval. The report:")
         click.echo(textwrap.indent(comment, "  "))
+        return
+    if not gazelle_site.has_session_cookie:
+        click.secho(
+            f"\nNo lossy master report was sent for {gazelle_site.base_url}/torrents.php?torrentid={torrent_id}: "
+            f"a report {_needs_session_cookie(gazelle_site)}. File it by hand with this text:",
+            fg="yellow",
+        )
+        click.echo(comment)
         return
     try:
         await gazelle_site.report_lossy_master(torrent_id, comment, source)
@@ -1692,20 +1713,31 @@ async def _go_on_after_failed_spectrals(
 ) -> bool:
     """After the upload, the spectrals failed: say how to add them later, and whether to send the lossy master report
     without them, which the user is asked (no by default, and with -yyy). Nothing is added to the description.
+    Without a session cookie the report is printed, not sent: see report_lossy_master.
 
     Returns:
-        Whether to send the lossy master report: False with no report to send.
+        Whether to go on to report_lossy_master: False with no report to make.
     """
     click.secho(f"\n{failure}", fg="red", bold=True)
     permalink = f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id}"
     folder = os.path.dirname(os.path.abspath(album))
+    # Without a session cookie checkspecs cannot edit the description either: it prints the BBCode.
+    later = (
+        "add them later with"
+        if gazelle_site.has_session_cookie
+        else "get the BBCode to paste into its description later with"
+    )
     click.secho(
-        f'{permalink} is up without its spectrals: add them later with salmon checkspecs -i {permalink} "{folder}"',
+        f'{permalink} is up without its spectrals: {later} salmon checkspecs -i {permalink} "{folder}"',
         fg="yellow",
     )
     if not lossy_master:
         return False
-    question = f"Send the lossy master report to {gazelle_site.site_string} without spectrals?"
+    question = (
+        f"Send the lossy master report to {gazelle_site.site_string} without spectrals?"
+        if gazelle_site.has_session_cookie
+        else f"Print the lossy master report for {gazelle_site.site_string} without spectrals, to file by hand?"
+    )
     if await uploads.go_on_without(gazelle_site.site_code, question):
         return True
     click.secho(
@@ -1714,6 +1746,40 @@ async def _go_on_after_failed_spectrals(
         fg="yellow",
     )
     return False
+
+
+async def _add_spectrals_to_description(gazelle_site: "BaseGazelleApi", torrent_id: int, bbcode: str) -> None:
+    """Add the spectrals to the uploaded torrent's description, or print them for pasting in by hand when the
+    tracker has no session cookie (nothing is sent then) or the edit does not go through."""
+    permalink = f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id}"
+    if not gazelle_site.has_session_cookie:
+        click.secho(
+            f"\nThe spectrals were not added to the description of {permalink}: editing it "
+            f"{_needs_session_cookie(gazelle_site)}. Paste this in by hand:",
+            fg="yellow",
+        )
+        click.echo(bbcode)
+        return
+    try:
+        await gazelle_site.append_to_torrent_description(torrent_id, bbcode)
+    except UnknownOutcomeError as err:
+        record.note_unknown_outcome(err)
+        click.secho(
+            f"\nCould not tell whether {gazelle_site.site_string} took the description edit for {permalink} "
+            f"({err}): it may not have been updated; check the description before pasting this in "
+            "by hand:",
+            fg="red",
+            bold=True,
+        )
+        click.echo(bbcode)
+    except RequestError as err:
+        click.secho(
+            f"\nThe description for {permalink} was not updated on {gazelle_site.site_string} ({err}). "
+            "Paste this in by hand:",
+            fg="red",
+            bold=True,
+        )
+        click.echo(bbcode)
 
 
 async def post_upload_spectral_check(
@@ -1781,28 +1847,7 @@ async def post_upload_spectral_check(
         spectral_urls = None
 
     if spectral_urls:
-        spectrals_bbcode = make_spectral_bbcode(spectral_ids, spectral_urls)
-        permalink = f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id}"
-        try:
-            await gazelle_site.append_to_torrent_description(torrent_id, spectrals_bbcode)
-        except UnknownOutcomeError as err:
-            record.note_unknown_outcome(err)
-            click.secho(
-                f"\nCould not tell whether {gazelle_site.site_string} took the description edit for {permalink} "
-                f"({err}): it may not have been updated; check the description before pasting this in "
-                "by hand:",
-                fg="red",
-                bold=True,
-            )
-            click.echo(spectrals_bbcode)
-        except RequestError as err:
-            click.secho(
-                f"\nThe description for {permalink} was not updated on {gazelle_site.site_string} ({err}). "
-                "Paste this in by hand:",
-                fg="red",
-                bold=True,
-            )
-            click.echo(spectrals_bbcode)
+        await _add_spectrals_to_description(gazelle_site, torrent_id, make_spectral_bbcode(spectral_ids, spectral_urls))
 
     if lossy_master:
         await report_lossy_master(

@@ -425,7 +425,7 @@ def test_a_lossy_report_with_a_lost_answer_ends_the_job_as_unknown_outcome(
     stops: bool,
 ) -> None:
     album = _album(dirs.downloads / FOLDER)
-    world = cross_upload_world(monkeypatch, dirs, transcode=_transcode)
+    world = cross_upload_world(monkeypatch, dirs, transcode=_transcode, red_session=True)
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _holding(album, APPROVED_ID)(source, target)
@@ -896,7 +896,7 @@ def test_a_cross_upload_and_an_upload_to_one_account_share_its_budget_and_post_o
                 both.notify_all()
                 assert both.wait_for(lambda: len(made) == 2, timeout=30)
         # The account's own rate limit, on salmon web's request loop.
-        return _client(code, world.trackers[code], dirs.torrents, unlimited=False)
+        return _client(code, world.trackers[code], dirs.torrents, unlimited=False, red_session=True)
 
     monkeypatch.setattr(salmon.trackers, "get_class", lambda code: lambda: client(code))
 

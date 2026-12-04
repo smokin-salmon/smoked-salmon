@@ -21,7 +21,7 @@ _snapshot: ContextVar[Mapping[str, Credentials] | None] = ContextVar("tracker_cr
 
 
 class TrackerRemovedError(click.ClickException):
-    """A tracker salmon web started with is no longer in the config the job read."""
+    """A tracker salmon web started with is no longer in the config the job read, or has nothing to log in with."""
 
 
 def from_cfg() -> dict[str, Credentials]:
@@ -55,8 +55,9 @@ def credentials(code: str) -> Credentials | None:
         return from_cfg().get(code)
     if code not in snapshot and code in salmon.trackers.tracker_list:
         raise TrackerRemovedError(
-            f"{code} is no longer in {salmon.config.loaded_config_path or 'the config'}: adding or removing a tracker "
-            "takes effect after salmon web restarts."
+            f"{code} is no longer in {salmon.config.loaded_config_path or 'the config'}, or has nothing there to log "
+            "in with (a session cookie, or an API key for RED and OPS). Adding or removing a tracker takes effect "
+            "after salmon web restarts."
         )
     return snapshot.get(code)
 

@@ -1639,7 +1639,9 @@ def test_either_the_class_or_the_title_of_the_label_says_approved(label: str) ->
 
 def test_a_lossy_approved_torrent_goes_up_then_is_reported_once_on_the_target(monkeypatch, dirs) -> None:
     album = _album(dirs.downloads / FOLDER)
-    run = _cross_upload(monkeypatch, dirs, ["600011", "-yyy"], input="\n", prepare=_source_has_id(600011, album))
+    run = _cross_upload(
+        monkeypatch, dirs, ["600011", "-yyy"], input="\n", prepare=_source_has_id(600011, album), red_session=True
+    )
 
     assert run.result.exit_code == 0, run.output
     assert "approved as lossy on OPS: a lossy report goes to RED after the upload" in run.output
@@ -1666,6 +1668,7 @@ def test_each_conversion_of_a_lossy_approved_torrent_is_reported_too_as_up_does(
         input="\n",
         prepare=_source_has_id(600011, album),
         transcode=_transcode,
+        red_session=True,
     )
 
     assert run.result.exit_code == 0, run.output
@@ -1692,13 +1695,42 @@ def test_a_report_the_target_refuses_leaves_the_upload_and_says_how_to_report_it
         _source_has_id(600011, album)(source, target)
         target.answers["POST reportsv2.php?action=takereport"] = lambda: web.Response(text="<html>No</html>")
 
-    run = _cross_upload(monkeypatch, dirs, ["600011", "-yyy"], input="\n", prepare=prepare)
+    run = _cross_upload(monkeypatch, dirs, ["600011", "-yyy"], input="\n", prepare=prepare, red_session=True)
 
     assert run.result.exit_code == 0, run.output
     assert len(run.target.reports()) == 1
     assert f"did not take the lossy master report for {run.target.url}/torrents.php?torrentid=700001" in run.output
     assert "Approved as lossy on OPS" in run.output.split("Report it by hand with this text:")[1]
     assert run.seeded == [("/seed", FOLDER)]
+
+
+def test_without_reds_session_cookie_each_lossy_report_is_printed_to_file_by_hand(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        ["600011", "-yyy", "--transcode", "320"],
+        input="\n",
+        prepare=_source_has_id(600011, album),
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    # The plan promises no report, and counts none.
+    assert "no lossy report is sent to RED: each one is printed after its upload, to file by hand" in run.output
+    assert "a lossy report goes to RED" not in run.output
+    assert "and 2 POST to RED" in run.output
+    assert _within_the_plans_bound(run)
+    # Both torrents go up, with the API key, and no report is sent for either.
+    assert [sent.step for sent in run.target.posts()] == ["POST ajax.php?action=upload"] * 2
+    assert not any(sent.cookie for sent in run.target.sent)
+    for torrent_id in (700001, 700002):
+        page = f"{run.target.url}/torrents.php?torrentid={torrent_id}"
+        assert f"No lossy master report was sent for {page}: a report needs a session cookie" in run.output
+    by_hand = run.output.split("File it by hand with this text:")
+    assert len(by_hand) == 3
+    assert "Approved as lossy on OPS" in by_hand[1]
+    assert [folder for folder, _torrent in run.seeded] == ["/seed", "/seed"]
 
 
 def test_a_dry_run_prints_the_lossy_report_it_would_send(monkeypatch, dirs) -> None:
@@ -1736,6 +1768,7 @@ def test_a_torrent_with_no_row_on_the_group_page_asks_whether_to_report_it(
         ["600099"],
         input=f"{answers}y\n\n",  # The report question (and its comment), the plan, the group
         prepare=_source_has_id(600099, album),
+        red_session=True,
     )
 
     assert run.result.exit_code == 0, run.output
@@ -1755,6 +1788,7 @@ def test_the_lossy_report_comment_question_is_about_the_cross_upload(monkeypatch
         ["600011"],
         input="Ripped from the store\ny\n\n",  # The comment, the plan, the group
         prepare=_source_has_id(600011, album),
+        red_session=True,
     )
 
     assert run.result.exit_code == 0, run.output
@@ -1777,7 +1811,12 @@ def test_spectrals_in_the_description_prefill_the_lossy_report_comment(
     # The fixture's description has its spectrals in [hide=Spectrals]: the target's staff can check them there.
     album = _album(dirs.downloads / FOLDER)
     run = _cross_upload(
-        monkeypatch, dirs, ["600011", *args], input=f"{answer}y\n\n", prepare=_source_has_id(600011, album)
+        monkeypatch,
+        dirs,
+        ["600011", *args],
+        input=f"{answer}y\n\n",
+        prepare=_source_has_id(600011, album),
+        red_session=True,
     )
 
     assert run.result.exit_code == 0, run.output
@@ -1807,7 +1846,7 @@ def test_a_description_without_spectrals_says_so_and_sends_the_link_only(
         source.torrents[600011] = _ops_answer(album, 600011)
         source.torrents[600011]["torrent"]["description"] = description
 
-    run = _cross_upload(monkeypatch, dirs, ["600011", *args], input="\ny\n\n", prepare=prepare)
+    run = _cross_upload(monkeypatch, dirs, ["600011", *args], input="\ny\n\n", prepare=prepare, red_session=True)
 
     assert run.result.exit_code == 0, run.output
     said = "The torrent description shows no spectrals, so the lossy report on RED should say where its staff can check"

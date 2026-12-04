@@ -10,6 +10,7 @@ dottorrents_dir = '.torrents'
 # library_dirs = ['/data/media/music']
 
 # Uncomment the header and the keys of each tracker you use. salmon does not start without one.
+# RED and OPS work with an api_key alone, with a few steps left to do by hand: see config.reference.toml.
 [tracker]
 # [tracker.red]
 # session = ''

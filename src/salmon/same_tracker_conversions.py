@@ -236,7 +236,13 @@ async def _lossy_report(release: Release, site: BaseGazelleApi) -> str | None:
         )
     if not approved:
         return None
-    release.notes.append(f"approved as lossy on {site.site_string}: each conversion is reported after its upload")
+    then = (
+        "each conversion is reported after its upload"
+        if site.has_session_cookie
+        # report_lossy_master prints it instead.
+        else "with no session cookie, no lossy report is sent: each one is printed after its upload, to file by hand"
+    )
+    release.notes.append(f"approved as lossy on {site.site_string}: {then}")
     return f"Approved as lossy on {site.site_string}: {page}"
 
 

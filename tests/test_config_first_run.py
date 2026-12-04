@@ -98,9 +98,9 @@ def test_the_answers_make_a_config_that_loads(tmp_path: Path, folders: tuple[Pat
         f"{first_run.FOLDERS[0][1]} (download_directory)",
         f"{first_run.FOLDERS[1][1]} (dottorrents_dir)",
         "Trackers you upload to (RED, OPS, DIC; separate with commas)",
-        "OPS session cookie",
+        "OPS session cookie (Enter to use an API key only)",
         "OPS API key (Enter to skip)",
-        "RED session cookie",
+        "RED session cookie (Enter to use an API key only)",
         "RED API key (Enter to skip)",
         "Check the connection to OPS, RED now?",
     ]
@@ -129,6 +129,45 @@ def test_dic_is_asked_no_api_key_and_every_tracker_block_fills_in(tmp_path: Path
     assert loaded.tracker.dic is not None and loaded.tracker.dic.session == "dic"
     assert loaded.tracker.dic.api_key is None
     assert loaded.tracker.ops is not None and loaded.tracker.ops.api_key == "ops-key"
+
+
+def test_red_and_ops_take_an_api_key_alone_and_dic_still_needs_its_cookie(
+    tmp_path: Path, folders: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    music, torrents = folders
+    dest = tmp_path / "config.toml"
+    # RED: no cookie, and no key the first time it is asked. DIC: no cookie the first time.
+    scripted = Scripted(
+        [str(music), str(torrents), "red ops dic", "", "", " ", "red-key", "", "ops-key", "", "dic-cookie", False]
+    )
+
+    exit_code = run_flow(scripted, dest)
+    assert exit_code == 0
+
+    assert scripted.answers == []
+    assert [text for _, text in scripted.asked][3:-1] == [
+        "RED session cookie (Enter to use an API key only)",
+        "RED API key (needed without a session cookie)",
+        "RED API key (needed without a session cookie)",
+        "RED API key (needed without a session cookie)",
+        "OPS session cookie (Enter to use an API key only)",
+        "OPS API key (needed without a session cookie)",
+        "DIC session cookie",
+        "DIC session cookie",
+    ]
+    assert "RED needs a session cookie or an API key." in capsys.readouterr().out
+    loaded = _parse_config(dest)
+    assert loaded.tracker.red is not None and (loaded.tracker.red.session, loaded.tracker.red.api_key) == (
+        "",
+        "red-key",
+    )
+    assert loaded.tracker.ops is not None and (loaded.tracker.ops.session, loaded.tracker.ops.api_key) == (
+        "",
+        "ops-key",
+    )
+    assert loaded.tracker.dic is not None and loaded.tracker.dic.session == "dic-cookie"
+    # No cookie given, so none written: the line stays commented out, as the short config has it.
+    assert "[tracker.red]\n# session = ''\napi_key = \"red-key\"\n" in dest.read_text(encoding="utf-8")
 
 
 def test_an_unknown_or_empty_tracker_answer_is_asked_again(tmp_path: Path, folders: tuple[Path, Path]) -> None:
@@ -179,7 +218,7 @@ def test_the_cookie_and_api_key_are_asked_with_hidden_input(tmp_path: Path, fold
         f"{first_run.FOLDERS[0][1]} (download_directory)": False,
         f"{first_run.FOLDERS[1][1]} (dottorrents_dir)": False,
         "Trackers you upload to (RED, OPS, DIC; separate with commas)": False,
-        "RED session cookie": True,
+        "RED session cookie (Enter to use an API key only)": True,
         "RED API key (Enter to skip)": True,
         "DIC session cookie": True,
     }
@@ -314,6 +353,7 @@ def test_without_a_terminal_the_short_file_is_copied_and_nothing_asked(
     out = capsys.readouterr().out
     assert f"Created a config to fill in at {no_config}" in out
     assert "[tracker.<name>]" in out and "download_directory and dottorrents_dir" in out
+    assert "RED and OPS also work with an API key alone" in out
 
 
 def test_in_a_terminal_setup_config_runs_the_questions_and_exits(
