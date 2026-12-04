@@ -18,7 +18,7 @@ from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
-from salmon.uploader.user_scripts import run_on_conversion
+from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -82,21 +82,24 @@ async def _placed_conversion(
     source: str | None,
     max_path_length: int,
 ) -> str | None:
-    """The folder this tracker uploads the conversion at made from; None when it can't have one.
+    """The folder this tracker uploads the conversion at made from, checked; None when it can't have one.
 
     The user's script runs on it first, once a run: the other trackers' folders are copies of this one, or it.
     """
-    if made not in placed.scripted:
-        if not await run_on_conversion(
-            made,
-            conversion_kind(task),
-            metadata,
-            made=made in placed.converted,
-            source=source,
-            max_path_length=max_path_length,
-        ):
-            return None
-        placed.scripted.add(made)
+    new = made in placed.converted and made not in placed.scripted
+    try:
+        with removed_unless_scripted(made, metadata, new=new):
+            await anyio.sleep(0.1)
+            await check_folder_structure(made, metadata["scene"], max_path_length=max_path_length)
+            if made not in placed.scripted:
+                await run_on_conversion(
+                    made, conversion_kind(task), metadata, new=new, source=source, max_path_length=max_path_length
+                )
+                placed.scripted.add(made)
+    except UploadError as error:
+        click.secho(f"\n  {error}", fg="red", bold=True)
+        click.secho(f"  Not uploading {task['name']}.", fg="red", bold=True)
+        return None
     if dryrun.active():
         return made
     placed.made_conversion(album, conversion_kind(task), made)
@@ -191,7 +194,6 @@ async def execute_downconversion_tasks(
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
-            await anyio.sleep(0.1)
 
             # The upload describes the converted files (their sample rate, for one), not the source's.
             # A folder that was already there may hold other files: then it is not this conversion.
@@ -228,7 +230,6 @@ async def execute_downconversion_tasks(
             # Generate description for conversion
             description = generate_conversion_description(base_url, sample_rate, task["target_bitdepth"])
             click.secho(f"  Generated description: {description[:100]}...", fg="blue")
-            await check_folder_structure(new_path, conversion_metadata["scene"], max_path_length=max_path_length)
             folder = await _placed_conversion(
                 placed,
                 base_path,
@@ -284,7 +285,6 @@ async def execute_downconversion_tasks(
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
-            await anyio.sleep(0.1)
 
             # Update metadata for this transcode
             transcode_metadata = metadata.copy()
@@ -294,7 +294,6 @@ async def execute_downconversion_tasks(
             # Generate description for transcode
             description = generate_transcode_description(base_url, task["encoding"])
             click.secho(f"  Generated description: {description[:100]}...", fg="blue")
-            await check_folder_structure(transcoded_path, transcode_metadata["scene"], max_path_length=max_path_length)
             folder = await _placed_conversion(
                 placed,
                 base_path,

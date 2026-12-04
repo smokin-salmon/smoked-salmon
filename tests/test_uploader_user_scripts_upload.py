@@ -4,9 +4,11 @@ The runs go against the local fake tracker and image host of helpers.uploader_dr
 is run is in test_uploader_user_scripts.py.
 """
 
+import os
 from pathlib import Path
 from typing import Any
 
+import asyncclick as click
 import pytest
 from helpers.uploader_dry_run import RENAMED, Run, _album, _returning_async, _run_up, _snapshot
 from helpers.user_scripts import Script, configure
@@ -111,6 +113,22 @@ def test_pre_upload_works_on_the_copy_of_a_library_album(monkeypatch, dirs) -> N
     (ran,) = script.runs
     assert Path(ran["argv"][-1]).is_relative_to(downloads)
     assert "mine.txt" in dict(_torrents(run))[RENAMED]
+
+
+def test_a_track_of_spectral_url_gone_since_pre_upload_stops_the_run(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", "(folder / '02 - two.flac').unlink()")
+    configure(monkeypatch, pre_upload=script.command)
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=("--spectral-url", "2=https://files.catbox.moe/abc123.png"),
+    )
+
+    assert "--spectral-url: track 2 is not one of the album's" in str(run.result.exception)
+    assert _posts(run) == []
 
 
 @pytest.mark.parametrize("stage", ["pre_upload", "pre_torrent"])
@@ -306,6 +324,24 @@ def test_a_log_pre_torrent_changed_is_checked_again(
     assert len(checked) == checks
 
 
+def test_what_pre_torrent_writes_into_a_file_is_not_written_into_the_album_given(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    (album / "notes.txt").write_text("the only copy")
+    script = Script(downloads.parent / "mine.py", "(folder / 'notes.txt').write_text('edited')")
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _run_up(monkeypatch, album, torrents, args=ALBUM_ONLY)
+
+    assert run.result.exit_code == 0, run.result.output
+    final = downloads / RENAMED
+    # The rename hardlinks the album, and its audio stays so.
+    assert os.path.samefile(album / "01 - one.flac", final / "01. one.flac")
+    assert (final / "notes.txt").read_text() == "edited"
+    assert (album / "notes.txt").read_text() == "the only copy"
+    assert sorted(entry.name for entry in final.iterdir()) == [*FINAL_FILES, "notes.txt"]
+
+
 def test_skip_flac_upload_has_no_album_torrent_to_run_pre_torrent_for(monkeypatch, dirs) -> None:
     _library, downloads, torrents = dirs
     script = Script(downloads.parent / "mine.py")
@@ -396,6 +432,34 @@ def test_a_conversion_pre_torrent_fails_on_is_left_out_and_the_album_stays_up(mo
     assert script.folders == [RENAMED, V0, V0]
     assert not (downloads / V0).exists()
     assert "pre_torrent failed: it exited with code 1." in run.result.output
+
+
+@pytest.mark.parametrize(
+    ("configured", "after_the_script"), [(True, False), (True, True), (False, False)], ids=["before", "after", "none"]
+)
+def test_a_new_conversion_goes_when_the_run_stops_before_its_script_is_done(
+    monkeypatch, dirs, configured: bool, after_the_script: bool
+) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command if configured else None)
+
+    async def check(path: str, *_args: Any, **_kwargs: Any) -> None:
+        if path.endswith("[V0]") and Path(path, "mine.txt").exists() == after_the_script:
+            raise click.Abort
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=WITH_V0,
+        check_folder_structure=check,
+    )
+
+    assert "Aborting: nothing more is uploaded." in run.result.output
+    assert [name for name, _files in _torrents(run)] == [RENAMED]
+    # The next run would find it finished, and upload it without the script.
+    assert (downloads / V0).exists() is not configured
 
 
 def _scene_review(changes: dict[str, Any]):

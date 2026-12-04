@@ -21,7 +21,13 @@ from salmon import cfg, dryrun, interaction
 from salmon.converter.conversions import conversion_of, record_conversion
 from salmon.errors import UploadError
 from salmon.uploader import user_scripts
-from salmon.uploader.user_scripts import ScriptFailed, check_programs, run_on_conversion, run_pre_upload
+from salmon.uploader.user_scripts import (
+    ScriptFailed,
+    check_programs,
+    removed_unless_scripted,
+    run_on_conversion,
+    run_pre_upload,
+)
 
 
 @pytest.fixture
@@ -30,7 +36,11 @@ def folder(tmp_path) -> Path:
 
 
 def _run(folder: Path, *, source: str | None = "WEB", scene: bool = False) -> None:
-    anyio.run(partial(run_pre_upload, str(folder), source=source, scene=scene))
+    anyio.run(partial(_pre_upload, folder, source=source, scene=scene))
+
+
+async def _pre_upload(folder: Path, *, source: str | None = None, scene: bool = False) -> None:
+    await run_pre_upload(str(folder), source=source, scene=scene, spectral_tracks=())
 
 
 # What it is given
@@ -185,6 +195,15 @@ def test_a_folder_the_script_moved_stops_the_run_without_asking(monkeypatch, tmp
         _run(folder)
 
 
+def test_pre_upload_may_not_link_the_albums_files_elsewhere(monkeypatch, tmp_path, folder) -> None:
+    # salmon's tag writes would go into the other folder's files too.
+    body = "os.link(next(folder.glob('*.flac')), folder.parent / 'backup.flac')"
+    configure(monkeypatch, pre_upload=Script(tmp_path / "mine.py", body).command)
+
+    with pytest.raises(ScriptFailed, match="shares files with another folder"):
+        _run(folder)
+
+
 def test_a_program_it_leaves_running_does_not_hold_the_run_up(monkeypatch, tmp_path, folder, capsys) -> None:
     # The child keeps the script's output open.
     body = (
@@ -223,13 +242,46 @@ def test_cancelling_stops_the_script_and_what_it_started(monkeypatch, tmp_path, 
     async def run() -> None:
         with anyio.fail_after(20):
             async with anyio.create_task_group() as group:
-                group.start_soon(partial(run_pre_upload, str(folder), source=None, scene=False))
+                group.start_soon(partial(_pre_upload, folder))
                 while not all(beat.exists() for beat in beats):
                     await anyio.sleep(0.02)
                 group.cancel_scope.cancel()
         sizes = [beat.stat().st_size for beat in beats]
         await anyio.sleep(0.3)
         assert [beat.stat().st_size for beat in beats] == sizes
+
+    anyio.run(run)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is stopped")
+def test_cancelling_once_the_script_has_ended_stops_what_it_left_running(monkeypatch, tmp_path, folder) -> None:
+    monkeypatch.setattr(user_scripts, "DRAIN_SECONDS", 20)
+    body = _BEATING.partition("while True:\n    open(__file__")[0]
+    script = Script(tmp_path / "mine.py", body)
+    configure(monkeypatch, pre_upload=script.command)
+    beat = Path(f"{script.path}.child")
+    ended = anyio.Event()
+    stop = user_scripts._stop
+
+    async def stop_once_ended(process: Any) -> None:
+        if process.returncode is not None:
+            ended.set()
+        await stop(process)
+
+    monkeypatch.setattr(user_scripts, "_stop", stop_once_ended)
+
+    async def run() -> None:
+        with anyio.fail_after(20):
+            async with anyio.create_task_group() as group:
+                group.start_soon(partial(_pre_upload, folder))
+                while not beat.exists():
+                    await anyio.sleep(0.02)
+                await anyio.sleep(0.5)
+                group.cancel_scope.cancel()
+        assert ended.is_set()
+        size = beat.stat().st_size
+        await anyio.sleep(0.3)
+        assert beat.stat().st_size == size
 
     anyio.run(run)
 
@@ -246,11 +298,14 @@ def conversion(tmp_path) -> Path:
     return folder
 
 
-def _run_on(conversion: Path) -> bool:
+def _run_on(conversion: Path) -> None:
     metadata = {"scene": False, "format": "MP3", "encoding": "V0 (VBR)"}
-    return anyio.run(
-        partial(run_on_conversion, str(conversion), "V0", metadata, made=True, source="WEB", max_path_length=180)
-    )
+
+    async def run() -> None:
+        with removed_unless_scripted(str(conversion), metadata, new=True):
+            await run_on_conversion(str(conversion), "V0", metadata, new=True, source="WEB", max_path_length=180)
+
+    anyio.run(run)
 
 
 @pytest.mark.parametrize("body", ["sys.exit(1)", "(folder / '01.mp3').write_bytes(b'other')"])
@@ -258,7 +313,8 @@ def test_a_conversion_it_fails_on_goes_with_its_record(monkeypatch, tmp_path, co
     configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", body).command)
     asked = answer(monkeypatch, False)
 
-    assert not _run_on(conversion)
+    with pytest.raises(ScriptFailed):
+        _run_on(conversion)
 
     assert not conversion.exists()
     assert conversion_of(str(conversion)) is None
@@ -284,7 +340,8 @@ def test_a_conversion_in_a_library_is_never_removed(monkeypatch, tmp_path, conve
     monkeypatch.setattr(cfg.directory, "library_dirs", [str(tmp_path)])
     answer(monkeypatch, False)
 
-    assert not _run_on(conversion)
+    with pytest.raises(ScriptFailed):
+        _run_on(conversion)
 
     assert conversion.exists()
     assert f"{conversion} was not removed" in capsys.readouterr().out

@@ -25,13 +25,15 @@ Three places for the late script were weighed:
 
 1. `[upload.scripts]` has two keys, each a list (a program, then its arguments). `pre_upload` runs on the folder
    `staged_source` gives, before salmon reads anything in it, so it may change anything: every check comes after it.
-   `pre_torrent` runs at A on the album, and on each conversion before its first torrent.
+   It may not leave the album sharing files with another folder (a backup made with hardlinks, say), as salmon's tags
+   would go into both. `pre_torrent` runs at A on the album, and on each conversion before its first torrent.
 2. `pre_torrent` may change any file but the audio. An audio file added, removed, renamed or changed by a single byte
    stops that folder's upload, compared by content, as a program can put a date back. By then the tags are reviewed,
    the integrity check has passed and the tracklist is built. The other files are checked again: the folder structure
    always, the logs of a CD if one changed.
-3. It runs only on a conversion this run made: a torrent may seed from one that was there already. A conversion it
-   fails on is removed, as the next run would find it finished and upload it without the script.
+3. It runs only on a conversion this run made: a torrent may seed from one that was there already. A new conversion
+   is removed when the script fails on it, or the run stops before the script is done: the next run would find it
+   finished, and upload it without the script.
 4. A script gets the folder's path as its last argument, a few `SALMON_*` variables (the stage, the media, the format,
    the conversion, whether it is a dry run), and salmon's environment without salmon web's token. It gets no tracker,
    no secret and no input. It is started from the list, never through a shell, and not in the album folder: some
@@ -51,7 +53,11 @@ Three places for the late script were weighed:
   script runs, earlier than without it. With nothing set, nothing moves.
 - A late script that retags or re-encodes is refused: that belongs in `pre_upload`. Allowing more later would break no
   one's script, and allowing less would.
-- The audio files of each folder are read in full twice when `pre_torrent` is set.
+- The audio files of each folder are read in full twice when `pre_torrent` is set. The album's other files are
+  copied first where the review's rename hardlinked them to the album given, so that a script that writes into a rip
+  log does not change the only other copy of it.
+- What `salmon web` prepares for a queued upload is made before `pre_upload` runs. It is dropped for a file whose size
+  or date changed since, as for any change made while the upload waits.
 - A conversion starts from the album as `pre_torrent` left it, so a checksum file of the FLACs is copied into the MP3
   folder, and the script has to replace it there.
 - A script after the upload (with the torrent's link), metadata passed as JSON, and scripts per tracker are left out

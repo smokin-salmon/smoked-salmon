@@ -14,7 +14,9 @@ import os
 import shutil
 import signal
 import subprocess
-from collections.abc import Iterable
+import tempfile
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager, suppress
 from typing import Any, Literal
 
 import anyio
@@ -24,12 +26,13 @@ import asyncclick as click
 
 from salmon import cfg, dryrun, interaction
 from salmon.common.constants import AUDIO_EXTENSIONS
-from salmon.common.files import album_files, same_folder, unreadable_error
+from salmon.common.files import album_files, get_audio_files, rewrite_refusal, same_folder, unreadable_error
 from salmon.common.processes import each_line
 from salmon.converter.conversions import forget_conversion
 from salmon.errors import UploadError
 from salmon.tagger.cover import download_cover_if_nonexistent
 from salmon.tagger.folderstructure import check_folder_structure
+from salmon.uploader.given_images import track_refusal
 from salmon.uploader.spectrals import SpectralUploads
 from salmon.uploader.upload_checks import _check_logs
 
@@ -73,19 +76,29 @@ def check_programs(*stages: Stage) -> None:
             )
 
 
-async def run_pre_upload(path: str, *, source: str | None, scene: bool) -> None:
+async def run_pre_upload(path: str, *, source: str | None, scene: bool, spectral_tracks: Iterable[int]) -> None:
     """Run pre_upload on the folder the upload works on, if it is configured.
 
     Args:
         path: The folder staged_source gave: the user's own, or a copy of it.
         source: The release's media, if the run was told it.
+        spectral_tracks: The tracks --spectral-url gave, which were checked on the folder as it was before.
 
     Raises:
-        ScriptFailed: It failed, and the user did not choose to run it again, or the folder is gone.
+        ScriptFailed: It failed, and the user did not choose to run it again, or the run can't go on with the folder
+            it left.
     """
     if not _command("pre_upload") or _scene("pre_upload", scene):
         return
     await _run("pre_upload", path, {"SOURCE": source}, stop="Stop the upload")
+    # staged_source checked this before the script ran: a backup made with hardlinks, say, shares the files since.
+    if (refusal := rewrite_refusal(path)) is not None:
+        raise ScriptFailed(
+            f"Not uploading {path}: since pre_upload ran, {refusal}, and salmon would change the files there too. "
+            "Let the script make copies, not links."
+        )
+    if (refusal := track_refusal(spectral_tracks, get_audio_files(path))) is not None:
+        raise ScriptFailed(f"--spectral-url: {refusal}, since pre_upload ran.")
 
 
 async def run_pre_torrent(
@@ -122,6 +135,7 @@ async def run_pre_torrent(
     if keep_cover:
         await download_cover_if_nonexistent(path, metadata["cover"])
     spectral_uploads.keep_out_of_album()
+    await anyio.to_thread.run_sync(_unlink_others, path)
     logs = await _digests(path, (".log",))
     await _run_keeping_audio(path, metadata, source, None, stop="Stop the upload")
     await check_folder_structure(
@@ -138,45 +152,78 @@ async def run_pre_torrent(
         await _check_logs(path)
 
 
-async def run_on_conversion(
-    folder: str, kind: str, metadata: dict[str, Any], *, made: bool, source: str | None, max_path_length: int
-) -> bool:
-    """Run pre_torrent on a conversion this run made, if it is configured, before any torrent is made of it.
+def _unlink_others(folder: str) -> None:
+    """Give folder its own copy of each file it shares through a hardlink, the audio aside.
 
-    One it fails on is removed: a later run would find it finished, and upload it without the script.
+    The review's rename hardlinks the album into download_directory: a script that writes into a rip log there would
+    change the only other copy of it too. It may not change the audio, which would take long to copy.
+
+    Raises:
+        ScriptFailed: A file could not be copied.
+    """
+    for root, _folders, names in os.walk(folder):
+        for path in (os.path.join(root, name) for name in names if not name.lower().endswith(tuple(_AUDIO))):
+            try:
+                if os.lstat(path).st_nlink > 1:
+                    _replace_with_copy(path)
+            except OSError as error:
+                raise ScriptFailed(
+                    f"Not running pre_torrent: {path} is hardlinked to another file, and could not be given a copy of "
+                    f"its own ({error.strerror or error})."
+                ) from error
+
+
+def _replace_with_copy(path: str) -> None:
+    handle, copy = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".salmon-copy-")
+    os.close(handle)
+    try:
+        shutil.copy2(path, copy)
+        os.replace(copy, path)
+    except BaseException:
+        with suppress(OSError):
+            os.remove(copy)
+        raise
+
+
+async def run_on_conversion(
+    folder: str, kind: str, metadata: dict[str, Any], *, new: bool, source: str | None, max_path_length: int
+) -> None:
+    """Run pre_torrent on a conversion this run made, if it is configured, before any torrent is made of it.
 
     Args:
         folder: The conversion, where the converter made it.
         kind: Its conversion_kind.
         metadata: The release's, with the conversion's format and encoding.
-        made: Whether this run made it. A torrent may seed from one that was there already, so that is left alone.
-
-    Returns:
-        False when the conversion is to be left out.
+        new: Whether this run made it. A torrent may seed from one that was there already, so that is left alone.
 
     Raises:
+        ScriptFailed: As for the album: the conversion is to be left out.
         click.Abort: The user stopped the run, or a check of what the script changed did.
     """
     if not _command("pre_torrent") or _scene("pre_torrent", metadata["scene"]):
-        return True
-    if not made:
+        return
+    if not new:
         click.secho(
             f"\nNot running pre_torrent on {folder}: it was there already, and a torrent may seed from it. "
             "If none does, remove it and run again to have it made anew.",
             fg="yellow",
         )
-        return True
-    try:
-        await _run_keeping_audio(folder, metadata, source, kind, stop="Leave the conversion out")
-    except UploadError as failure:
-        click.secho(f"\n{failure}", fg="red", bold=True)
-        _remove_conversion(folder)
-        return False
-    except BaseException:
-        _remove_conversion(folder)
-        raise
+        return
+    await _run_keeping_audio(folder, metadata, source, kind, stop="Leave the conversion out")
     await check_folder_structure(folder, False, max_path_length=max_path_length)
-    return True
+
+
+@contextmanager
+def removed_unless_scripted(folder: str, metadata: dict[str, Any], *, new: bool) -> Iterator[None]:
+    """Remove a conversion this run made when the block, which runs pre_torrent on it, fails or is cancelled: a later
+    run would find it finished, and upload it without the script. Without one, and for one not new, nothing is removed.
+    """
+    try:
+        yield
+    except BaseException:
+        if new and _command("pre_torrent") and not metadata["scene"]:
+            _remove_conversion(folder)
+        raise
 
 
 def _remove_conversion(folder: str) -> None:
@@ -357,12 +404,12 @@ def _print_line(line: bytes) -> None:
 
 
 async def _stop(process: anyio.abc.Process) -> None:
-    """End a script still running and, but on Windows, what it started: asked to first, killed after STOP_SECONDS."""
-    if process.returncode is not None:
-        return
+    """End the script and, but on Windows, what it started: asked to first, killed after STOP_SECONDS."""
     if WINDOWS:
-        process.kill()
+        if process.returncode is None:
+            process.kill()
         return
+    # Also once the script itself has ended: what it left running is still in its group.
     with anyio.move_on_after(STOP_SECONDS):
         running = _signal_group(process.pid, signal.SIGTERM)
         while running:

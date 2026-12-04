@@ -623,7 +623,7 @@ async def upload(
         dryrun.writing_into(rename_into),
     ):
         original = path if staged != path else None
-        await run_pre_upload(staged, source=source, scene=scene)
+        await run_pre_upload(staged, source=source, scene=scene, spectral_tracks=given_spectral_urls or ())
         # In this order: with no key set, rename_into stays None. A scratch run keeps its scratch directory.
         if rename_into is None and cfg.per_tracker_directories():
             rename_into = cfg.download_directory_for(gazelle_site.site_code)
