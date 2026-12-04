@@ -5,6 +5,7 @@ is run is in test_uploader_user_scripts.py.
 """
 
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -488,6 +489,28 @@ def test_a_new_conversion_goes_when_the_run_stops_before_its_script_is_done(
     assert [name for name, _files in _torrents(run)] == [RENAMED]
     # The next run would find it finished, and upload it without the script.
     assert (downloads / V0).exists() is not configured
+
+
+def test_a_conversion_made_again_for_the_next_tracker_gets_the_script_too(monkeypatch, dirs) -> None:
+    _library, downloads, torrents = dirs
+    script = Script(downloads.parent / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    async def transcode(*args: Any, **kwargs: Any) -> str:
+        shutil.rmtree(downloads / V0, ignore_errors=True)  # A torrent client moved it since, say
+        return await _transcode(*args, **kwargs)
+
+    run = _run_up(
+        monkeypatch,
+        _album(downloads.parent / "ripped" / "Album"),
+        torrents,
+        args=WITH_V0,
+        transcode_folder=transcode,
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert script.folders == [RENAMED, V0, V0]
+    assert [files for name, files in _torrents(run) if name == V0] == [[*MP3S, "mine.txt"]] * 2
 
 
 def test_a_transcode_that_fails_once_its_files_are_there_is_not_left_for_the_next_run(monkeypatch, dirs) -> None:

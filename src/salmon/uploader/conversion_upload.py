@@ -114,10 +114,11 @@ async def _placed_conversion(
         with removed_unless_scripted(placed, metadata):
             await anyio.sleep(0.1)
             await check_folder_structure(made, metadata["scene"], max_path_length=max_path_length)
-            if made not in placed.scripted:
+            if new or made not in placed.scripted:
                 await run_on_conversion(
                     made, conversion_kind(task), metadata, new=new, source=source, max_path_length=max_path_length
                 )
+                placed.converted.discard(made)
                 placed.scripted.add(made)
     except UploadError as error:
         click.secho(f"\n  {error}", fg="red", bold=True)

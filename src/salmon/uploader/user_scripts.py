@@ -43,8 +43,7 @@ Stage = Literal["pre_upload", "pre_torrent"]
 WINDOWS = os.name == "nt"
 # How long a cancelled script has to end by itself before it is killed.
 STOP_SECONDS = 5.0
-# How long the output is still read once the script has ended, as a program it left running may hold it open for good,
-# and how long such a program then has to end by itself.
+# How long a program the script left running has to end by itself once the script has, its output still read.
 DRAIN_SECONDS = 1.0
 
 # What a script is told. One inherited (a script that runs salmon) is dropped when this run does not set it.
@@ -239,13 +238,15 @@ def removed_unless_scripted(placed: PlacedFolders, metadata: dict[str, Any]) -> 
         yield
     except BaseException:
         if _command("pre_torrent") and not metadata["scene"]:
-            for folder in placed.converted - placed.scripted:
-                _remove_conversion(folder)
+            for folder in tuple(placed.converted):
+                # Once gone it is no longer the run's: another may make it again, and seed it.
+                if _remove_conversion(folder):
+                    placed.converted.discard(folder)
         raise
 
 
-def _remove_conversion(folder: str) -> None:
-    """Remove a conversion this run made, with its record."""
+def _remove_conversion(folder: str) -> bool:
+    """Remove a conversion this run made, with its record. Returns whether it is gone."""
     reason = None
     if cfg.directory.protects(folder):
         reason = "it is in library_dirs, or holds one"
@@ -256,10 +257,11 @@ def _remove_conversion(folder: str) -> None:
             reason = str(error)
     if reason is None:
         forget_conversion(folder)
-        return
+        return True
     click.secho(
         f"{folder} was not removed ({reason}). Remove it yourself: another run would upload it as it is.", fg="yellow"
     )
+    return False
 
 
 async def _run_keeping_audio(
@@ -418,8 +420,7 @@ async def _run_in(working_directory: str, stage: Stage, command: list[str], envi
         return _not_started(command[0], error)
     async with process:
         try:
-            code = await _printing(process)
-            await _stop_what_it_left(stage, process)
+            code = await _printing(stage, process)
         except BaseException:
             with anyio.CancelScope(shield=True):
                 await _stop(process)
@@ -437,13 +438,14 @@ def _not_started(program: str, error: OSError) -> str:
     return reason
 
 
-async def _printing(process: anyio.abc.Process) -> int:
-    """Print what the process prints until it ends, and return its exit code."""
+async def _printing(stage: Stage, process: anyio.abc.Process) -> int:
+    """Print what the process prints until it ends, stop what it left running, and return its exit code."""
     assert process.stdout is not None
     async with anyio.create_task_group() as group:
         group.start_soon(each_line, process.stdout, _print_line)
         await process.wait()
         group.cancel_scope.deadline = anyio.current_time() + DRAIN_SECONDS
+    await _stop_what_it_left(stage, process, group.cancel_scope.deadline)
     return await process.wait()
 
 
@@ -451,12 +453,13 @@ def _print_line(line: bytes) -> None:
     click.echo(line.decode(errors="replace").rstrip("\r"))
 
 
-async def _stop_what_it_left(stage: Stage, process: anyio.abc.Process) -> None:
-    """Stop what a script that has ended left running, after DRAIN_SECONDS: it could change a file salmon has checked,
-    or one a torrent is being made of. On Windows nothing tells what a program started."""
+async def _stop_what_it_left(stage: Stage, process: anyio.abc.Process, deadline: float) -> None:
+    """Stop what a script that has ended left running, if it still is at the deadline: it could change a file salmon has
+    checked, or one a torrent is being made of. A program that detached itself (a session of its own) is not seen, nor
+    is any on Windows."""
     if WINDOWS:
         return
-    with anyio.move_on_after(DRAIN_SECONDS):
+    with anyio.CancelScope(deadline=deadline):
         while _running(process):
             await anyio.sleep(0.05)
         return

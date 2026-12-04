@@ -291,6 +291,17 @@ def test_what_it_leaves_running_is_stopped_and_said(monkeypatch, tmp_path, folde
     assert "pre_upload left a program running, which was stopped" in capsys.readouterr().out
 
 
+@pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is known")
+def test_what_it_left_is_said_when_its_output_is_no_longer_read(monkeypatch, tmp_path, folder, capsys) -> None:
+    # One second for both: to read what it prints, and for it to end.
+    late = "import subprocess\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(1.5); print(1)'])\n"
+    configure(monkeypatch, pre_upload=Script(tmp_path / "mine.py", late).command)
+
+    _run(folder)
+
+    assert "pre_upload left a program running, which was stopped" in capsys.readouterr().out
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="needs a process that inherits orphans, as PID 1 does")
 def test_what_it_left_that_ended_by_itself_is_not_waited_for_where_salmon_is_pid_1(
     monkeypatch, tmp_path, folder, capsys
@@ -416,6 +427,7 @@ def test_a_conversion_it_fails_on_goes_with_its_record(monkeypatch, tmp_path, co
 
 @pytest.mark.skipif(os.name == "nt", reason="there, only the program itself is known")
 def test_audio_changed_by_what_it_left_running_is_refused(monkeypatch, tmp_path, conversion) -> None:
+    monkeypatch.setattr(user_scripts, "DRAIN_SECONDS", 10)  # It ends well before, however slow the machine
     late = "import pathlib, sys, time; time.sleep(0.3); pathlib.Path(sys.argv[1], '01.mp3').write_bytes(b'late')"
     configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py", _leaving(late)).command)
 
@@ -435,6 +447,23 @@ def test_an_abort_at_the_question_removes_the_conversion_and_goes_on_up(monkeypa
         _run_on(conversion)
 
     assert not conversion.exists()
+
+
+def test_a_folder_another_run_made_where_one_was_removed_stays(monkeypatch, tmp_path, conversion) -> None:
+    configure(monkeypatch, pre_torrent=Script(tmp_path / "mine.py").command)
+    placed = PlacedFolders()
+    placed.converted.add(str(conversion))
+
+    def fail() -> None:
+        with pytest.raises(UploadError), removed_unless_scripted(placed, {"scene": False}):
+            raise UploadError("failed")
+
+    fail()
+    assert not conversion.exists()
+    conversion.mkdir()  # By another run, which may seed it
+    fail()
+
+    assert conversion.exists()
 
 
 def test_a_conversion_in_a_library_is_never_removed(monkeypatch, tmp_path, conversion, capsys) -> None:
