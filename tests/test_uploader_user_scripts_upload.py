@@ -411,12 +411,21 @@ def test_pre_torrent_leaves_an_album_alone_that_the_only_tracker_holds(
     script = Script(tmp_path / "mine.py", ADD_A_FILE)
     configure(monkeypatch, pre_torrent=script.command)
 
-    run = _up(monkeypatch, tmp_path, TwoSites({"RED": held}), trackers=("RED",), input=ONLY_MISSING)
+    # Named with -t, it is the only one, though multi_tracker_upload is on.
+    run = _up(
+        monkeypatch,
+        tmp_path,
+        TwoSites({"RED": held}),
+        trackers=("RED",),
+        input=ONLY_MISSING,
+        multi_tracker_upload=True,
+    )
 
     assert run.result.exit_code == 0, run.result.output
     assert _uploads(run.tracker, "RED") == uploaded
     assert script.folders == ran_on
     assert not (tmp_path / RENAMED / "mine.txt").exists()
+    assert "Not running pre_torrent on the album: no tracker of this run gets its torrent." in run.result.output
 
 
 def test_pre_torrent_runs_on_an_album_a_later_tracker_may_still_get(monkeypatch, tmp_path) -> None:

@@ -426,11 +426,13 @@
 # backup, let it copy the files: one that hardlinks them stops the upload, as salmon's tags would go into both.
 #
 # pre_torrent runs when everything else is done: once on the album, after the "upload the torrent?" question, and once
-# on each conversion the run makes. It runs on the conversions only when the album itself gets no torrent: with
-# --skip-flac-upload, in cross-upload, and when you upload only the missing formats to a tracker that has the album's.
-# If the run can go on to another tracker, it runs on the album all the same, as that one may still get it. A conversion
-# already there is left alone, as you may be seeding it. The script may add, rename or change any file but the audio: if
-# an audio file changed (its tags too), that folder is not uploaded.
+# on each conversion the run makes. A conversion already there is left alone, as you may be seeding it. The script may
+# add, rename or change any file but the audio: if an audio file changed (its tags too), that folder is not uploaded.
+#
+# An album that gets no torrent is left alone too, and the script runs on its new conversions: with --skip-flac-upload,
+# in cross-upload, and when you upload only the missing formats to a tracker that has the album's. But if the run can go
+# on to another tracker, the script runs on the album, as that one may still get it. Name the one tracker with -t to
+# avoid that.
 #
 # A script that fails (any exit code but 0) stops the upload, or leaves its conversion out; salmon asks first whether
 # to run it again, except with -yyy. It gets no input, and can't ask anything. It starts in an empty folder, so give

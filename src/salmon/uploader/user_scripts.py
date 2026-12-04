@@ -144,7 +144,10 @@ async def run_pre_torrent(
         ScriptFailed: It failed, and the user did not choose to run it again, or it changed the audio.
         click.Abort: A check of what it changed stopped the upload.
     """
-    if not _command("pre_torrent") or not gets_torrent or _scene("pre_torrent", metadata["scene"]):
+    if not _command("pre_torrent") or _scene("pre_torrent", metadata["scene"]):
+        return
+    if not gets_torrent:
+        click.secho("\nNot running pre_torrent on the album: no tracker of this run gets its torrent.", fg="yellow")
         return
     if keep_cover:
         await download_cover_if_nonexistent(path, metadata["cover"])
