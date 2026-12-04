@@ -16,8 +16,11 @@ from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see images)
 )
+from test_uploader_only_missing import WEB_V0, TwoSites, _uploads
+from test_uploader_reviewed_edition import WEB_320, WEB_FLAC, _tags_release, _up
 from torf import Torrent
 
+import salmon.uploader
 from salmon import cfg
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.uploader.spectrals import SpectralUploads
@@ -388,6 +391,82 @@ def test_skip_flac_upload_has_no_album_torrent_to_run_pre_torrent_for(monkeypatc
     assert run.result.exit_code == 0, run.result.output
     assert _torrents(run)
     assert RENAMED not in script.folders
+
+
+# Each tracker's group (1), then the group question's default: only the missing formats when it holds the FLAC (#1169)
+ONLY_MISSING = "1\n\n" * 2 + "\n" * 10
+
+
+@pytest.mark.parametrize(
+    ("held", "uploaded", "ran_on"),
+    [
+        ([WEB_FLAC], ["MP3 320", "MP3 V0 (VBR)"], [f"{RENAMED} [320]", f"{RENAMED} [V0]"]),
+        ([WEB_FLAC, WEB_320, WEB_V0], [], []),
+    ],
+    ids=["the-flac", "everything"],
+)
+def test_pre_torrent_leaves_an_album_alone_that_the_only_tracker_holds(
+    monkeypatch, tmp_path, held: list[dict[str, Any]], uploaded: list[str], ran_on: list[str]
+) -> None:
+    script = Script(tmp_path / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    run = _up(monkeypatch, tmp_path, TwoSites({"RED": held}), trackers=("RED",), input=ONLY_MISSING)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _uploads(run.tracker, "RED") == uploaded
+    assert script.folders == ran_on
+    assert not (tmp_path / RENAMED / "mine.txt").exists()
+
+
+def test_pre_torrent_runs_on_an_album_a_later_tracker_may_still_get(monkeypatch, tmp_path) -> None:
+    script = Script(tmp_path / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+    sites = TwoSites({"RED": [WEB_FLAC, WEB_320, WEB_V0]})
+
+    run = _up(monkeypatch, tmp_path, sites, args=ALBUM_ONLY, trackers=("RED", "OPS"), input=ONLY_MISSING)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert script.folders == [RENAMED]
+    assert _torrents(run) == [(RENAMED, [*FINAL_FILES, "mine.txt"])]  # OPS's
+
+
+def test_pre_torrent_runs_on_an_album_the_review_moved_out_of_the_edition_held(monkeypatch, tmp_path) -> None:
+    script = Script(tmp_path / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+
+    # "Only the missing formats" of the 2019 edition. The review then gives 2020, of which RED has nothing.
+    run = _up(
+        monkeypatch,
+        tmp_path,
+        TwoSites({"RED": [{**WEB_FLAC, "remasterYear": 2019}]}),
+        args=ALBUM_ONLY,
+        trackers=("RED",),
+        input=ONLY_MISSING,
+        construct_rls_data=_returning_async(_tags_release(2019)),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert "upload only the [m]issing formats" in run.result.output
+    assert script.folders == [RENAMED]
+    assert _torrents(run) == [(RENAMED, [*FINAL_FILES, "mine.txt"])]
+
+
+def test_pre_torrent_leaves_an_album_alone_that_the_only_tracker_refuses_as_reviewed(monkeypatch, tmp_path) -> None:
+    script = Script(tmp_path / "mine.py", ADD_A_FILE)
+    configure(monkeypatch, pre_torrent=script.command)
+    checks: list[str] = []
+
+    def refusal(tracker: str, _release: dict[str, Any], said: str | None = None) -> str | None:
+        checks.append(tracker)
+        return "listed" if len(checks) > 1 else None  # Only as the review left it
+
+    monkeypatch.setattr(salmon.uploader, "_do_not_upload_refusal", refusal)
+    run = _up(monkeypatch, tmp_path, TwoSites({}), trackers=("RED",), input=ONLY_MISSING)
+
+    assert len(checks) == 2
+    assert _posts(run) == []
+    assert script.runs == []
 
 
 def test_without_a_script_the_spectrals_are_dealt_with_when_they_were(monkeypatch, dirs) -> None:

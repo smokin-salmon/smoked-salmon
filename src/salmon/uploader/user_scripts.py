@@ -123,7 +123,7 @@ async def run_pre_torrent(
     source: str,
     source_folder: str,
     original: str | None,
-    flac_group: dict[str, Any] | None,
+    gets_torrent: bool,
     keep_cover: bool,
     essential_only: bool,
     max_path_length: int,
@@ -136,15 +136,15 @@ async def run_pre_torrent(
 
     Args:
         source_folder: The folder the run started from, and original the one the user gave, when that is a copy of it.
-        flac_group: The group that holds the FLAC already, with --skip-flac-upload: the album then gets no torrent, and
-            nothing is run.
+        gets_torrent: Whether a tracker may get the album's own torrent. If none does (they hold it, say), nothing is
+            run: the album may be seeding.
         keep_cover: Whether a cover salmon downloads stays in the folder.
 
     Raises:
         ScriptFailed: It failed, and the user did not choose to run it again, or it changed the audio.
         click.Abort: A check of what it changed stopped the upload.
     """
-    if not _command("pre_torrent") or flac_group is not None or _scene("pre_torrent", metadata["scene"]):
+    if not _command("pre_torrent") or not gets_torrent or _scene("pre_torrent", metadata["scene"]):
         return
     if keep_cover:
         await download_cover_if_nonexistent(path, metadata["cover"])

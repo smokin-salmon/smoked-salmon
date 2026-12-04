@@ -62,6 +62,7 @@ from salmon.uploader.dupe_checker import (
 )
 from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url_refusal
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
+from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
@@ -705,6 +706,30 @@ def _another_can_follow(first_tracker: str, flac_group: dict[str, Any] | None, r
     return len(_trackers_for_run(first_tracker, flac_group, reachable)) > 1
 
 
+def _album_may_go_up(
+    first_tracker: str,
+    flac_group: dict[str, Any] | None,
+    reachable: list[str] | None,
+    metadata: dict[str, Any],
+    missing_group: dict[str, Any] | None,
+    *,
+    first_skipped: bool,
+) -> bool:
+    """Whether a tracker may still get the album's own torrent, as known once the first tracker's group is settled.
+
+    One that can follow may: what it holds is only asked in its turn.
+
+    Args:
+        missing_group: The first tracker's group, when only what its edition is missing goes up there.
+        first_skipped: Whether the first tracker gets nothing.
+    """
+    if flac_group is not None:
+        return False
+    if _another_can_follow(first_tracker, flac_group, reachable):
+        return True
+    return not first_skipped and (missing_group is None or not held_sources(missing_group, metadata))
+
+
 def _reachable_trackers(trackers: list[str] | None, offer_others: bool) -> list[str] | None:
     """Every tracker a run given these trackers may upload to, in order; None when it is only known as it goes.
 
@@ -942,7 +967,9 @@ async def _upload_staged(  # noqa: C901
             source=source,
             source_folder=source_folder,
             original=original,
-            flac_group=flac_group,
+            gets_torrent=_album_may_go_up(
+                gazelle_site.site_code, flac_group, reachable, metadata, missing_group, first_skipped=first_listed
+            ),
             keep_cover=not remove_downloaded_cover_image,
             essential_only=essential_only,
             max_path_length=max_path_length,

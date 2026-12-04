@@ -119,6 +119,12 @@ def edition_holdings(
     )
 
 
+def held_sources(group: dict[str, Any], release: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    """The torrents of the release's edition in the group that hold its format. With any, uploading only what is missing
+    leaves the album itself out."""
+    return edition_holdings(group, release, {}).source.torrents
+
+
 def holdings_for_turn(
     site: str,
     group: dict[str, Any],
