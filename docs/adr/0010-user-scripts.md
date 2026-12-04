@@ -46,7 +46,8 @@ Three places for the late script were weighed:
 6. A dry run runs the scripts, on its copy of the album, and tells them so. It is where a user tries a new one. salmon
    says that it can't tell what they send.
 7. A scene release runs neither. `cross-upload` runs `pre_torrent` on the conversions it makes, and nothing on its
-   album, which must stay what the source torrent holds.
+   album, which must stay what the source torrent holds. `--skip-flac-upload` runs it on the conversions only too, as
+   its album gets no torrent.
 8. The scripts are set in the config file only. salmon web runs them and has no way to set them, so its token never
    lets anyone choose a program that runs on the machine.
 
