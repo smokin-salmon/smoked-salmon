@@ -123,6 +123,16 @@ def test_the_given_files_are_the_audio_files_by_posix_path_and_size(tmp_path) ->
     assert given_audio_files(str(tmp_path)) == {"CD 1/01.flac": 3, "02 - Café.flac": 5}
 
 
+def test_two_names_that_normalize_alike_give_no_files(tmp_path) -> None:
+    # Two tracks on a file system that tells the forms apart: one key for both would hide one of them.
+    (tmp_path / unicodedata.normalize("NFC", "01 - Café.flac")).write_bytes(b"x")
+    (tmp_path / unicodedata.normalize("NFD", "01 - Café.flac")).write_bytes(b"x")
+    if len(os.listdir(tmp_path)) < 2:
+        pytest.skip("this file system normalizes names")
+
+    assert given_audio_files(str(tmp_path)) is None
+
+
 def test_a_folder_that_cannot_be_read_gives_no_files(tmp_path) -> None:
     (tmp_path / "CD 1").mkdir()
     (tmp_path / "CD 1" / "01.flac").write_bytes(b"x")

@@ -28,15 +28,18 @@ def given_audio_files(path: str) -> dict[str, int] | None:
     """The audio files of the folder the user gave, by path in it (`/` separated, NFC), with their size.
 
     Read before anything changes them. None when the folder or a file cannot be read: the run goes on, and fails
-    where it would have.
+    where it would have. None too when two names are one in NFC: one key would hide a track.
     """
+    given: dict[str, int] = {}
     try:
-        return {
-            unicodedata.normalize("NFC", PurePath(name).as_posix()): (Path(path) / name).stat().st_size
-            for name in get_audio_files(path)
-        }
+        for name in get_audio_files(path):
+            key = unicodedata.normalize("NFC", PurePath(name).as_posix())
+            if key in given:
+                return None
+            given[key] = (Path(path) / name).stat().st_size
     except (OSError, UploadError):
         return None
+    return given
 
 
 def rip_differences(given: dict[str, int] | None, torrent: dict[str, Any]) -> list[str]:
