@@ -34,6 +34,10 @@ class FakeSite:
         return self.group
 
 
+# The audio files of the album _flow uploads, as given: each FLAC of these groups is its rip (#1231).
+ALBUM_FILES = {"01.flac": 100}
+
+
 def _torrent(
     torrent_id: int,
     media: str = "WEB",
@@ -53,6 +57,11 @@ def _torrent(
         "remasterTitle": title,
         "remasterRecordLabel": "Label",
         "remasterCatalogueNumber": catno,
+        **(
+            {"fileList": "|||".join(f"{n}{{{{{{{size}}}}}}}" for n, size in ALBUM_FILES.items())}
+            if format_ == "FLAC"
+            else {}
+        ),
     }
 
 
@@ -304,7 +313,7 @@ def test_lossy_release_stops_before_any_check_or_upload(monkeypatch, tmp_path, f
             "construct_rls_data": _returning_async({"format": format_, "encoding": encoding}, calls, "rls_data"),
             **{
                 name: _returning_async(None, calls, name)
-                for name in ("mqa_test", "choose_source_flac", "check_existing_group", "upload_and_report")
+                for name in ("mqa_test", "source_flac_to_cite", "check_existing_group", "upload_and_report")
             },
         },
     )
@@ -423,6 +432,7 @@ def _flow(
         monkeypatch,
         {
             "validate_skip_flac_source": _returning(None),
+            "given_audio_files": _returning(dict(ALBUM_FILES)),
             "staged_source": _staged_as_is,
             "gather_audio_info": _returning({}),
             "check_hybrid": _returning(False),

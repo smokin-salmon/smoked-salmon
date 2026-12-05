@@ -24,6 +24,7 @@ from salmon.converter.conversions import (
     changed_sources,
     changed_tracks,
     conversion_of,
+    described_source,
     missing_files,
     record_conversion,
     recorded_files,
@@ -682,21 +683,21 @@ def _how_record_differs(record: dict[str, Any], path: str, bitrate: Bitrate, sou
     return None
 
 
-def transcode_note(url: str, bitrate: Bitrate) -> str:
-    """The source and the lame command of a transcode, without the footer."""
+def transcode_note(url: str | None, bitrate: Bitrate) -> str:
+    """The source and the lame command of a transcode, without the footer. See described_source for a url of None."""
     lame_command = " ".join(LAME_COMMAND_MAP[bitrate])
     return (
-        f"[b]Source:[/b] {url}\n"
+        f"[b]Source:[/b] {described_source(url)}\n"
         f"[b]Transcode process:[/b] "
         f"[code]flac -Vdsc -- input.flac | lame -S {lame_command} --ignore-tag-errors - output.mp3[/code]\n"
     )
 
 
-def generate_transcode_description(url: str, bitrate: Bitrate) -> str:
+def generate_transcode_description(url: str | None, bitrate: Bitrate) -> str:
     """Generate a BBCode description for a transcoded upload.
 
     Args:
-        url: URL of the source torrent.
+        url: URL of the source torrent; None for the uploader's own FLAC (see described_source).
         bitrate: Target MP3 bitrate label ("V0" or "320").
 
     Returns:

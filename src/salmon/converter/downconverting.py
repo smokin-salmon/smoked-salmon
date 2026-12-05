@@ -18,6 +18,7 @@ from salmon.converter.conversions import (
     changed_sources,
     changed_tracks,
     conversion_of,
+    described_source,
     missing_files,
     record_conversion,
     recorded_files,
@@ -462,21 +463,24 @@ async def convert_folder(
     return final_rate or sample_rate, new_path
 
 
-def conversion_note(url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
-    """The source and the sox commands of a conversion, without the specifics line or the footer."""
+def conversion_note(url: str | None, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
+    """The source and the sox commands of a conversion, without the specifics line or the footer. See described_source
+    for a url of None."""
     if not sample_rate:
         return ""
     rates = [sample_rate] if isinstance(sample_rate, int) else list(sample_rate)
     depth_args = " ".join(SOX_DEPTH_ARGS[bit_depth])
     sox_cmds = "\n".join(f"sox input.flac {depth_args} output.flac rate -v -L {rate} dither" for rate in rates)
-    return f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]{sox_cmds}[/code]\n"
+    return f"[b]Source:[/b] {described_source(url)}\n[b]Transcode process:[/b] [code]{sox_cmds}[/code]\n"
 
 
-def generate_conversion_description(url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
+def generate_conversion_description(
+    url: str | None, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16
+) -> str:
     """Generate a BBCode description for the conversion process.
 
     Args:
-        url: Source URL for attribution.
+        url: Source URL for attribution; None for the uploader's own FLAC (see described_source).
         sample_rate: The sample rate used in conversion; several when a mixed-family folder kept each track's family.
         bit_depth: Target bit depth (16 or 24).
 

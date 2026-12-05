@@ -1,12 +1,14 @@
 """Helpers of tests/test_uploader_dry_run.py that other test modules use too."""
 
 import copy
+import functools
 import hashlib
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any
 
@@ -96,6 +98,7 @@ def _group() -> dict[str, Any]:
         "remasterTitle": "",
         "remasterRecordLabel": "Label",
         "remasterCatalogueNumber": "CAT1",
+        "fileList": album_file_list(),
     }
     group = {
         "id": GROUP_ID,
@@ -196,6 +199,17 @@ def _album(folder: Path) -> Path:
     for entry in folder.rglob("*"):
         os.utime(entry, ns=(1_000_000_000, 1_000_000_000))
     return folder
+
+
+@functools.cache
+def album_file_list() -> str:
+    """The fileList of a torrent of the files _album writes, as torrentgroup gives it: the fake groups' FLAC is the
+    album's own rip, so the transcodes uploaded only to fill its edition cite it (#1231)."""
+    with TemporaryDirectory() as tmp:
+        folder = _album(Path(tmp) / "Album")
+        files = sorted(entry for entry in folder.rglob("*") if entry.is_file())
+        entries = (f"{entry.relative_to(folder).as_posix()}{{{{{{{entry.stat().st_size}}}}}}}" for entry in files)
+        return "|||".join(entries)
 
 
 def _snapshot(folder: Path) -> dict[str, tuple[str, int, int]]:

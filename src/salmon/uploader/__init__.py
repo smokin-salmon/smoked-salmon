@@ -54,7 +54,6 @@ from salmon.uploader.description import ask_torrent_notes
 from salmon.uploader.dupe_checker import (
     NO_DUPE_SEARCH,
     check_existing_group,
-    choose_source_flac,
     fetch_existing_group_candidates_in_background,
     generate_dupe_check_searchstrs,
     recheck_edition,
@@ -64,6 +63,7 @@ from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
 from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
+from salmon.uploader.same_rip import given_audio_files, source_flac_to_cite
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
     SpectralsDeclined,
@@ -614,6 +614,9 @@ async def upload(
     path = os.path.abspath(path)
     # Read before staging and renaming: the record knows the folder by the name the converter gave it.
     conversion = conversion_of(path)
+    # Before staging, the user's scripts, the ALAC conversion or the review change them: their FLAC on the site is
+    # compared with the files as given (#1231).
+    given_files = given_audio_files(path)
     if flac_group is not None and (refusal := validate_skip_flac_source(path)):
         return click.secho(f"\n{refusal}", fg="red", bold=True)
     # The group's FLAC is most likely seeding from path, so with --skip-flac-upload everything works on a copy.
@@ -671,6 +674,7 @@ async def upload(
             given_cover_url=given_cover_url,
             given_spectral_urls=given_spectral_urls,
             placed=placed,
+            given_files=given_files,
         )
         # Once the run is done: an abort after the folder rename keeps the source folder, so a re-run can use it.
         final, uploaded, aborted, only_here = result or (None, False, False, None)
@@ -776,6 +780,7 @@ async def _upload_staged(  # noqa: C901
     given_cover_url: str | None = None,
     given_spectral_urls: dict[int, list[str]] | None = None,
     placed: PlacedFolders | None = None,
+    given_files: dict[str, int] | None = None,
 ) -> tuple[str, bool, bool, list[str] | None] | None:
     """Run upload() on a folder that is safe to change; see upload() for the arguments.
 
@@ -791,6 +796,7 @@ async def _upload_staged(  # noqa: C901
         original: The folder the user gave, when path is a copy of it: the folder rename says why it is kept, and
             "delete" deletes only the copy.
         placed: Filled with what the run places in the trackers' directories, for the caller to read.
+        given_files: The audio files of the folder the user gave, as given (see same_rip.given_audio_files).
     """
     remove_downloaded_cover_image = scene or cfg.image.remove_auto_downloaded_cover_image
     # Every tracker the run may reach, in order: those uploaded to without asking, then those it may offer.
@@ -823,6 +829,7 @@ async def _upload_staged(  # noqa: C901
     if flac_group is not None and (refusal := validate_skip_flac_source(path, rls_data)):
         return click.secho(f"\n{refusal}", fg="red", bold=True)
     source_flac = None
+    own_source = False  # With --skip-flac-upload: the transcodes do not cite source_flac (#1231)
     # The release the first tracker's group was picked for, as it was then: None for a group given with -g.
     weighed_against: dict[str, Any] | None = None
     # That group as recheck_edition fetched it: the first tracker's upload reads its editions from it.
@@ -929,7 +936,7 @@ async def _upload_staged(  # noqa: C901
                 or _do_not_upload_refusal(gazelle_site.site_code, metadata, said=tags_refusal) is not None
             )
             if not first_listed and (not group_id or flac_group is None):
-                # With --skip-flac-upload, choose_source_flac below weighs the reviewed edition instead.
+                # With --skip-flac-upload, source_flac_to_cite below weighs the reviewed edition instead.
                 group_id, rechecked, missing_group, first_listed = await _recheck_group(
                     gazelle_site,
                     group_id,
@@ -946,9 +953,10 @@ async def _upload_staged(  # noqa: C901
             track_data = concat_track_data(tags, audio_info)
             if flac_group is not None:
                 # Matched on the reviewed metadata, so an edited year or edition title moves the pick.
-                source_flac = await choose_source_flac(flac_group, metadata)
-                if source_flac is None:
+                cited = await source_flac_to_cite(flac_group, metadata, given_files, gazelle_site.base_url)
+                if cited is None:
                     raise click.Abort
+                source_flac, own_source = cited[0], not cited[1]
     except click.Abort:
         return click.secho("\nAborting upload...", fg="red")
     except AbortAndDeleteFolder as deletion:
@@ -1044,6 +1052,8 @@ async def _upload_staged(  # noqa: C901
             given_cover_url=given_cover_url,
             remove_downloaded_cover_image=remove_downloaded_cover_image,
             torrent_notes=torrent_notes,
+            given_files=given_files,
+            own_source=own_source,
         )
         # Where the first tracker refused it: it follows the upload into a later tracker's folder (album_follows).
         unseeded = left_unseeded(

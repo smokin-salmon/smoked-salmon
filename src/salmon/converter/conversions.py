@@ -24,6 +24,16 @@ from salmon.containment import is_within
 # One hidden directory per parent with one file per converted folder: never inside the album, never shared by writers.
 REGISTRY_DIR = ".salmon-conversions"
 KINDS = {"downconvert", "transcode"}
+# What a conversion's description names as its source when the uploader's files are not the torrent's (#1231).
+OWN_FLAC = "the uploader's own FLAC of this release"
+
+
+def described_source(url: str | None) -> str:
+    """What a conversion's description names as its source: the torrent at url, or the uploader's own FLAC for None.
+
+    None when the conversion is made from files that are not that torrent's, whatever edition it is filed under.
+    """
+    return OWN_FLAC if url is None else url
 
 
 def _sidecar(folder: str) -> str:

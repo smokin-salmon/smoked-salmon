@@ -377,6 +377,13 @@ write it in different conventions); if there are several, salmon asks which one 
 stops). Formats the edition already has are flagged as a dupe risk and left out unless you pick them
 by number.
 
+The link is only made when your audio files are that FLAC's: the same names and exact sizes as its file list,
+compared before salmon changes anything (other files, such as the cover or the log, do not count). When they
+differ, salmon shows the torrent and the first differences, and asks whether your files are the same rip anyway
+(a retagged or renamed copy differs too). The default, and the answer with `-yyy`, is no: the transcodes still go
+into that edition, but their descriptions say they were made from your own FLAC, with no link. The same check runs
+when you answer `m` at the group question to upload only the formats a tracker's edition is missing.
+
 After a FLAC upload, salmon offers its conversions: a 24-bit or 16-bit downconversion, MP3 320 and MP3 V0. To
 choose which are selected by default, and made with `-yyy`, name them in the config (`conversions` under
 `[upload]`; `[]` makes none and asks nothing). To make some for one run, without being asked:
