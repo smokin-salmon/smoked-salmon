@@ -474,6 +474,17 @@ def _release_artists(tracks):
     return artists
 
 
+def _repair_track_credits(track, credits, to_replace):
+    if not track.get("explicit_main_artists", False):
+        return fix_artists_list(credits, to_replace)
+    # The store states these main credits artist by artist, so joined-name matching must not
+    # merge them. Guests read from a title are still one string that may be badly split. The
+    # flag is per track: another store's main credits merged into it skip the repair too.
+    mains = [credit for credit in credits if credit[1] == "main"]
+    guests = [credit for credit in credits if credit[1] != "main"]
+    return mains + fix_artists_list(guests, to_replace)
+
+
 def filter_artists(artists, tracks=None, *, repair=True):
     """
     Takes a list of artist tuples, as [(artist, importance), ], and repairs
@@ -490,7 +501,8 @@ def filter_artists(artists, tracks=None, *, repair=True):
         artist_pool = artist_spellings(tracks)
         for _dnum, disc in tracks.items():
             for _tnum, track in disc.items():
-                repaired = fix_artists_list(
+                repaired = _repair_track_credits(
+                    track,
                     list(
                         dict.fromkeys(
                             (artist_pool[normalize_accents(art.lower())], imp) for art, imp in track["artists"]
