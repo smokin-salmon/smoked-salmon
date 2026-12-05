@@ -7,6 +7,7 @@ The torrent's fileList is in the group the run fetched already: no request of it
 """
 
 import unicodedata
+from itertools import zip_longest
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -56,8 +57,10 @@ def rip_differences(given: dict[str, int] | None, torrent: dict[str, Any]) -> li
     }
     if not listed:
         return ["its file list is empty or could not be read"]
-    differences = [f"missing {name}" for name in listed if name not in given]
-    differences += [f"not in the torrent: {name}" for name in given if name not in listed]
+    missing = [f"missing {name}" for name in listed if name not in given]
+    extra = [f"not in the torrent: {name}" for name in given if name not in listed]
+    # Side by side: a renamed copy shows its own names next to the torrent's among the first few.
+    differences = [line for pair in zip_longest(missing, extra) for line in pair if line is not None]
     differences += [
         f"{name} is {given[name]} bytes, not {size}"
         for name, size in listed.items()

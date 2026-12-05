@@ -63,6 +63,16 @@ def test_files_other_than_audio_do_not_count() -> None:
     assert rip_differences(ALBUM, _torrent(("01 - one.flac", 100), ("02 - two.flac", 200))) == []
 
 
+def test_a_renamed_copy_shows_its_own_names_beside_the_torrents() -> None:
+    renamed = {"01. one.flac": 100, "02. two.flac": 200}
+
+    assert rip_differences(renamed, TORRENT)[:3] == [
+        "missing 01 - one.flac",
+        "not in the torrent: 01. one.flac",
+        "missing 02 - two.flac",
+    ]
+
+
 def test_disc_subfolders_are_compared_by_path() -> None:
     torrent = _torrent(("CD 1/01.flac", 100), ("CD 2/01.flac", 200))
 
@@ -397,4 +407,6 @@ def test_a_transcodes_lossy_comment_names_its_source(monkeypatch, tmp_path, base
     [kwargs] = sent
     source = "the uploader's own FLAC of this release" if base_url is None else base_url
     assert kwargs["override_lossy_comment"].startswith(f"Transcode of {source}\n[hide=")
+    # No original torrent is named when there is none on the site.
+    assert ("of original torrent" in kwargs["override_lossy_comment"]) is (base_url is not None)
     assert kwargs["override_description"].startswith(f"[b]Source:[/b] {source}\n")

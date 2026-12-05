@@ -197,10 +197,10 @@ async def execute_downconversion_tasks(
         placed = PlacedFolders()
     base_path = path
 
+    # No original torrent is named when the conversions are of the uploader's own FLAC.
+    hidden = "Lossy comment of original torrent" if base_url is not None else "Lossy comment of the source FLAC"
     override_lossy_comment = (
-        f"Transcode of {described_source(base_url)}\n[hide=Lossy comment of original torrent]{lossy_comment}[/hide]\n"
-        if lossy_comment
-        else None
+        f"Transcode of {described_source(base_url)}\n[hide={hidden}]{lossy_comment}[/hide]\n" if lossy_comment else None
     )
 
     for task in selected_tasks:

@@ -162,7 +162,8 @@ async def _only_missing(
         run.failed_trackers.append(site)
         return Turn.SKIPPED
     flac_url = f"{gazelle_site.base_url}/torrents.php?torrentid={held_source['id']}"
-    # Last, once nothing is left to skip the tracker for: nothing has been sent to it yet.
+    # Last of what this function decides, so a skip above asks nothing. Nothing has been sent to the tracker yet;
+    # its cover, spectrals and edition wording may still skip it after the answer.
     cites = await cites_held_flac(release.given_files, held_source, group.get("group") or {}, flac_url)
     return (
         replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group, own_source=not cites),
