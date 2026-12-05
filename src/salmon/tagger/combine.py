@@ -478,7 +478,7 @@ def combine_tracks(base, meta, update_track_numbers, claims=None, sources=None):
 def _reads_title_remixers(track, store, meta_has_remixer):
     """Whether a store's track title is read for remixers: not once remixers are credited, to avoid adding spurious
     artists from mix names ("Attitude Dub Mix"). A store that states its credits says so of each track; any other's
-    one credited remixer (e.g. from Discogs) says it of the whole release."""
+    one credited remixer (e.g. from MusicBrainz) says it of the whole release."""
     if store in METASOURCES and METASOURCES[store].Scraper.states_credits:
         return not any(role == "remixer" for _, role in track["artists"])
     return not meta_has_remixer

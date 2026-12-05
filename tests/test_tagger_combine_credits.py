@@ -20,6 +20,7 @@ from salmon.tagger.metadata import clean_metadata
 from salmon.tagger.retagger import create_remixer_list
 from salmon.tagger.sources.base import assign_track_totals, construct_replacement_list, generate_artists
 from salmon.tagger.sources.deezer import Scraper as Deezer
+from salmon.tagger.sources.discogs import Scraper as Discogs
 
 
 def release(*artists: tuple[str, str], label: str | None = None) -> dict:
@@ -552,8 +553,8 @@ def test_each_claim_comes_from_its_source_with_the_name_as_printed() -> None:
     assert [(c.source, c.name, c.credited_as, c.role, c.assumed) for c in claims[id(track)]] == [
         ("files", "Alice", "Alice", "main", False),
         ("files", "K-Ci and JoJo", "K-Ci and JoJo", "main", False),
-        ("Discogs", "Alice", "Alice", "main", True),
-        ("Discogs", "K-Ci & JoJo", "K-Ci and JoJo", "main", True),
+        ("Discogs", "Alice", "Alice", "main", False),
+        ("Discogs", "K-Ci & JoJo", "K-Ci and JoJo", "main", False),
         ("Discogs", "Bob", "Bob", "remixer", True),
     ]
 
@@ -1291,3 +1292,26 @@ def test_a_guest_only_deezer_s_title_names_yields_to_qobuz_s_stated_main_after_t
     combined = combine_metadatas(("Qobuz", stating(qobuz)), ("Deezer", store))
 
     assert combined["tracks"]["1"]["1"]["artists"] == [("Alice", "main"), ("Bob", "main")]
+
+
+def _discogs(entry: dict) -> dict:
+    """A one-track Discogs release as its parse hands it to the merge, released by "Alice"."""
+    soup = {
+        "tracklist": [{"type_": "track", "position": "1", "title": "Song", **entry}],
+        "artists": [{"name": "Alice"}],
+    }
+    return {**release(), "tracks": anyio.run(Discogs().parse_tracks, soup)}
+
+
+@pytest.mark.parametrize(
+    ("entry", "kept"),
+    [({"artists": [{"name": "Alice"}]}, ("Alice", "main")), ({}, ("Alice", "guest"))],
+    ids=["credited on the track", "as before: the release's artist"],
+)
+def test_discogs_states_the_artists_a_track_credits_and_guesses_the_release_s(entry: dict, kept: tuple) -> None:
+    """Qobuz first, guessing Alice a guest: Discogs' stated main beats the guess, its release's artist doesn't."""
+    qobuz = stating(release(("Alice", "guest")), ("Alice", "guest"))
+
+    combined = combine_metadatas(("Qobuz", qobuz), ("Discogs", _discogs(entry)))
+
+    assert credits(combined) == [[kept]]

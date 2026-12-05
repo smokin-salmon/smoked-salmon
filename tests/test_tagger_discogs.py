@@ -1,12 +1,13 @@
 import asyncio
 import json
 import random
+import tomllib
+from pathlib import Path
 
 import pytest
 
-from salmon.common.credits import claimed
+from salmon.common.credits import claimed, guessed_credits
 from salmon.errors import ScrapeError
-from salmon.tagger.sources.base import append_remixers_to_track_titles, generate_artists
 from salmon.tagger.sources.discogs import (
     Scraper,
     _clean_discogs_position,
@@ -1078,24 +1079,23 @@ def test_discogs_scraper_carries_the_anv_beside_the_track_artists() -> None:
     json.dumps(tracks)
 
 
-def test_discogs_remix_credit_does_not_add_a_second_version_to_the_title() -> None:
-    # Discogs release 1217780: the title already names its version, the remixer is only credited
-    tracklist = [
-        {
-            "type_": "track",
-            "position": "1",
-            "title": "Nobody Else (London Connection Edit)",
-            "artists": [{"name": "Lead", "anv": "", "join": ""}],
-            "extraartists": [{"name": "London Connection", "anv": "", "join": "", "role": "Remix"}],
-        }
-    ]
+def test_discogs_titles_stay_as_discogs_gives_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Remixes 81>04: "Are People People?", remixed by Adrian Sherwood, as Deezer and the files title it too. Its
+    # remixer is credited, not appended to the title.
+    case = Path(__file__).parent / "fixtures" / "artist_credits" / "depeche-mode-remixes-81-04.toml"
+    data = json.loads(tomllib.loads(case.read_text(encoding="utf-8"))["stores"]["discogs"])
+    scraper = Scraper()
 
-    tracks = asyncio.run(Scraper().parse_tracks(make_soup(tracklist)))
-    _, tracks = generate_artists(tracks)
-    tracks = append_remixers_to_track_titles(tracks)
+    async def fetch_data(*args, **kwargs):
+        return data
 
-    assert tracks["1"]["1"]["title"] == "Nobody Else (London Connection Edit)"
-    assert ("London Connection", "remixer") in tracks["1"]["1"]["artists"]
+    monkeypatch.setattr(scraper, "fetch_data", fetch_data)
+
+    release = asyncio.run(scraper.scrape_release(f"https://www.discogs.com/release/{data['id']}"))
+
+    track = release["tracks"]["3"]["3"]
+    assert track["title"] == "Are People People?"
+    assert ("Adrian Sherwood", "remixer") in track["artists"]
 
 
 def test_a_discogs_position_with_a_superscript_stays_as_written() -> None:
@@ -1105,3 +1105,48 @@ def test_a_discogs_position_with_a_superscript_stays_as_written() -> None:
 @pytest.mark.parametrize(("position", "parsed"), [("03", (None, "3")), ("a1", (None, "A1")), ("1-05", (1, "5"))])
 def test_a_discogs_position_is_read_as_before(position: str, parsed: tuple[int | None, str]) -> None:
     assert _clean_discogs_position(position) == parsed
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        "Remix [Uncredited]",  # DJ-Kicks: Rockers Hi-Fi on "Que Dolor"
+        "Remix [With]",  # Remixes 81>04: Portishead on "In Your Room (The Jeep Rock Mix)"
+        "Remix [Reinterpreted]",  # Remixes 81>04: Mike Shinoda on "Enjoy The Silence (Reinterpreted)"
+    ],
+)
+def test_discogs_a_remix_with_a_qualifier_is_its_remixer(role: str) -> None:
+    track = {"artists": [artist("Lead")], "extraartists": [{"name": "Mixer", "role": role}]}
+
+    assert parse_artists([], track) == [("Lead", "main"), ("Mixer", "remixer")]
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        "Producer [Additional], Remix [Credited To]",  # Remixes 81>04: beside Chamber's own "Remix"
+        "Vocals [Additional]",
+    ],
+)
+def test_as_before_another_qualifier_credits_no_one(role: str) -> None:
+    track = {"artists": [artist("Lead")], "extraartists": [{"name": "Hand", "role": role}]}
+
+    assert parse_artists([], track) == [("Lead", "main")]
+
+
+def test_discogs_vocals_is_a_guess_and_featuring_states_it() -> None:
+    # "Vocals" names a band's own singer as often as a guest (Brian May on A Night at the Opera).
+    track = {
+        "artists": [artist("Lead")],
+        "extraartists": [{"name": "Singer", "role": "Vocals"}, {"name": "Guest", "role": "Vocals, Featuring"}],
+    }
+
+    assert guessed_credits(parse_credits([], track)) == [("Singer", "guest")]
+
+
+def test_discogs_a_guest_the_track_credits_is_stated_beside_the_release_s_guess() -> None:
+    # The track has no artists, so the release's ("Lead feat. Guest") are guesses; its own "Featuring" states Guest.
+    release_artists = [artist("Lead", "Feat."), artist("Guest")]
+    track = {"extraartists": [{"name": "Guest", "role": "Featuring"}]}
+
+    assert guessed_credits(parse_credits(release_artists, track)) == [("Lead", "main")]

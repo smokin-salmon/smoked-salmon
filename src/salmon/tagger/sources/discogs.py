@@ -32,8 +32,16 @@ ROLES = {
     "Vocals": "guest",
     "Featuring [Vocals]": "guest",
     "Remix": "remixer",
+    # A remixer the sleeve leaves out, or one of two, or the one who remade it: DJ-Kicks' Rockers Hi-Fi, and Remixes
+    # 81>04's Portishead and Mike Shinoda. Another qualifier is another job or another name's credit ("Remix
+    # [Credited To]": Chamber's members beside Chamber's own "Remix").
+    "Remix [Uncredited]": "remixer",
+    "Remix [With]": "remixer",
+    "Remix [Reinterpreted]": "remixer",
     "Arranged By": "arranger",
 }
+# "Vocals" names a band's own singer as often as a guest: a guess, not Discogs' word.
+GUESSED_ROLES = {"Vocals"}
 
 # Discogs' "No Artist", credited where no one performs (a film's dialogue, a hidden track's silence). By id, so an
 # act that is named so stays credited.
@@ -222,6 +230,8 @@ def _place(number: str) -> tuple[int | str, ...] | None:
 
 
 class Scraper(DiscogsBase, MetadataMixin):
+    states_credits = True
+
     def parse_release_title(self, soup):
         return soup["title"]
 
@@ -309,41 +319,43 @@ def parse_artists(artist_soup, track):
     Generate the artists list from the artist dictionary provided with
     each track.
     """
-    return [(claim["name"], claim["role"]) for claim in parse_credits(artist_soup, track)]
+    return list(dict.fromkeys((claim["name"], claim["role"]) for claim in parse_credits(artist_soup, track)))
 
 
 def parse_credits(artist_soup, track):
-    """The track's claims: each artist it credits, or the release's when it credits none, in its role and under the
-    name it is credited as on this release (its ANV), which the files may use instead."""
+    """The track's claims: each artist it credits, or the release's when it credits none (a guess, as Tidal's from its
+    album), in its role and under the name it is credited as on this release (its ANV), which the files may use
+    instead."""
     credits = track["artists"] if "artists" in track else [art for art in artist_soup if art["name"] != "Various"]
-    claims = _credited_artists(credits)
-    credited = {(claim["name"], claim["role"]) for claim in claims}
+    claims = _credited_artists(credits, assumed="artists" not in track)
+    # A guess and a statement of one credit are both kept ("Vocals" and "Featuring"): the merge weighs which it is.
+    credited = {(claim["name"], claim["role"], claim["assumed"]) for claim in claims}
     if "extraartists" in track:
         for art in track["extraartists"]:
             for role in art["role"].split(","):
                 role = role.strip()
-                credit = (sanitize_artist_name(art["name"]), ROLES.get(role))
-                if role in ROLES and credit not in credited:
-                    credited.add(credit)
-                    claims.append(_claim(credit, art))
+                credit, assumed = (sanitize_artist_name(art["name"]), ROLES.get(role)), role in GUESSED_ROLES
+                if role in ROLES and (*credit, assumed) not in credited:
+                    credited.add((*credit, assumed))
+                    claims.append(_claim(credit, art, assumed))
     return claims
 
 
-def _credited_artists(credits):
+def _credited_artists(credits, assumed=False):
     """The claims of a credit list, skipping "No Artist" and making those after a feat. join guests."""
     claims = []
     role = "main"
     for art in credits:
         if art.get("id") != NO_ARTIST_ID:
-            claims.append(_claim((sanitize_artist_name(art["name"]), role), art))
+            claims.append(_claim((sanitize_artist_name(art["name"]), role), art, assumed))
         if RE_FEAT_JOIN.fullmatch((art.get("join") or "").strip()):
             role = "guest"
     return claims
 
 
-def _claim(credit, art):
+def _claim(credit, art, assumed=False):
     """A credit as `art` gives it: under the name it is credited as on the release (its ANV), or its own."""
-    return claimed(*credit, credited_as=sanitize_artist_name((art.get("anv") or "").strip()))
+    return claimed(*credit, assumed=assumed, credited_as=sanitize_artist_name((art.get("anv") or "").strip()))
 
 
 def sanitize_artist_name(name):
