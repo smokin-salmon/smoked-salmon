@@ -82,12 +82,13 @@ def test_a_transcoded_mp3_carries_the_albumartists_frame(tmp_path):
     assert tags["TXXX:ALBUMARTISTS"].text == ["Dree Low", "Owen"]
 
 
-@pytest.mark.parametrize("kind", ["flac", "mp3"])
+@pytest.mark.parametrize("kind", ["flac", "mp3", "mp3 lowercase"])
 def test_a_various_album_writes_none_and_removes_an_existing_one(tmp_path, kind):
     if kind == "flac":
         path = _flac_album(tmp_path, ALBUMARTISTS=["Old"])
     else:
-        path = _mp3_album(tmp_path, TXXX(encoding=3, desc="ALBUMARTISTS", text=["Old"]))
+        desc = "albumartists" if kind == "mp3 lowercase" else "ALBUMARTISTS"
+        path = _mp3_album(tmp_path, TXXX(encoding=3, desc=desc, text=["Old"]))
 
     _tag(tmp_path, CROWD)
 
@@ -97,7 +98,7 @@ def test_a_various_album_writes_none_and_removes_an_existing_one(tmp_path, kind)
     else:
         tags = MP3(path).tags
         assert tags is not None
-        assert "TXXX:ALBUMARTISTS" not in tags
+        assert [f.desc for f in tags.getall("TXXX") if f.desc.lower() == "albumartists"] == []
 
 
 @pytest.mark.parametrize("kind", ["flac", "mp3"])
