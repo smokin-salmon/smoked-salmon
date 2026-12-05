@@ -400,6 +400,7 @@ class UploadFormatting(BaseStruct):
     one_album_artist_file_template: str = "{tracknumber}. {title}"
     lowercase_cover: bool = True
     various_artist_threshold: int = 4
+    album_artists_when_various: bool = False
     blacklisted_substitution: str = "_"
     guests_in_track_title: bool = False
     various_artist_word: str = "Various"

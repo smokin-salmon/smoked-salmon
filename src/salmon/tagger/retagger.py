@@ -66,6 +66,7 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
     if not check_whether_to_tag(tags, metadata):
         return None
     album_changes = collect_album_data(metadata)
+    clear = _with_stale_album_artists(clear, album_changes, tags)
     try:
         pairs = pair_files_with_tracks(tags, metadata)
     except AmbiguousTrackOrderError as e:
@@ -147,6 +148,7 @@ def collect_album_data(metadata):
             "label": metadata["label"],
             "catno": metadata["catno"],
             "albumartist": _generate_album_artist(metadata["artists"]),
+            "albumartists": _album_artists_list(metadata["artists"]),
             "upc": metadata["upc"],
             "comment": metadata["comment"] if cfg.upload.formatting.review_as_comment_tag else None,
         }.items()
@@ -156,6 +158,25 @@ def collect_album_data(metadata):
 
 def _generate_album_artist(artists):
     return artists_or_various(a for a, i in artists if i == "main")
+
+
+def _album_artists_list(artists):
+    """The album's main artists, one per value of ALBUMARTISTS, in the order ALBUMARTIST joins them.
+
+    A various-artists album has none, unless ``album_artists_when_various`` is on.
+    """
+    mains = _ordered_unique(a for a, i in artists if i == "main")
+    if reaches_various_threshold(mains) and not cfg.upload.formatting.album_artists_when_various:
+        return []
+    return mains
+
+
+def _with_stale_album_artists(clear, album_changes, tags):
+    """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too."""
+    if "albumartists" in album_changes:
+        return clear
+    held = next((v for t in tags.values() if not _is_aac(t) and (v := getattr(t, "albumartists", None))), None)
+    return {**clear, "albumartists": held} if held else clear
 
 
 def create_track_changes(tags, metadata, *, move_numbered=False):
@@ -597,6 +618,8 @@ def print_changes(album_changes, track_changes, a_track, clear=None):
 
     click.secho("\nAlbum tags (applied to all):", fg="yellow", bold=True)
     for field, value in album_changes.items():
+        if field == "albumartists" and _is_aac(a_track):
+            continue
         previous = getattr(a_track, field, None)
         if isinstance(value, list):
             # What the file would hold, so the values are compared as the file keeps them, not as text
@@ -666,6 +689,8 @@ def retag_files(path, album_changes, track_changes, clear=()):
                     continue
                 setattr(mut, change.tag, _written(mut, change.new))
             for tag, value in album_changes.items():
+                if tag == "albumartists" and _is_aac(mut):
+                    continue
                 setattr(mut, tag, _written(mut, value))
             for tag in clear:
                 mut.remove(tag)
