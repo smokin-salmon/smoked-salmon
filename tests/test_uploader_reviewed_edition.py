@@ -19,6 +19,7 @@ from helpers.uploader_dry_run import (
     _returning_async,
     _run_up,
     _success,
+    album_file_list,
 )
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see pytestmark)
@@ -36,7 +37,7 @@ REVIEWED_IN_GROUP = f"The reviewed edition is already in group {GROUP_ID}:"
 
 
 def _torrent(torrent_id: int, media: str = "WEB", fmt: str = "FLAC", encoding: str = "Lossless") -> dict[str, Any]:
-    """A torrent of the 2020 edition the stubbed review gives (WEB, 2020, Label)."""
+    """A torrent of the 2020 edition the stubbed review gives (WEB, 2020, Label); a FLAC is the album's own rip."""
     return {
         "id": torrent_id,
         "media": media,
@@ -47,6 +48,7 @@ def _torrent(torrent_id: int, media: str = "WEB", fmt: str = "FLAC", encoding: s
         "remasterTitle": "",
         "remasterRecordLabel": "Label",
         "remasterCatalogueNumber": "CAT1",
+        **({"fileList": album_file_list()} if fmt == "FLAC" else {}),
     }
 
 

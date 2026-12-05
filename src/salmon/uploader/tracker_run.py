@@ -25,6 +25,7 @@ from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
 from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
 from salmon.uploader.request_checker import check_requests
+from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import SpectralsDeclined, SpectralUploads, post_upload_spectral_check
 from salmon.uploader.upload import upload_and_report
@@ -55,6 +56,10 @@ class ReleaseToUpload:
     given_cover_url: str | None
     remove_downloaded_cover_image: bool
     torrent_notes: str | None = None  # The user's notes for the top of every torrent description
+    # The audio files of the folder the user gave, as given (see same_rip.given_audio_files): None if unreadable.
+    given_files: dict[str, int] | None = None
+    # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
+    own_source: bool = False
 
 
 @dataclass(kw_only=True)
@@ -127,7 +132,7 @@ async def _only_missing(
     """The release to upload when only what the edition is missing goes up, and what it holds; or the turn's end.
 
     A held source is not uploaded: its conversions are filed as transcodes of the held torrent, as --skip-flac-upload
-    files them.
+    files them, and cite it as their source unless our files are not its (see same_rip).
     """
     site = gazelle_site.site_string
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
@@ -157,7 +162,12 @@ async def _only_missing(
         run.failed_trackers.append(site)
         return Turn.SKIPPED
     flac_url = f"{gazelle_site.base_url}/torrents.php?torrentid={held_source['id']}"
-    return replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group), holdings
+    # Last, once nothing is left to skip the tracker for: nothing has been sent to it yet.
+    cites = await cites_held_flac(release.given_files, held_source, group.get("group") or {}, flac_url)
+    return (
+        replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group, own_source=not cites),
+        holdings,
+    )
 
 
 def _conversions_lost(run: TrackerRun, gazelle_site: "BaseGazelleApi", release: ReleaseToUpload) -> None:
@@ -253,8 +263,10 @@ async def upload_to_tracker(
         # What the edition holds, as said already; recomputed from the group printed after the upload.
         held: set[str] = holdings.held_conversions if holdings is not None else set()
         if release.flac_url and release.source_flac is not None:
-            click.secho(f"\nNot uploading the FLAC: transcoding from {release.flac_url}", fg="yellow")
-            url = release.flac_url
+            source = "your own FLAC" if release.own_source else release.flac_url
+            click.secho(f"\nNot uploading the FLAC: transcoding from {source}", fg="yellow")
+            # None describes the conversions as made from the uploader's own FLAC (described_source).
+            url = None if release.own_source else release.flac_url
             same_edition = in_edition_of(release.source_flac, metadata)
             # What was decided holds when the conversions go into the held FLAC's edition; filed under ours (the
             # site's fields declined), they are weighed against ours, as --skip-flac-upload weighs them.

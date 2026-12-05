@@ -43,6 +43,7 @@ from salmon.checks.do_not_upload import Candidate, do_not_upload_reason
 from salmon.checks.high_rate import sixteen_bit_notice
 from salmon.common import commandgroup, invisible_chars, show_invisible
 from salmon.common.dsd import dsd_refusal
+from salmon.common.file_list import file_list
 from salmon.common.strings import numeric_id
 from salmon.config.image_hosts import HOST_RULES
 from salmon.config.validations import CONVERSION_KINDS
@@ -143,7 +144,6 @@ UPSTREAM_URL = "https://github.com/smokin-salmon/smoked-salmon"
 _BROKEN_TRACKLIST_HEADER = "[b][size=4]Tracklist[/b]"
 _TRACKLIST_HEADER = "[b][size=4]Tracklist[/size][/b]"
 
-_FILE_ENTRY = re.compile(r"(.+)\{\{\{(\d+)\}\}\}$", re.DOTALL)
 _IMAGE_TAG = re.compile(r"\[img\]\s*(https?://[^\[\]\s]+?)\s*\[/img\]|\[img=(https?://[^\]\s]+)\]", re.IGNORECASE)
 # What a description can link with, in the order it is read: an image (never a link), a link with its text, a
 # link that is its own text, a link left open, one of Gazelle's tags that open the site's own pages by id (a torrent
@@ -612,7 +612,7 @@ async def _prepare(
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
     _verify_release_files(response, release.path, target)
-    _check_invisible_names(release.path, _file_list(response["torrent"]), source)
+    _check_invisible_names(release.path, file_list(response["torrent"]), source)
     await _check_pieces(release, given, source)
     rule = target.TAG_RULES.sixteen_bit_above_48khz
     # Only a 16bit FLAC can break the rule, and no tracker's torrent says its sample rate: the files do.
@@ -927,16 +927,6 @@ def _folders_to_try(name: str, source_code: str) -> Iterator[Path]:
         yield folder
 
 
-def _file_list(torrent: dict[str, Any]) -> dict[str, int]:
-    """The torrent's files from its fileList, by path in the torrent's folder (NFC), with their size."""
-    files: dict[str, int] = {}
-    for entry in (torrent.get("fileList") or "").split("|||"):
-        match = _FILE_ENTRY.match(entry)
-        if match:
-            files[unicodedata.normalize("NFC", html.unescape(match[1]))] = int(match[2])
-    return files
-
-
 def _verify_release_files(response: dict[str, Any], folder: Path, target: "BaseGazelleApi") -> None:
     """Check the folder holds exactly the torrent's files: the same paths with the same sizes, and nothing more.
 
@@ -945,7 +935,7 @@ def _verify_release_files(response: dict[str, Any], folder: Path, target: "BaseG
     Raises:
         CrossUploadRefused: Naming the first differences.
     """
-    expected = _file_list(response["torrent"])
+    expected = file_list(response["torrent"])
     if not expected:
         raise CrossUploadRefused("its file list could not be read")
     actual: dict[str, int] = {}
@@ -1101,7 +1091,7 @@ def _is_the_torrent(torrent: Torrent, answer: dict[str, Any]) -> bool:
     if answer.get("infoHash"):
         return str(answer["infoHash"]).upper() == torrent.infohash.upper()
     files = {unicodedata.normalize("NFC", "/".join(file.parts[1:])): file.size for file in torrent.files}
-    return torrent.name == html.unescape(answer.get("filePath") or "") and files == _file_list(answer)
+    return torrent.name == html.unescape(answer.get("filePath") or "") and files == file_list(answer)
 
 
 def _track_data(release: Release) -> dict[str, Any]:

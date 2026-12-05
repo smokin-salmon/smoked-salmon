@@ -14,6 +14,7 @@ import asyncclick as click
 
 from salmon import interaction
 from salmon.checks.do_not_upload import Candidate, do_not_upload_reason
+from salmon.common.file_list import file_list
 from salmon.cross_upload import (
     CrossUploadOptions,
     CrossUploadRefused,
@@ -24,7 +25,6 @@ from salmon.cross_upload import (
     _check_pieces,
     _conversion_tasks,
     _edition,
-    _file_list,
     _lossy_approval,
     _release_path,
     _source_response,
@@ -121,7 +121,7 @@ async def _prepare(
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
     _verify_release_files(response, release.path, site)
-    _check_invisible_names(release.path, _file_list(release.torrent), site)
+    _check_invisible_names(release.path, file_list(release.torrent), site)
     noted = len(release.notes)
     if not (tasks := _conversion_tasks(release, options)):
         # It noted a line for each kind asked for that this FLAC cannot give.

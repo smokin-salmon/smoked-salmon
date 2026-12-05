@@ -7,7 +7,7 @@ import asyncclick as click
 
 import salmon.trackers
 from salmon import cfg, dryrun
-from salmon.converter.conversions import conversion_of, recorded_files
+from salmon.converter.conversions import conversion_of, described_source, recorded_files
 from salmon.converter.downconverting import convert_folder, generate_conversion_description
 from salmon.converter.transcoding import generate_transcode_description, transcode_folder
 from salmon.errors import UploadError
@@ -152,7 +152,7 @@ async def execute_downconversion_tasks(
     source_url: str | None,
     seedbox_uploader: UploadManager,
     source: str | None,
-    base_url: str,
+    base_url: str | None,
     *,
     uploaded: list[str] | None = None,
     max_path_length: int | None = None,
@@ -181,7 +181,8 @@ async def execute_downconversion_tasks(
         source_url: Source URL.
         seedbox_uploader: Seedbox upload manager.
         source: Media source.
-        base_url: Base URL for the original upload.
+        base_url: The URL of the torrent the conversions are made from; None for the uploader's own FLAC, when their
+            files are not the edition's FLAC they are filed under (see described_source).
         uploaded: Where to add the URL of each torrent uploaded.
         max_path_length: The longest in-torrent path each conversion may have: the run's limit, the one its album
             folder was checked against. None: gazelle_site's run limit, without the trackers named with -t.
@@ -197,7 +198,7 @@ async def execute_downconversion_tasks(
     base_path = path
 
     override_lossy_comment = (
-        f"Transcode of {base_url}\n[hide=Lossy comment of original torrent]{lossy_comment}[/hide]\n"
+        f"Transcode of {described_source(base_url)}\n[hide=Lossy comment of original torrent]{lossy_comment}[/hide]\n"
         if lossy_comment
         else None
     )
