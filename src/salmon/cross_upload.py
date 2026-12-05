@@ -48,7 +48,7 @@ from salmon.common.strings import numeric_id
 from salmon.config.image_hosts import HOST_RULES
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.constants import ARTIST_IMPORTANCES, ENCODINGS, FORMATS, SOURCES
-from salmon.containment import is_within
+from salmon.cross_upload_files import FolderFiles, decide, left_out_note, read_folder
 from salmon.errors import (
     DryRunRefused,
     ImageUploadFailed,
@@ -258,6 +258,8 @@ class Release:
     track_data: dict[str, Any] = field(default_factory=dict)  # Read from the files, when needed
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
+    # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232).
+    torrent_files: tuple[str, ...] = ()
 
     @property
     def torrent(self) -> dict[str, Any]:
@@ -322,9 +324,10 @@ async def cross_upload(
 ) -> None:
     """Upload torrents that are on SOURCE_TRACKER to TARGET_TRACKER, from the files on disk.
 
-    INPUT is a SOURCE torrent ID, a SOURCE torrent URL, or a SOURCE .torrent file; at most 5. The files must be
-    the torrent's, unchanged, in SOURCE_TRACKER's download_directory or the global one (or at --path). When any
-    tracker has a download_directory of its own, they are hardlinked or copied into TARGET_TRACKER's.
+    INPUT is a SOURCE torrent ID, a SOURCE torrent URL, or a SOURCE .torrent file; at most 5. The torrent's files
+    must be there, unchanged, in SOURCE_TRACKER's download_directory or the global one (or at --path): any other file
+    is left out of the new torrent, but an audio file or a log. When any tracker has a download_directory of its own,
+    they are hardlinked or copied into TARGET_TRACKER's.
 
     The same tracker twice uploads only the conversions of a FLAC torrent that its edition is missing, into its
     group: say which with --conversions, --transcode, --downconvert or --all. Those already up are skipped.
@@ -611,7 +614,10 @@ async def _prepare(
     _refuse_unplaceable(release.path, target)
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
-    _verify_release_files(response, release.path, target)
+    files = _verify_release_files(response, release.path, target)
+    release.torrent_files = files.kept
+    if note := left_out_note(files.left_out, of="the new torrent", not_in=f"{source.site_string}'s"):
+        release.notes.append(note)
     _check_invisible_names(release.path, file_list(response["torrent"]), source)
     await _check_pieces(release, given, source)
     rule = target.TAG_RULES.sixteen_bit_above_48khz
@@ -927,10 +933,14 @@ def _folders_to_try(name: str, source_code: str) -> Iterator[Path]:
         yield folder
 
 
-def _verify_release_files(response: dict[str, Any], folder: Path, target: "BaseGazelleApi") -> None:
-    """Check the folder holds exactly the torrent's files: the same paths with the same sizes, and nothing more.
+def _verify_release_files(response: dict[str, Any], folder: Path, target: "BaseGazelleApi") -> FolderFiles:
+    """Check the folder holds the torrent's files, the same paths with the same sizes, and what it holds besides.
 
-    The new torrent is made from the folder, so a retagged, renamed or added file would change it.
+    The new torrent is made from the torrent's files only, so a retagged or renamed file would change it, and one it
+    doesn't list is left out of everything the run makes (cross_upload_files.decide).
+
+    Returns:
+        Which files the run takes from the folder, and which it leaves out.
 
     Raises:
         CrossUploadRefused: Naming the first differences.
@@ -938,27 +948,11 @@ def _verify_release_files(response: dict[str, Any], folder: Path, target: "BaseG
     expected = file_list(response["torrent"])
     if not expected:
         raise CrossUploadRefused("its file list could not be read")
-    actual: dict[str, int] = {}
-    for entry in sorted(folder.rglob("*")):
-        relative = entry.relative_to(folder).as_posix()
-        if not is_within(str(entry.resolve()), str(folder)):
-            raise CrossUploadRefused(f"{relative} is a link out of the album folder")
-        if entry.is_file():
-            actual[unicodedata.normalize("NFC", relative)] = entry.stat().st_size
-    differences = [f"missing {name}" for name in expected if name not in actual]
-    differences += [f"not in the torrent: {name}" for name in actual if name not in expected]
-    differences += [
-        f"{name} is {actual[name]} bytes, not {size}"
-        for name, size in expected.items()
-        if name in actual and actual[name] != size
-    ]
-    if differences:
-        more = f" (and {len(differences) - 3} more)" if len(differences) > 3 else ""
-        raise CrossUploadRefused(f"the files at {folder} are not the torrent's: {'; '.join(differences[:3])}{more}")
     limit = target.TAG_RULES.max_path_length
-    too_long = [name for name in expected if len(f"{folder.name}/{name}") > limit]
-    if too_long:
-        raise CrossUploadRefused(f"{len(too_long)} path(s) are longer than {target.site_string}'s {limit} characters")
+    files = decide(expected, read_folder(folder), folder_name=folder.name, max_path_length=limit)
+    if (refusal := files.refusal(folder, target.site_string)) is not None:
+        raise CrossUploadRefused(refusal)
+    return files
 
 
 def _check_invisible_names(folder: Path, files: Iterable[str], source: "BaseGazelleApi") -> None:
@@ -1475,8 +1469,9 @@ async def _upload(
         data["groupid"] = group_id
 
     await target.ensure_authenticated()
-    folder = await placed.place(str(release.path), target.site_code)
-    torrent_path, torrent = generate_torrent(target, folder, normalize=False)
+    taken = release.torrent_files
+    folder = await placed.place(str(release.path), target.site_code, files=taken)
+    torrent_path, torrent = generate_torrent(target, folder, normalize=False, files=taken)
     files = await compile_files(folder, torrent, {"source": release.torrent["media"]})
     if not dryrun.active():
         click.secho(f"Uploading {release.path.name} to {target.site_string}...", fg="yellow")
@@ -1728,4 +1723,5 @@ async def _upload_conversions(
         # The limit the album folder was held to: a cross-upload goes to TARGET alone.
         max_path_length=target.TAG_RULES.max_path_length,
         placed=placed,
+        files=release.torrent_files,
     )

@@ -18,6 +18,8 @@ from helpers.cross_upload import (
     _ops_answer,
     _snapshot,
     _transcode,
+    in_discs,
+    with_extras,
 )
 from helpers.tracker_dirs import contents, inodes, links_fail, tracker_dirs
 from helpers.uploader_fakes import stub_uploader
@@ -137,7 +139,7 @@ def test_a_link_out_of_either_directory_is_refused(dirs, root, setting) -> None:
 def test_a_folder_that_fails_its_check_is_refused_without_trying_the_next(monkeypatch, dirs) -> None:
     good = _album(dirs.downloads / FOLDER)
     wrong = _album(dirs.ops / FOLDER)
-    (wrong / "extra.txt").write_text("not in the torrent")
+    (wrong / "cover.jpg").write_bytes(JPEG + b"retagged")
 
     run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=_source_has(good))
 
@@ -192,6 +194,42 @@ def test_the_release_goes_into_the_targets_directory_and_the_source_is_untouched
     assert "check that the seedbox's torrent client seeds from there" not in run.output
     assert run.copied == []  # As before: no folder copy to a seedbox
     assert Torrent.read(dirs.torrents / f"{FOLDER} - RED.torrent").verify(str(dest))
+
+
+@pytest.mark.parametrize("linked", [True, False], ids=["link", "copy"])
+def test_files_the_torrent_does_not_list_stay_out_of_the_placed_folder_and_the_transcode(
+    monkeypatch, dirs, linked
+) -> None:
+    monkeypatch.setattr(cfg.directory, "hardlinks", linked)
+    source = in_discs(dirs.ops / FOLDER)
+    answer = with_extras(source, "origin.yaml", "CD1/notes.txt")
+    before = _snapshot(source)
+
+    async def encode(items: list[Any], bitrate: str) -> None:
+        for item in items:
+            Path(item.dst).parent.mkdir(parents=True, exist_ok=True)
+            Path(item.dst).write_bytes(bitrate.encode() * 100)
+
+    monkeypatch.setattr(tc, "_transcode_audio_files", encode)
+
+    def prepare(tracker: Any, _target: Any) -> None:
+        tracker.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "--transcode", "V0", "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert len(run.target.posts()) == 2, run.output
+    placed = dirs.red / FOLDER
+    assert sorted(contents(placed)) == ["CD1", "CD1/01. ALFA.flac", "CD1/02. BRAVO.flac", "cover.jpg"]
+    assert Torrent.read(dirs.torrents / f"{FOLDER} - RED.torrent").verify(str(placed))
+    # The transcode copies the album's top-level files but the one the torrent doesn't list.
+    transcode = Path(tc._build_output_path(str(source), "V0", str(dirs.red)))
+    assert sorted(path for path, what in contents(transcode).items() if what != "dir") == [
+        "CD1/01. ALFA.mp3",
+        "CD1/02. BRAVO.mp3",
+        "cover.jpg",
+    ]
+    assert _snapshot(source) == before
 
 
 def test_a_downconversion_goes_into_the_targets_directory(monkeypatch, dirs) -> None:

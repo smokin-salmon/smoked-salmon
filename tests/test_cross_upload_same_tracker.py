@@ -29,6 +29,7 @@ from helpers.user_scripts import Script, configure
 from torf import Torrent
 
 from salmon import cfg
+from salmon.converter import transcoding as tc
 from salmon.cross_upload import Release
 from salmon.errors import UploadError
 from salmon.same_tracker_conversions import most_requests
@@ -347,6 +348,27 @@ def test_an_edition_with_the_groups_year_and_no_label_goes_up_as_the_tracker_wor
 
 def _mp3(answer: dict[str, Any]) -> None:
     answer["torrent"].update(format="MP3", encoding="320")
+
+
+def test_a_file_the_torrent_does_not_list_is_left_out_of_its_conversion_and_left_alone(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER)
+
+    def prepare(tracker: FakeTracker, same: FakeTracker) -> None:
+        _holding(album)(tracker, same)
+        (album / "origin.yaml").write_text("the user's own")
+
+    async def encode(items: list[Any], bitrate: str) -> None:
+        for item in items:
+            Path(item.dst).write_bytes(bitrate.encode() * 100)
+
+    monkeypatch.setattr(tc, "_transcode_audio_files", encode)
+    run = _same_tracker(monkeypatch, dirs, [str(TORRENT_ID), "--conversions", "V0"], prepare=prepare, transcode=None)
+
+    assert run.result.exit_code == 0, run.output
+    assert "   left out of the conversions (not in the torrent): origin.yaml\n" in run.output
+    transcode = Path(tc._build_output_path(str(album), "V0", str(dirs.downloads)))
+    assert sorted(path.name for path in transcode.iterdir()) == ["01. ALFA.mp3", "02. BRAVO.mp3", "cover.jpg"]
+    assert (album / "origin.yaml").read_text() == "the user's own"
 
 
 @pytest.mark.parametrize(

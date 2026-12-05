@@ -184,6 +184,17 @@ def test_a_downconversion_still_keeps_subfolder_extras(tmp_path: Path) -> None:
     assert _tree(out) == ["Scans/01.jpg", "cover.jpg", "info.txt"]
 
 
+def test_a_cross_uploads_conversions_copy_only_the_files_of_its_torrent(tmp_path: Path) -> None:
+    """#1232: info.txt and Scans/01.jpg are the user's, which the source torrent doesn't list."""
+    album, transcoded, downconverted = _scans_album(tmp_path), tmp_path / "mp3", tmp_path / "16"
+    torrents = {"01.flac", "cover.jpg"}
+
+    tc._copy_extra_files(str(album), str(transcoded), files=torrents)
+    dc._copy_extra_files(str(album), str(downconverted), frozenset({str(album / "01.flac")}), files=torrents)
+
+    assert _tree(transcoded) == _tree(downconverted) == ["cover.jpg"]
+
+
 @pytest.mark.parametrize(
     ("spectrals", "kept"),
     [

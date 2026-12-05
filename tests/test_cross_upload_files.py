@@ -1,0 +1,223 @@
+"""Which files of the album folder a cross-upload takes (#1232): the source torrent's, every other one left out, and
+one salmon would read refused. ``decide`` makes each decision; the cases, then its rules as properties."""
+
+import random
+import unicodedata
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from torf import Torrent
+
+from salmon.cross_upload_files import Found, Verdict, decide, left_out_note, read_folder
+from salmon.uploader.upload import generate_torrent
+
+LIMIT = 180
+FOLDER = "Artist - Album (2024) [WEB FLAC]"
+LISTED = {"01. One.flac": 100, "CD2/01. Two.flac": 200, "cover.jpg": 10}
+
+
+def _decide(found: dict[str, Found], listed: dict[str, int] | None = None, limit: int = LIMIT):
+    return decide(LISTED if listed is None else listed, found, folder_name=FOLDER, max_path_length=limit)
+
+
+def _the_torrents() -> dict[str, Found]:
+    return {"CD2": Found(None), **{name: Found(size) for name, size in LISTED.items()}}
+
+
+def _verdicts(found: dict[str, Found], listed: dict[str, int] | None = None) -> dict[str, Verdict]:
+    return {decision.path: decision.verdict for decision in _decide(found, listed).decisions}
+
+
+def test_the_torrents_files_are_kept_and_nothing_is_refused() -> None:
+    files = _decide(_the_torrents())
+
+    assert files.kept == ("01. One.flac", "CD2/01. Two.flac", "cover.jpg")
+    assert files.left_out == ()
+    assert files.refusal(Path(FOLDER), "RED") is None
+
+
+def test_a_file_the_torrent_does_not_list_is_left_out_at_the_top_and_in_a_disc_folder() -> None:
+    files = _decide(_the_torrents() | {"origin.yaml": Found(5), "CD2/notes.txt": Found(7)})
+
+    assert files.kept == ("01. One.flac", "CD2/01. Two.flac", "cover.jpg")
+    assert files.left_out == ("CD2/notes.txt", "origin.yaml")
+    assert files.refusal(Path(FOLDER), "RED") is None
+
+
+@pytest.mark.parametrize(
+    ("extra", "verdict"),
+    [
+        ("02. Extra.flac", Verdict.DIFFERS),
+        ("CD2/02. Extra.FLAC", Verdict.DIFFERS),
+        ("bonus.m4a", Verdict.DIFFERS),
+        ("track.dsf", Verdict.DIFFERS),
+        ("rip.log", Verdict.DIFFERS),
+        ("CD2/Rip.LOG", Verdict.DIFFERS),
+        # macOS's metadata files: salmon reads none of them, as get_audio_files and the log checks skip them.
+        ("._01. One.flac", Verdict.LEFT_OUT),
+        ("._rip.log", Verdict.LEFT_OUT),
+        ("rip.log.txt", Verdict.LEFT_OUT),
+        ("flac", Verdict.LEFT_OUT),
+    ],
+)
+def test_an_unlisted_audio_or_log_file_salmon_would_read_is_refused(extra: str, verdict: Verdict) -> None:
+    files = _decide(_the_torrents() | {extra: Found(3)})
+
+    assert _verdicts(_the_torrents() | {extra: Found(3)})[extra] is verdict
+    refusal = files.refusal(Path(FOLDER), "RED")
+    if verdict is Verdict.DIFFERS:
+        assert refusal == (
+            f"the files at {FOLDER} are not the torrent's: not in the torrent: {extra} (an audio or log file salmon "
+            "would read)"
+        )
+    else:
+        assert refusal is None
+
+
+def test_a_listed_file_missing_or_of_another_size_is_refused_as_before() -> None:
+    found = _the_torrents()
+    del found["cover.jpg"]
+    found["01. One.flac"] = Found(101)
+
+    refusal = _decide(found).refusal(Path(FOLDER), "RED")
+
+    assert (
+        refusal == f"the files at {FOLDER} are not the torrent's: 01. One.flac is 101 bytes, not 100; missing cover.jpg"
+    )
+
+
+@pytest.mark.parametrize("name", ["cover.jpg", "origin.yaml", "CD2"])
+def test_a_link_out_of_the_album_is_refused_listed_or_not(name: str) -> None:
+    found = _the_torrents() | {name: Found(None, links_out=True)}
+
+    assert _decide(found).refusal(Path(FOLDER), "RED") == f"{name} is a link out of the album folder"
+
+
+def test_more_than_three_differences_are_counted() -> None:
+    found = _the_torrents() | {f"0{n}. Extra.flac": Found(1) for n in range(2, 7)}
+
+    refusal = _decide(found).refusal(Path(FOLDER), "RED")
+
+    assert refusal is not None
+    assert refusal.endswith(" (and 2 more)")
+
+
+def test_a_path_over_the_targets_limit_is_refused_once_the_files_are_the_torrents() -> None:
+    limit = len(f"{FOLDER}/CD2/01. Two.flac") - 1
+
+    files = _decide(_the_torrents() | {"origin.yaml": Found(5)}, limit=limit)
+
+    assert files.refusal(Path(FOLDER), "RED") == f"1 path(s) are longer than RED's {limit} characters"
+
+
+def test_a_name_written_decomposed_on_disk_is_the_listed_one_and_kept_as_written() -> None:
+    decomposed = unicodedata.normalize("NFD", "Café.flac")
+
+    files = _decide({decomposed: Found(4)}, listed={"Café.flac": 4})
+
+    assert files.kept == (decomposed,)
+
+
+def test_a_second_spelling_of_a_listed_name_is_not_the_torrents() -> None:
+    composed = "Café.txt"
+    decomposed = unicodedata.normalize("NFD", composed)
+
+    files = _decide({composed: Found(4), decomposed: Found(4)}, listed={composed: 4})
+
+    assert files.kept == (composed,)
+    assert files.left_out == (decomposed,)
+
+
+def test_reading_the_folder_names_each_entry_with_its_size_and_whether_it_links_out(tmp_path: Path) -> None:
+    album = tmp_path / "Album"
+    (album / "CD1").mkdir(parents=True)
+    (album / "CD1" / "01.flac").write_bytes(b"four")
+    (album / "inside").symlink_to(album / "CD1" / "01.flac")
+    (tmp_path / "secret.txt").write_text("not the album's")
+    (album / "outside").symlink_to(tmp_path / "secret.txt")
+
+    assert read_folder(album) == {
+        "CD1": Found(None),
+        "CD1/01.flac": Found(4),
+        "inside": Found(4),
+        "outside": Found(None, links_out=True),
+    }
+
+
+@pytest.mark.parametrize(
+    ("left_out", "note"),
+    [
+        ((), None),
+        (("origin.yaml",), "left out of the new torrent (not in OPS's): origin.yaml"),
+        (("a", "b", "c"), "left out of the new torrent (not in OPS's): a, b, c"),
+        (("a", "b", "c", "d", "e"), "left out of the new torrent (not in OPS's): a, b, c and 2 more"),
+    ],
+)
+def test_the_plan_names_the_first_three_left_out(left_out: tuple[str, ...], note: str | None) -> None:
+    assert left_out_note(left_out, of="the new torrent", not_in="OPS's") == note
+
+
+@pytest.mark.parametrize(
+    "files",
+    [["CD1/01.flac", "cover.jpg"], ["CD1/01.flac"]],
+    ids=["across-the-folder", "all-in-one-disc-folder"],
+)
+def test_a_torrent_of_the_listed_files_only_is_named_for_the_album_folder(tmp_path: Path, files: list[str]) -> None:
+    album = tmp_path / "Album"
+    (album / "CD1").mkdir(parents=True)
+    for name in ("CD1/01.flac", "CD1/notes.txt", "cover.jpg", "origin.yaml"):
+        (album / name).write_bytes(name.encode())
+    site: Any = SimpleNamespace(
+        announce="https://tracker.test/announce", dot_torrents_dir=str(tmp_path), site_string="TEST", site_code="RED"
+    )
+
+    path, torrent = generate_torrent(site, str(album), normalize=False, files=files)
+
+    # torf's Torrent.filepaths would name the second one CD1, after the files' common folder.
+    written = Torrent.read(path)
+    assert (written.name, sorted(str(file) for file in written.files)) == ("Album", [f"Album/{f}" for f in files])
+    assert torrent.verify(str(album))
+
+
+# decide's rules, as properties over generated folders (AGENTS.md, #1154).
+
+_NAMES = ["01.flac", "02.FLAC", "notes.txt", "origin.yaml", "rip.log", "cover.jpg", "._01.flac", "Scans", "a.m4a"]
+_FOLDERS = ["", "CD1/", "CD2/", "Scans/"]
+
+
+def _generated(count: int):
+    """A torrent's file list, and a folder holding some of its files (some of another size) and others."""
+    rng = random.Random(1232)
+    for _ in range(count):
+        paths = list(dict.fromkeys(rng.choice(_FOLDERS) + rng.choice(_NAMES) for _ in range(rng.randint(1, 8))))
+        listed = {path: rng.randint(1, 3) for path in paths if rng.random() < 0.6}
+        found: dict[str, Found] = {}
+        for path in paths:
+            if path in listed and rng.random() < 0.1:
+                continue  # Missing
+            size = listed.get(path, rng.randint(1, 3))
+            found[path] = Found(size + (1 if rng.random() < 0.1 else 0), links_out=rng.random() < 0.03)
+        yield listed, found
+
+
+def test_the_kept_files_are_the_listed_ones_when_nothing_is_refused() -> None:
+    accepted = 0
+    for listed, found in _generated(3000):
+        files = decide(listed, found, folder_name=FOLDER, max_path_length=LIMIT)
+        if files.refusal(Path(FOLDER), "RED") is None:
+            accepted += 1
+            assert set(files.kept) == set(listed), (listed, found, files)
+    assert accepted > 100  # The generator gives folders that go as well as ones that are refused
+
+
+def test_nothing_listed_is_ever_left_out_and_each_file_gets_one_decision() -> None:
+    for listed, found in _generated(3000):
+        files = decide(listed, found, folder_name=FOLDER, max_path_length=LIMIT)
+
+        assert not set(files.left_out) & set(listed), (listed, found, files)
+        decided = [decision.path for decision in files.decisions]
+        assert len(decided) == len(set(decided)), files
+        assert {path for path, entry in found.items() if entry.size is not None or entry.links_out} <= set(decided)
+        assert all(decision.reason for decision in files.decisions)

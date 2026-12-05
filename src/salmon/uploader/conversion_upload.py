@@ -1,5 +1,6 @@
 """Making and uploading the conversions an upload chose, each from the album folder."""
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -158,6 +159,7 @@ async def execute_downconversion_tasks(
     max_path_length: int | None = None,
     torrent_notes: str | None = None,
     placed: PlacedFolders | None = None,
+    files: Collection[str] | None = None,
 ) -> None:
     """Execute the selected downconversion tasks.
 
@@ -187,6 +189,8 @@ async def execute_downconversion_tasks(
         max_path_length: The longest in-torrent path each conversion may have: the run's limit, the one its album
             folder was checked against. None: gazelle_site's run limit, without the trackers named with -t.
         placed: What the run placed in the trackers' directories. None: nothing yet.
+        files: The only files of the album a conversion copies, by path in it: a cross-upload's source torrent's.
+            None: any.
     """
     if uploaded is None:
         uploaded = []
@@ -216,6 +220,7 @@ async def execute_downconversion_tasks(
                         sample_rate=task["target_sample_rate"],
                         output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
                         made=placed.converted,
+                        files=files,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
@@ -287,6 +292,7 @@ async def execute_downconversion_tasks(
                         output_dir=output_dir,
                         held=placed.held(),
                         made=placed.converted,
+                        files=files,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)

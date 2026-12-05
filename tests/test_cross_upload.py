@@ -46,6 +46,8 @@ from helpers.cross_upload import (
     _success,
     _transcode,
     _write_flac,
+    in_discs,
+    with_extras,
 )
 from helpers.uploader_fakes import stub_uploader
 from torf import Torrent, WriteError
@@ -647,10 +649,18 @@ def test_a_dry_run_reads_both_trackers_and_sends_nothing(monkeypatch, dirs) -> N
     ("change", "said"),
     [
         (lambda album: (album / "02. BRAVO.flac").unlink(), "missing 02. BRAVO.flac"),
-        (lambda album: (album / "notes.txt").write_text("mine"), "not in the torrent: notes.txt"),
         (lambda album: (album / "cover.jpg").write_bytes(JPEG + b"retagged"), "cover.jpg is 76 bytes, not 68"),
+        # salmon reads every audio file and every log in the folder (#1232).
+        (
+            lambda album: _write_flac(album / "03. CHARLIE.flac"),
+            "not in the torrent: 03. CHARLIE.flac (an audio or log file salmon would read)",
+        ),
+        (
+            lambda album: (album / "Rip.LOG").write_text("a log"),
+            "not in the torrent: Rip.LOG (an audio or log file salmon would read)",
+        ),
     ],
-    ids=["missing", "extra", "resized"],
+    ids=["missing", "resized", "extra-audio", "extra-log"],
 )
 def test_files_that_are_not_the_torrents_stop_it_before_any_target_request(monkeypatch, dirs, change, said) -> None:
     album = _album(dirs.downloads / FOLDER)
@@ -665,6 +675,29 @@ def test_files_that_are_not_the_torrents_stop_it_before_any_target_request(monke
     assert run.result.exit_code == 1
     assert said in run.output
     assert run.target.sent == []
+
+
+def test_files_the_torrent_does_not_list_are_left_out_of_the_new_torrent_and_left_alone(monkeypatch, dirs) -> None:
+    album = in_discs(dirs.downloads / FOLDER)
+    answer = with_extras(album, "origin.yaml", "CD1/notes.txt")
+    before = _snapshot(album)
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert "   left out of the new torrent (not in OPS's): CD1/notes.txt, origin.yaml\n" in run.output
+    [upload] = run.target.posts()
+    sent = Torrent.read_stream(upload.files["file_input"][0])
+    assert sorted(str(file) for file in sent.files) == [
+        f"{FOLDER}/CD1/01. ALFA.flac",
+        f"{FOLDER}/CD1/02. BRAVO.flac",
+        f"{FOLDER}/cover.jpg",
+    ]
+    assert sent.verify(str(album))
+    assert _snapshot(album) == before  # The same names, contents and times
 
 
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):

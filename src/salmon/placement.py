@@ -17,7 +17,7 @@ import os
 import shutil
 import stat
 import tempfile
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from typing import TYPE_CHECKING
 
@@ -119,6 +119,20 @@ def overlap(dest: str, *folders: str) -> str | None:
         if holds(folder, dest):
             return f"it is inside {folder}, which this run works from"
     return None
+
+
+def only(src: str, files: Collection[str]) -> Ignore:
+    """copytree's ignore for a copy of the folder src that holds only files, by path in it ("CD1/01.flac"), and the
+    folders they are in."""
+    wanted = set(files)
+    wanted |= {name.rsplit("/", depth)[0] for name in files for depth in range(1, name.count("/") + 1)}
+
+    def ignore(folder: str, names: list[str]) -> list[str]:
+        relative = os.path.relpath(folder, src)
+        prefix = "" if relative == os.curdir else f"{relative.replace(os.sep, '/')}/"
+        return [name for name in names if f"{prefix}{name}" not in wanted]
+
+    return ignore
 
 
 def destination(src: str, code: str) -> str | None:
@@ -418,8 +432,11 @@ class PlacedFolders:
                 return dest
         return None
 
-    async def place(self, src: str, code: str) -> str:
+    async def place(self, src: str, code: str, *, files: Collection[str] | None = None) -> str:
         """The folder tracker `code` uploads and seeds src from, made if it is not there.
+
+        Args:
+            files: The only files of src it holds, by path in src ("CD1/01.flac"); None: all of them.
 
         Raises:
             PlacementDeclined: It was declined, a folder is there already, or none may be made there.
@@ -438,7 +455,7 @@ class PlacedFolders:
                     return made
                 raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
         try:
-            await self._make(src, dest)
+            await self._make(src, dest, files)
         except (OSError, PlacementError) as error:
             self._skipped.append(dest)
             await anyio.lowlevel.checkpoint()  # A cancelled run doesn't go on to the next tracker
@@ -448,12 +465,12 @@ class PlacedFolders:
         await anyio.lowlevel.checkpoint()  # A run cancelled meanwhile doesn't upload from it
         return dest
 
-    async def _make(self, src: str, dest: str) -> None:
+    async def _make(self, src: str, dest: str, files: Collection[str] | None) -> None:
         if (reason := never_placed(dest)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.")
         if (reason := overlap(dest, src, *self._keep, *self._made)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
-        await place_folder(src, dest)
+        await place_folder(src, dest, ignore=None if files is None else only(src, files))
         self._made[dest] = src
 
     def conversion_dir(self, album: str, kind: str, code: str) -> str:

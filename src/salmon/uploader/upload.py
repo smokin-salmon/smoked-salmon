@@ -1,13 +1,16 @@
 import os
+import pathlib
 import shutil
 import tempfile
 import unicodedata
+from collections.abc import Collection
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Literal
 
 import anyio
 import asyncclick as click
 from torf import TorfError, Torrent
+from torf import _utils as torf_utils
 
 from salmon import cfg, dryrun
 from salmon.common import UploadFiles, clipboard_copy
@@ -425,13 +428,30 @@ def _normalize_torrent_names(t: Torrent, form: Literal["NFC", "NFD"]) -> None:
                 )
 
 
-def generate_torrent(gazelle_site: "BaseGazelleApi", path: str, normalize: bool = True) -> tuple[str, Torrent]:
+def _only_these(t: Torrent, path: str, files: Collection[str]) -> None:
+    """Make t, a torrent of the folder at path, hold only files, by path in the folder.
+
+    Not through Torrent.filepaths, which roots the torrent at the files' common folder (torf 4.3): one whose files
+    are all in CD1/ would be named CD1, or after its only file. torf's include and exclude patterns are matched
+    against a path that depends on that common folder too. Torrent._set_files, which Torrent(path) itself calls, roots
+    it at path; torf still leaves out the hidden and empty files it always does. A torf whose _set_files changes fails
+    tests/test_cross_upload_files.py.
+    """
+    chosen = [os.path.join(path, *name.split("/")) for name in sorted(files)]
+    sized = [torf_utils.File(file, size=os.path.getsize(file)) for file in chosen]
+    t._set_files(sized, pathlib.Path(path))  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def generate_torrent(
+    gazelle_site: "BaseGazelleApi", path: str, normalize: bool = True, files: Collection[str] | None = None
+) -> tuple[str, Torrent]:
     """Generate torrent file for the album.
 
     Args:
         gazelle_site: The tracker API instance.
         path: Path to the album folder.
         normalize: Apply torrent_name_normalization. False names the files exactly as on disk.
+        files: The files it holds, by path in the folder ("CD1/01.flac"); None: every file in the folder.
 
     Returns:
         Tuple of (torrent_path, torrent_object).
@@ -446,6 +466,8 @@ def generate_torrent(gazelle_site: "BaseGazelleApi", path: str, normalize: bool 
         private=True,
         source=gazelle_site.site_string,
     )
+    if files is not None:
+        _only_these(t, path, files)
     t.generate()
     # dot_torrents_dir is often a torrent client's watch folder: a dry run writes nothing there.
     tpath = os.path.join(
