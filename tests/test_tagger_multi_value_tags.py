@@ -71,7 +71,7 @@ def test_mp3_gets_one_value_per_genre_and_per_artist(tmp_path):
     assert tags["TPE1"].text == ["Dree Low (feat. Owen)"]
     assert tags["TXXX:ARTISTS"].text == ["Dree Low", "Owen"]
     assert len(tags.getall("TCON")) == 1
-    assert len(tags.getall("TXXX")) == 1
+    assert [f.desc for f in tags.getall("TXXX") if f.desc.lower() == "artists"] == ["ARTISTS"]
 
 
 @pytest.mark.parametrize("kind", ["flac", "mp3"])
@@ -89,7 +89,7 @@ def test_retagging_twice_proposes_nothing_for_genre_or_artists_and_changes_nothi
     capsys.readouterr()
     print_changes(album_changes, track_changes, _gather(tmp_path)["01." + kind])
     out = capsys.readouterr().out
-    assert "artists" not in out
+    assert not [line for line in out.splitlines() if line.lstrip("> ").startswith("artists")]
     assert next(line for line in out.splitlines() if "genre" in line).count(">>>") == 0
     assert read(path) == first
 
@@ -119,7 +119,7 @@ def test_mp3_txxx_artists_in_another_case_is_replaced(tmp_path):
 
     tags = MP3(path).tags
     assert tags is not None
-    assert [frame.desc for frame in tags.getall("TXXX")] == ["ARTISTS"]
+    assert [frame.desc for frame in tags.getall("TXXX") if frame.desc.lower() == "artists"] == ["ARTISTS"]
     assert tags["TXXX:ARTISTS"].text == ["Dree Low", "Owen"]
 
 
@@ -222,7 +222,7 @@ def test_transcoded_mp3_has_the_frames_of_a_retagged_mp3(tmp_path):
     assert frames(transcoded)["TXXX:ARTISTS"] == ["Dree Low", "Owen"]
     tags = MP3(transcoded).tags
     assert tags is not None
-    assert [f.desc for f in tags.getall("TXXX")] == ["ARTISTS"]
+    assert [f.desc for f in tags.getall("TXXX") if f.desc.lower() == "artists"] == ["ARTISTS"]
 
 
 def test_proposed_changes_show_artists_only_when_it_differs(tmp_path, capsys):
@@ -333,7 +333,7 @@ def test_mp3_txxx_artists_in_another_case_beside_a_matching_one_is_removed(tmp_p
     tags = MP3(path).tags
     assert tags is not None
     assert "artists" in [c.tag for c in track_changes["01.mp3"]]
-    assert [frame.desc for frame in tags.getall("TXXX")] == ["ARTISTS"]
+    assert [frame.desc for frame in tags.getall("TXXX") if frame.desc.lower() == "artists"] == ["ARTISTS"]
     assert tags["TXXX:ARTISTS"].text == ["Dree Low", "Owen"]
 
 

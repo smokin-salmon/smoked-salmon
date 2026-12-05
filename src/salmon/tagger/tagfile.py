@@ -28,6 +28,7 @@ TAG_FIELDS = {
         "disctotal": "disctotal",
         "artist": "artist",
         "artists": "artists",
+        "albumartists": "albumartists",
         "title": "title",
         "replay_gain": "replaygain_track_gain",
         "peak": "replaygain_track_peak",
@@ -49,6 +50,7 @@ TAG_FIELDS = {
         "disctotal": ["TPOS"],
         "artist": ["TPE1"],
         "artists": ["TXXX:ARTISTS"],
+        "albumartists": ["TXXX:ALBUMARTISTS"],
         "title": ["TIT2"],
         "isrc": ["TSRC"],
         "comment": ["COMM"],
@@ -111,7 +113,7 @@ class TagFile:
             if isinstance(mut, flac.FLAC):
                 # A Vorbis comment can repeat a field with the same value (TRACKNUMBER=1 twice); read it once.
                 values = list(dict.fromkeys(mut[TAG_FIELDS["FLAC"][attr]]))
-                if attr in {"artist", "artists", "remixer", "genre"}:
+                if attr in {"artist", "artists", "albumartists", "remixer", "genre"}:
                     return values
                 return "; ".join(values) or None
             elif isinstance(mut, ID3_FILES):
@@ -174,7 +176,7 @@ class TagFile:
                         value = number if "number" in attr else total
                         return str(value) if value else None
                 try:
-                    if attr in {"artist", "artists", "remixer", "genre"}:
+                    if attr in {"artist", "artists", "albumartists", "remixer", "genre"}:
                         try:
                             # MP3: ID3 frames have .text attribute
                             frame = tags[field]
