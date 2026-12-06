@@ -20,6 +20,7 @@ from mutagen.mp4 import MP4
 from salmon import cfg
 from salmon.converter import transcoding
 from salmon.tagger.retagger import collect_album_data, print_changes, tag_files
+from salmon.tagger.tags import print_a_tag
 
 DUO = [("Dree Low", "main"), ("Owen", "main")]
 CROWD = [(name, "main") for name in ("A", "B", "C", "D")]
@@ -127,7 +128,7 @@ def test_an_m4a_gets_no_albumartists(tmp_path):
 
 
 @pytest.mark.parametrize("m4a_first", [True, False], ids=["m4a first", "flac first"])
-def test_the_preview_lists_albumartists_for_the_files_that_get_it(tmp_path, capsys, m4a_first):
+def test_the_preview_names_the_files_that_do_not_get_albumartists_whichever_is_first(tmp_path, capsys, m4a_first):
     # The preview read the first file for the whole folder: an M4A first hid the tag the FLAC gets, a FLAC first
     # showed the tag the M4A does not.
     _write_m4a(tmp_path / ("01.m4a" if m4a_first else "02.m4a"), trkn=[(1, 0)])
@@ -141,5 +142,60 @@ def test_the_preview_lists_albumartists_for_the_files_that_get_it(tmp_path, caps
     lines = [line for line in capsys.readouterr().out.splitlines() if "albumartists" in line]
     assert len(lines) == 1
     assert "Dree Low; Owen" in lines[0]
-    assert "01.flac" in lines[0] or "02.flac" in lines[0]
-    assert "m4a" not in lines[0]
+    assert "flac" not in lines[0]
+    assert lines[0].endswith("(not 01.m4a)" if m4a_first else "(not 02.m4a)")
+
+
+def _preview_line(tmp_path, capsys):
+    tags = _gather(tmp_path)
+    metadata = {**_metadata(_trackmeta(DUO)), "artists": DUO}
+    print_changes(collect_album_data(metadata), {}, next(iter(tags.values())), tags=tags)
+    (line,) = [line for line in capsys.readouterr().out.splitlines() if "albumartists" in line]
+    return line
+
+
+def test_the_preview_names_the_one_file_that_does_not_get_albumartists(tmp_path, capsys):
+    for number in (1, 2, 3):
+        _write_flac(tmp_path / f"0{number}.flac", TRACKNUMBER=str(number), TITLE="Song")
+    _write_m4a(tmp_path / "05.m4a", trkn=[(5, 0)])
+
+    line = _preview_line(tmp_path, capsys)
+
+    assert line.endswith("(not 05.m4a)")
+    assert "flac" not in line
+
+
+def test_the_preview_names_three_files_that_do_not_get_albumartists_then_the_count(tmp_path, capsys):
+    _write_flac(tmp_path / "01.flac", TRACKNUMBER="1", TITLE="Song")
+    for number in range(5, 10):
+        _write_m4a(tmp_path / f"0{number}.m4a", trkn=[(number, 0)])
+
+    line = _preview_line(tmp_path, capsys)
+
+    assert line.endswith("(not 05.m4a, 06.m4a, 07.m4a and 2 more)")
+
+
+def test_albumartists_is_in_the_tag_printout_after_albumartist(tmp_path, capsys):
+    path = _flac_album(tmp_path, ALBUMARTIST=["Dree Low & Owen"], ALBUMARTISTS=["Dree Low", "Owen"])
+
+    print_a_tag(_gather(tmp_path)[path.name])
+
+    keys = [line[2:].split(":")[0] for line in capsys.readouterr().out.splitlines() if line.startswith("> ")]
+    assert keys.index("albumartists") == keys.index("albumartist") + 1
+
+
+@pytest.mark.parametrize("kind", ["flac", "mp3"])
+def test_no_main_artist_leaves_an_existing_albumartists(tmp_path, kind):
+    if kind == "flac":
+        path = _flac_album(tmp_path, ALBUMARTISTS=["Kept"])
+    else:
+        path = _mp3_album(tmp_path, TXXX(encoding=3, desc="ALBUMARTISTS", text=["Kept"]))
+
+    _tag(tmp_path, [("Guest", "guest")])
+
+    if kind == "flac":
+        assert FLAC(path)["albumartists"] == ["Kept"]
+    else:
+        tags = MP3(path).tags
+        assert tags is not None
+        assert tags["TXXX:ALBUMARTISTS"].text == ["Kept"]

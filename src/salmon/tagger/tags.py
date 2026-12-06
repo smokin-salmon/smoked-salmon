@@ -17,6 +17,7 @@ TAG_PRINT_ORDER = [
     "artists",
     "album",
     "albumartist",
+    "albumartists",
     "date",
     "genre",
     "composer",

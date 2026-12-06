@@ -27,6 +27,7 @@ from salmon.common.strings import (
     comparable,
     credit_in_title,
     join_artists,
+    named_with_more,
     reaches_various_threshold,
     substitute_forbidden_characters,
 )
@@ -172,8 +173,11 @@ def _album_artists_list(artists):
 
 
 def _with_stale_album_artists(clear, album_changes, tags):
-    """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too."""
-    if "albumartists" in album_changes:
+    """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too.
+
+    Only where ALBUMARTIST is written (the various word included): with no main artist, both are left as they are.
+    """
+    if "albumartists" in album_changes or "albumartist" not in album_changes:
         return clear
     held = next((v for t in tags.values() if not _is_aac(t) and (v := getattr(t, "albumartists", None))), None)
     return {**clear, "albumartists": held} if held else clear
@@ -629,7 +633,8 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
                 continue
             track = next(iter(receivers.values()))
             if tags and len(receivers) < len(tags):
-                only = f"  (only {', '.join(map(str, receivers))})"
+                left_out = [str(name) for name in tags if name not in receivers]
+                only = f"  (not {named_with_more(left_out)})"
         previous = getattr(track, field, None)
         if isinstance(value, list):
             # What the file would hold, so the values are compared as the file keeps them, not as text

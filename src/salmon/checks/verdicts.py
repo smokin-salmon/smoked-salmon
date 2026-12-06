@@ -17,6 +17,7 @@ from salmon.checks.high_rate import sixteen_bit_above_48khz
 from salmon.checks.integrity import IntegrityResult, md5_unset_summary
 from salmon.checks.source import DetectedSource
 from salmon.common.dsd import dsd_refusal, track_dsd_encoding
+from salmon.common.strings import named_with_more
 from salmon.uploader.dupe_checker import describe_torrent, held_in_group
 from salmon.uploader.spectrals import FREQUENCY_HEADINGS
 
@@ -24,8 +25,7 @@ Verdict = Literal["OK", "WARN", "BLOCK", "INFO"]
 
 STANDARD_SAMPLE_RATES = frozenset({44100, 48000, 88200, 96000, 176400, 192000})
 
-# How many names a detail line or a row's notes list before saying how many more there are.
-_NAMED = 3
+# How many lines a row's notes list before saying how many more there are.
 _NOTES = 8
 
 
@@ -35,11 +35,6 @@ class Row:
     check: str
     detail: str
     notes: tuple[str, ...] = ()
-
-
-def _names(names: list[str]) -> str:
-    shown = ", ".join(names[:_NAMED])
-    return f"{shown} and {len(names) - _NAMED} more" if len(names) > _NAMED else shown
 
 
 def _notes(lines: Iterable[str]) -> tuple[str, ...]:
@@ -97,7 +92,7 @@ def integrity_row(result: IntegrityResult) -> Row:
     details = _notes(click.unstyle(result.details).splitlines())
     if result.decode_failures:
         names = list(result.decode_failures)
-        return Row("BLOCK", "Integrity", f"{len(names)} file(s) do not decode: {_names(names)}.", details)
+        return Row("BLOCK", "Integrity", f"{len(names)} file(s) do not decode: {named_with_more(names)}.", details)
     if not result.passed:
         problems = []
         if result.md5_unset:
@@ -120,7 +115,9 @@ def mqa_row(results: list[dict[str, Any]]) -> Row:
     hits = [r["file"] for r in results if r["detected"]]
     if hits:
         return Row(
-            "BLOCK", "MQA", f"MQA in {len(hits)} of {len(results)} file(s): {_names(hits)}. RED and OPS refuse MQA."
+            "BLOCK",
+            "MQA",
+            f"MQA in {len(hits)} of {len(results)} file(s): {named_with_more(hits)}. RED and OPS refuse MQA.",
         )
     return Row("OK", "MQA", f"No MQA in {len(results)} FLAC file(s).")
 
