@@ -281,7 +281,7 @@ def test_decide_artists(
     assert reason == expected_reason
 
 
-def test_explicit_main_artists_survive_merge_onto_file_base() -> None:
+def test_explicit_main_artists_stay_separate_when_merged_onto_file_base() -> None:
     # Merging Apple Music onto local file metadata must keep explicit A and B separate even when another
     # track credits AB.
     first = soup(["A", "B"], title="First")
@@ -299,7 +299,7 @@ def test_explicit_main_artists_survive_merge_onto_file_base() -> None:
 
     assert merged["artists"] == [("A", "main"), ("B", "main"), ("AB", "main")]
     assert merged["tracks"]["1"]["1"]["artists"] == [("A", "main"), ("B", "main")]
-    assert merged["tracks"]["1"]["1"]["explicit_main_artists"] is True
+    assert "explicit_main_artists" not in merged["tracks"]["1"]["1"]
 
 
 @pytest.mark.parametrize(
