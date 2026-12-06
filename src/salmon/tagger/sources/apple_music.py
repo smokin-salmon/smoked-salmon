@@ -180,14 +180,9 @@ class Scraper(AppleMusicBase, MetadataMixin):
                 # relationship. Match whole relationship names first so a guest like "Simon & Garfunkel"
                 # stays a single guest and is excluded from mains.
                 feat_match = RE_FEAT.search(raw_title)
-                guests = _extract_title_guests(feat_match.group(1), rel_names) if feat_match else []
-                guest_keys = {guest.casefold() for guest in guests}
-
+                title_guests = _extract_title_guests(feat_match.group(1), rel_names) if feat_match else []
                 artist_name = (attrs.get("artistName") or "").strip()
-                artists, explicit_main_artists, _reason = _decide_main_artists(rel_names, artist_name, guest_keys)
-                for guest in guests:
-                    if (guest, "guest") not in artists:
-                        artists.append((guest, "guest"))
+                artists, explicit_main_artists, _reason = _decide_artists(rel_names, artist_name, title_guests)
 
                 new_track = self.generate_track(
                     trackno=track_num,
@@ -213,35 +208,55 @@ class Scraper(AppleMusicBase, MetadataMixin):
             raise ScrapeError("Could not parse tracks from Apple Music API") from e
 
 
-def _decide_main_artists(
-    rel_names: list[str], artist_name: str, guest_keys: set[str]
+def _with_guests(mains: list[tuple[str, str]], guests: list[str]) -> list[tuple[str, str]]:
+    artists = list(mains)
+    seen = {name.casefold() for name, role in artists if role == "guest"}
+    for guest in guests:
+        if guest.casefold() not in seen:
+            seen.add(guest.casefold())
+            artists.append((guest, "guest"))
+    return artists
+
+
+def _decide_artists(
+    rel_names: list[str], artist_name: str, title_guests: list[str]
 ) -> tuple[list[tuple[str, str]], bool, str]:
-    """Decide a track's main artist credits, whether they are explicit, and why.
+    """Decide a track's artist credits, whether its main credits are explicit, and why.
 
     Apple leaves artists without an artist page out of ``relationships.artists``. Use the relationship
     only when its names account for the whole ``artistName`` display string; otherwise keep the display
-    string whole so an unlinked name is neither dropped nor mis-split.
+    string whole so an unlinked name is neither dropped nor mis-split. Relationship artists after a
+    featuring separator in ``artistName`` become guest credits alongside any guests from the title.
     """
     if not artist_name:
-        return [], False, "no display artist"
+        return _with_guests([], title_guests), False, "no display artist"
     if not rel_names:
-        return [(artist_name, "main")], False, "no relationship artists"
-    if not _covers_artist_name(rel_names, artist_name):
-        return [(artist_name, "main")], False, "relationship incomplete for display artist"
+        return _with_guests([(artist_name, "main")], title_guests), False, "no relationship artists"
+    matched = _match_artist_name(rel_names, artist_name)
+    if matched is None:
+        return _with_guests([(artist_name, "main")], title_guests), False, "relationship incomplete for display artist"
+
+    guests = [*title_guests]
+    guest_keys = {guest.casefold() for guest in guests}
+    for guest in _display_guests(artist_name, matched):
+        if guest.casefold() not in guest_keys:
+            guest_keys.add(guest.casefold())
+            guests.append(guest)
 
     mains: list[tuple[str, str]] = []
     for name in rel_names:
         if name.casefold() not in guest_keys and (name, "main") not in mains:
             mains.append((name, "main"))
     if not mains:
-        return [(artist_name, "main")], False, "all relationship artists are title guests"
-    return mains, True, "relationship covers display artist"
+        return _with_guests([(artist_name, "main")], guests), False, "all relationship artists are guests"
+    return _with_guests(mains, guests), True, "relationship covers display artist"
 
 
 _RE_ARTIST_GAP = re.compile(
     r"^(?:\s*(?:,\s*)?[&,;/\\]\s*|(?:,\s*|\s+)(?:and|feat|ft|featuring|with)\.?\s+)$",
     re.IGNORECASE,
 )
+_RE_FEAT_GAP = re.compile(r"^(?:,\s*|\s+)(?:feat|ft|featuring)\.?\s+$", re.IGNORECASE)
 
 
 def _is_word_char(char: str) -> bool:
@@ -255,27 +270,43 @@ def _is_whole_token(text: str, start: int, end: int) -> bool:
     return left_ok and right_ok
 
 
-def _covers_artist_name(names: list[str], artist_name: str) -> bool:
-    """Whether named artists account for the whole display string, with only separators between them.
+def _match_artist_name(names: list[str], artist_name: str) -> list[tuple[int, int, str]] | None:
+    """Return ordered ``(start, end, name)`` spans covering ``artist_name`` with only separators between them.
 
     Apple's relationship leaves out artists without an artist page. If it only accounts for part of
-    ``artistName``, the missing name must come from the display string, kept whole.
+    ``artistName``, returns ``None`` so the missing name is kept in the whole display string.
     """
     if not names:
-        return False
-    matched: list[tuple[int, int]] = []
+        return None
+    matched: list[tuple[int, int, str]] = []
     for name in sorted(names, key=len, reverse=True):
         for match in re.finditer(re.escape(name), artist_name, flags=re.IGNORECASE):
             start, end = match.start(), match.end()
-            if _is_whole_token(artist_name, start, end) and not any(s < end and start < e for s, e in matched):
-                matched.append((start, end))
+            if _is_whole_token(artist_name, start, end) and not any(s < end and start < e for s, e, _ in matched):
+                matched.append((start, end, name))
                 break
     if not matched:
-        return False
+        return None
     matched.sort()
     if artist_name[: matched[0][0]].strip() or artist_name[matched[-1][1] :].strip():
-        return False
-    return all(_RE_ARTIST_GAP.match(artist_name[end:next_start]) for (_, end), (next_start, _) in pairwise(matched))
+        return None
+    if not all(
+        _RE_ARTIST_GAP.match(artist_name[end:next_start]) for (_, end, _), (next_start, _, _) in pairwise(matched)
+    ):
+        return None
+    return matched
+
+
+def _display_guests(artist_name: str, matched: list[tuple[int, int, str]]) -> list[str]:
+    """Return relationship artist names that appear after a featuring separator in ``artist_name``."""
+    guests: list[str] = []
+    in_feat = False
+    for (_, end, _), (next_start, _, next_name) in pairwise(matched):
+        if _RE_FEAT_GAP.match(artist_name[end:next_start]):
+            in_feat = True
+        if in_feat and next_name not in guests:
+            guests.append(next_name)
+    return guests
 
 
 _RE_GUEST_SEP_END = re.compile(r"(?:[&,;/\\]|\s(?:and|feat|ft|featuring|with)\.?)\s*$", re.IGNORECASE)

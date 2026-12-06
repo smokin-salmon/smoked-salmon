@@ -6,7 +6,7 @@ from salmon.common.credits import ScrapedClaim
 from salmon.sources.apple_music import AppleMusicBase
 from salmon.tagger.combine import combine_metadatas
 from salmon.tagger.pre_data import parse_artists
-from salmon.tagger.sources.apple_music import Scraper, _decide_main_artists
+from salmon.tagger.sources.apple_music import Scraper, _decide_artists
 from salmon.tagger.sources.base import generate_artists
 
 
@@ -182,6 +182,37 @@ def test_a_main_artist_name_inside_a_longer_guest_name_stays_main() -> None:
     assert tracks["1"][1]["explicit_main_artists"] is True
 
 
+@pytest.mark.parametrize("joiner", ["feat.", "ft.", "featuring"])
+def test_guests_named_only_in_the_display_string_become_guests(joiner: str) -> None:
+    s = soup(["A One", "X Two"], title="Song")
+    s["tracks"][0]["attributes"]["artistName"] = f"A One {joiner} X Two"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("A One", "main"), ("X Two", "guest")]
+    assert tracks["1"][1]["explicit_main_artists"] is True
+
+
+def test_unlinked_guest_in_display_string_falls_back_to_whole_string() -> None:
+    s = soup(["A One"], title="Song")
+    s["tracks"][0]["attributes"]["artistName"] = "A One feat. X Two"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("A One feat. X Two", "main")]
+    assert "explicit_main_artists" not in tracks["1"][1]
+
+
+def test_extra_display_string_guest_beside_title_guest_becomes_guest() -> None:
+    s = soup(["A One", "Guest 1", "Guest 2"], title="Song (feat. Guest 1)")
+    s["tracks"][0]["attributes"]["artistName"] = "A One feat. Guest 1 & Guest 2"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("A One", "main"), ("Guest 1", "guest"), ("Guest 2", "guest")]
+    assert tracks["1"][1]["explicit_main_artists"] is True
+
+
 def test_an_incomplete_relationship_falls_back_to_the_whole_display_string() -> None:
     # C has no Apple artist page, so Apple leaves it out of the relationship. Keep it in the whole string.
     s = soup(["A", "B"], title="Song")
@@ -224,27 +255,28 @@ def test_unmatched_artist_named_like_a_joiner_falls_back_to_display_string(rel_n
 
 
 @pytest.mark.parametrize(
-    ("rel_names", "artist_name", "guest_keys", "expected_mains", "expected_explicit", "expected_reason"),
+    ("rel_names", "artist_name", "title_guests", "expected_artists", "expected_explicit", "expected_reason"),
     [
-        (["A", "B"], "A & B", set(), [("A", "main"), ("B", "main")], True, "relationship covers display artist"),
-        (["A", "X"], "A feat. X", {"x"}, [("A", "main")], True, "relationship covers display artist"),
-        ([], "A & B", set(), [("A & B", "main")], False, "no relationship artists"),
-        (["A"], "A & B", set(), [("A & B", "main")], False, "relationship incomplete for display artist"),
-        (["X"], "X", {"x"}, [("X", "main")], False, "all relationship artists are title guests"),
-        (["A"], "", set(), [], False, "no display artist"),
+        (["A", "B"], "A & B", [], [("A", "main"), ("B", "main")], True, "relationship covers display artist"),
+        (["A", "X"], "A feat. X", ["X"], [("A", "main"), ("X", "guest")], True, "relationship covers display artist"),
+        (["A", "X"], "A feat. X", [], [("A", "main"), ("X", "guest")], True, "relationship covers display artist"),
+        ([], "A & B", [], [("A & B", "main")], False, "no relationship artists"),
+        (["A"], "A & B", [], [("A & B", "main")], False, "relationship incomplete for display artist"),
+        (["X"], "X", ["X"], [("X", "main"), ("X", "guest")], False, "all relationship artists are guests"),
+        (["A"], "", [], [], False, "no display artist"),
     ],
 )
-def test_decide_main_artists(
+def test_decide_artists(
     rel_names: list[str],
     artist_name: str,
-    guest_keys: set[str],
-    expected_mains: list[tuple[str, str]],
+    title_guests: list[str],
+    expected_artists: list[tuple[str, str]],
     expected_explicit: bool,
     expected_reason: str,
 ) -> None:
-    mains, explicit, reason = _decide_main_artists(rel_names, artist_name, guest_keys)
+    artists, explicit, reason = _decide_artists(rel_names, artist_name, title_guests)
 
-    assert mains == expected_mains
+    assert artists == expected_artists
     assert explicit is expected_explicit
     assert reason == expected_reason
 
