@@ -2,8 +2,10 @@ import anyio
 import pytest
 from helpers.tagger_combine import make_tracks
 
+from salmon.common.credits import ScrapedClaim
 from salmon.sources.apple_music import AppleMusicBase
 from salmon.tagger.combine import combine_metadatas
+from salmon.tagger.pre_data import parse_artists
 from salmon.tagger.sources.apple_music import Scraper, _decide_main_artists
 from salmon.tagger.sources.base import generate_artists
 
@@ -268,6 +270,21 @@ def test_explicit_main_artists_survive_merge_onto_file_base() -> None:
     assert merged["tracks"]["1"]["1"]["explicit_main_artists"] is True
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["Simon & Garfunkel", "Tyler, The Creator", "Kool & The Gang", "Above & Beyond"],
+)
+def test_file_artist_parts_rejoin_apples_separator_named_artist(name: str) -> None:
+    apple_tracks = anyio.run(Scraper().parse_tracks, soup([name]))
+    base_tracks = make_tracks({"1": ["1"]}, isrc_prefix=None)
+    base_tracks["1"]["1"]["artists"] = parse_artists([name])
+    base_tracks["1"]["1"]["title"] = "A Track"
+
+    merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
+
+    assert merged["tracks"]["1"]["1"]["artists"] == [(name, "main")]
+
+
 def test_explicit_main_artists_survive_fragment_removal_in_merge() -> None:
     apple_tracks = anyio.run(Scraper().parse_tracks, soup(["John", "John Smith"]))
     base_tracks = make_tracks({"1": ["1"]}, isrc_prefix=None)
@@ -277,6 +294,46 @@ def test_explicit_main_artists_survive_fragment_removal_in_merge() -> None:
     merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
 
     assert merged["tracks"]["1"]["1"]["artists"] == [("John", "main"), ("John Smith", "main")]
+
+
+def test_explicit_main_artists_survive_fragment_removal_under_earlier_source_spelling() -> None:
+    apple_tracks = anyio.run(Scraper().parse_tracks, soup(["Beyoncé", "Beyoncé Knowles"]))
+    qobuz_tracks = make_tracks({"1": ["1"]}, isrc_prefix=None)
+    qobuz_tracks["1"]["1"]["artists"] = [("Beyonce", "main"), ("Beyonce Knowles", "main")]
+    qobuz_tracks["1"]["1"]["title"] = "A Track"
+
+    merged = combine_metadatas(("Qobuz", release(qobuz_tracks)), ("Apple Music", release(apple_tracks)))
+
+    assert len(merged["tracks"]["1"]["1"]["artists"]) == 2
+
+
+def test_file_fragment_is_dropped_against_apples_explicit_main_artist() -> None:
+    apple_tracks = anyio.run(Scraper().parse_tracks, soup(["Ultra Nate"]))
+    base_tracks = make_tracks({"1": ["1"]}, isrc_prefix=None)
+    base_tracks["1"]["1"]["artists"] = [("Ultra", "main")]
+    base_tracks["1"]["1"]["claims"] = [ScrapedClaim(name="Ultra", credited_as="Ultra", role="main", assumed=True)]
+    base_tracks["1"]["1"]["title"] = "A Track"
+
+    merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
+
+    assert merged["tracks"]["1"]["1"]["artists"] == [("Ultra Nate", "main")]
+
+
+def test_apple_explicit_main_blocks_entire_split_join_not_just_its_own_part() -> None:
+    first = soup(["A"], title="First")
+    second = soup(["A & B"], title="Second")
+    second["tracks"][0]["attributes"]["trackNumber"] = 2
+    apple_tracks = anyio.run(Scraper().parse_tracks, {"tracks": first["tracks"] + second["tracks"]})
+
+    base_tracks = make_tracks({"1": ["1", "2"]}, isrc_prefix=None)
+    base_tracks["1"]["1"]["artists"] = [("A", "main"), ("B", "main")]
+    base_tracks["1"]["1"]["title"] = "First"
+    base_tracks["1"]["2"]["artists"] = [("A & B", "main")]
+    base_tracks["1"]["2"]["title"] = "Second"
+
+    merged = combine_metadatas(("Apple Music", release(apple_tracks)), base=release(base_tracks))
+
+    assert merged["tracks"]["1"]["1"]["artists"] == [("A", "main"), ("B", "main")]
 
 
 def test_with_between_relationship_guests_is_not_an_artist() -> None:

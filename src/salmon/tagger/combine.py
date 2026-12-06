@@ -699,11 +699,21 @@ def _drop_fragments(tracks, claims):
         variations = _credited_names(track)
         guesses = _guesses(track["artists"], claims[id(track)], variations)
         if track.get("explicit_main_artists"):
-            # Apple's relationship already stated the main-credit boundaries; do not infer one name is a
-            # fragment of another. Free-text guests and the other roles still get the fragment check.
-            mains = [credit for credit in track["artists"] if credit[1] == "main"]
-            others = [credit for credit in track["artists"] if credit[1] != "main"]
-            track["artists"] = mains + check_for_artist_fragments(others, variations, guesses)
+            # Protect only the main credits Apple's relationship stated. Run the fragment check over the full list so
+            # Apple's mains can still drop another source's fragments, while keeping Apple's own mains intact even when
+            # an earlier source spelled the artist differently.
+            joins = _credited_joins(variations)
+            apple_mains = {
+                (_joined(joins, same_artist_key(claim.name)), claim.role)
+                for claim in claims[id(track)]
+                if claim.source == "Apple Music" and claim.role == "main"
+            }
+            kept = set(check_for_artist_fragments(list(track["artists"]), variations, guesses))
+            track["artists"] = [
+                credit
+                for credit in track["artists"]
+                if (_joined(joins, same_artist_key(credit[0])), credit[1]) in apple_mains or credit in kept
+            ]
         else:
             track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
 
@@ -847,7 +857,8 @@ def _join_split_names(claims, to_replace, explicit_main_artists=False):
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
     stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name. With
-    `explicit_main_artists`, main credits keep the boundaries Apple Music's artist relationships stated.
+    `explicit_main_artists`, Apple Music's own main credits keep the boundaries its artist relationships stated;
+    another source's split mains can still join.
 
     A claim the decision overrules (`_overruled`) joins nothing: it follows the claim that beat it, into the whole name
     when that one is joined, and loses to it again. One that agrees with a claim the decision keeps (the files' own
@@ -856,7 +867,11 @@ def _join_split_names(claims, to_replace, explicit_main_artists=False):
     kept = [claim for at, claim in enumerate(claims) if at not in overruled]
     joined = _joins_each_source_completes(kept, to_replace)
     if explicit_main_artists:
-        joined = {part: whole for part, whole in joined.items() if part[1] != "main"}
+        apple_mains = {
+            (claim.name, claim.role) for claim in kept if claim.source == "Apple Music" and claim.role == "main"
+        }
+        blocked = {(part[1], whole) for part, whole in joined.items() if part in apple_mains}
+        joined = {part: whole for part, whole in joined.items() if (part[1], whole) not in blocked}
     kept_keys = {(claim.name, claim.role) for claim in kept}
     renamed = []
     for at, claim in enumerate(claims):

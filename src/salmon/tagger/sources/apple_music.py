@@ -199,9 +199,8 @@ class Scraper(AppleMusicBase, MetadataMixin):
                 )
                 if explicit_main_artists:
                     # These main credits are stated per artist by the store, not inferred from a joined string:
-                    # the split-repair must not join them back by name. Title guests remain repairable. The flag
-                    # is per track, so other stores' main credits merged into it skip the repair too; see
-                    # TrackMetadata.explicit_main_artists until Apple's credits become stated claims (ADR 0007).
+                    # the split-repair and fragment check must keep Apple's own mains intact while still letting
+                    # other sources' credits repair against them. See TrackMetadata.explicit_main_artists.
                     new_track["explicit_main_artists"] = True
                 add_track(tracks, str(disc_num), track_num, new_track)
 
