@@ -1,17 +1,20 @@
 """Which files of the album folder a cross-upload takes (#1232): the source torrent's, every other one left out, and
 one salmon would read refused. ``decide`` makes each decision; the cases, then its rules as properties."""
 
+import os
 import random
 import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import pytest
 from torf import Torrent
 
+from salmon import interaction, placement
 from salmon.cross_upload_files import Found, Verdict, decide, left_out_note, read_folder
-from salmon.uploader.upload import generate_torrent
+from salmon.uploader.upload import collect_logfiles, generate_torrent
 
 LIMIT = 180
 FOLDER = "Artist - Album (2024) [WEB FLAC]"
@@ -169,16 +172,62 @@ def test_a_torrent_of_the_listed_files_only_is_named_for_the_album_folder(tmp_pa
     (album / "CD1").mkdir(parents=True)
     for name in ("CD1/01.flac", "CD1/notes.txt", "cover.jpg", "origin.yaml"):
         (album / name).write_bytes(name.encode())
-    site: Any = SimpleNamespace(
-        announce="https://tracker.test/announce", dot_torrents_dir=str(tmp_path), site_string="TEST", site_code="RED"
-    )
-
-    path, torrent = generate_torrent(site, str(album), normalize=False, files=files)
+    path, torrent = generate_torrent(_site(tmp_path), str(album), normalize=False, files=files)
 
     # torf's Torrent.filepaths would name the second one CD1, after the files' common folder.
     written = Torrent.read(path)
     assert (written.name, sorted(str(file) for file in written.files)) == ("Album", [f"Album/{f}" for f in files])
     assert torrent.verify(str(album))
+
+
+def _site(tmp_path: Path) -> Any:
+    return SimpleNamespace(
+        announce="https://tracker.test/announce", dot_torrents_dir=str(tmp_path), site_string="TEST", site_code="RED"
+    )
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs file permissions that bind (not root)")
+def test_a_file_left_out_that_salmon_may_not_read_is_never_read_for_the_torrent(tmp_path: Path) -> None:
+    album = tmp_path / "Album"
+    album.mkdir()
+    (album / "01.flac").write_bytes(b"one")
+    (album / "origin.yaml").write_bytes(b"root's")
+    (album / "origin.yaml").chmod(0)
+    try:
+        _path, torrent = generate_torrent(_site(tmp_path), str(album), normalize=False, files=["01.flac"])
+    finally:
+        (album / "origin.yaml").chmod(0o644)
+
+    assert [str(file) for file in torrent.files] == ["Album/01.flac"]
+
+
+def test_the_logs_sent_with_a_torrent_of_the_listed_files_are_its_own(tmp_path: Path) -> None:
+    album = tmp_path / "Album"
+    (album / "CD1").mkdir(parents=True)
+    for name in ("CD1/rip.log", "rerip.log"):
+        (album / name).write_bytes(name.encode())
+
+    async def collect() -> list[tuple[str, bytes]]:
+        return await collect_logfiles(str(album), files={"CD1/rip.log"})
+
+    assert anyio.run(collect) == [("rip.log", b"CD1/rip.log")]
+
+
+def test_the_copy_question_counts_only_what_is_copied(monkeypatch, tmp_path: Path) -> None:
+    album = tmp_path / "Album"
+    (album / "Scans").mkdir(parents=True)
+    (album / "01.flac").write_bytes(b"x" * 3_000_000)
+    (album / "Scans" / "big.tif").write_bytes(b"x" * 5_000_000)
+    asked: list[str] = []
+
+    async def confirm(text: str, **_kwargs: Any) -> bool:
+        asked.append(text)
+        return True
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+    anyio.run(placement._agree_to_copy, str(album), "/elsewhere/Album", "why", placement.only(str(album), ["01.flac"]))
+
+    assert f"{album} (3 MB)" in asked[0]
 
 
 # decide's rules, as properties over generated folders (AGENTS.md, #1154).

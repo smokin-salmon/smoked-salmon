@@ -281,7 +281,7 @@ async def _build(src: str, built: str, dest: str, ignore: Ignore | None) -> bool
         except _LinksUnavailable as why:
             # The links made so far go before the question, and before the copy: copy2 onto one is SameFileError.
             _remove_folder(built)
-            await _agree_to_copy(src, dest, str(why))
+            await _agree_to_copy(src, dest, str(why), ignore)
             await anyio.lowlevel.checkpoint()
     shutil.copytree(src, built, copy_function=shutil.copy2, ignore=ignore)
     return False
@@ -309,10 +309,15 @@ def _reaches_library(src: str) -> bool:
     return False
 
 
-async def _agree_to_copy(src: str, dest: str, why: str) -> None:
+async def _agree_to_copy(src: str, dest: str, why: str, ignore: Ignore | None = None) -> None:
     size = 0
-    for root, _folders, files in os.walk(src):
+    for root, folders, files in os.walk(src):
+        # What the copy leaves out is not counted.
+        left_out = set(ignore(root, [*folders, *files])) if ignore is not None else set()
+        folders[:] = [name for name in folders if name not in left_out]
         for name in files:
+            if name in left_out:
+                continue
             with suppress(OSError):  # Only the question's figure: the copy reports what it can't read
                 size += os.path.getsize(os.path.join(root, name))
     album = f"{src} ({size / 1e6:.0f} MB)"

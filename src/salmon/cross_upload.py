@@ -258,8 +258,8 @@ class Release:
     track_data: dict[str, Any] = field(default_factory=dict)  # Read from the files, when needed
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
-    # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232).
-    torrent_files: tuple[str, ...] = ()
+    # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232). None: all.
+    torrent_files: tuple[str, ...] | None = None
 
     @property
     def torrent(self) -> dict[str, Any]:
@@ -1472,7 +1472,7 @@ async def _upload(
     taken = release.torrent_files
     folder = await placed.place(str(release.path), target.site_code, files=taken)
     torrent_path, torrent = generate_torrent(target, folder, normalize=False, files=taken)
-    files = await compile_files(folder, torrent, {"source": release.torrent["media"]})
+    files = await compile_files(folder, torrent, {"source": release.torrent["media"]}, files=taken)
     if not dryrun.active():
         click.secho(f"Uploading {release.path.name} to {target.site_string}...", fg="yellow")
     torrent_id, group_id = await target.upload(dict(data), files)
