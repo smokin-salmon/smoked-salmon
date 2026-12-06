@@ -403,6 +403,7 @@ class PlacedFolders:
         self._keep = keep
         self._skipped: list[str] = []  # The destinations a tracker was skipped over, whatever the reason
         self._made: dict[str, str] = {}  # Each folder the run made, and the one it was made from
+        self._made_with: dict[str, frozenset[str] | None] = {}  # The files each holds of its source; None: all
         self._conversion_dirs: dict[tuple[str, str], str] = {}
         # Conversions by path: those the run made, or began to, that pre_torrent is not done with, and those it is.
         # One made again is in both.
@@ -455,10 +456,13 @@ class PlacedFolders:
             return src
         for made, made_from in self._made.items():
             if same_folder(made, dest):
-                if made_from == src:
-                    # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
-                    return made
-                raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
+                if made_from != src:
+                    raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
+                if self._made_with.get(made) != (None if files is None else frozenset(files)):
+                    # Two torrents of one folder that list different files of it (#1232).
+                    raise PlacementDeclined(f"Not using {dest}: this run made it with other files of {src}.")
+                # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
+                return made
         try:
             await self._make(src, dest, files)
         except (OSError, PlacementError) as error:
@@ -477,6 +481,7 @@ class PlacedFolders:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
         await place_folder(src, dest, ignore=None if files is None else only(src, files))
         self._made[dest] = src
+        self._made_with[dest] = None if files is None else frozenset(files)
 
     def conversion_dir(self, album: str, kind: str, code: str) -> str:
         """Where tracker `code`'s conversion of album is made: where this run made that kind, else its directory."""

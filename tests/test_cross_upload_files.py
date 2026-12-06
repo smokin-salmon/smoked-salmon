@@ -10,6 +10,7 @@ from typing import Any
 
 import anyio
 import pytest
+from helpers.tracker_dirs import tracker_dirs
 from torf import Torrent
 
 from salmon import interaction, placement
@@ -56,6 +57,9 @@ def test_a_file_the_torrent_does_not_list_is_left_out_at_the_top_and_in_a_disc_f
         ("CD2/02. Extra.FLAC", Verdict.DIFFERS),
         ("bonus.m4a", Verdict.DIFFERS),
         ("track.dsf", Verdict.DIFFERS),
+        # Lossy files the converters refuse a folder for, wherever they are in it.
+        ("bonus.opus", Verdict.DIFFERS),
+        ("CD2/bonus.OGG", Verdict.DIFFERS),
         ("rip.log", Verdict.DIFFERS),
         ("CD2/Rip.LOG", Verdict.DIFFERS),
         # macOS's metadata files: salmon reads none of them, as get_audio_files and the log checks skip them.
@@ -121,6 +125,16 @@ def test_a_name_written_decomposed_on_disk_is_the_listed_one_and_kept_as_written
     files = _decide({decomposed: Found(4)}, listed={"Café.flac": 4})
 
     assert files.kept == (decomposed,)
+
+
+def test_the_path_length_is_measured_as_the_torrent_writes_it_the_spelling_on_disk() -> None:
+    composed = "é" * 20 + ".flac"
+    decomposed = unicodedata.normalize("NFD", composed)
+    limit = len(f"{FOLDER}/{composed}")  # The decomposed spelling is 20 characters longer
+
+    files = decide({composed: 4}, {decomposed: Found(4)}, folder_name=FOLDER, max_path_length=limit)
+
+    assert files.refusal(Path(FOLDER), "RED") == f"1 path(s) are longer than RED's {limit} characters"
 
 
 def test_a_second_spelling_of_a_listed_name_is_not_the_torrents() -> None:
@@ -228,6 +242,25 @@ def test_the_copy_question_counts_only_what_is_copied(monkeypatch, tmp_path: Pat
     anyio.run(placement._agree_to_copy, str(album), "/elsewhere/Album", "why", placement.only(str(album), ["01.flac"]))
 
     assert f"{album} (3 MB)" in asked[0]
+
+
+def test_a_folder_a_run_placed_with_other_files_is_not_used_again(monkeypatch, tmp_path: Path) -> None:
+    """Two torrents of one album folder, the second listing a booklet the first leaves out."""
+    dirs = tracker_dirs(monkeypatch, tmp_path)
+    album = dirs.ops / "Album"
+    album.mkdir(parents=True)
+    for name in ("01.flac", "booklet.pdf"):
+        (album / name).write_bytes(name.encode())
+    placed = placement.PlacedFolders(str(album))
+
+    async def run() -> None:
+        first = await placed.place(str(album), "RED", files=("01.flac",))
+        assert sorted(os.listdir(first)) == ["01.flac"]
+        assert await placed.place(str(album), "RED", files=("01.flac",)) == first
+        with pytest.raises(placement.PlacementDeclined, match="this run made it with other files"):
+            await placed.place(str(album), "RED", files=("01.flac", "booklet.pdf"))
+
+    anyio.run(run)
 
 
 # decide's rules, as properties over generated folders (AGENTS.md, #1154).
