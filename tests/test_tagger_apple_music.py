@@ -74,6 +74,17 @@ def test_an_artist_whose_name_holds_a_separator_stays_whole(name: str) -> None:
     assert tracks["1"][1]["artists"] == [(name, "main")]
 
 
+def test_a_null_relationship_artist_name_is_ignored() -> None:
+    s = soup(["Main"])
+    s["tracks"][0]["relationships"]["artists"]["data"].append(
+        {"type": "artists", "id": "a2", "attributes": {"name": None}}
+    )
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main", "main")]
+
+
 def test_a_display_string_without_included_artists_is_kept_whole() -> None:
     tracks = anyio.run(Scraper().parse_tracks, soup(["Archie Hamilton", "US Two"], include_artists=False))
 

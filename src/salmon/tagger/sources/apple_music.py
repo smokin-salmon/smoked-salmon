@@ -166,13 +166,13 @@ class Scraper(AppleMusicBase, MetadataMixin):
                 if track_num <= 0:
                     continue
 
-                raw_title = attrs.get("name", "").strip()
+                raw_title = (attrs.get("name") or "").strip()
                 title = RE_FEAT.sub("", raw_title)
 
                 artist_rels = (item.get("relationships") or {}).get("artists") or {}
                 rel_names: list[str] = []
                 for rel in artist_rels.get("data") or []:
-                    name = (rel.get("attributes") or {}).get("name", "").strip()
+                    name = ((rel.get("attributes") or {}).get("name") or "").strip()
                     if rel.get("type") == "artists" and name and name not in rel_names:
                         rel_names.append(name)
 
