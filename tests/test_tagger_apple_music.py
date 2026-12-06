@@ -105,7 +105,7 @@ def test_a_whole_name_on_another_track_does_not_join_two_explicit_artists() -> N
 
 
 def test_exemption_survives_repeated_generate_artists_passes() -> None:
-    # combine.py, metadata.py and review.py run generate_artists again on the same tracks.
+    # The marker must remain readable if the parse-level repair is invoked again before the merge.
     first = soup(["A", "B"], title="First")
     second = soup(["AB"], title="Second")
     second["tracks"][0]["attributes"]["trackNumber"] = 2
