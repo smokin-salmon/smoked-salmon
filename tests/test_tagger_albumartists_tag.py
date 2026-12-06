@@ -9,6 +9,7 @@ from helpers.tagger_multi_value_tags import (
     _metadata,
     _mp3_album,
     _trackmeta,
+    _write_flac,
     _write_m4a,
 )
 from mutagen.flac import FLAC
@@ -18,7 +19,7 @@ from mutagen.mp4 import MP4
 
 from salmon import cfg
 from salmon.converter import transcoding
-from salmon.tagger.retagger import tag_files
+from salmon.tagger.retagger import collect_album_data, print_changes, tag_files
 
 DUO = [("Dree Low", "main"), ("Owen", "main")]
 CROWD = [(name, "main") for name in ("A", "B", "C", "D")]
@@ -123,3 +124,22 @@ def test_an_m4a_gets_no_albumartists(tmp_path):
     _tag(tmp_path, DUO)
 
     assert not [key for key in MP4(tmp_path / "01.m4a") if "albumartists" in key.lower()]
+
+
+@pytest.mark.parametrize("m4a_first", [True, False], ids=["m4a first", "flac first"])
+def test_the_preview_lists_albumartists_for_the_files_that_get_it(tmp_path, capsys, m4a_first):
+    # The preview read the first file for the whole folder: an M4A first hid the tag the FLAC gets, a FLAC first
+    # showed the tag the M4A does not.
+    _write_m4a(tmp_path / ("01.m4a" if m4a_first else "02.m4a"), trkn=[(1, 0)])
+    _write_flac(tmp_path / ("02.flac" if m4a_first else "01.flac"), TRACKNUMBER="2", TITLE="Song")
+    tags = _gather(tmp_path)
+    assert list(tags)[0].endswith("m4a") is m4a_first
+    metadata = {**_metadata(_trackmeta(DUO)), "artists": DUO}
+
+    print_changes(collect_album_data(metadata), {}, next(iter(tags.values())), tags=tags)
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if "albumartists" in line]
+    assert len(lines) == 1
+    assert "Dree Low; Owen" in lines[0]
+    assert "01.flac" in lines[0] or "02.flac" in lines[0]
+    assert "m4a" not in lines[0]

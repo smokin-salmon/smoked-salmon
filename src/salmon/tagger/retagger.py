@@ -79,7 +79,7 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
             return None
         pairs = pair_files_with_tracks(tags, metadata, move_numbered=True)
     track_changes = _track_changes(pairs)
-    print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear)
+    print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear, tags=tags)
     if (
         auto_rename
         or await interaction.assume_defaults()
@@ -605,8 +605,12 @@ def _ordered_unique(values):
     return list(dict.fromkeys(values))
 
 
-def print_changes(album_changes, track_changes, a_track, clear=None):
-    """Print all the proposed track changes, then all the album data."""
+def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
+    """Print all the proposed track changes, then all the album data.
+
+    ``tags`` (every file's tags, by filename) lets a tag some formats lack (ALBUMARTISTS: not M4A) be listed for
+    the files that get it, as ``retag_files`` writes it. Without it, ``a_track`` stands for every file.
+    """
     if any(t for t in track_changes.values()):
         click.secho("\nProposed tag changes:", fg="yellow", bold=True)
     for filename, changes in track_changes.items():
@@ -618,23 +622,29 @@ def print_changes(album_changes, track_changes, a_track, clear=None):
 
     click.secho("\nAlbum tags (applied to all):", fg="yellow", bold=True)
     for field, value in album_changes.items():
-        if field == "albumartists" and _is_aac(a_track):
-            continue
-        previous = getattr(a_track, field, None)
+        track, only = a_track, ""
+        if field == "albumartists":
+            receivers = {name: t for name, t in (tags or {None: a_track}).items() if not _is_aac(t)}
+            if not receivers:
+                continue
+            track = next(iter(receivers.values()))
+            if tags and len(receivers) < len(tags):
+                only = f"  (only {', '.join(map(str, receivers))})"
+        previous = getattr(track, field, None)
         if isinstance(value, list):
             # What the file would hold, so the values are compared as the file keeps them, not as text
-            value = _written(a_track, value)
+            value = _written(track, value)
             previous = _values(previous) if previous is not None else None
             is_different = (previous or []) != _values(value)
         else:
             is_different = _joined(previous) != str(value)
         previous, value = _shown(previous, value)
         if not is_different:
-            click.secho(f"> {field.ljust(13)} ••• {previous}")
+            click.secho(f"> {field.ljust(13)} ••• {previous}{only}")
         else:
             click.echo(
                 f"> {click.style(str(field.ljust(13)), bold=True)} ••• {str(previous)} "
-                f"{ARROWS} {click.style(str(value), bold=True)}"
+                f"{ARROWS} {click.style(str(value), bold=True)}{only}"
             )
     for field, previous in sorted((clear or {}).items()):
         click.echo(
