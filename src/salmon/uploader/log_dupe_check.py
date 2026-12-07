@@ -122,15 +122,18 @@ def read_album_rip(path: str) -> tuple[Rip, int] | None:
     return None if rip is None else (rip, flacs)
 
 
-def rip_logs_after_script(check: RipLogCheck | None, path: str) -> RipLogCheck | None:
-    """The comparison for the trackers still to come, once pre_torrent changed the album's logs: the rip read again.
+def rip_logs_after_script(
+    check: RipLogCheck | None, path: str, source: str | None, fmt: str | None, *, uploads_flac: bool
+) -> RipLogCheck | None:
+    """The comparison for the trackers still to come, once pre_torrent changed the album's logs: the rip read again,
+    as rip_log_check_for reads it (a log the script added included).
 
     What was spent and answered stays; what was compared with the old rip goes. None when no log is left to read.
     """
-    if check is None:
-        return None
-    read = read_album_rip(path)
-    return None if read is None else replace(check, rip=read[0], flac_files=read[1], results={})
+    fresh = rip_log_check_for(path, source, fmt, uploads_flac=uploads_flac)
+    if check is None or fresh is None:
+        return fresh
+    return replace(check, rip=fresh.rip, flac_files=fresh.flac_files, results={})
 
 
 def rip_log_check_for(path: str, source: str | None, fmt: str | None, *, uploads_flac: bool) -> RipLogCheck | None:

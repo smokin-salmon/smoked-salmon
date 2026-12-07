@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import anyio
+import asyncclick as click
 import pytest
 from aiohttp import web
 from aiolimiter import AsyncLimiter
@@ -90,13 +91,21 @@ def test_after_pre_torrent_the_rip_is_read_again_and_the_budget_kept(tmp_path: P
     before.refused.add(("RED", GROUP_ID))
     before.results[("RED", GROUP_ID)] = None
     (tmp_path / "rip.log").write_text(eac_log(DISC_2, PEAKS))
-    after = rip_logs_after_script(before, str(tmp_path))
+    after = rip_logs_after_script(before, str(tmp_path), "CD", "FLAC", uploads_flac=True)
     assert after is not None
     assert [track.end_sector for track in after.rip.discs[0].tracks] == DISC_2
     assert (after.spent, after.refused, after.results) == ({"RED": 3}, {("RED", GROUP_ID)}, {})
     (tmp_path / "rip.log").unlink()
-    assert rip_logs_after_script(after, str(tmp_path)) is None
-    assert rip_logs_after_script(None, str(tmp_path)) is None
+    assert rip_logs_after_script(after, str(tmp_path), "CD", "FLAC", uploads_flac=True) is None
+
+
+def test_after_pre_torrent_a_log_it_added_is_compared(tmp_path: Path) -> None:
+    _flacs(tmp_path, 2)
+    (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
+    added = rip_logs_after_script(None, str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    assert added is not None
+    assert added.spent == {}
+    assert rip_logs_after_script(None, str(tmp_path), "WEB", "FLAC", uploads_flac=True) is None
 
 
 def test_an_album_without_a_readable_log_reads_to_none(tmp_path: Path) -> None:
@@ -726,17 +735,55 @@ def test_salmon_up_says_it_before_uploading(
     assert [index for index, step in enumerate(sent) if step == ("GET", "riplog")][0] < posts[0]
 
 
-def test_a_log_pre_torrent_removes_is_not_compared_after_it(monkeypatch: pytest.MonkeyPatch, dirs) -> None:  # noqa: F811
+RIPPED = eac_log(DISC_1, PEAKS)
+TOC_LESS = eac_log(DISC_1, PEAKS, toc=False)
+
+
+@pytest.mark.parametrize(
+    ("logs", "pre_torrent", "their_log", "said"),
+    [
+        # It removes the log: RED compared before it, OPS has nothing to compare.
+        (
+            {"rip.log": RIPPED},
+            "(folder / 'rip.log').unlink()",
+            RIPPED,
+            ["Within RED's reporting thresholds of torrent 12"],
+        ),
+        # It adds the only log: OPS compares it.
+        (
+            {},
+            f"(folder / 'rip.log').write_text({RIPPED!r})",
+            RIPPED,
+            ["Within OPS's reporting thresholds of torrent 12"],
+        ),
+        # It removes one of two identical logs without a TOC: two discs at RED's comparison, one at OPS's.
+        (
+            {"rip.log": TOC_LESS, "copy.log": TOC_LESS},
+            "(folder / 'copy.log').unlink()",
+            TOC_LESS,
+            ["on RED\n  Not within: torrent 12 (1 disc against your 2)", "on OPS\n  Same audio as torrent 12"],
+        ),
+    ],
+    ids=["removed", "added", "a-copy-removed"],
+)
+def test_the_trackers_after_pre_torrent_compare_the_logs_it_left(
+    logs: dict[str, str],
+    pre_torrent: str,
+    their_log: str,
+    said: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    dirs,  # noqa: F811
+) -> None:
     downloads, torrents = dirs
     album = _album(downloads.parent / "ripped" / "Album")
-    log = eac_log(DISC_1, PEAKS)
-    (album / "rip.log").write_text(log)
-    configure(monkeypatch, pre_torrent=Script(downloads.parent / "mine.py", "(folder / 'rip.log').unlink()").command)
+    for name, log in logs.items():
+        (album / name).write_text(log)
+    configure(monkeypatch, pre_torrent=Script(downloads.parent / "mine.py", pre_torrent).command)
     held = {"id": 12, **cd_flac(12, log_ids=None), "remastered": False, "fileList": album_file_list()}
     row = {"groupId": DRY_RUN_GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2020}
     torrent = {"torrentId": 12, **{key: held[key] for key in LOGGED}}
     row |= {"releaseType": "Album", "tags": [], "torrents": [torrent]}
-    tracker = DryRunTracker(group_torrents=[held], rip_logs={12: log}, browse_results=[row])
+    tracker = DryRunTracker(group_torrents=[held], rip_logs={12: their_log}, browse_results=[row])
 
     async def no_log_check(*_args: Any) -> None:
         return None
@@ -753,9 +800,11 @@ def test_a_log_pre_torrent_removes_is_not_compared_after_it(monkeypatch: pytest.
         construct_rls_data=_returning_async({**RLS_DATA, "year": 2020}),
     )
 
-    assert run.result.exit_code == 0, run.result.output
-    assert "Within RED's reporting thresholds of torrent 12" in run.result.output  # Before the script
-    assert "Within OPS's" not in run.result.output
+    output = click.unstyle(run.result.output)
+    assert run.result.exit_code == 0, output
+    assert output.count("Rip logs: compared") == len(said)
+    assert [output.find(line) for line in said] == sorted(output.find(line) for line in said)  # RED's, then OPS's
+    assert -1 not in [output.find(line) for line in said]
 
 
 LOGGED = ("media", "format", "encoding", "hasLog")

@@ -989,7 +989,9 @@ async def _upload_staged(  # noqa: C901
             skip_log_check=skip_log_check,
         )
         if logs_changed:  # The trackers still to come compare the logs the torrent will have
-            rip_logs = rip_logs_after_script(rip_logs, path)
+            rip_logs = rip_logs_after_script(
+                rip_logs, path, source, rls_data["format"], uploads_flac=flac_group is None
+            )
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:

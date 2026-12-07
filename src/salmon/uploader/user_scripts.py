@@ -17,6 +17,7 @@ import signal
 import stat
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any, Literal
@@ -167,12 +168,12 @@ async def run_pre_torrent(
         album_itself=original is None and same_folder(path, source_folder),
     )
     # A log only renamed was checked. An edited one must not go up on the strength of the check before it.
-    after = set((await _digests(path, (".log",))).values())
-    unchecked = after - set(logs.values())
+    after = Counter((await _digests(path, (".log",))).values())
+    unchecked = set(after) - set(logs.values())
     if unchecked and source == "CD" and not skip_log_check:
         click.secho("\npre_torrent changed or added a log.", fg="yellow")
         await _check_logs(path)
-    return after != set(logs.values())
+    return after != Counter(logs.values())  # Counted: removing one of two identical logs is a change too
 
 
 def _unlink_others(folder: str) -> None:
