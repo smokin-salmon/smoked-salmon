@@ -259,7 +259,16 @@ def test_without_a_toc_only_equal_crcs_match(bounds) -> None:
 
 @pytest.mark.parametrize(
     ("ours", "theirs", "label"),
-    [(100, 100, "dupe"), (99, 100, "dupe"), (100, 85, "trump"), (None, 100, None), (100, None, None)],
+    [
+        (100, 100, "dupe"),
+        (99, 100, "dupe"),
+        (None, 100, "dupe"),  # Theirs is 100: no score of ours beats it
+        (100, 85, "trump"),
+        (85, 85, "dupe"),
+        (80, 85, "dupe"),
+        (None, 85, None),
+        (100, None, None),
+    ],
 )
 def test_verdict(ours: int | None, theirs: int | None, label: str | None) -> None:
     assert verdict(ours, theirs) == label

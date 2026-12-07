@@ -20,10 +20,9 @@ import asyncclick as click
 import cambia
 
 from salmon import cfg, interaction
-from salmon.checks.logs import parse_log
 from salmon.common.files import is_apple_double
 from salmon.common.strings import numeric_id
-from salmon.errors import LogCheckSkipped, LoginError, RateLimitedError, RequestError, RequestFailedError
+from salmon.errors import LoginError, RateLimitedError, RequestError, RequestFailedError
 from salmon.trackers.rip_log_bounds import RipLogBounds
 from salmon.uploader.log_dupes import (
     SAME_AUDIO,
@@ -89,13 +88,9 @@ class RipLogCheck:
     refused: set[tuple[str, int]] = field(default_factory=set)
 
 
-def read_album_rip(path: str) -> tuple[Rip, int] | None:
-    """The album's rip, from every rip log under it, and its number of FLAC files; None when no log is read.
-
-    A .log cambia can't read (another program's) is left out, with one line.
-    """
-    responses, names = [], []
-    flacs = 0
+def _album_logs(path: str) -> tuple[list[str], int]:
+    """The .log files under path, in order, and its number of FLAC files."""
+    logs, flacs = [], 0
     for root, _folders, files in os.walk(path):
         for name in sorted(files):
             lower = name.lower()
@@ -104,12 +99,29 @@ def read_album_rip(path: str) -> tuple[Rip, int] | None:
             if lower.endswith(".flac"):
                 flacs += 1
             elif lower.endswith(".log"):
-                try:
-                    responses.append(parse_log(os.path.join(root, name)))
-                except (LogCheckSkipped, OSError) as err:
-                    click.secho(f"Left out of the rip log comparison: {err}", fg="yellow")
-                else:
-                    names.append(name)
+                logs.append(os.path.join(root, name))
+    return logs, flacs
+
+
+async def read_album_rip(path: str) -> tuple[Rip, int] | None:
+    """The album's rip, from every rip log under it, and its number of FLAC files; None when no log is read.
+
+    A .log cambia can't read (another program's, or one it would crash on) is left out, with one line.
+    """
+    logs, flacs = await anyio.to_thread.run_sync(_album_logs, path)
+    responses, names = [], []
+    for log in logs:
+        name = os.path.relpath(log, path)
+        try:
+            response = await _parsed_safely(await anyio.Path(log).read_bytes())
+        except OSError as err:
+            click.secho(f"Left out of the rip log comparison: could not read {name}: {err.strerror}", fg="yellow")
+            continue
+        if response is None:
+            click.secho(f"Left out of the rip log comparison: cambia could not read {name}.", fg="yellow")
+            continue
+        responses.append(response)
+        names.append(name)
     try:
         rip = rip_from_cambia(responses)
     except UnclearDiscs as err:
@@ -122,25 +134,34 @@ def read_album_rip(path: str) -> tuple[Rip, int] | None:
     return None if rip is None else (rip, flacs)
 
 
-def rip_logs_after_script(
-    check: RipLogCheck | None, path: str, source: str | None, fmt: str | None, *, uploads_flac: bool
+async def rip_logs_after_script(
+    check: RipLogCheck | None,
+    path: str,
+    source: str | None,
+    fmt: str | None,
+    *,
+    uploads_flac: bool,
+    skip_log_check: bool,
 ) -> RipLogCheck | None:
     """The comparison for the trackers still to come, once pre_torrent changed the album's logs: the rip read again,
     as rip_log_check_for reads it (a log the script added included).
 
     What was spent and answered stays; what was compared with the old rip goes. None when no log is left to read.
     """
-    fresh = rip_log_check_for(path, source, fmt, uploads_flac=uploads_flac)
+    fresh = await rip_log_check_for(path, source, fmt, uploads_flac=uploads_flac, skip_log_check=skip_log_check)
     if check is None or fresh is None:
         return fresh
     return replace(check, rip=fresh.rip, flac_files=fresh.flac_files, results={})
 
 
-def rip_log_check_for(path: str, source: str | None, fmt: str | None, *, uploads_flac: bool) -> RipLogCheck | None:
-    """The run's comparison of a CD FLAC with the group's, or None: setting off, no CD FLAC going up, no log read."""
-    if not (cfg.upload.compare_rip_logs and source == "CD" and fmt == "FLAC" and uploads_flac):
+async def rip_log_check_for(
+    path: str, source: str | None, fmt: str | None, *, uploads_flac: bool, skip_log_check: bool
+) -> RipLogCheck | None:
+    """The run's comparison of a CD FLAC with the group's, or None: setting off, --skip-log-check (no log is read
+    then), no CD FLAC going up, no log read."""
+    if skip_log_check or not (cfg.upload.compare_rip_logs and source == "CD" and fmt == "FLAC" and uploads_flac):
         return None
-    read = read_album_rip(path)
+    read = await read_album_rip(path)
     return None if read is None else RipLogCheck(rip=read[0], flac_files=read[1])
 
 
@@ -182,22 +203,23 @@ async def log_ids_of(site: "BaseGazelleApi", torrent_id: int) -> tuple[int, ...]
     return found
 
 
-# Some malformed logs make cambia panic, which aborts the process: no except catches it. A fetched log is another
-# user's file, so a child parses it first, and only a log it read is parsed here.
+# Some malformed logs make cambia panic, which aborts the process (and under salmon web, the server): no except
+# catches it. So a child parses each log first, the album's and the fetched ones alike, and only a log it read is
+# parsed here.
 _PARSE_IN_A_CHILD = "import sys, cambia; cambia.parse_log_content(sys.stdin.buffer.read())"
 PARSE_SECONDS = 30
 
 
-async def _parse_fetched(raw: bytes) -> "cambia.CambiaResponse":
-    """A fetched log as cambia parses it, once a child parsed it without failing or ending, within PARSE_SECONDS."""
+async def _parsed_safely(raw: bytes) -> "cambia.CambiaResponse | None":
+    """A log as cambia parses it, once a child parsed it without failing or ending within PARSE_SECONDS; else None."""
     with anyio.move_on_after(PARSE_SECONDS):
         child = await anyio.run_process([sys.executable, "-I", "-c", _PARSE_IN_A_CHILD], input=raw, check=False)
         if child.returncode == 0:
             try:
                 return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)
             except ValueError:
-                pass
-    raise LogFetchFailed("cambia could not read its log")
+                return None
+    return None
 
 
 async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[int]) -> Rip:
@@ -208,7 +230,10 @@ async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[i
             answer = await site.api_call("riplog", params={"id": torrent_id, "logid": log_id})
         except RequestFailedError as err:
             raise LogFetchFailed(f"could not fetch its log: {err}") from err
-        responses.append(await _parse_fetched(decode_riplog(answer)))
+        response = await _parsed_safely(decode_riplog(answer))
+        if response is None:
+            raise LogFetchFailed("cambia could not read its log")
+        responses.append(response)
     try:
         rip = rip_from_cambia(responses)
     except UnclearDiscs as err:
@@ -337,11 +362,14 @@ def _within_lines(site: "BaseGazelleApi", outcome: Outcome, our_score: int | Non
     else:
         colon = ":" if outcome.label else ""
         lines = [f"  Within {site.site_string}'s reporting thresholds of torrent {torrent_id} ({described}){colon}"]
-    scores = f"your log scores {our_score}, its {outcome.torrent.get('logScore')}"
+    their_score = outcome.torrent.get("logScore")
     if outcome.label == "dupe":
+        scores = f"its log scores {their_score}"
+        if our_score is not None:
+            scores = f"your log scores {our_score}, its {their_score}"
         lines.append(f"    likely a dupe ({scores})")
     elif outcome.label == "trump":
-        lines.append(f"    likely a trump ({scores}): report it once yours is up")
+        lines.append(f"    a likely trump, if {site.site_string} scores your log higher than {their_score}")
     return lines
 
 
@@ -377,14 +405,15 @@ def print_comparison(
 async def _refuses_to_upload_anyway(
     check: RipLogCheck, key: tuple[str, int], comparison: GroupComparison, flagged: Collection[object]
 ) -> bool:
-    """On a likely dupe, "Upload anyway?", once per tracker and group; True when the answer is no, now or then.
+    """With a torrent within the bounds, a likely dupe, a likely trump or neither, "Upload anyway?", once per tracker
+    and group; True when the answer is no, now or then.
 
-    Not asked with -yyy, nor when every likely dupe is a torrent the DUPE RISK lines already named.
+    Not asked with -yyy, nor when every torrent within is one the DUPE RISK lines already named.
     """
     if key in check.refused:
         return True
-    dupes = {outcome.torrent.get("id") for outcome in comparison.outcomes if outcome.label == "dupe"}
-    if not dupes or dupes <= set(flagged) or key in check.asked or await interaction.assume_defaults():
+    within = {outcome.torrent.get("id") for outcome in comparison.outcomes if outcome.within}
+    if not within or within <= set(flagged) or key in check.asked or await interaction.assume_defaults():
         return False
     check.asked.add(key)
     if await interaction.confirm("Upload anyway?", default=True):

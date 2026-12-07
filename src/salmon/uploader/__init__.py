@@ -881,7 +881,9 @@ async def _upload_staged(  # noqa: C901
                     skip_log_check=skip_log_check,
                 )
                 # A CD FLAC's rip log, compared with those of the group's CD FLACs at each group question (#1228).
-                rip_logs = rip_log_check_for(path, source, rls_data["format"], uploads_flac=flac_group is None)
+                rip_logs = await rip_log_check_for(
+                    path, source, rls_data["format"], uploads_flac=flac_group is None, skip_log_check=skip_log_check
+                )
 
                 if group_fetch is not None:
                     group_id, weighed_against, search_failed, missing_group = await _take_group_search(
@@ -989,8 +991,13 @@ async def _upload_staged(  # noqa: C901
             skip_log_check=skip_log_check,
         )
         if logs_changed:  # The trackers still to come compare the logs the torrent will have
-            rip_logs = rip_logs_after_script(
-                rip_logs, path, source, rls_data["format"], uploads_flac=flac_group is None
+            rip_logs = await rip_logs_after_script(
+                rip_logs,
+                path,
+                source,
+                rls_data["format"],
+                uploads_flac=flac_group is None,
+                skip_log_check=skip_log_check,
             )
         lossy_comment = None
         spectral_urls = None

@@ -5,7 +5,7 @@ The trackers are local fakes answering riplog and torrent from logs of our own (
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -41,11 +41,32 @@ from salmon.uploader.log_dupe_check import (
     rip_log_check_for,
     rip_logs_after_script,
 )
+from salmon.uploader.log_dupes import Rip
 
 DISC_1 = [13499, 31499]
 DISC_2 = [20000, 41000]
 PEAKS = [0.987, 0.9]
 GROUP_ID = 77
+
+
+def read_rip(path: Path) -> tuple[Rip, int] | None:
+    return anyio.run(read_album_rip, str(path))
+
+
+def check_for(
+    path: Path, source: str = "CD", fmt: str = "FLAC", *, uploads_flac: bool = True, skip_log_check: bool = False
+) -> RipLogCheck | None:
+    found = partial(rip_log_check_for, str(path), source, fmt, uploads_flac=uploads_flac, skip_log_check=skip_log_check)
+    return anyio.run(found)
+
+
+def after_script(
+    check: RipLogCheck | None, path: Path, *, source: str = "CD", skip_log_check: bool = False
+) -> RipLogCheck | None:
+    found = partial(
+        rip_logs_after_script, check, str(path), source, "FLAC", uploads_flac=True, skip_log_check=skip_log_check
+    )
+    return anyio.run(found)
 
 
 def _flacs(folder: Path, count: int) -> None:
@@ -58,7 +79,7 @@ def test_two_disc_logs_are_two_discs(tmp_path: Path) -> None:
     for disc, ends in (("CD1", DISC_1), ("CD2", DISC_2)):
         _flacs(tmp_path / disc, 2)
         (tmp_path / disc / "rip.log").write_text(eac_log(ends, [0.9, 0.9]))
-    read = read_album_rip(str(tmp_path))
+    read = read_rip(tmp_path)
     assert read is not None
     rip, flacs = read
     assert sorted([track.end_sector for track in disc.tracks] for disc in rip.discs) == [DISC_1, DISC_2]
@@ -69,49 +90,71 @@ def test_a_log_that_is_not_a_rip_log_is_left_out_with_a_line(tmp_path: Path, cap
     _flacs(tmp_path, 2)
     (tmp_path / "rip.log").write_text(eac_log(DISC_1, [0.9, 0.9]))
     (tmp_path / "foobar.log").write_text("Playback started.\nPlayback stopped.\n")
-    read = read_album_rip(str(tmp_path))
+    read = read_rip(tmp_path)
     assert read is not None
     assert len(read[0].discs) == 1
     assert "foobar.log" in capsys.readouterr().out
 
 
+# Two XLD logs pasted into one file: cambia 0.2.0 panics on it (xld_parser.rs:331), which aborts Python itself.
+PASTED_XLD = xld_log(DISC_1, PEAKS) + "\n" + xld_log(DISC_2, PEAKS)
+
+
+def test_a_log_cambia_would_crash_on_is_left_out_with_a_line(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    _flacs(tmp_path, 2)
+    (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
+    (tmp_path / "pasted.log").write_text(PASTED_XLD)
+    read = read_rip(tmp_path)
+    assert read is not None
+    assert len(read[0].discs) == 1
+    assert "Left out of the rip log comparison: cambia could not read pasted.log" in capsys.readouterr().out
+
+
+def test_skip_log_check_skips_the_comparison(tmp_path: Path) -> None:
+    _flacs(tmp_path, 2)
+    (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
+    assert check_for(tmp_path) is not None
+    assert check_for(tmp_path, skip_log_check=True) is None
+    assert after_script(None, tmp_path, skip_log_check=True) is None
+
+
 def test_appended_logs_without_a_toc_leave_no_rip_with_a_line(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     _flacs(tmp_path, 4)
     (tmp_path / "rip.log").write_text(appended(eac_log(DISC_1, PEAKS, toc=False), eac_log(DISC_2, PEAKS, toc=False)))
-    assert read_album_rip(str(tmp_path)) is None
+    assert read_rip(tmp_path) is None
     assert "No rip log comparison: rip.log holds appended logs without a TOC" in capsys.readouterr().out
 
 
 def test_after_pre_torrent_the_rip_is_read_again_and_the_budget_kept(tmp_path: Path) -> None:
     _flacs(tmp_path, 2)
     (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
-    before = rip_log_check_for(str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    before = check_for(tmp_path)
     assert before is not None
     before.spent["RED"] = 3
     before.refused.add(("RED", GROUP_ID))
     before.results[("RED", GROUP_ID)] = None
     (tmp_path / "rip.log").write_text(eac_log(DISC_2, PEAKS))
-    after = rip_logs_after_script(before, str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    after = after_script(before, tmp_path)
     assert after is not None
     assert [track.end_sector for track in after.rip.discs[0].tracks] == DISC_2
     assert (after.spent, after.refused, after.results) == ({"RED": 3}, {("RED", GROUP_ID)}, {})
     (tmp_path / "rip.log").unlink()
-    assert rip_logs_after_script(after, str(tmp_path), "CD", "FLAC", uploads_flac=True) is None
+    assert after_script(after, tmp_path) is None
 
 
 def test_after_pre_torrent_a_log_it_added_is_compared(tmp_path: Path) -> None:
     _flacs(tmp_path, 2)
     (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
-    added = rip_logs_after_script(None, str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    added = after_script(None, tmp_path)
     assert added is not None
     assert added.spent == {}
-    assert rip_logs_after_script(None, str(tmp_path), "WEB", "FLAC", uploads_flac=True) is None
+    assert after_script(None, tmp_path, source="WEB") is None
 
 
 def test_an_album_without_a_readable_log_reads_to_none(tmp_path: Path) -> None:
     _flacs(tmp_path, 2)
     (tmp_path / "foobar.log").write_text("Playback started.\n")
-    assert read_album_rip(str(tmp_path)) is None
+    assert read_rip(tmp_path) is None
 
 
 # Fetching their logs.
@@ -148,7 +191,7 @@ class FakeDic(FakeTracker):
     site_string = "DIC"
 
 
-def cd_flac(torrent_id: int, *, log_ids: list[int] | None, score: int = 100) -> dict[str, Any]:
+def cd_flac(torrent_id: int, *, log_ids: list[int] | None, score: int | None = 100) -> dict[str, Any]:
     found: dict[str, Any] = {
         "id": torrent_id,
         "media": "CD",
@@ -163,7 +206,7 @@ def cd_flac(torrent_id: int, *, log_ids: list[int] | None, score: int = 100) -> 
     return found
 
 
-def group_of(count: int, *, listed: bool, group_id: int = GROUP_ID, score: int = 100) -> dict[str, Any]:
+def group_of(count: int, *, listed: bool, group_id: int = GROUP_ID, score: int | None = 100) -> dict[str, Any]:
     """A torrentgroup answer of CD FLACs, its log ids listed (OPS) or not (RED)."""
     torrents = [cd_flac(n, log_ids=[n * 10] if listed else None, score=score) for n in range(1, count + 1)]
     info = {"id": group_id, "name": "Album", "year": 2001, "musicInfo": {"artists": [{"name": "Artist"}]}}
@@ -174,7 +217,7 @@ def group_of(count: int, *, listed: bool, group_id: int = GROUP_ID, score: int =
 def check(tmp_path: Path) -> RipLogCheck:
     _flacs(tmp_path, 2)
     (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
-    found = rip_log_check_for(str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    found = check_for(tmp_path)
     assert found is not None
     return found
 
@@ -321,7 +364,7 @@ def test_one_log_file_of_both_discs_is_compared(tmp_path: Path) -> None:
     for disc, ends in (("CD1", DISC_1), ("CD2", DISC_2)):
         _flacs(tmp_path / disc, 2)
         (tmp_path / disc / "rip.log").write_text(eac_log(ends, PEAKS))
-    two_discs = rip_log_check_for(str(tmp_path), "CD", "FLAC", uploads_flac=True)
+    two_discs = check_for(tmp_path)
     assert two_discs is not None
     group = group_of(1, listed=True)
     group["torrents"][0]["fileList"] = "|||".join(f"{n:02} Track.flac{{{{{{2000}}}}}}" for n in range(1, 5))
@@ -367,9 +410,7 @@ def test_their_appended_logs_without_a_toc_are_not_compared(check: RipLogCheck) 
 
 
 def test_a_log_that_crashes_cambia_does_not_end_the_run(check: RipLogCheck) -> None:
-    # Two XLD logs pasted into one file make cambia 0.2.0 panic, which aborts the process: no except can catch it.
-    pasted = xld_log(DISC_1, PEAKS) + "\n" + xld_log(DISC_2, PEAKS)
-    (comparison,), _ = compared(FakeOps, check, group_of(2, listed=True), riplogs={1: riplog_answer(pasted)})
+    (comparison,), _ = compared(FakeOps, check, group_of(2, listed=True), riplogs={1: riplog_answer(PASTED_XLD)})
     assert comparison is not None
     assert comparison.outcomes[1].compared is True
 
@@ -438,7 +479,7 @@ def test_rip_log_check_for(
     _flacs(tmp_path, 2)
     if log:
         (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
-    found = rip_log_check_for(str(tmp_path), source, fmt, uploads_flac=uploads_flac)
+    found = check_for(tmp_path, source, fmt, uploads_flac=uploads_flac)
     assert (found is not None) is checked
 
 
@@ -591,11 +632,30 @@ def test_a_no_holds_for_the_next_question_on_that_group(check: RipLogCheck, answ
     assert answers.defaults == ["a", "a"]
 
 
-def test_a_likely_trump_only_prints(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+def test_a_likely_trump_asks_too(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
     confirmed(check, _group_as_result(group_of(1, listed=True, score=50)))
-    assert "likely a trump (your log scores 100, its 50): report it once yours is up" in capsys.readouterr().out
-    assert answers.confirms == []
+    assert "a likely trump, if OPS scores your log higher than 50" in capsys.readouterr().out
+    assert answers.confirms == ["Upload anyway?"]
     assert answers.defaults == ["Y"]
+
+
+def test_within_with_their_score_unknown_asks_too(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    confirmed(check, _group_as_result(group_of(1, listed=True, score=None)))
+    out = capsys.readouterr().out
+    assert "Within OPS's reporting thresholds of torrent 1" in out
+    assert "likely" not in out
+    assert answers.confirms == ["Upload anyway?"]
+
+
+def test_a_log_of_100_is_a_likely_dupe_when_ours_has_no_score(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    check.rip = replace(check.rip, score=None)
+    confirmed(check, FETCHED)
+    assert "likely a dupe (its log scores 100)" in capsys.readouterr().out
+    assert answers.confirms == ["Upload anyway?"]
 
 
 def test_asked_once_per_tracker_and_group(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
@@ -739,6 +799,53 @@ RIPPED = eac_log(DISC_1, PEAKS)
 TOC_LESS = eac_log(DISC_1, PEAKS, toc=False)
 
 
+def _up_to_red_then_ops(
+    monkeypatch: pytest.MonkeyPatch,
+    folders: tuple[Path, Path],
+    logs: dict[str, str],
+    their_log: str,
+    *,
+    pre_torrent: str | None = None,
+    args: tuple[str, ...] = (),
+) -> Any:
+    """salmon up of an album with these logs into the group given on RED, then into the group OPS's search finds,
+    which holds torrent 12, its log their_log; the run."""
+    downloads, torrents = folders
+    album = _album(downloads.parent / "ripped" / "Album")
+    for name, log in logs.items():
+        (album / name).write_text(log)
+    if pre_torrent is not None:
+        configure(monkeypatch, pre_torrent=Script(downloads.parent / "mine.py", pre_torrent).command)
+    held = {"id": 12, **cd_flac(12, log_ids=None), "remastered": False, "fileList": album_file_list()}
+    row = {"groupId": DRY_RUN_GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2020}
+    torrent = {"torrentId": 12, **{key: held[key] for key in LOGGED}}
+    row |= {"releaseType": "Album", "tags": [], "torrents": [torrent]}
+    tracker = DryRunTracker(group_torrents=[held], rip_logs={12: their_log}, browse_results=[row])
+
+    async def no_log_check(*_args: Any) -> None:
+        return None
+
+    return _run_up(
+        monkeypatch,
+        album,
+        torrents,
+        args=("-s", "CD", "--conversions", "none", "-g", str(DRY_RUN_GROUP_ID), *args),
+        input="\nOPS\n\n\nn\n",
+        tracker=tracker,
+        check_log_cambia=no_log_check,
+        check_spectrals=_returning_async((False, None)),
+        construct_rls_data=_returning_async({**RLS_DATA, "year": 2020}),
+    )
+
+
+def test_salmon_up_with_skip_log_check_reads_no_log(monkeypatch: pytest.MonkeyPatch, dirs) -> None:  # noqa: F811
+    run = _up_to_red_then_ops(monkeypatch, dirs, {"rip.log": PASTED_XLD}, RIPPED, args=("--skip-log-check",))
+    assert run.result.exit_code == 0, run.result.output
+    assert "Rip logs" not in run.result.output
+    assert "rip log comparison" not in run.result.output
+    assert ("GET", "riplog") not in [(request.method, request.query.get("action")) for request in run.tracker.sent]
+
+
 @pytest.mark.parametrize(
     ("logs", "pre_torrent", "their_log", "said"),
     [
@@ -774,32 +881,7 @@ def test_the_trackers_after_pre_torrent_compare_the_logs_it_left(
     monkeypatch: pytest.MonkeyPatch,
     dirs,  # noqa: F811
 ) -> None:
-    downloads, torrents = dirs
-    album = _album(downloads.parent / "ripped" / "Album")
-    for name, log in logs.items():
-        (album / name).write_text(log)
-    configure(monkeypatch, pre_torrent=Script(downloads.parent / "mine.py", pre_torrent).command)
-    held = {"id": 12, **cd_flac(12, log_ids=None), "remastered": False, "fileList": album_file_list()}
-    row = {"groupId": DRY_RUN_GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2020}
-    torrent = {"torrentId": 12, **{key: held[key] for key in LOGGED}}
-    row |= {"releaseType": "Album", "tags": [], "torrents": [torrent]}
-    tracker = DryRunTracker(group_torrents=[held], rip_logs={12: their_log}, browse_results=[row])
-
-    async def no_log_check(*_args: Any) -> None:
-        return None
-
-    run = _run_up(
-        monkeypatch,
-        album,
-        torrents,
-        args=("-s", "CD", "--conversions", "none", "-g", str(DRY_RUN_GROUP_ID)),
-        input="\nOPS\n\n\nn\n",
-        tracker=tracker,
-        check_log_cambia=no_log_check,
-        check_spectrals=_returning_async((False, None)),
-        construct_rls_data=_returning_async({**RLS_DATA, "year": 2020}),
-    )
-
+    run = _up_to_red_then_ops(monkeypatch, dirs, logs, their_log, pre_torrent=pre_torrent)
     output = click.unstyle(run.result.output)
     assert run.result.exit_code == 0, output
     assert output.count("Rip logs: compared") == len(said)

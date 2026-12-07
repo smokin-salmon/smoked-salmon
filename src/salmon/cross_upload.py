@@ -1456,7 +1456,8 @@ async def _upload(
     edition = _edition(release)
     # Its logs, compared with those of the group's CD FLACs at the group question (#1228).
     torrent = release.torrent
-    rip_logs = rip_log_check_for(str(release.path), torrent.get("media"), torrent.get("format"), uploads_flac=True)
+    media, fmt = torrent.get("media"), torrent.get("format")
+    rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
     if group_id is not None:
         confirmed = await _confirm_group_id(
             target, group_id, [], offer_deletion=False, release=edition, rip_logs=rip_logs

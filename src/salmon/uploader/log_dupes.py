@@ -123,11 +123,16 @@ def counted(number: int, thing: str) -> str:
 
 
 def verdict(our_score: int | None, their_score: int | None) -> Literal["dupe", "trump"] | None:
-    """For two rips within the bounds: a likely dupe unless ours scores better, which is a likely trump.
+    """For two rips within the bounds: a likely dupe when theirs scores 100, or ours no better; a likely trump when
+    ours scores better than theirs (ours is cambia's score: the tracker may score it otherwise).
 
-    None when either score is unknown: within the thresholds, but neither label.
+    None when their score is unknown, or under 100 and ours unknown: within the thresholds, but neither label.
     """
-    if our_score is None or their_score is None:
+    if their_score is None:
+        return None
+    if their_score >= 100:
+        return "dupe"
+    if our_score is None:
         return None
     return "trump" if our_score > their_score else "dupe"
 
