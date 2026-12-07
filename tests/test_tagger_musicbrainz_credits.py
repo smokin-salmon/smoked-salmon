@@ -210,6 +210,16 @@ def test_each_relation_credits_its_own_role_whatever_their_order() -> None:
     ]
 
 
+def test_an_artist_credited_twice_takes_role_and_name_from_the_first_credit() -> None:
+    # Keeping both credits, each with its own name and role, waits for claims tied to the artist's MBID (#1114).
+    credits = [_credit("Original A", "A", " feat. "), _credit("Guest A", "A")]
+
+    artists, variations = track_credits(_recording(credits))
+
+    assert artists == [("A", "main")]
+    assert variations == [{"name": "A", "role": "main", "anv": "Original A"}]
+
+
 def test_an_artist_credited_on_the_recording_keeps_that_name_in_every_role() -> None:
     credits = [_credit("Depeche Mode", "Depeche Mode (band)")]
 

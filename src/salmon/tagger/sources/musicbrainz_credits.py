@@ -74,7 +74,8 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
     credited as."""
     credits = recording["artist-credit"]
     base = parse_artists(credits)
-    credited_as = {credit["artist"]["name"]: credit.get("name") or credit["artist"]["name"] for credit in credits}
+    # Each artist's first credit, whose role credited_role takes too.
+    credited_as = {c["artist"]["name"]: c.get("name") or c["artist"]["name"] for c in reversed(credits)}
     effects: dict[str, set[Role | Unlisted]] = {}
     relation_credits: dict[tuple[str, Role | Unlisted], set[str]] = {}
     performers: set[str] = set()
