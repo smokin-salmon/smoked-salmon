@@ -173,6 +173,8 @@ def _tagset(title, tracknumber, discnumber):
         discnumber=discnumber,
         tracktotal=None,
         disctotal=None,
+        # As a FLAC's tags: a field for every tag.
+        has_field=lambda _key: True,
     )
 
 

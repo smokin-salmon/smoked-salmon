@@ -29,6 +29,8 @@ def _tagset(title, *, tracknumber=None, discnumber=None, isrc=None, length=None)
         tracktotal=None,
         disctotal=None,
         mut=SimpleNamespace(info=SimpleNamespace(length=length)),
+        # As a FLAC's tags: a field for every tag.
+        has_field=lambda _key: True,
     )
 
 

@@ -89,7 +89,9 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
         pairs = pair_files_with_tracks(tags, metadata, move_numbered=True)
     track_changes = _track_changes(pairs)
     print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear, tags=tags)
-    choices = changed_choices(track_changes, changed_album_tags(album_changes, tags), clear)
+    # Only what the files can hold: a tag their format has no field for changes nothing, so is no choice.
+    writable = writable_track_changes(track_changes, tags)
+    choices = changed_choices(writable, changed_album_tags(album_changes, tags), clear)
     if auto_rename or await interaction.assume_defaults():
         answer = frozenset(kept)
     else:
@@ -678,19 +680,23 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
 
 
 def changed_album_tags(album_changes, tags):
-    """The album tags, in ``album_changes``' order, that some file would get another value for.
+    """The album tags, in ``album_changes``' order, that some file has a field for and would get another value for.
 
-    ALBUMARTISTS doesn't count M4A files: they have no field for it, and ``retag_files`` doesn't write it there.
+    A file without the field (a catalogue number in an MP3, ALBUMARTISTS in an M4A) is never written there.
     """
     return [
         field
         for field, value in album_changes.items()
-        if any(
-            _album_tag_differs(tagset, field, value)
-            for tagset in tags.values()
-            if field != "albumartists" or not _is_aac(tagset)
-        )
+        if any(tagset.has_field(field) and _album_tag_differs(tagset, field, value) for tagset in tags.values())
     ]
+
+
+def writable_track_changes(track_changes, tags):
+    """Each file's track changes its format has a field for: setting another (an ISRC in an M4A) writes nothing."""
+    return {
+        filename: [change for change in changes if tags[filename].has_field(change.tag)]
+        for filename, changes in track_changes.items()
+    }
 
 
 def _album_tag_differs(tagset, field, value) -> bool:

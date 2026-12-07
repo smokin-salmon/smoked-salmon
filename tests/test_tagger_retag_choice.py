@@ -5,7 +5,15 @@ from typing import Any
 
 import anyio
 import pytest
-from helpers.tagger_multi_value_tags import _flac_album, _flac_tags, _gather, _metadata, _trackmeta, _write_m4a
+from helpers.tagger_multi_value_tags import (
+    _flac_album,
+    _flac_tags,
+    _gather,
+    _metadata,
+    _mp3_album,
+    _trackmeta,
+    _write_m4a,
+)
 from test_tagger_multi_value_tags import (
     _formatting,  # noqa: F401 (an autouse fixture)
 )
@@ -13,7 +21,7 @@ from test_tagger_multi_value_tags import (
 from salmon import cfg, interaction
 from salmon.tagger import retagger
 from salmon.tagger.retag_choice import changed_choices, label_of, still_written, without_kept
-from salmon.tagger.retagger import Change, changed_album_tags, tag_files
+from salmon.tagger.retagger import Change, changed_album_tags, tag_files, writable_track_changes
 
 
 @pytest.fixture(autouse=True)
@@ -177,3 +185,38 @@ def test_changed_album_tags_skips_albumartists_on_m4a(tmp_path) -> None:
     changes = {"albumartist": "Dree Low", "albumartists": ["Dree Low"]}
 
     assert changed_album_tags(changes, _gather(tmp_path)) == []
+
+
+def test_changed_album_tags_skips_a_field_the_format_has_no_place_for(tmp_path) -> None:
+    # An MP3 has no field for a catalogue number or a UPC: retag_files writes nothing there.
+    _mp3_album(tmp_path)
+    changes = {"label": "Label", "catno": "CAT1", "upc": "123"}
+
+    assert changed_album_tags(changes, _gather(tmp_path)) == ["label"]
+
+
+def test_writable_track_changes_drops_a_tag_the_files_format_has_no_place_for(tmp_path) -> None:
+    _flac_album(tmp_path)
+    _write_m4a(tmp_path / "02.m4a")
+    track_changes = {
+        "01.flac": [Change("isrc", None, "X1")],
+        "02.m4a": [Change("isrc", None, "X2"), Change("title", "Song", "Song 2")],
+    }
+
+    assert writable_track_changes(track_changes, _gather(tmp_path)) == {
+        "01.flac": [Change("isrc", None, "X1")],
+        "02.m4a": [Change("title", "Song", "Song 2")],
+    }
+
+
+def test_tags_an_mp3_has_no_place_for_are_not_choices(monkeypatch, tmp_path, capsys) -> None:
+    _mp3_album(tmp_path)
+    metadata = {**_metadata(_trackmeta([("Dree Low", "main")])), "scene": False, "catno": "CAT1", "upc": "123"}
+    asked = _answering(monkeypatch, frozenset({"catno"}))
+
+    _tag(tmp_path, metadata)
+
+    choices = asked[0][0]
+    assert choices
+    assert not {"catno", "upc"} & set(choices)
+    assert "keep their own" not in capsys.readouterr().out
