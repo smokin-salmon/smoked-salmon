@@ -209,3 +209,17 @@ def test_a_various_album_with_an_empty_various_word_still_removes_an_existing_al
     _tag(tmp_path, CROWD)
 
     assert "albumartists" not in FLAC(path)
+
+
+def test_no_main_artist_with_a_zero_threshold_writes_the_various_word_and_removes_albumartists(tmp_path, monkeypatch):
+    # A threshold of 0 makes every album various, an artist-less one included: ALBUMARTIST is written, so this is the
+    # various case, not the one that leaves both tags as they are.
+    monkeypatch.setattr(
+        cfg.upload, "formatting", msgspec.structs.replace(cfg.upload.formatting, various_artist_threshold=0)
+    )
+    path = _flac_album(tmp_path, ALBUMARTISTS=["Old"])
+
+    _tag(tmp_path, [("Guest", "guest")])
+
+    assert FLAC(path)["albumartist"] == [cfg.upload.formatting.various_artist_word]
+    assert "albumartists" not in FLAC(path)

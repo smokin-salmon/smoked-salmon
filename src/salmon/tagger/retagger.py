@@ -175,10 +175,12 @@ def _album_artists_list(artists):
 def _with_stale_album_artists(clear, album_changes, tags, metadata):
     """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too.
 
-    Only when the album has a main artist (a various one included, even with an empty various word): with none, both
-    ALBUMARTIST and ALBUMARTISTS are left as they are.
+    Only when ALBUMARTIST is written or the album has a main artist (a various one included, even with an empty various
+    word). An album with none, and no ALBUMARTIST written, leaves ALBUMARTIST and ALBUMARTISTS as they are, apart from
+    what ``clear`` already removes (it is returned as it is).
     """
-    if "albumartists" in album_changes or not any(role == "main" for _, role in metadata.get("artists", ())):
+    has_main = any(role == "main" for _, role in metadata.get("artists", ()))
+    if "albumartists" in album_changes or not (has_main or "albumartist" in album_changes):
         return clear
     held = next((v for t in tags.values() if not _is_aac(t) and (v := getattr(t, "albumartists", None))), None)
     return {**clear, "albumartists": held} if held else clear
