@@ -1,12 +1,124 @@
 """Choosing which tags a retag changes (#1240): the choices, the changes kept out, and what a pass wrote."""
 
-from helpers.tagger_multi_value_tags import _flac_album, _gather, _write_m4a
+from typing import Any
+
+import anyio
+import pytest
+from helpers.tagger_multi_value_tags import _flac_album, _flac_tags, _gather, _metadata, _trackmeta, _write_m4a
 from test_tagger_multi_value_tags import (
     _formatting,  # noqa: F401 (an autouse fixture)
 )
 
+from salmon import cfg, interaction
+from salmon.tagger import retagger
 from salmon.tagger.retag_choice import changed_choices, label_of, still_written, without_kept
-from salmon.tagger.retagger import Change, changed_album_tags
+from salmon.tagger.retagger import Change, changed_album_tags, tag_files
+
+
+@pytest.fixture(autouse=True)
+def _interactive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cfg.upload, "yes_all", False)
+
+
+def _album(tmp_path, **tags: str) -> tuple[Any, dict[str, Any]]:
+    """A file with its own ARTIST, DATE and GENRE, and metadata that changes all three."""
+    file = _flac_album(tmp_path, ARTIST="Mine", DATE="1999", GENRE="Rock", **tags)
+    metadata = _metadata(_trackmeta([("Dree Low", "main")]), genres=("Rap",))
+    return file, {**metadata, "scene": False}
+
+
+def _answering(monkeypatch: pytest.MonkeyPatch, answer: Any) -> list[tuple[list[str], frozenset[str]]]:
+    """The retagger's question, answered with ``answer`` (or what it returns for the choices): what it was asked."""
+    asked: list[tuple[list[str], frozenset[str]]] = []
+
+    async def ask_retag(choices: list[str], kept: frozenset[str]) -> frozenset[str] | None:
+        asked.append((choices, kept))
+        return answer(choices) if callable(answer) else answer
+
+    monkeypatch.setattr(retagger, "ask_retag", ask_retag)
+    return asked
+
+
+def _tag(tmp_path, metadata: dict[str, Any], **kwargs: Any) -> Any:
+    return anyio.run(lambda: tag_files(str(tmp_path), _gather(tmp_path), metadata, False, **kwargs))
+
+
+def _fields(file) -> dict[str, list[str]]:
+    fields: dict[str, list[str]] = {}
+    for name, value in _flac_tags(file):
+        fields.setdefault(name.upper(), []).append(value)
+    return fields
+
+
+def test_select_keeps_the_unticked_tags_in_the_files(monkeypatch, tmp_path, capsys) -> None:
+    file, metadata = _album(tmp_path)
+    _answering(monkeypatch, frozenset({"artist", "date"}))
+
+    _tag(tmp_path, metadata)
+
+    fields = _fields(file)
+    assert fields["ARTIST"] == ["Mine"]
+    assert "ARTISTS" not in fields
+    assert fields["DATE"] == ["1999"]
+    assert fields["GENRE"] == ["Rap"]
+    assert fields["ALBUM"] == ["Album"]
+    assert "The files keep their own artist/artists, date: the upload" in capsys.readouterr().out
+
+
+def test_yyy_applies_every_change_without_asking(monkeypatch, tmp_path) -> None:
+    file, metadata = _album(tmp_path)
+    asked = _answering(monkeypatch, frozenset({"artist"}))
+
+    with interaction.assuming_defaults():
+        _tag(tmp_path, metadata)
+
+    fields = _fields(file)
+    assert fields["ARTIST"] == ["Dree Low"]
+    assert fields["DATE"] == ["2020"]
+    assert asked == []
+
+
+def test_a_kept_removal_leaves_the_tag(monkeypatch, tmp_path) -> None:
+    file, metadata = _album(tmp_path, CATALOGNUMBER="C1")
+    _answering(monkeypatch, frozenset({"catno"}))
+
+    _tag(tmp_path, metadata, clear={"catno": "C1"})
+
+    assert _fields(file)["CATALOGNUMBER"] == ["C1"]
+
+
+def test_keeping_every_choice_writes_nothing(monkeypatch, tmp_path, capsys) -> None:
+    file, metadata = _album(tmp_path)
+    before = _flac_tags(file)
+    _answering(monkeypatch, frozenset)
+
+    assert _tag(tmp_path, metadata) is None
+    assert _flac_tags(file) == before
+    assert "Leaving the files' tags as they are." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("answer", "tracks"), [({"artist"}, False), ({"date"}, True)])
+def test_a_kept_artist_returns_no_track_for_the_file_names(monkeypatch, tmp_path, answer, tracks) -> None:
+    _file, metadata = _album(tmp_path)
+    _answering(monkeypatch, frozenset(answer))
+
+    result = _tag(tmp_path, metadata)
+
+    assert result == ({"01.flac": metadata["tracks"]["1"]["1"]} if tracks else {})
+
+
+@pytest.mark.parametrize(("answer", "remembered"), [(frozenset({"date"}), {"date"}), (None, {"genre"})])
+def test_the_answer_is_remembered_and_a_declined_retag_forgets_nothing(
+    monkeypatch, tmp_path, answer, remembered
+) -> None:
+    _file, metadata = _album(tmp_path)
+    asked = _answering(monkeypatch, answer)
+    kept = {"genre"}
+
+    _tag(tmp_path, metadata, kept=kept)
+
+    assert asked[0][1] == frozenset({"genre"})
+    assert kept == remembered
 
 
 def test_a_pair_is_one_choice_listed_where_its_first_tag_is() -> None:

@@ -40,6 +40,7 @@ from salmon.tagger.mutation import abort_partial
 from salmon.tagger.pairing import BY_ISRC_OR_TITLE, norm_title, pair_by_content
 from salmon.tagger.playlists import rewrite_playlists
 from salmon.tagger.renames import RenameStopped, plan_renames, rename_all
+from salmon.tagger.retag_choice import ask_retag, changed_choices, label_of, without_kept
 from salmon.tagger.sources.base import featuring_clause
 from salmon.tagger.tagfile import TagFile
 
@@ -52,7 +53,7 @@ class Change(msgspec.Struct, frozen=True):
     new: Any
 
 
-async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
+async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None):
     """
     Wrapper function that calls the functions that create and print the
     proposed changes, and then prompts for confirmation to retag the file.
@@ -60,9 +61,16 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
     ``clear`` maps the album fields an earlier pass wrote and this metadata no longer has to the value it wrote:
     they are removed.
 
-    Returns each retagged file's track, by filename, or None when the files were not retagged.
+    ``kept`` is the set of choices (``retag_choice``) the user keeps as the files have them, remembered from one pass
+    to the next. It is updated in place with this pass's answer, and left as it is when the user declines or isn't
+    asked: a run that doesn't ask applies every change but those.
+
+    Returns each retagged file's track, by filename, or None when the files were not retagged. When a kept ARTIST
+    has a change, it returns no file's track (an empty dict): each file's {artist} in its name then comes from its
+    own ARTIST, as a file not retagged's does.
     """
     clear = clear or {}
+    kept = set() if kept is None else kept
     click.secho("\nRetagging files...", fg="cyan", bold=True)
     if not check_whether_to_tag(tags, metadata):
         return None
@@ -81,17 +89,28 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
         pairs = pair_files_with_tracks(tags, metadata, move_numbered=True)
     track_changes = _track_changes(pairs)
     print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear, tags=tags)
-    if (
-        auto_rename
-        or await interaction.assume_defaults()
-        or await interaction.confirm(
-            click.style("\nWould you like to auto-tag the files with the updated metadata?", fg="magenta"),
-            default=True,
+    choices = changed_choices(track_changes, changed_album_tags(album_changes, tags), clear)
+    if auto_rename or await interaction.assume_defaults():
+        answer = frozenset(kept)
+    else:
+        answer = await ask_retag(choices, frozenset(kept))
+        if answer is None:
+            return None
+        kept.clear()
+        kept.update(answer)
+    keeping = [choice for choice in choices if choice in answer]
+    if keeping and len(keeping) == len(choices):
+        click.secho("Leaving the files' tags as they are.", fg="yellow")
+        return None
+    if keeping:
+        click.secho(
+            f"The files keep their own {', '.join(label_of(choice) for choice in keeping)}: the upload and the "
+            "folder name still use the reviewed metadata.",
+            fg="yellow",
         )
-    ):
-        retag_files(path, album_changes, track_changes, clear=clear)
-        return {filename: trackmeta for filename, _tagset, trackmeta in pairs}
-    return None
+    album_changes, track_changes, clear = without_kept(album_changes, track_changes, clear, answer)
+    retag_files(path, album_changes, track_changes, clear=clear)
+    return {} if "artist" in keeping else {filename: trackmeta for filename, _tagset, trackmeta in pairs}
 
 
 async def _confirm_moves(moves):
