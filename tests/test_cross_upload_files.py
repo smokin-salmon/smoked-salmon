@@ -305,10 +305,11 @@ def test_nothing_listed_is_ever_left_out_and_each_file_gets_one_decision() -> No
         assert all(decision.reason for decision in files.decisions)
 
 
-def test_a_conversion_found_on_disk_is_compared_with_the_files_its_torrent_would_take(tmp_path: Path) -> None:
+def test_a_conversion_found_on_disk_is_compared_with_the_files_its_torrent_would_take(monkeypatch, tmp_path) -> None:
     """torf follows a link to a folder, and takes an empty file unless run from the folder's parent (torf 4.3)."""
     extras = tmp_path / "extras"
     extras.mkdir()
+    monkeypatch.chdir(extras)  # not the folder's parent
     (extras / "origin.yaml").write_text("source: elsewhere")
     folder = tmp_path / "Album [V0]"
     folder.mkdir()
@@ -328,4 +329,17 @@ def test_a_conversion_found_on_disk_is_compared_with_the_files_its_torrent_would
     assert foreign_refusal("MP3 V0", str(folder), files) == (
         f"Not uploading MP3 V0: {folder} holds Extras/origin.yaml, empty.txt that OPS's torrent does not list; remove "
         "them, or the folder so salmon makes it again."
+    )
+
+
+def test_a_conversion_found_on_disk_holding_a_broken_link_is_refused(tmp_path: Path) -> None:
+    """torf would fail to read it, after the FLAC is up: the conversion is declined before, naming it."""
+    folder = tmp_path / "Album [V0]"
+    folder.mkdir()
+    (folder / "01.mp3").write_bytes(b"audio")
+    (folder / "scan.jpg").symlink_to(tmp_path / "gone.jpg")
+
+    assert foreign_refusal("MP3 V0", str(folder), SourceFiles(frozenset({"01.flac"}), "OPS")) == (
+        f"Not uploading MP3 V0: {folder} holds scan.jpg that OPS's torrent does not list; remove them, or the folder "
+        "so salmon makes it again."
     )

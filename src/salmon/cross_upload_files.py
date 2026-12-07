@@ -216,15 +216,15 @@ def foreign_refusal(conversion: str, folder: str, files: SourceFiles) -> str | N
             from the folder's parent (torf 4.3 tests the path relative to it).
     """
     foreign = []
-    # As torf walks it, following links to folders, so the check sees every file the torrent would take.
+    # As torf walks it, following links to folders, so the check sees every file the torrent would take. torf takes
+    # every name that is not a folder, a broken link included, which it then fails to read: that one is named too.
     for root, dirs, names in os.walk(folder, followlinks=True):
         dirs[:] = [name for name in dirs if not name.startswith(".")]
         for name in names:
             path = Path(root, name).relative_to(folder).as_posix()
-            if name.startswith(".") or not os.path.isfile(os.path.join(root, name)):
+            if name.startswith(".") or path.lower().endswith(tuple(AUDIO_EXTENSIONS)) or path in files.paths:
                 continue
-            if not path.lower().endswith(tuple(AUDIO_EXTENSIONS)) and path not in files.paths:
-                foreign.append(path)
+            foreign.append(path)
     foreign.sort()
     if not foreign:
         return None
