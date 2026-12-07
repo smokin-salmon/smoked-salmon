@@ -140,26 +140,24 @@ async def _placed_conversion(
 
 @contextmanager
 def _made_from(placed: PlacedFolders, files: SourceFiles | None) -> Iterator[None]:
-    """Note the source torrent's files each conversion the block makes is made from, even one it fails to finish."""
+    """Note the source torrent's files each conversion the block makes is made from, once it is made.
+
+    One the block fails on is not noted: made again later, it is checked as one found on disk.
+    """
     before = set(placed.converted)
-    try:
-        yield
-    finally:
-        if files is not None:
-            for folder in placed.converted - before:
-                placed.converted_from[folder] = files.paths
+    yield
+    if files is not None:
+        for folder in placed.converted - before:
+            placed.converted_from[folder] = files.paths
 
 
 def _holds_foreign_files(task: dict[str, Any], folder: str, placed: PlacedFolders, files: SourceFiles | None) -> bool:
-    """Say so and give True when a conversion holds files the source torrent doesn't list, unless this run made it
-    from that torrent's files.
-
-    One made now copied the torrent's files only, and pre_torrent may have added some since. One found on disk, or
-    made in this run for another torrent of the folder that lists other files, is left as it is (#1232).
-    """
-    if files is None or placed.converted_from.get(folder) == files.paths:
+    """Say so and give True when the conversion cannot go up for the source torrent (#1232; see foreign_refusal)."""
+    if files is None:
         return False
-    if (refusal := foreign_refusal(task["name"], folder, files)) is None:
+    # A note holds while the folder is the run's: one removed after a script failed is no longer.
+    made_from = placed.converted_from.get(folder) if folder in placed.converted | placed.scripted else None
+    if (refusal := foreign_refusal(task["name"], folder, files, made_from)) is None:
         return False
     click.secho(f"  {refusal}", fg="red", bold=True)
     return True
@@ -219,7 +217,7 @@ async def execute_downconversion_tasks(
             folder was checked against. None: gazelle_site's run limit, without the trackers named with -t.
         placed: What the run placed in the trackers' directories. None: nothing yet.
         files: A cross-upload's source torrent's files, the only ones of the album a conversion copies: one found on
-            disk that holds others is not uploaded. None: any.
+            disk that holds others, or one this run made from another torrent's, is not uploaded. None: any.
     """
     if uploaded is None:
         uploaded = []

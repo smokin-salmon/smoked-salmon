@@ -202,19 +202,32 @@ def _named(names: Sequence[str]) -> str:
     return ", ".join(names[:_SHOWN]) + more
 
 
-def foreign_refusal(conversion: str, folder: str, files: SourceFiles) -> str | None:
-    """Why a conversion found on disk, not made by this run, cannot go: it holds files the source torrent doesn't
-    list, which its torrent would take; None when it holds none.
+def foreign_refusal(
+    conversion: str, folder: str, files: SourceFiles, made_from: frozenset[str] | None = None
+) -> str | None:
+    """Why a conversion cannot go up for the source torrent; None when it can.
 
-    Such a folder (made by `salmon up` from the whole album, say) is left as it is: it may be seeding.
+    One this run made from the torrent's files goes, with whatever pre_torrent added. One it made from another
+    torrent's of the folder, which lists other files, does not: it may already seed that one's upload. One found on
+    disk (made by `salmon up` from the whole album, say) goes unless it holds files the torrent doesn't list, which
+    its torrent would take. Either is left as it is.
 
     Args:
         conversion: Its name, as the run says it: "MP3 V0".
         folder: The conversion folder.
+        made_from: The source torrent's files this run made it from; None: found on disk, or made again after a
+            failure, which is checked as found.
         files: The source torrent's files. Audio and hidden files are not compared: a conversion's audio has names
             of its own, and torf puts no hidden file in a torrent. Empty ones are: torf leaves them out only when run
             from the folder's parent (torf 4.3 tests the path relative to it).
     """
+    if made_from == files.paths:
+        return None
+    if made_from is not None:
+        return (
+            f"Not uploading {conversion}: this run made {folder} from another {files.tracker} torrent, which lists "
+            "other files; it is left as it is."
+        )
     foreign = []
     # As torf walks it, following links to folders, so the check sees every file the torrent would take. torf takes
     # every name that is not a folder, a broken link included, which it then fails to read: that one is named too.

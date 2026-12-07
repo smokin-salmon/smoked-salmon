@@ -766,8 +766,9 @@ def test_a_downconversion_already_on_disk_holding_a_file_the_torrent_does_not_li
     assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["24bit Lossless"]
 
 
-def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_that_lists_fewer_files(
-    monkeypatch, dirs
+@pytest.mark.parametrize("first", ["more", "fewer"])
+def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_that_lists_other_files(
+    monkeypatch, dirs, first: str
 ) -> None:
     album = _album(dirs.downloads / FOLDER)
     fewer = _ops_answer(album, TORRENT_ID + 1)
@@ -775,10 +776,13 @@ def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_
     more = _ops_answer(album)
 
     async def transcode(path: str, bitrate: str, *args: Any, files: Any = None, **kw: Any) -> str:
-        """As the real one does, copies the torrent's files that are not audio, beside the MP3s."""
+        """As the real one does, copies the torrent's files that are not audio beside the MP3s it makes, and returns
+        a folder it finds finished as it is."""
+        if (done := Path(f"{path} [{bitrate}]")).exists():
+            return str(done)
         new_path = await _transcode(path, bitrate, *args, **kw)
         for name in files:
-            if not name.endswith(".flac") and not Path(new_path, name).exists():
+            if not name.endswith(".flac"):
                 Path(new_path, name).write_bytes(Path(path, name).read_bytes())
         return new_path
 
@@ -789,20 +793,21 @@ def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_
     run = _cross_upload(
         monkeypatch,
         dirs,
-        [str(TORRENT_ID), str(TORRENT_ID + 1), "--transcode", "V0", "-yyy"],
+        [*(str(TORRENT_ID + n) for n in ((0, 1) if first == "more" else (1, 0))), "--transcode", "V0", "-yyy"],
         input="\n\n\n\n",
         prepare=prepare,
         transcode=transcode,
     )
 
     made = dirs.downloads / f"{FOLDER} [V0]"
+    # The first V0 seeds it: the message asks for nothing to be removed.
     assert (
-        f"Not uploading MP3 V0: {made} holds booklet.pdf that OPS's torrent does not list; remove them, or the folder "
-        "so salmon makes it again."
+        f"Not uploading MP3 V0: this run made {made} from another OPS torrent, which lists other files; it is left "
+        "as it is."
     ) in click.unstyle(run.output).replace("\n", " ")
     v0s = [post for post in run.target.posts() if post.fields["bitrate"][0] == "V0 (VBR)"]
     assert len(v0s) == 1, run.output
-    assert (made / "booklet.pdf").read_bytes() == b"booklet"  # Left where it is: the first V0 seeds it
+    assert (made / "booklet.pdf").exists() is (first == "more")
 
 
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):
