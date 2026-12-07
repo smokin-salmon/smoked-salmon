@@ -72,7 +72,7 @@ def fake_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     """24 bit files to downconvert, and a placeholder written in place of each converted file."""
     for module in (tc, dc):
         monkeypatch.setattr(module, "gather_audio_info", _info)
-    monkeypatch.setattr(dc, "_validate_lossless", lambda _path: None)
+    monkeypatch.setattr(dc, "_validate_lossless", lambda _path, _files=None: None)
 
     async def transcoded(items: list[tc.TranscodeItem], _bitrate: str) -> None:
         for item in items:

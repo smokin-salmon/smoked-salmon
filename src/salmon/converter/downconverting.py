@@ -193,18 +193,21 @@ def _collect_convert_items(
 # ---------------------------------------------------------------------------
 
 
-def _validate_lossless(path: str) -> None:
+def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
     """Validate that a folder contains no lossy audio files, and no DSD: only FLAC is converted, and another audio
     file would be copied into the output as it is.
 
     Args:
         path: Path to the directory to validate.
+        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
 
     Raises:
         click.Abort: If a lossy or DSD file is found.
     """
-    for _root, _, files in os.walk(path):
-        for f in files:
+    for root, _, names in os.walk(path):
+        for f in names:
+            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
+                continue
             ext = os.path.splitext(f)[1].lower()
             if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
                 click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
@@ -428,7 +431,7 @@ async def convert_folder(
     Returns:
         Tuple of (final_sample_rate, new_folder_path).
     """
-    _validate_lossless(path)
+    _validate_lossless(path, files)
     new_path = _output_path_of_its_own(path, bit_depth, sample_rate, output_dir)
     # Resolved, so a symlink on the way cannot carry the output into a library.
     if cfg.directory.protects(new_path):

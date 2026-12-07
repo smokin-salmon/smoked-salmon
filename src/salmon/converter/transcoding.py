@@ -143,18 +143,21 @@ def _bracket_between(foldername: str, flac: re.Match[str], lossless: re.Match[st
     return any(char in "[](){}" for char in between)
 
 
-def _validate_lossless(path: str) -> None:
+def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
     """Validate that a folder contains only lossless audio files, and no DSD: only FLAC is transcoded, and another
     audio file would be copied into the output as it is.
 
     Args:
         path: Path to the directory to validate.
+        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
 
     Raises:
         click.Abort: If a lossy or DSD file is found in the folder.
     """
-    for _root, _, files in os.walk(path):
-        for f in files:
+    for root, _, names in os.walk(path):
+        for f in names:
+            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
+                continue
             ext = os.path.splitext(f)[1].lower()
             if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
                 click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
@@ -568,7 +571,7 @@ async def transcode_folder(
     Returns:
         Path to the newly created transcoded directory.
     """
-    _validate_lossless(path)
+    _validate_lossless(path, files)
     new_path = _build_output_path(path, bitrate, output_dir)
     # Resolved, so a symlink on the way cannot carry the output, or the removal of an incomplete one, into a library.
     if cfg.directory.protects(new_path):

@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from salmon.common.constants import AUDIO_EXTENSIONS, LOSSY_EXTENSIONS
+from salmon.checks.tag_rules import in_torrent_path
+from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.files import is_apple_double
 from salmon.containment import is_within
 
@@ -141,17 +142,18 @@ def _listed(path: str, name: str, size: int, listed_size: int, folder_name: str,
     if size != listed_size:
         return Decision(path, Verdict.DIFFERS, f"{name} is {size} bytes, not {listed_size}")
     # As the torrent writes it: the spelling on disk, which a cross-upload does not normalize.
-    if len(f"{folder_name}/{path}") > limit:
-        return Decision(path, Verdict.TOO_LONG, f"{folder_name}/{path} is longer than {limit} characters")
+    if len(written := in_torrent_path(folder_name, path)) > limit:
+        return Decision(path, Verdict.TOO_LONG, f"{written} is longer than {limit} characters")
     return Decision(path, Verdict.KEPT, "in the torrent")
 
 
 def _read_by_salmon(path: str) -> bool:
     """Whether salmon reads a file of this name from the whole folder: an audio file, as get_audio_files takes one
-    (the track data) or as the converters refuse a folder for (a lossy one), or a log in any case, as the log check
-    and the log upload do. Never a macOS metadata file."""
+    (the track data), or a log in any case, as the log check and the log upload do. Never a macOS metadata file.
+
+    The converters' check for lossy files takes the torrent's files only: a lossy one left out is never read."""
     name = os.path.basename(path)
-    return name.lower().endswith((*AUDIO_EXTENSIONS, *LOSSY_EXTENSIONS, ".log")) and not is_apple_double(name)
+    return name.lower().endswith((*AUDIO_EXTENSIONS, ".log")) and not is_apple_double(name)
 
 
 def read_folder(folder: Path) -> dict[str, Found]:

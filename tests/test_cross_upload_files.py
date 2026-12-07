@@ -57,9 +57,9 @@ def test_a_file_the_torrent_does_not_list_is_left_out_at_the_top_and_in_a_disc_f
         ("CD2/02. Extra.FLAC", Verdict.DIFFERS),
         ("bonus.m4a", Verdict.DIFFERS),
         ("track.dsf", Verdict.DIFFERS),
-        # Lossy files the converters refuse a folder for, wherever they are in it.
-        ("bonus.opus", Verdict.DIFFERS),
-        ("CD2/bonus.OGG", Verdict.DIFFERS),
+        # Read by the converters' check only, which takes the torrent's files alone in a cross-upload.
+        ("bonus.opus", Verdict.LEFT_OUT),
+        ("CD2/bonus.OGG", Verdict.LEFT_OUT),
         ("rip.log", Verdict.DIFFERS),
         ("CD2/Rip.LOG", Verdict.DIFFERS),
         # macOS's metadata files: salmon reads none of them, as get_audio_files and the log checks skip them.

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import anyio
+import asyncclick as click
 import pytest
 from helpers.uploader_shortened_conversions import _write_flac
 from mutagen import flac
@@ -193,6 +194,16 @@ def test_a_cross_uploads_conversions_copy_only_the_files_of_its_torrent(tmp_path
     dc._copy_extra_files(str(album), str(downconverted), frozenset({str(album / "01.flac")}), files=torrents)
 
     assert _tree(transcoded) == _tree(downconverted) == ["cover.jpg"]
+
+
+@pytest.mark.parametrize("converter", [tc, dc], ids=["transcode", "downconversion"])
+def test_a_lossy_file_left_out_of_a_cross_uploads_torrent_stops_no_conversion(tmp_path: Path, converter: Any) -> None:
+    album = _scans_album(tmp_path)
+    (album / "bonus.opus").write_bytes(b"OggS")
+
+    converter._validate_lossless(str(album), files={"01.flac", "cover.jpg"})
+    with pytest.raises(click.Abort):
+        converter._validate_lossless(str(album))
 
 
 @pytest.mark.parametrize(
