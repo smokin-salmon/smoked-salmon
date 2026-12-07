@@ -1,9 +1,10 @@
 import re
 from collections import defaultdict
-from typing import Any
+from typing import Any, cast
 
 import asyncclick as click
 
+from salmon.common.credits import Role, claimed, set_claims
 from salmon.errors import ScrapeError
 from salmon.sources import MusicBrainzBase, is_placeholder_catno
 from salmon.sources.musicbrainz import NotFoundError
@@ -159,11 +160,13 @@ class Scraper(MusicBrainzBase, MetadataMixin):
                         trackno=track["number"],
                         discno=disc["position"],
                         artists=artists,
-                        credited_remixers=[name for name, role in artists if role == "remixer"],
                         title=track["title"] if "title" in track else track["recording"]["title"],
                     )
-                    new_track["artist_variations"] = variations
-                    new_track["assumed_artists"] = []
+                    credited_as = {(v["name"], v["role"]): v["anv"] for v in variations}
+                    set_claims(
+                        new_track,
+                        [claimed(n, cast("Role", r), credited_as=credited_as.get((n, r))) for n, r in artists],
+                    )
                     add_track(tracks, str(disc["position"]), str(track["number"]), new_track)
                 except (ValueError, IndexError) as e:
                     raise ScrapeError("Could not parse tracks.") from e
