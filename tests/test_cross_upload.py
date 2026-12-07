@@ -767,7 +767,7 @@ def test_a_downconversion_already_on_disk_holding_a_file_the_torrent_does_not_li
 
 
 @pytest.mark.parametrize("first", ["more", "fewer"])
-def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_that_lists_other_files(
+def test_a_conversion_this_run_uploaded_for_one_torrent_is_not_uploaded_for_another_that_lists_other_files(
     monkeypatch, dirs, first: str
 ) -> None:
     album = _album(dirs.downloads / FOLDER)
@@ -800,10 +800,10 @@ def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_
     )
 
     made = dirs.downloads / f"{FOLDER} [V0]"
-    # The first V0 seeds it: the message asks for nothing to be removed.
+    # The first V0 seeds it: the message asks for nothing to be removed, and nothing is.
     assert (
-        f"Not uploading MP3 V0: this run made {made} from another OPS torrent, which lists other files; it is left "
-        "as it is."
+        f"Not uploading MP3 V0: this run uploaded {made} for another OPS torrent, which lists other files; it seeds "
+        "that upload, and is left as it is."
     ) in click.unstyle(run.output).replace("\n", " ")
     v0s = [post for post in run.target.posts() if post.fields["bitrate"][0] == "V0 (VBR)"]
     assert len(v0s) == 1, run.output

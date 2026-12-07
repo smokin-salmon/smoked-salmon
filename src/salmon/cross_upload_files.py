@@ -203,30 +203,29 @@ def _named(names: Sequence[str]) -> str:
 
 
 def foreign_refusal(
-    conversion: str, folder: str, files: SourceFiles, made_from: frozenset[str] | None = None
+    conversion: str, folder: str, files: SourceFiles, uploaded_for: frozenset[str] | None = None
 ) -> str | None:
     """Why a conversion cannot go up for the source torrent; None when it can.
 
-    One this run made from the torrent's files goes, with whatever pre_torrent added. One it made from another
-    torrent's of the folder, which lists other files, does not: it may already seed that one's upload. One found on
-    disk (made by `salmon up` from the whole album, say) goes unless it holds files the torrent doesn't list, which
-    its torrent would take. Either is left as it is.
+    One this run uploaded for the torrent's files goes again, with whatever pre_torrent added. One it uploaded for
+    another torrent of the folder, which lists other files, does not: it seeds that upload. Any other (found on disk,
+    made by `salmon up` from the whole album, say, or made by this run and not uploaded) goes unless it holds files
+    the torrent doesn't list, which its torrent would take. Each is left as it is.
 
     Args:
         conversion: Its name, as the run says it: "MP3 V0".
         folder: The conversion folder.
-        made_from: The source torrent's files this run made it from; None: found on disk, or made again after a
-            failure, which is checked as found.
         files: The source torrent's files. Audio and hidden files are not compared: a conversion's audio has names
             of its own, and torf puts no hidden file in a torrent. Empty ones are: torf leaves them out only when run
             from the folder's parent (torf 4.3 tests the path relative to it).
+        uploaded_for: The source torrent's files this run uploaded it for; None: it has not.
     """
-    if made_from == files.paths:
+    if uploaded_for == files.paths:
         return None
-    if made_from is not None:
+    if uploaded_for is not None:
         return (
-            f"Not uploading {conversion}: this run made {folder} from another {files.tracker} torrent, which lists "
-            "other files; it is left as it is."
+            f"Not uploading {conversion}: this run uploaded {folder} for another {files.tracker} torrent, which lists "
+            "other files; it seeds that upload, and is left as it is."
         )
     foreign = []
     # As torf walks it, following links to folders, so the check sees every file the torrent would take. torf takes

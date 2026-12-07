@@ -347,26 +347,25 @@ def test_a_conversion_found_on_disk_holding_a_broken_link_is_refused(tmp_path: P
 
 
 @pytest.mark.parametrize(
-    ("made_from", "still_the_runs", "goes"),
+    ("uploaded_for", "added", "goes"),
     [
-        ({"01.flac"}, True, True),  # What pre_torrent added goes with it
-        ({"01.flac", "booklet.pdf"}, True, False),  # Made for another torrent of the folder
-        ({"01.flac"}, False, False),  # No longer the run's (removed after a script failed): found on disk
-        (None, True, False),  # Made again after a failure: no record, so checked as found on disk
+        ({"01.flac"}, True, True),  # Uploaded for these files: goes again, with what pre_torrent added
+        ({"01.flac", "booklet.pdf"}, False, False),  # Uploaded for another torrent of the folder: it seeds that
+        (None, True, False),  # Not uploaded (found on disk, or made and not uploaded): it holds a file not listed
+        (None, False, True),  # Not uploaded, and holds only listed files
     ],
 )
-def test_a_conversion_this_run_made_goes_with_what_pre_torrent_added_only_for_the_files_it_was_made_from(
-    tmp_path: Path, made_from: set[str] | None, still_the_runs: bool, goes: bool
+def test_a_conversion_goes_again_only_for_the_files_this_run_uploaded_it_for(
+    tmp_path: Path, uploaded_for: set[str] | None, added: bool, goes: bool
 ) -> None:
     folder = tmp_path / "Album [V0]"
     folder.mkdir()
     (folder / "01.mp3").write_bytes(b"audio")
-    (folder / "checksums.md5").write_text("added by pre_torrent")
+    if added:
+        (folder / "checksums.md5").write_text("added by pre_torrent")
     placed = placement.PlacedFolders()
-    if made_from is not None:
-        placed.converted_from[str(folder)] = frozenset(made_from)
-    if still_the_runs:
-        placed.scripted.add(str(folder))
+    if uploaded_for is not None:
+        placed.uploaded_for[str(folder)] = frozenset(uploaded_for)
 
     held = _holds_foreign_files({"name": "MP3 V0"}, str(folder), placed, SourceFiles(frozenset({"01.flac"}), "OPS"))
 
