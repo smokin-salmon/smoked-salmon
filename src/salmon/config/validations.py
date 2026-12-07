@@ -537,6 +537,8 @@ class Upload(BaseStruct):
     prompt_puddletag: bool = False
     # must be within 0-1
     log_dupe_tolerance: Annotated[float, msgspec.Meta(ge=0.0, le=1.0)] = 0.5
+    # Before a CD FLAC goes into an existing group, compare its rip log with the group's CD FLACs' (#1228).
+    compare_rip_logs: bool = True
     windows_use_recycle_bin: bool = True
 
     multi_tracker_upload: bool = True

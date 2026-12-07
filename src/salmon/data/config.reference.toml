@@ -283,6 +283,10 @@
 # feh_fullscreen = true
 # prompt_puddletag = false
 # log_dupe_tolerance = 0.5
+# Before a CD FLAC goes into an existing group on RED or OPS, compare its rip log with the logs of the group's CD
+# FLACs (every edition) and say which one it is likely the same mastering as, within the tracker's reporting
+# thresholds. At most 4 requests per tracker per upload.
+# compare_rip_logs = true
 # windows_use_recycle_bin = true
 
 # multi_tracker support
