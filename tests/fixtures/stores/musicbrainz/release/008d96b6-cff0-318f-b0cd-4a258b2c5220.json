@@ -5,6 +5,8 @@
  "barcode": "743219746221",
  "artist-credit": [
   {
+   "name": "Ludovico Einaudi",
+   "joinphrase": "",
    "artist": {
     "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
     "name": "Ludovico Einaudi",
@@ -37,19 +39,9 @@
       "primary": null
      }
     ]
-   },
-   "joinphrase": "",
-   "name": "Ludovico Einaudi"
+   }
   }
  ],
- "release-events": [
-  {
-   "date": "2001"
-  }
- ],
- "cover-art-archive": {
-  "front": true
- },
  "release-group": {
   "id": "6f927452-06ad-3389-ac49-796d612e4a70",
   "title": "I giorni",
@@ -58,14 +50,22 @@
   "secondary-types": [],
   "artist-credit": [
    {
+    "name": "Ludovico Einaudi",
+    "joinphrase": "",
     "artist": {
      "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
      "name": "Ludovico Einaudi"
-    },
-    "joinphrase": "",
-    "name": "Ludovico Einaudi"
+    }
    }
   ]
+ },
+ "release-events": [
+  {
+   "date": "2001"
+  }
+ ],
+ "cover-art-archive": {
+  "front": true
  },
  "label-info": [
   {
@@ -87,12 +87,12 @@
      "title": "Melodia africana I",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -101,12 +101,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -118,12 +133,12 @@
      "title": "I due fiumi",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -132,12 +147,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -149,12 +179,12 @@
      "title": "In un’altra vita",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -163,12 +193,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -180,12 +225,12 @@
      "title": "Melodia africana II",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -194,12 +239,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -211,12 +271,12 @@
      "title": "Stella del mattino",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -225,12 +285,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -242,12 +317,12 @@
      "title": "I giorni",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -256,12 +331,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -273,12 +363,12 @@
      "title": "Samba",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -287,12 +377,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -304,12 +409,12 @@
      "title": "Melodia africana III",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -318,12 +423,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -335,12 +455,12 @@
      "title": "La nascita delle cose segrete",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -349,12 +469,40 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fdc068fa-936f-4486-bd4e-866c17635091",
+         "name": "Alessandro Simonetto"
+        }
        }
       ]
      }
@@ -366,12 +514,12 @@
      "title": "Quel che resta",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -380,12 +528,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -397,12 +560,12 @@
      "title": "Inizio",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -411,12 +574,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -428,12 +606,12 @@
      "title": "Limbo",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -442,12 +620,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -459,12 +652,12 @@
      "title": "Bella notte",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -473,12 +666,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
@@ -490,12 +698,12 @@
      "title": "Canzone africana IV",
      "artist-credit": [
       {
+       "name": "Ludovico Einaudi",
+       "joinphrase": "",
        "artist": {
         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
         "name": "Ludovico Einaudi"
-       },
-       "joinphrase": "",
-       "name": "Ludovico Einaudi"
+       }
       }
      ],
      "recording": {
@@ -504,12 +712,27 @@
       "first-release-date": "2001",
       "artist-credit": [
        {
+        "name": "Ludovico Einaudi",
+        "joinphrase": "",
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
-        },
-        "joinphrase": "",
-        "name": "Ludovico Einaudi"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+         "name": "Ludovico Einaudi"
+        }
        }
       ]
      }
