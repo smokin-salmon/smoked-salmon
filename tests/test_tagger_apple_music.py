@@ -440,3 +440,51 @@ def test_fetch_data_asks_for_each_tracks_artists(monkeypatch) -> None:
     assert seen["tracks"]["include"] == "artists"
     # The artists stay on the track resource, where parse_tracks reads them.
     assert result["tracks"][0]["relationships"]["artists"]["data"][0]["attributes"]["name"] == "An Artist"
+
+
+def test_a_relationship_name_inside_an_unspaced_compound_guest_does_not_split_it() -> None:
+    # "DC" is a main artist; "AC/DC" in the title's feat. clause is one free-text guest, not "AC" and "DC".
+    s = soup(["Main", "DC"], title="Song (feat. AC/DC)")
+    s["tracks"][0]["attributes"]["artistName"] = "Main & DC"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main", "main"), ("DC", "main"), ("AC/DC", "guest")]
+
+
+def test_a_relationship_name_with_a_slash_is_still_one_guest() -> None:
+    s = soup(["Main", "AC/DC"], title="Song (feat. AC/DC)")
+    s["tracks"][0]["attributes"]["artistName"] = "Main"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main", "main"), ("AC/DC", "guest")]
+
+
+def test_a_leading_and_in_a_free_text_guest_name_is_kept() -> None:
+    s = soup(["Main", "Known Guest"], title="Song (feat. And One & Known Guest)")
+    s["tracks"][0]["attributes"]["artistName"] = "Main"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [("Main", "main"), ("And One", "guest"), ("Known Guest", "guest")]
+
+
+@pytest.mark.parametrize("slash", ["/", "\\"])
+@pytest.mark.parametrize(
+    ("rel_names", "title_guest", "guests"),
+    [
+        (["Main", "Alice", "Bob"], "Alice{s}Bob", ["Alice", "Bob"]),
+        (["Main", "AC"], "AC{s}DC", ["AC{s}DC"]),
+        (["Main", "DC"], "AC{s}DC", ["AC{s}DC"]),
+    ],
+)
+def test_an_unspaced_slash_joins_a_guest_unless_both_sides_are_relationship_names(
+    slash: str, rel_names: list[str], title_guest: str, guests: list[str]
+) -> None:
+    s = soup(rel_names, title=f"Song (feat. {title_guest.format(s=slash)})")
+    s["tracks"][0]["attributes"]["artistName"] = "Main"
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert [a for a in tracks["1"][1]["artists"] if a[1] == "guest"] == [(g.format(s=slash), "guest") for g in guests]

@@ -313,10 +313,29 @@ _RE_GUEST_SEP_END = re.compile(r"(?:[&,;/\\]|\s(?:and|feat|ft|featuring|with)\.?
 _RE_GUEST_SEP_START = re.compile(r"^\s*(?:[&,;/\\]|(?:and|feat|ft|featuring|with)\.?(?:\s|$))", re.IGNORECASE)
 
 
-def _is_guest_unit(feat_text: str, start: int, end: int) -> bool:
+def _is_unspaced_slash(left: str, right: str) -> bool:
+    """Whether the characters around a gap (two on the side of the slash) are joined by a slash with no space."""
+    if len(left) == 2 and left[1] in "/\\":
+        return _is_word_char(left[0]) and _is_word_char(right)
+    return bool(left) and _is_word_char(left) and len(right) == 2 and right[0] in "/\\" and _is_word_char(right[1])
+
+
+def _ends_with_name(text: str, names: list[str]) -> bool:
+    return any(text.casefold().endswith(name.casefold()) for name in names)
+
+
+def _starts_with_name(text: str, names: list[str]) -> bool:
+    return any(text.casefold().startswith(name.casefold()) for name in names)
+
+
+def _is_guest_unit(feat_text: str, start: int, end: int, rel_names: list[str]) -> bool:
     """Whether ``feat_text[start:end]`` stands as a complete guest entry rather than words inside another name."""
     before = feat_text[:start]
     after = feat_text[end:]
+    if _is_unspaced_slash(before[-2:], feat_text[start : start + 1]) and not _ends_with_name(before[:-1], rel_names):
+        return False  # "AC/DC" is one name, not "AC" and "DC"
+    if _is_unspaced_slash(feat_text[end - 1 : end], after[:2]) and not _starts_with_name(after[1:], rel_names):
+        return False
     left_ok = not before.strip() or bool(_RE_GUEST_SEP_END.search(before))
     right_ok = not after.strip() or bool(_RE_GUEST_SEP_START.match(after))
     return left_ok and right_ok
@@ -328,7 +347,9 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
     for name in sorted(rel_names, key=len, reverse=True):
         for match in re.finditer(re.escape(name), feat_text, flags=re.IGNORECASE):
             start, end = match.start(), match.end()
-            if _is_guest_unit(feat_text, start, end) and not any(s < end and start < e for s, e, _ in matched):
+            if _is_guest_unit(feat_text, start, end, rel_names) and not any(
+                s < end and start < e for s, e, _ in matched
+            ):
                 matched.append((start, end, name))
                 break
     if not matched:
@@ -339,7 +360,7 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
     seen: set[str] = set()
     pos = 0
     for start, end, name in matched:
-        for guest in _parse_unmatched_guests(feat_text[pos:start]):
+        for guest in _parse_unmatched_guests(feat_text[pos:start], after_match=pos > 0, before_match=True):
             guest = guest.strip(" &,;/\\")
             if guest and guest.casefold() not in seen:
                 seen.add(guest.casefold())
@@ -348,7 +369,7 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
             seen.add(name.casefold())
             guests.append(name)
         pos = end
-    for guest in _parse_unmatched_guests(feat_text[pos:]):
+    for guest in _parse_unmatched_guests(feat_text[pos:], after_match=True, before_match=False):
         guest = guest.strip(" &,;/\\")
         if guest and guest.casefold() not in seen:
             seen.add(guest.casefold())
@@ -356,10 +377,16 @@ def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:
     return guests
 
 
-def _parse_unmatched_guests(text: str) -> list[str]:
-    """Parse free text beside matched relationship names, consuming only the separators at those boundaries."""
-    text = _RE_GUEST_SEP_START.sub("", text)
-    text = _RE_GUEST_SEP_END.sub("", text)
+def _parse_unmatched_guests(text: str, *, after_match: bool, before_match: bool) -> list[str]:
+    """Parse free text beside matched relationship names, consuming only the separators at those boundaries.
+
+    A leading separator is one only when a matched name precedes the text, a trailing one only when a matched
+    name follows it: "And One" at the start of the clause is a name.
+    """
+    if after_match:
+        text = _RE_GUEST_SEP_START.sub("", text)
+    if before_match:
+        text = _RE_GUEST_SEP_END.sub("", text)
     return _parse_guest_artists(text)
 
 
