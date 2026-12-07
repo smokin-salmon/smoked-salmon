@@ -22,6 +22,7 @@ from salmon.common.strings import (
 )
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import hold_request_messages
+from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_answer
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -1136,6 +1137,14 @@ async def _fetched_group(gazelle_site: "BaseGazelleApi", group_id: int, rset: di
     return _group_as_result(await gazelle_site.torrentgroup(group_id))
 
 
+def _group_question_default(held: bool, missing: bool, abort: bool) -> str:
+    """The group question's default: abort when asked to; else, with the edition held, upload only what it is
+    missing (when offered) or abort; else yes."""
+    if abort:
+        return "a"
+    return ("m" if missing else "a") if held else "Y"
+
+
 async def _confirm_group_id(
     gazelle_site: "BaseGazelleApi",
     group_id: int,
@@ -1145,12 +1154,15 @@ async def _confirm_group_id(
     offer_skip: bool = False,
     *,
     offer_missing: bool = False,
+    rip_logs: RipLogCheck | None = None,
+    abort_by_default: bool = False,
 ) -> bool:
     """Confirm upload to a torrent group.
 
     When the group's edition already holds our media, format and encoding, that torrent is named and
     the default answer is abort, or with offer_missing uploading only what the edition is missing. It is not
-    refused: a trump is a legitimate upload.
+    refused: a trump is a legitimate upload. With rip_logs, our CD rip is compared with the group's CD FLACs' logs
+    under the list (#1228): a no to "Upload anyway?" on a likely dupe makes abort the default.
 
     Args:
         gazelle_site: The tracker API instance.
@@ -1161,6 +1173,8 @@ async def _confirm_group_id(
         offer_skip: Whether to offer skipping this tracker, which raises SkipTracker.
         offer_missing: Whether to offer, when the edition holds our format, uploading only the formats it is
             missing (#1169), which raises UploadOnlyMissing with the group as fetched.
+        rip_logs: The run's rip log comparison, None when there is none (not a CD FLAC with a log, or turned off).
+        abort_by_default: Whether abort is the default whatever the group holds: the user already said no.
 
     Returns:
         True if confirmed, False otherwise.
@@ -1184,7 +1198,11 @@ async def _confirm_group_id(
             fg="red",
             bold=True,
         )
+    said_no = await rip_log_answer(
+        rip_logs, gazelle_site, group_id, rset, flagged={t.get("id") for t in held}, describe=describe_torrent
+    )
     missing = bool(held) and offer_missing
+    default = _group_question_default(bool(held), missing, abort=said_no or abort_by_default)
     while True:
         answer = (
             await interaction.prompt(
@@ -1195,7 +1213,7 @@ async def _confirm_group_id(
                     f"{', [d]elete music folder' if offer_deletion else ''}",
                     fg="magenta",
                 ),
-                default=("m" if missing else "a") if held else "Y",
+                default=default,
                 options=interaction.Options(
                     (
                         interaction.Option("y", "Upload to this group"),

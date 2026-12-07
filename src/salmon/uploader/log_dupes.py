@@ -17,6 +17,7 @@ from salmon.common.strings import numeric_id
 from salmon.trackers.rip_log_bounds import RipLogBounds
 
 FULL_SCALE = 1_000_000  # A peak of 100.0 % (EAC) or 1.000000 (XLD), in millionths
+SAME_AUDIO = "same audio: every track's CRC matches"  # The reason of a match without a TOC
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,7 +143,7 @@ def compare_disc(ours: RipDisc, theirs: RipDisc, bounds: RipLogBounds) -> Decisi
 def _same_crcs(ours: RipDisc, theirs: RipDisc) -> Decision:
     """A log without a TOC: within only when every track's copy CRC matches, which is the same audio."""
     if all(o.crc and o.crc == t.crc for o, t in zip(ours.tracks, theirs.tracks, strict=True)):
-        return Decision(True, "same audio: every track's CRC matches")
+        return Decision(True, SAME_AUDIO)
     return Decision(False, "a log without a TOC, and the CRCs differ")
 
 
@@ -253,7 +254,7 @@ def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
     return Candidate(torrent, log_ids, score if isinstance(score, int) and not isinstance(score, bool) else None)
 
 
-def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[int]) -> list[Candidate]:
+def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[object]) -> list[Candidate]:
     """The group's torrents to compare with our rip: logged CD FLACs with our number of FLAC files.
 
     Those in flagged (the edition's own, already named as a dupe risk) first, then in the group's order.

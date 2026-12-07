@@ -9,7 +9,7 @@ import base64
 import binascii
 import hashlib
 import os
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -17,13 +17,22 @@ import anyio.to_thread
 import asyncclick as click
 import cambia
 
-from salmon import cfg
+from salmon import cfg, interaction
 from salmon.checks.logs import parse_log
 from salmon.common.files import is_apple_double
 from salmon.common.strings import numeric_id
 from salmon.errors import LogCheckSkipped, LoginError, RateLimitedError, RequestError, RequestFailedError
 from salmon.trackers.rip_log_bounds import RipLogBounds
-from salmon.uploader.log_dupes import Candidate, Rip, candidates, compare, cost, rip_from_cambia, verdict
+from salmon.uploader.log_dupes import (
+    SAME_AUDIO,
+    Candidate,
+    Rip,
+    candidates,
+    compare,
+    cost,
+    rip_from_cambia,
+    verdict,
+)
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -49,20 +58,30 @@ class Outcome:
 
 @dataclass(frozen=True, slots=True)
 class GroupComparison:
-    """A group's candidates (CD FLACs with a log and our track count) and what comparing them gave."""
+    """A group's candidates (CD FLACs with a log and our track count) and what comparing them gave.
+
+    group_info is the group's own fields (its year), which a torrent's description falls back on.
+    """
 
     candidates: int
     outcomes: tuple[Outcome, ...]
+    group_info: dict = field(default_factory=dict)
 
 
 @dataclass
 class RipLogCheck:
-    """One upload's rip and what comparing it spent and found, per tracker: made once per run, never module-wide."""
+    """One upload's rip and what comparing it spent and found, per tracker: made once per run, never module-wide.
+
+    spent counts the torrent and riplog calls per tracker; groups_fetched, the trackers whose one torrentgroup call
+    (a search row lists no file nor log id) is used. results is per tracker and group, None when nothing was
+    compared; asked, where "Upload anyway?" was asked.
+    """
 
     rip: Rip
     flac_files: int
     spent: dict[str, int] = field(default_factory=dict)
-    results: dict[tuple[str, int], GroupComparison] = field(default_factory=dict)
+    groups_fetched: set[str] = field(default_factory=set)
+    results: dict[tuple[str, int], GroupComparison | None] = field(default_factory=dict)
     asked: set[tuple[str, int]] = field(default_factory=set)
 
 
@@ -204,7 +223,7 @@ async def _outcomes(
 
 
 async def compare_group(
-    check: RipLogCheck, site: "BaseGazelleApi", group: dict, flagged: Collection[int]
+    check: RipLogCheck, site: "BaseGazelleApi", group: dict, flagged: Collection[object]
 ) -> GroupComparison | None:
     """Our rip against the group's candidates, as a torrentgroup answer gives them; None when nothing is compared.
 
@@ -218,8 +237,121 @@ async def compare_group(
     if key in check.results:
         return check.results[key]
     found = candidates(group, check.rip, check.flac_files, flagged)
-    if not found:
-        return None
-    comparison = GroupComparison(candidates=len(found), outcomes=await _outcomes(check, site, found, bounds))
+    comparison = None
+    if found:
+        outcomes = await _outcomes(check, site, found, bounds)
+        comparison = GroupComparison(len(found), outcomes, group_info=group.get("group") or {})
     check.results[key] = comparison
     return comparison
+
+
+def _logged_cd_flac(torrent: object) -> bool:
+    if not isinstance(torrent, dict):
+        return False
+    return (torrent.get("media"), torrent.get("format"), torrent.get("hasLog")) == ("CD", "FLAC", True)
+
+
+async def _group_to_compare(check: RipLogCheck, site: "BaseGazelleApi", group_id: int, rset: dict) -> dict | None:
+    """The group with its torrents' file lists and log ids: rset when it is a fetched group, else one torrentgroup.
+
+    Fetched only when the search row shows a CD FLAC with a log, and once per tracker per upload. None: not compared.
+    """
+    if "group" in rset:
+        return rset
+    if site.site_code in check.groups_fetched or not any(_logged_cd_flac(t) for t in rset.get("torrents") or []):
+        return None
+    check.groups_fetched.add(site.site_code)
+    try:
+        return await site.torrentgroup(group_id)
+    except RequestError as err:
+        click.secho(f"Rip logs: could not fetch group {group_id} from {site.site_string}: {err}", fg="yellow")
+        return None
+
+
+def _within_lines(site: "BaseGazelleApi", outcome: Outcome, our_score: int | None, described: str) -> list[str]:
+    torrent_id = outcome.torrent.get("id")
+    if outcome.reason == SAME_AUDIO:
+        lines = [f"  Same audio as torrent {torrent_id} ({described}): every track's CRC matches"]
+    else:
+        colon = ":" if outcome.label else ""
+        lines = [f"  Within {site.site_string}'s reporting thresholds of torrent {torrent_id} ({described}){colon}"]
+    scores = f"your log scores {our_score}, its {outcome.torrent.get('logScore')}"
+    if outcome.label == "dupe":
+        lines.append(f"    likely a dupe ({scores})")
+    elif outcome.label == "trump":
+        lines.append(f"    likely a trump ({scores}): report it once yours is up")
+    return lines
+
+
+def print_comparison(
+    site: "BaseGazelleApi", comparison: GroupComparison, describe: Callable[[dict, dict], str], our_score: int | None
+) -> None:
+    """The comparison under the torrent list: the torrents within the thresholds, and those not compared, by reason."""
+    compared = [outcome for outcome in comparison.outcomes if outcome.compared]
+    click.secho(
+        f"\nRip logs: compared {len(compared)} of {comparison.candidates} CD FLACs with your track count on "
+        f"{site.site_string}",
+        fg="cyan",
+        bold=True,
+    )
+    within = [outcome for outcome in compared if outcome.within]
+    for outcome in within:
+        lines = _within_lines(site, outcome, our_score, describe(outcome.torrent, comparison.group_info))
+        color = {"dupe": "red", "trump": "green"}.get(outcome.label or "")
+        click.secho("\n".join(lines), fg=color)
+    for outcome in compared:
+        if not outcome.within:
+            click.secho(f"  Not within: torrent {outcome.torrent.get('id')} ({outcome.reason})")
+    skipped: dict[str, list[str]] = {}
+    for outcome in comparison.outcomes:
+        if not outcome.compared:
+            skipped.setdefault(outcome.reason, []).append(str(outcome.torrent.get("id")))
+    for reason, ids in skipped.items():
+        click.secho(f"  Not compared: torrent{'s' if len(ids) > 1 else ''} {', '.join(ids)} ({reason})", dim=True)
+    if compared and not within:
+        click.secho(f"  None of these is within {site.site_string}'s reporting thresholds; moderators still decide.")
+
+
+async def _refuses_to_upload_anyway(
+    check: RipLogCheck, key: tuple[str, int], comparison: GroupComparison, flagged: Collection[object]
+) -> bool:
+    """On a likely dupe, "Upload anyway?", once per tracker and group; True when the answer is no.
+
+    Not asked with -yyy, nor when every likely dupe is a torrent the DUPE RISK lines already named.
+    """
+    dupes = {outcome.torrent.get("id") for outcome in comparison.outcomes if outcome.label == "dupe"}
+    if not dupes or dupes <= set(flagged) or key in check.asked or await interaction.assume_defaults():
+        return False
+    check.asked.add(key)
+    return not await interaction.confirm("Upload anyway?", default=True)
+
+
+async def rip_log_answer(
+    check: RipLogCheck | None,
+    site: "BaseGazelleApi",
+    group_id: int,
+    rset: dict,
+    *,
+    flagged: Collection[object],
+    describe: Callable[[dict, dict], str],
+    only_new: bool = False,
+) -> bool:
+    """Compare our rip with the group's CD FLACs, print it, and on a likely dupe ask; True when the user said no.
+
+    rset is the group as printed: a search row or a fetched group. Compared once per tracker and group, and printed
+    again from that after, unless only_new.
+    """
+    if check is None or site.RIP_LOG_BOUNDS is None:
+        return False
+    key = (site.site_code, group_id)
+    if key in check.results:
+        if only_new:
+            return False
+        comparison = check.results[key]
+    else:
+        group = await _group_to_compare(check, site, group_id, rset)
+        comparison = None if group is None else await compare_group(check, site, group, flagged)
+    if comparison is None:
+        return False
+    print_comparison(site, comparison, describe, check.rip.score)
+    return await _refuses_to_upload_anyway(check, key, comparison, flagged)

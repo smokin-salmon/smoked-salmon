@@ -5,7 +5,9 @@ The trackers are local fakes answering riplog and torrent from logs of our own (
 
 import base64
 import hashlib
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -16,10 +18,11 @@ from aiohttp import web
 from aiolimiter import AsyncLimiter
 from helpers.rip_logs import eac_log
 
-from salmon import cfg
+from salmon import cfg, interaction
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
+from salmon.uploader.dupe_checker import _confirm_group_id, _group_as_result
 from salmon.uploader.log_dupe_check import (
     GroupComparison,
     RipLogCheck,
@@ -132,7 +135,8 @@ def cd_flac(torrent_id: int, *, log_ids: list[int] | None, score: int = 100) -> 
 def group_of(count: int, *, listed: bool, group_id: int = GROUP_ID, score: int = 100) -> dict[str, Any]:
     """A torrentgroup answer of CD FLACs, its log ids listed (OPS) or not (RED)."""
     torrents = [cd_flac(n, log_ids=[n * 10] if listed else None, score=score) for n in range(1, count + 1)]
-    return {"group": {"id": group_id, "name": "Album", "year": 2001}, "torrents": torrents}
+    info = {"id": group_id, "name": "Album", "year": 2001, "musicInfo": {"artists": [{"name": "Artist"}]}}
+    return {"group": info, "torrents": torrents}
 
 
 @pytest.fixture
@@ -144,15 +148,15 @@ def check(tmp_path: Path) -> RipLogCheck:
     return found
 
 
-async def _compare(
+@asynccontextmanager
+async def serving(
     tracker: type[FakeTracker],
-    check: RipLogCheck,
-    groups: list[dict[str, Any]],
     *,
+    group: dict[str, Any] | None = None,
     riplogs: dict[int, dict[str, Any] | int | None] | None = None,
     torrent_log_ids: Callable[[int], list[int]] = lambda torrent_id: [torrent_id * 10],
-) -> tuple[list[GroupComparison | None], list[str]]:
-    """compare_group on each group in turn against a fake.
+) -> AsyncIterator[tuple[FakeTracker, list[str]]]:
+    """A fake tracker answering torrentgroup with group, torrent and riplog; yields it and the actions it was sent.
 
     riplogs maps a torrent id to its riplog answer: None answers a failure, an int is the HTTP status answered.
     """
@@ -162,6 +166,8 @@ async def _compare(
         action = request.query["action"]
         hits.append(action)
         torrent_id = int(request.query["id"])
+        if action == "torrentgroup":
+            return web.json_response({"status": "success", "response": group})
         if action == "torrent":
             answer = {
                 "group": {"id": GROUP_ID},
@@ -182,10 +188,18 @@ async def _compare(
     await web.TCPSite(runner, "127.0.0.1", 0).start()
     site = tracker(f"http://127.0.0.1:{runner.addresses[0][1]}")
     try:
-        return [await compare_group(check, site, group, flagged=()) for group in groups], hits
+        yield site, hits
     finally:
         await site.close()
         await runner.cleanup()
+
+
+async def _compare(
+    tracker: type[FakeTracker], check: RipLogCheck, groups: list[dict[str, Any]], **kwargs: Any
+) -> tuple[list[GroupComparison | None], list[str]]:
+    """compare_group on each group in turn against a fake."""
+    async with serving(tracker, **kwargs) as (site, hits):
+        return [await compare_group(check, site, group, flagged=()) for group in groups], hits
 
 
 def compared(tracker: type[FakeTracker], check: RipLogCheck, *groups: dict[str, Any], **kwargs: Any):
@@ -317,3 +331,176 @@ def test_rip_log_check_for(
         (tmp_path / "rip.log").write_text(eac_log(DISC_1, PEAKS))
     found = rip_log_check_for(str(tmp_path), source, fmt, uploads_flac=uploads_flac)
     assert (found is not None) is checked
+
+
+# Under the torrent list, before the group question.
+
+
+@dataclass
+class Answers:
+    """The user's side: their answer to "Upload anyway?", and what was asked."""
+
+    upload_anyway: bool = True
+    confirms: list[str] = field(default_factory=list)
+    defaults: list[str] = field(default_factory=list)
+
+
+@pytest.fixture
+def answers(monkeypatch: pytest.MonkeyPatch) -> Answers:
+    found = Answers()
+
+    async def prompt(_text: str, *, default: str, **_kwargs: Any) -> str:
+        found.defaults.append(default)
+        return "y"
+
+    async def confirm(text: str, **_kwargs: Any) -> bool:
+        found.confirms.append(text)
+        return found.upload_anyway
+
+    monkeypatch.setattr(interaction, "prompt", prompt)
+    monkeypatch.setattr(interaction, "confirm", confirm)
+    return found
+
+
+CD_FLAC = {"source": "CD", "format": "FLAC", "encoding": "Lossless"}
+
+
+def search_row(**torrent: Any) -> dict[str, Any]:
+    """A search row print_torrents prints as it is: it lists no file nor log id."""
+    found = {"id": 1, "media": "CD", "format": "FLAC", "encoding": "Lossless", **torrent}
+    return {"groupId": GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2001, "torrents": [found]}
+
+
+async def _confirm(
+    rip_logs: RipLogCheck | None,
+    row: dict[str, Any],
+    *,
+    calls: int = 1,
+    group: dict[str, Any] | None = None,
+    release: dict[str, Any] | None = None,
+) -> list[str]:
+    """_confirm_group_id on the group of row, calls times; the actions the fake was sent."""
+    async with serving(FakeOps, group=group or group_of(1, listed=True)) as (site, hits):
+        for _ in range(calls):
+            await _confirm_group_id(site, GROUP_ID, [row], offer_deletion=False, release=release, rip_logs=rip_logs)
+        return hits
+
+
+def confirmed(rip_logs: RipLogCheck | None, row: dict[str, Any], **kwargs: Any) -> list[str]:
+    return anyio.run(partial(_confirm, rip_logs, row, **kwargs))
+
+
+FETCHED = _group_as_result(group_of(1, listed=True))
+
+
+def test_a_likely_dupe_asks_and_a_no_makes_abort_the_default(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    answers.upload_anyway = False
+    assert confirmed(check, FETCHED) == ["riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+    assert answers.defaults == ["a"]
+    out = capsys.readouterr().out
+    assert "Rip logs: compared 1 of 1 CD FLACs with your track count on OPS" in out
+    assert "Within OPS's reporting thresholds of torrent 1" in out
+    assert "likely a dupe (your log scores 100, its 100)" in out
+
+
+def test_a_yes_keeps_the_usual_default(check: RipLogCheck, answers: Answers) -> None:
+    confirmed(check, FETCHED)
+    assert answers.confirms == ["Upload anyway?"]
+    assert answers.defaults == ["Y"]
+
+
+def test_yyy_goes_on_without_asking(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    with interaction.assuming_defaults():
+        confirmed(check, FETCHED)
+    assert answers.confirms == []
+    assert answers.defaults == ["Y"]
+    assert "likely a dupe" in capsys.readouterr().out
+
+
+def test_a_likely_dupe_already_flagged_dupe_risk_is_not_asked(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    confirmed(check, FETCHED, release=CD_FLAC)
+    out = capsys.readouterr().out
+    assert "DUPE RISK" in out
+    assert "likely a dupe" in out
+    assert answers.confirms == []
+    assert answers.defaults == ["a"]
+
+
+def test_each_candidate_gets_a_line(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    other = riplog_answer(eac_log([end + 300 for end in DISC_1], PEAKS))
+
+    async def run() -> None:
+        async with serving(FakeOps, riplogs={2: other, 3: None}) as (site, _):
+            group = _group_as_result(group_of(6, listed=True))
+            await _confirm_group_id(site, GROUP_ID, [group], offer_deletion=False, rip_logs=check)
+
+    anyio.run(run)
+    out = capsys.readouterr().out
+    assert "compared 3 of 6 CD FLACs" in out
+    assert out.count("likely a dupe") == 2
+    assert "Not within: torrent 2 (average TOC shift of 300 sectors)" in out
+    assert "Not compared: torrent 3 (could not fetch its log" in out
+    assert "Not compared: torrents 5, 6 (request cap)" in out
+    assert "None of these" not in out
+
+
+def test_none_within_says_so(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    other = riplog_answer(eac_log([end + 300 for end in DISC_1], PEAKS))
+
+    async def run() -> None:
+        async with serving(FakeOps, riplogs={1: other}) as (site, _):
+            group = _group_as_result(group_of(1, listed=True))
+            await _confirm_group_id(site, GROUP_ID, [group], offer_deletion=False, rip_logs=check)
+
+    anyio.run(run)
+    assert "None of these is within OPS's reporting thresholds; moderators still decide." in capsys.readouterr().out
+    assert answers.confirms == []
+    assert answers.defaults == ["Y"]
+
+
+def test_a_likely_trump_only_prints(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    confirmed(check, _group_as_result(group_of(1, listed=True, score=50)))
+    assert "likely a trump (your log scores 100, its 50): report it once yours is up" in capsys.readouterr().out
+    assert answers.confirms == []
+    assert answers.defaults == ["Y"]
+
+
+def test_asked_once_per_tracker_and_group(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    assert confirmed(check, FETCHED, calls=2) == ["riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+    assert capsys.readouterr().out.count("Rip logs: compared") == 2
+
+
+def test_a_search_row_with_a_logged_cd_flac_fetches_the_group_once(check: RipLogCheck, answers: Answers) -> None:
+    assert confirmed(check, search_row(hasLog=True, logScore=100), calls=2) == ["torrentgroup", "riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+
+
+def test_a_search_row_without_log_fields_fetches_nothing(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    assert confirmed(check, search_row()) == []
+    assert answers.defaults == ["Y"]
+    assert "Rip logs" not in capsys.readouterr().out
+
+
+def test_one_group_fetch_per_tracker_per_upload(check: RipLogCheck, answers: Answers) -> None:
+    async def two_groups() -> list[str]:
+        other = {**search_row(hasLog=True), "groupId": GROUP_ID + 1}
+        async with serving(FakeOps, group=group_of(1, listed=True, score=50)) as (site, hits):
+            for row in (search_row(hasLog=True), other):
+                await _confirm_group_id(site, row["groupId"], [row], offer_deletion=False, rip_logs=check)
+            return hits
+
+    assert anyio.run(two_groups) == ["torrentgroup", "riplog"]
+
+
+def test_without_a_check_nothing_changes(answers: Answers, capsys: pytest.CaptureFixture) -> None:
+    assert confirmed(None, FETCHED) == []
+    assert answers.defaults == ["Y"]
+    assert "Rip logs" not in capsys.readouterr().out
