@@ -272,6 +272,17 @@ def test_on_red_another_log_count_stops_after_the_torrent_call(check: RipLogChec
     assert comparison.outcomes[0].reason == "2 logs for your 1 disc"
 
 
+def test_another_log_count_listed_in_the_group_sends_nothing(check: RipLogCheck) -> None:
+    group = group_of(2, listed=True)
+    group["torrents"][0]["ripLogIds"] = [10, 11]  # A rerip log, or another disc count: not compared
+    (comparison,), hits = compared(FakeOps, check, group)
+    assert hits == ["riplog"]  # The second torrent's only
+    assert comparison is not None
+    assert comparison.candidates == 2
+    assert comparison.outcomes[0].reason == "2 logs for your 1 disc"
+    assert (comparison.outcomes[1].compared, comparison.outcomes[1].within) == (True, True)
+
+
 def test_a_session_turned_away_sends_nothing_more(check: RipLogCheck) -> None:
     (comparison,), hits = compared(FakeOps, check, group_of(3, listed=True), riplogs={1: 401})
     assert hits == ["riplog"]

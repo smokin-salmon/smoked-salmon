@@ -292,14 +292,14 @@ def test_candidates_keep_logged_cd_flacs_with_our_track_count() -> None:
             torrent(2, has_log=False),
             torrent(3, media="WEB"),
             torrent(4, flacs=12),
-            torrent(5, log_ids=[51, 52]),
+            torrent(5, log_ids=[51, 52]),  # Kept: the comparison says it has another log count
             torrent(6, fmt="MP3"),
             torrent(7),  # RED: no log ids in the group
         ]
     }
     found = candidates(group, ONE_DISC, 10, flagged=())
-    assert ids(found) == [1, 7]
-    assert [candidate.log_ids for candidate in found] == [(11,), None]
+    assert ids(found) == [1, 5, 7]
+    assert [candidate.log_ids for candidate in found] == [(11,), (51, 52), None]
 
 
 def test_a_cd_flac_without_a_file_list_or_with_no_log_ids_is_dropped() -> None:

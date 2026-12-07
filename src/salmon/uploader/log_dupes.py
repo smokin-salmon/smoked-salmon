@@ -232,18 +232,16 @@ def flac_count(file_list: str) -> int:
     return sum(entry.split("{{{", 1)[0].lower().endswith(".flac") for entry in file_list.split("|||"))
 
 
-def _log_ids(torrent: dict, ours: Rip) -> tuple[int, ...] | None | Literal[False]:
-    """The torrent's log ids when the group lists them, None when it does not; False when they rule it out."""
+def _log_ids(torrent: dict) -> tuple[int, ...] | None | Literal[False]:
+    """The torrent's log ids when the group lists them, None when it does not; False when it lists none, or one that
+    is not an id."""
     listed = torrent.get("ripLogIds")
     if listed is None:
         return None
-    found = (
-        tuple(log_id for value in listed if (log_id := numeric_id(value)) is not None)
-        if isinstance(listed, list)
-        else ()
-    )
-    # One log per disc: another count is another disc count, or rerip logs (not compared, the cautious side).
-    return found if len(found) == len(listed) == len(ours.discs) else False
+    if not isinstance(listed, list) or not listed:
+        return False
+    found = tuple(log_id for value in listed if (log_id := numeric_id(value)) is not None)
+    return found if len(found) == len(listed) else False
 
 
 def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
@@ -252,7 +250,7 @@ def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
     file_list = torrent.get("fileList")
     if not isinstance(file_list, str) or flac_count(file_list) != our_flacs:
         return None
-    log_ids = _log_ids(torrent, ours)
+    log_ids = _log_ids(torrent)
     if log_ids is False:
         return None
     score = torrent.get("logScore")

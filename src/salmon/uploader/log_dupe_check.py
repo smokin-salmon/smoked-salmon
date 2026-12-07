@@ -176,6 +176,14 @@ def _skipped(candidate: Candidate, reason: str) -> Outcome:
     return Outcome(candidate.torrent, compared=False, within=False, label=None, reason=reason)
 
 
+def _another_log_count(log_ids: Sequence[int], check: RipLogCheck) -> str | None:
+    """Why a torrent's logs are not compared: one log per disc, so another count is another disc count, or a rerip
+    log (not compared, the cautious side). None when the counts are the same."""
+    if len(log_ids) == len(check.rip.discs):
+        return None
+    return f"{counted(len(log_ids), 'log')} for your {counted(len(check.rip.discs), 'disc')}"
+
+
 def _spend(check: RipLogCheck, site: "BaseGazelleApi", requests: int) -> None:
     check.spent[site.site_code] = check.spent.get(site.site_code, 0) + requests
 
@@ -192,9 +200,8 @@ async def _compare_candidate(
         if log_ids is None:
             _spend(check, site, 1)
             log_ids = await log_ids_of(site, torrent_id)
-            if len(log_ids) != len(check.rip.discs):
-                logs = counted(len(log_ids), "log")
-                return _skipped(candidate, f"{logs} for your {counted(len(check.rip.discs), 'disc')}")
+            if reason := _another_log_count(log_ids, check):
+                return _skipped(candidate, reason)
         _spend(check, site, len(log_ids))
         theirs = await fetch_rip(site, torrent_id, log_ids)
     except LogFetchFailed as err:
@@ -216,8 +223,11 @@ async def _outcomes(
     outcomes: list[Outcome] = []
     turned_away = False
     for candidate in found:
+        listed = candidate.log_ids
         if turned_away:
             outcomes.append(_skipped(candidate, "the tracker turned the session away"))
+        elif listed is not None and (reason := _another_log_count(listed, check)):
+            outcomes.append(_skipped(candidate, reason))  # The group lists them: no request
         elif cost(candidate, check.rip) > REQUESTS_PER_TRACKER - check.spent.get(site.site_code, 0):
             outcomes.append(_skipped(candidate, "request cap"))
         else:
