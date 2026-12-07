@@ -6,9 +6,13 @@ and ``compare`` only applies them. An edition on RED and OPS is its audio (TOC a
 every CD FLAC of the group, whatever its edition heading.
 """
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Literal
 
+import cambia
+
+from salmon.checks.logs import log_score
 from salmon.trackers.rip_log_bounds import RipLogBounds
 
 FULL_SCALE = 1_000_000  # A peak of 100.0 % (EAC) or 1.000000 (XLD), in millionths
@@ -47,6 +51,48 @@ class Decision:
 
     within: bool
     reason: str
+
+
+@dataclass
+class _DiscRead:
+    """One disc's logs as they are read: an appended rerip log's copy of a track replaces the earlier one."""
+
+    ends: dict[int, int] = field(default_factory=dict)
+    tracks: dict[int, tuple[int | None, str | None]] = field(default_factory=dict)
+    ripper: str = ""
+    range_rip: bool = False
+
+    def add(self, parsed: cambia.ParsedLog) -> None:
+        self.ripper = parsed.ripper.name
+        self.ends.update({entry.track: entry.end_sector for entry in parsed.toc.raw.entries})
+        for track in parsed.tracks:
+            peak = None if track.peak_level is None else round(track.peak_level * FULL_SCALE)
+            self.tracks[track.num] = (peak, track.test_and_copy.copy_hash or None)
+            self.range_rip = self.range_rip or track.is_range
+
+    def disc(self) -> RipDisc | None:
+        if not self.tracks:
+            return None
+        # The TOC's tracks when there is one: a track it lists that the log did not rip has no peak.
+        numbers = sorted(self.ends or self.tracks)
+        tracks = tuple(RipTrack(self.ends.get(number), *self.tracks.get(number, (None, None))) for number in numbers)
+        return RipDisc(tracks=tracks, ripper=self.ripper, has_toc=bool(self.ends), range_rip=self.range_rip)
+
+
+def rip_from_cambia(responses: Sequence[cambia.CambiaResponse]) -> Rip | None:
+    """A rip from its logs as cambia parsed them, one disc per TOC; None when no log holds a track.
+
+    Logs without a TOC have no TOC id: each file's stay a disc of their own. The score is the lowest of the logs'.
+    """
+    reads: dict[str, _DiscRead] = {}
+    for index, response in enumerate(responses):
+        for parsed in response.parsed.parsed_logs:
+            reads.setdefault(parsed.toc.accurip_tocid.hash or f"no TOC, log {index}", _DiscRead()).add(parsed)
+    discs = tuple(disc for read in reads.values() if (disc := read.disc()) is not None)
+    if not discs:
+        return None
+    scores = [score for response in responses if (score := log_score(response)) is not None]
+    return Rip(discs=discs, score=min(scores) if scores else None)
 
 
 def verdict(our_score: int | None, their_score: int | None) -> Literal["dupe", "trump"] | None:

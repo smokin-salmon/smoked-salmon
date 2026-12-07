@@ -6,13 +6,15 @@ pages give (end sectors, CD 1 then CD 2).
 
 import random
 
+import cambia
 import pytest
+from helpers.rip_logs import eac_log, xld_log
 
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
 from salmon.trackers.rip_log_bounds import RipLogBounds
-from salmon.uploader.log_dupes import Rip, RipDisc, RipTrack, compare, verdict
+from salmon.uploader.log_dupes import Rip, RipDisc, RipTrack, compare, rip_from_cambia, verdict
 
 
 def bounds_of(tracker: type[BaseGazelleApi]) -> RipLogBounds:
@@ -216,3 +218,17 @@ def test_a_drift_of_10_or_more_never_matches() -> None:
         theirs = rip(disc(shifted(ends, shifts)))
         assert not compare(rip(disc(ends)), theirs, RED).within
         assert not compare(rip(disc(ends)), theirs, OPS).within
+
+
+def test_eac_and_xld_logs_read_to_one_scale() -> None:
+    ends, peaks = [13499, 31499, 50000], [0.987, 1.0, 0.5]
+    eac = rip_from_cambia([cambia.parse_log_content(eac_log(ends, peaks))])
+    xld = rip_from_cambia([cambia.parse_log_content(xld_log(ends, peaks))])
+    assert eac is not None and xld is not None
+    for read, ripper in ((eac, "EAC"), (xld, "XLD")):
+        (only,) = read.discs
+        assert only.ripper == ripper
+        assert only.has_toc is True
+        assert [track.end_sector for track in only.tracks] == [13499, 31499, 50000]
+        assert [track.peak for track in only.tracks] == [987000, 1000000, 500000]
+        assert [track.crc for track in only.tracks] == ["00000001", "00000002", "00000003"]
