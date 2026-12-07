@@ -235,9 +235,26 @@ def test_without_kept_drops_both_tags_of_a_kept_pair_and_keeps_every_file() -> N
 
 def test_still_written_keeps_what_an_earlier_pass_wrote_to_a_kept_tag() -> None:
     before = {"label": "Old", "catno": "C1"}
-    now = {"label": "New", "genre": ["Rap"]}
+    album = {"label": "New", "genre": ["Rap"]}
 
-    assert still_written(before, now, {"label"}) == {"genre": ["Rap"], "label": "Old"}
+    assert still_written(before, album, {"label", "genre"}, {"label"}) == {"genre": ["Rap"], "label": "Old"}
+
+
+def test_still_written_leaves_out_a_tag_the_files_held_with_the_albums_value() -> None:
+    album = {"label": "Mine", "catno": "CAT1"}
+
+    assert still_written({}, album, {"catno"}, set()) == {"catno": "CAT1"}
+
+
+def test_still_written_keeps_an_earlier_tag_the_album_has_unchanged() -> None:
+    before = {"catno": "CAT1"}
+    album = {"label": "Mine", "catno": "CAT1"}
+
+    assert still_written(before, album, set(), set()) == {"catno": "CAT1"}
+
+
+def test_still_written_drops_an_earlier_tag_the_album_no_longer_has() -> None:
+    assert still_written({"catno": "CAT1"}, {"label": "Mine"}, set(), set()) == {}
 
 
 def test_label_of_names_both_tags_of_a_pair() -> None:

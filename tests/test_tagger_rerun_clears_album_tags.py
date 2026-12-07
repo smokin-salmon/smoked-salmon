@@ -295,3 +295,26 @@ def test_a_pass_that_keeps_every_tag_leaves_the_files_own_tags_out_of_what_a_lat
     _rerun(monkeypatch, tmp_path, file, [first, second], ["s", "0", False, "Y", True])
 
     assert dict(_flac_tags(file))["LABEL"] == "Mine"
+
+
+def test_a_tag_the_files_held_with_the_same_value_is_never_removed_by_a_later_pass(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING, LABEL="Mine")
+    first = _release(label="Mine", catno="CAT1")  # the files already have this label: only the catno is written
+    second = _release(catno="CAT1")  # no label: salmon never wrote it, so it stays
+
+    # Retag all; re-run, retag again; upload
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, "Y", True])
+
+    assert dict(_flac_tags(file))["LABEL"] == "Mine"
+
+
+def test_a_tag_a_pass_wrote_and_the_next_left_alone_is_removed_by_the_third(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING)
+    first = _release(catno="CAT1")
+    second = _release(catno="CAT1")  # catno unchanged
+    third = _release()
+
+    # Retag all; re-run, retag; re-run, retag and remove the catno; upload
+    _rerun(monkeypatch, tmp_path, file, [first, second, third], ["y", False, "y", False, "y", True])
+
+    assert "CATALOGNUMBER" not in {name.upper() for name, _ in _flac_tags(file)}

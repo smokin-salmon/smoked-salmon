@@ -102,7 +102,8 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None,
     # choice.
     track_changes = writable_track_changes(_track_changes(pairs), tags)
     print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear, tags=tags)
-    choices = changed_choices(track_changes, changed_album_tags(album_changes, tags), clear)
+    changed_album = changed_album_tags(album_changes, tags)
+    choices = changed_choices(track_changes, changed_album, clear)
     if auto_rename or await interaction.assume_defaults():
         answer = frozenset(kept)
     else:
@@ -124,7 +125,7 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None,
     retag_files(path, album_changes, track_changes, clear=clear)
     kept_every_one = bool(keeping) and len(keeping) == len(choices)
     if written is not None and not kept_every_one:
-        record_written(written, album, tags, answer)
+        record_written(written, album, tags, answer, changed_album)
     return {filename: trackmeta for filename, _tagset, trackmeta in pairs if filename not in own_artist}
 
 
