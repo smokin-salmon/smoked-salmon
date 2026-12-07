@@ -27,6 +27,7 @@ from salmon.common.strings import (
     comparable,
     credit_in_title,
     join_artists,
+    named_with_more,
     reaches_various_threshold,
     substitute_forbidden_characters,
 )
@@ -66,7 +67,7 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
     if not check_whether_to_tag(tags, metadata):
         return None
     album_changes = collect_album_data(metadata)
-    clear = _with_stale_album_artists(clear, album_changes, tags)
+    clear = _with_stale_album_artists(clear, album_changes, tags, metadata)
     try:
         pairs = pair_files_with_tracks(tags, metadata)
     except AmbiguousTrackOrderError as e:
@@ -171,9 +172,15 @@ def _album_artists_list(artists):
     return mains
 
 
-def _with_stale_album_artists(clear, album_changes, tags):
-    """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too."""
-    if "albumartists" in album_changes:
+def _with_stale_album_artists(clear, album_changes, tags, metadata):
+    """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too.
+
+    Only when ALBUMARTIST is written or the album has a main artist (a various one included, even with an empty various
+    word). An album with none, and no ALBUMARTIST written, leaves ALBUMARTIST and ALBUMARTISTS as they are, apart from
+    what ``clear`` already removes (it is returned as it is).
+    """
+    has_main = any(role == "main" for _, role in metadata.get("artists", ()))
+    if "albumartists" in album_changes or not (has_main or "albumartist" in album_changes):
         return clear
     held = next((v for t in tags.values() if not _is_aac(t) and (v := getattr(t, "albumartists", None))), None)
     return {**clear, "albumartists": held} if held else clear
@@ -629,7 +636,8 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
                 continue
             track = next(iter(receivers.values()))
             if tags and len(receivers) < len(tags):
-                only = f"  (only {', '.join(map(str, receivers))})"
+                left_out = [str(name) for name in tags if name not in receivers]
+                only = f"  (not {named_with_more(left_out)})"
         previous = getattr(track, field, None)
         if isinstance(value, list):
             # What the file would hold, so the values are compared as the file keeps them, not as text

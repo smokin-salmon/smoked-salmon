@@ -449,3 +449,9 @@ def tagify(genre: str) -> str:
     tag = re.sub(r"\s*&\s*", ".and.", genre)
     tag = re.sub(r"[-_ /]+", ".", tag)
     return re.sub(r"\.+", ".", tag).strip(".")
+
+
+def named_with_more(names: list[str], shown: int = 3) -> str:
+    """The first ``shown`` names, then how many more: ``a, b, c and 2 more``."""
+    head = ", ".join(names[:shown])
+    return f"{head} and {len(names) - shown} more" if len(names) > shown else head
