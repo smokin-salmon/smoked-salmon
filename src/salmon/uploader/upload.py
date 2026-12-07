@@ -440,8 +440,8 @@ def _only_these(t: Torrent, path: str, files: Collection[str]) -> None:
     Not through Torrent.filepaths, which roots the torrent at the files' common folder (torf 4.3): one whose files
     are all in CD1/ would be named CD1, or after its only file. torf's include and exclude patterns are matched
     against a path that depends on that common folder too. Torrent._set_files, which Torrent(path) itself calls, roots
-    it at path; torf still leaves out the hidden and empty files it always does. A torf whose _set_files changes fails
-    tests/test_cross_upload_files.py.
+    it at path; torf still leaves out the hidden files it always does, and empty ones when run from the folder's
+    parent. A torf whose _set_files changes fails tests/test_cross_upload_files.py.
     """
     chosen = [os.path.join(path, *name.split("/")) for name in sorted(files)]
     sized = [torf_utils.File(file, size=os.path.getsize(file)) for file in chosen]

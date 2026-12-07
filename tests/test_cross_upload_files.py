@@ -14,7 +14,7 @@ from helpers.tracker_dirs import tracker_dirs
 from torf import Torrent
 
 from salmon import interaction, placement
-from salmon.cross_upload_files import Found, Verdict, decide, left_out_note, read_folder
+from salmon.cross_upload_files import Found, SourceFiles, Verdict, decide, foreign_refusal, left_out_note, read_folder
 from salmon.uploader.upload import collect_logfiles, generate_torrent
 
 LIMIT = 180
@@ -303,3 +303,29 @@ def test_nothing_listed_is_ever_left_out_and_each_file_gets_one_decision() -> No
         assert len(decided) == len(set(decided)), files
         assert {path for path, entry in found.items() if entry.size is not None or entry.links_out} <= set(decided)
         assert all(decision.reason for decision in files.decisions)
+
+
+def test_a_conversion_found_on_disk_is_compared_with_the_files_its_torrent_would_take(tmp_path: Path) -> None:
+    """torf follows a link to a folder, and takes an empty file unless run from the folder's parent (torf 4.3)."""
+    extras = tmp_path / "extras"
+    extras.mkdir()
+    (extras / "origin.yaml").write_text("source: elsewhere")
+    folder = tmp_path / "Album [V0]"
+    folder.mkdir()
+    (folder / "01.mp3").write_bytes(b"audio")
+    (folder / "cover.jpg").write_bytes(b"cover")
+    (folder / "empty.txt").write_bytes(b"")
+    (folder / "Extras").symlink_to(extras, target_is_directory=True)
+    files = SourceFiles(frozenset({"01.flac", "cover.jpg"}), "OPS")
+
+    torrent = Torrent(folder, private=True)
+    assert sorted(path.relative_to(folder).as_posix() for path in torrent.filepaths) == [
+        "01.mp3",
+        "Extras/origin.yaml",
+        "cover.jpg",
+        "empty.txt",
+    ]
+    assert foreign_refusal("MP3 V0", str(folder), files) == (
+        f"Not uploading MP3 V0: {folder} holds Extras/origin.yaml, empty.txt that OPS's torrent does not list; remove "
+        "them, or the folder so salmon makes it again."
+    )

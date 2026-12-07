@@ -212,15 +212,20 @@ def foreign_refusal(conversion: str, folder: str, files: SourceFiles) -> str | N
         conversion: Its name, as the run says it: "MP3 V0".
         folder: The conversion folder.
         files: The source torrent's files. Audio and hidden files are not compared: a conversion's audio has names
-            of its own, and torf puts no hidden file in a torrent.
+            of its own, and torf puts no hidden file in a torrent. Empty ones are: torf leaves them out only when run
+            from the folder's parent (torf 4.3 tests the path relative to it).
     """
     foreign = []
-    for entry in sorted(Path(folder).rglob("*")):
-        path = entry.relative_to(folder).as_posix()
-        if any(part.startswith(".") for part in path.split("/")) or not entry.is_file():
-            continue
-        if not path.lower().endswith(tuple(AUDIO_EXTENSIONS)) and path not in files.paths:
-            foreign.append(path)
+    # As torf walks it, following links to folders, so the check sees every file the torrent would take.
+    for root, dirs, names in os.walk(folder, followlinks=True):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for name in names:
+            path = Path(root, name).relative_to(folder).as_posix()
+            if name.startswith(".") or not os.path.isfile(os.path.join(root, name)):
+                continue
+            if not path.lower().endswith(tuple(AUDIO_EXTENSIONS)) and path not in files.paths:
+                foreign.append(path)
+    foreign.sort()
     if not foreign:
         return None
     return (

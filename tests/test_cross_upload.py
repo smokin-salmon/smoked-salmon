@@ -741,6 +741,31 @@ def test_a_conversion_already_on_disk_holding_a_file_the_torrent_does_not_list_i
     assert all((earlier / name).read_bytes() == b"earlier" for name in ("cover.jpg", *extras))
 
 
+def test_a_downconversion_already_on_disk_holding_a_file_the_torrent_does_not_list_is_not_uploaded(
+    monkeypatch, dirs
+) -> None:
+    album = _album(dirs.downloads / FOLDER, 96000, bits=24)
+    answer = with_extras(album, "origin.yaml")
+    answer["torrent"]["encoding"] = "24bit Lossless"
+    earlier = dirs.downloads / f"{FOLDER} [16-48000]"
+    earlier.mkdir()
+    for name in ("cover.jpg", "origin.yaml"):
+        (earlier / name).write_bytes(b"earlier")
+    stub_uploader(monkeypatch, {"convert_folder": _converted})
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "--downconvert", "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert (
+        f"Not uploading 16bit 48.0 kHz: {earlier} holds origin.yaml that OPS's torrent does not list; remove them, or "
+        "the folder so salmon makes it again."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["24bit Lossless"]
+
+
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):
     album = _album(dirs.downloads / FOLDER)
     write_lists(monkeypatch, tmp_path / "lists", RED="[[entry]]\nartist = 'sample3000'\nnote = 'Fakes only.'\n")
