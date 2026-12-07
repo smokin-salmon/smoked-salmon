@@ -10,7 +10,7 @@ from salmon.common.credits import Role
 Unlisted = Literal["unlisted"]
 # The relations that say an artist performed, whatever else they did on the recording: a pianist who conducts is still
 # a performer of the track.
-_PERFORMER_RELATIONS = frozenset({"instrument", "vocal", "performing orchestra"})
+_PERFORMER_RELATIONS = frozenset({"instrument", "vocal", "performing orchestra", "performer"})
 
 
 def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, Role]]:
