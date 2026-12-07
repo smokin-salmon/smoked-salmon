@@ -268,3 +268,17 @@ def test_a_later_pass_can_still_remove_a_kept_tag_an_earlier_pass_wrote(monkeypa
     tags = dict(_flac_tags(file))
     assert "LABEL" not in tags
     assert tags["CATALOGNUMBER"] == "CAT2"
+
+
+def test_a_pass_that_keeps_every_tag_leaves_what_an_earlier_pass_wrote_to_remove(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING)
+    first = _release(label="Label", catno="CAT1")  # choices: title, label, catno
+    second = _release(label="Other", catno="CAT2")  # choices: label, catno
+    third = _release()  # choices: catno, label (both removed), kept
+
+    # Retag all; re-run, keep every tag; re-run, change every tag after all; upload
+    _rerun(monkeypatch, tmp_path, file, [first, second, third], ["y", False, "s", "0", False, "s", "*", True])
+
+    names = {name.upper() for name, _ in _flac_tags(file)}
+    assert "LABEL" not in names
+    assert "CATALOGNUMBER" not in names

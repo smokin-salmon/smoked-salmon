@@ -12,8 +12,11 @@ from helpers.tagger_multi_value_tags import (
     _metadata,
     _mp3_album,
     _trackmeta,
+    _write_flac,
     _write_m4a,
+    _write_mp3,
 )
+from mutagen.id3 import TRCK
 from test_tagger_multi_value_tags import (
     _formatting,  # noqa: F401 (an autouse fixture)
 )
@@ -21,7 +24,7 @@ from test_tagger_multi_value_tags import (
 from salmon import cfg, interaction
 from salmon.tagger import retagger
 from salmon.tagger.retag_choice import changed_choices, label_of, still_written, without_kept
-from salmon.tagger.retagger import Change, changed_album_tags, tag_files, writable_track_changes
+from salmon.tagger.retagger import Change, changed_album_tags, print_changes, tag_files, writable_track_changes
 
 
 @pytest.fixture(autouse=True)
@@ -99,14 +102,84 @@ def test_a_kept_removal_leaves_the_tag(monkeypatch, tmp_path) -> None:
     assert _fields(file)["CATALOGNUMBER"] == ["C1"]
 
 
-def test_keeping_every_choice_writes_nothing(monkeypatch, tmp_path, capsys) -> None:
+def test_keeping_every_choice_changes_no_value_and_names_the_kept_tags(monkeypatch, tmp_path, capsys) -> None:
     file, metadata = _album(tmp_path)
-    before = _flac_tags(file)
+    before = _fields(file)
     _answering(monkeypatch, frozenset)
 
-    assert _tag(tmp_path, metadata) is None
-    assert _flac_tags(file) == before
-    assert "Leaving the files' tags as they are." in capsys.readouterr().out
+    _tag(tmp_path, metadata)
+
+    assert _fields(file) == before
+    kept = "artist/artists, album, genre, date, albumartist/albumartists"
+    assert f"The files keep their own {kept}: the upload" in capsys.readouterr().out
+
+
+def test_keeping_every_tag_still_gives_each_files_track_for_its_name(monkeypatch, tmp_path) -> None:
+    # Its {artist} is the various artists word when the track has that many main artists: a pass that keeps every
+    # tag must not offer to rename it after its ARTIST, as a declined retag does.
+    _flac_album(tmp_path, ARTIST="Dree Low", ARTISTS="Dree Low", GENRE="Rock")
+    metadata = {**_metadata(_trackmeta([("Dree Low", "main")]), genres=("Rap",)), "scene": False}
+    _answering(monkeypatch, frozenset)
+
+    assert _tag(tmp_path, metadata) == {"01.flac": metadata["tracks"]["1"]["1"]}
+
+
+def test_a_kept_artist_leaves_out_only_the_files_whose_artist_changes(monkeypatch, tmp_path) -> None:
+    # 02.flac's ARTIST already matches and only ARTISTS is added: its name can follow its track.
+    _flac_album(tmp_path, ARTIST="Mine")
+    _write_flac(tmp_path / "02.flac", TRACKNUMBER="2", DISCNUMBER="1", TITLE="Song 2", ARTIST="Dree Low")
+    artists = [("Dree Low", "main")]
+    metadata = {**_metadata(_trackmeta(artists), _trackmeta(artists, "Song 2", "2")), "scene": False}
+    _answering(monkeypatch, frozenset({"artist"}))
+
+    assert _tag(tmp_path, metadata) == {"02.flac": metadata["tracks"]["1"]["2"]}
+
+
+def _album_line(out: str, field: str) -> list[str]:
+    return [line for line in out.splitlines() if line.startswith(f"> {field} ")]
+
+
+def test_the_preview_shows_an_album_tag_another_file_changes(tmp_path, capsys) -> None:
+    _flac_album(tmp_path, LABEL="Label")
+    _write_flac(tmp_path / "02.flac", TRACKNUMBER="2", DISCNUMBER="1", TITLE="Song 2")
+    tags = _gather(tmp_path)
+
+    print_changes({"label": "Label"}, {}, tags["01.flac"], tags=tags)
+
+    [line] = _album_line(capsys.readouterr().out, "label")
+    assert line.endswith("None >>> Label")
+
+
+def test_the_preview_leaves_out_an_album_tag_no_file_has_a_field_for(tmp_path, capsys) -> None:
+    _mp3_album(tmp_path)
+    tags = _gather(tmp_path)
+
+    print_changes({"catno": "CAT1", "label": "Label"}, {}, tags["01.mp3"], tags=tags)
+
+    out = capsys.readouterr().out
+    assert _album_line(out, "catno") == []
+    assert _album_line(out, "label")
+
+
+def test_the_preview_names_the_files_without_a_field_for_an_album_tag(tmp_path, capsys) -> None:
+    _flac_album(tmp_path)
+    _write_mp3(tmp_path / "02.mp3", TRCK(text="2"))
+    tags = _gather(tmp_path)
+
+    print_changes({"catno": "CAT1"}, {}, tags["01.flac"], tags=tags)
+
+    [line] = _album_line(capsys.readouterr().out, "catno")
+    assert line.endswith("None >>> CAT1  (not 02.mp3)")
+
+
+def test_the_preview_leaves_out_a_track_tag_the_files_format_has_no_field_for(monkeypatch, tmp_path, capsys) -> None:
+    _write_m4a(tmp_path / "01.m4a", **{"trkn": [(1, 0)], "disk": [(1, 0)], "\xa9nam": ["Song"]})
+    track = {**_trackmeta([("Dree Low", "main")]), "isrc": "ISRC1"}
+    _answering(monkeypatch, frozenset())
+
+    _tag(tmp_path, {**_metadata(track), "scene": False})
+
+    assert "isrc" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(("answer", "tracks"), [({"artist"}, False), ({"date"}, True)])

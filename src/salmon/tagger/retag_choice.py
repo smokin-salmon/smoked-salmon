@@ -93,15 +93,18 @@ def _picked_rows(answer: str, count: int) -> set[int] | None:
     ASCII digits only (``numeric_id``): another script's digit is no row anyone meant.
     """
     words = answer.split()
+    if not words:
+        click.secho('Type the numbers of the tags to change, "0" for none or "*" for all.', fg="red")
+        return None
     if words == ["*"]:
         return set(range(1, count + 1))
     if words == ["0"]:
         return set()
     rows = {word: numeric_id(word) for word in words}
     bad = [word for word, row in rows.items() if row is None or not 1 <= row <= count]
-    if words and not bad:
+    if not bad:
         return {row for row in rows.values() if row is not None}
-    click.secho(f"Invalid choices: {' '.join(bad) or 'none'}. Type numbers between 1 and {count}.", fg="red")
+    click.secho(f"Invalid choices: {' '.join(bad)}. Type numbers between 1 and {count}.", fg="red")
     return None
 
 
@@ -139,6 +142,13 @@ def without_kept(
         {name: [c for c in changes if choice_of(c.tag) not in kept] for name, changes in track_changes.items()},
         {tag: value for tag, value in clear.items() if choice_of(tag) not in kept},
     )
+
+
+def own_artist_files(track_changes: Mapping[str, Sequence["Change"]], kept: Collection[str]) -> set[str]:
+    """The files whose ARTIST change is kept out: they keep an ARTIST of their own, which names them."""
+    if "artist" not in kept:
+        return set()
+    return {name for name, changes in track_changes.items() if any(change.tag == "artist" for change in changes)}
 
 
 def still_written(before: Mapping[str, Any], now: Mapping[str, Any], kept: Collection[str]) -> dict[str, Any]:

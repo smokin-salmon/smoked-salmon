@@ -40,7 +40,7 @@ from salmon.tagger.mutation import abort_partial
 from salmon.tagger.pairing import BY_ISRC_OR_TITLE, norm_title, pair_by_content
 from salmon.tagger.playlists import rewrite_playlists
 from salmon.tagger.renames import RenameStopped, plan_renames, rename_all
-from salmon.tagger.retag_choice import ask_retag, changed_choices, label_of, without_kept
+from salmon.tagger.retag_choice import ask_retag, changed_choices, label_of, own_artist_files, without_kept
 from salmon.tagger.sources.base import featuring_clause
 from salmon.tagger.tagfile import TagFile
 
@@ -65,9 +65,9 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
     to the next. It is updated in place with this pass's answer, and left as it is when the user declines or isn't
     asked: a run that doesn't ask applies every change but those.
 
-    Returns each retagged file's track, by filename, or None when the files were not retagged. When a kept ARTIST
-    has a change, it returns no file's track (an empty dict): each file's {artist} in its name then comes from its
-    own ARTIST, as a file not retagged's does.
+    Returns each retagged file's track, by filename, or None when the files were not retagged. Keeping every tag
+    still retags them, changing no value. A file whose ARTIST change is kept out has no track: its {artist} in its
+    name comes from its own ARTIST, as a file not retagged's does.
     """
     clear = clear or {}
     kept = set() if kept is None else kept
@@ -87,11 +87,11 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
             click.secho("Skipping retagging procedure...", fg="red")
             return None
         pairs = pair_files_with_tracks(tags, metadata, move_numbered=True)
-    track_changes = _track_changes(pairs)
+    # Only what the files can hold: a tag their format has no field for changes nothing, so is neither shown nor a
+    # choice.
+    track_changes = writable_track_changes(_track_changes(pairs), tags)
     print_changes(album_changes, track_changes, next(iter(tags.values())), clear=clear, tags=tags)
-    # Only what the files can hold: a tag their format has no field for changes nothing, so is no choice.
-    writable = writable_track_changes(track_changes, tags)
-    choices = changed_choices(writable, changed_album_tags(album_changes, tags), clear)
+    choices = changed_choices(track_changes, changed_album_tags(album_changes, tags), clear)
     if auto_rename or await interaction.assume_defaults():
         answer = frozenset(kept)
     else:
@@ -101,18 +101,16 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
         kept.clear()
         kept.update(answer)
     keeping = [choice for choice in choices if choice in answer]
-    if keeping and len(keeping) == len(choices):
-        click.secho("Leaving the files' tags as they are.", fg="yellow")
-        return None
     if keeping:
         click.secho(
             f"The files keep their own {', '.join(label_of(choice) for choice in keeping)}: the upload and the "
             "folder name still use the reviewed metadata.",
             fg="yellow",
         )
+    own_artist = own_artist_files(track_changes, answer)
     album_changes, track_changes, clear = without_kept(album_changes, track_changes, clear, answer)
     retag_files(path, album_changes, track_changes, clear=clear)
-    return {} if "artist" in keeping else {filename: trackmeta for filename, _tagset, trackmeta in pairs}
+    return {filename: trackmeta for filename, _tagset, trackmeta in pairs if filename not in own_artist}
 
 
 async def _confirm_moves(moves):
@@ -636,8 +634,10 @@ def _ordered_unique(values):
 def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
     """Print all the proposed track changes, then all the album data.
 
-    ``tags`` (every file's tags, by filename) lets a tag some formats lack (ALBUMARTISTS: not M4A) be listed for
-    the files that get it, as ``retag_files`` writes it. Without it, ``a_track`` stands for every file.
+    ``tags`` (every file's tags, by filename) lists an album tag for the files with a field for it (not a
+    catalogue number in an MP3, nor ALBUMARTISTS in an M4A), as ``retag_files`` writes it, and shows the first file
+    it would change, as the retag's choices count it (``changed_album_tags``). Without it, ``a_track`` stands for
+    every file.
     """
     if any(t for t in track_changes.values()):
         click.secho("\nProposed tag changes:", fg="yellow", bold=True)
@@ -650,15 +650,15 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
 
     click.secho("\nAlbum tags (applied to all):", fg="yellow", bold=True)
     for field, value in album_changes.items():
-        track, only = a_track, ""
-        if field == "albumartists":
-            receivers = {name: t for name, t in (tags or {None: a_track}).items() if not _is_aac(t)}
-            if not receivers:
-                continue
-            track = next(iter(receivers.values()))
-            if tags and len(receivers) < len(tags):
-                left_out = [str(name) for name in tags if name not in receivers]
-                only = f"  (not {named_with_more(left_out)})"
+        receivers = _receivers(field, a_track, tags)
+        if not receivers:
+            continue
+        held = list(receivers.values())
+        track = next((t for t in held if _album_tag_differs(t, field, value)), held[0])
+        only = ""
+        if tags and len(receivers) < len(tags):
+            left_out = [str(name) for name in tags if name not in receivers]
+            only = f"  (not {named_with_more(left_out)})"
         previous = getattr(track, field, None)
         is_different = _album_tag_differs(track, field, value)
         if isinstance(value, list):
@@ -677,6 +677,16 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
             f"> {click.style(str(field.ljust(13)), bold=True)} ••• {_joined(previous)} "
             f"{ARROWS} {click.style('(removed)', bold=True)}"
         )
+
+
+def _receivers(field, a_track, tags):
+    """The files that get an album tag, by filename: those with a field for it.
+
+    Without ``tags``, ``a_track`` stands for every file (with no ALBUMARTISTS when it is an M4A's).
+    """
+    if tags is None:
+        return {} if field == "albumartists" and _is_aac(a_track) else {None: a_track}
+    return {name: tagset for name, tagset in tags.items() if tagset.has_field(field)}
 
 
 def changed_album_tags(album_changes, tags):

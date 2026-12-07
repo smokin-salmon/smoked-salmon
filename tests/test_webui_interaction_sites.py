@@ -452,3 +452,12 @@ def test_select_preselects_the_tags_not_kept() -> None:
     _result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset({"genre"})), [picks("s"), picks("1")])
 
     assert browser.questions[1]["preselected"] == sel("1")
+
+
+def test_a_later_retag_preselects_yes_keeping_the_remembered_tags() -> None:
+    result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset({"artist"})), [picks("y")])
+
+    question = browser.questions[0]
+    assert question["preselected"] == sel("y")
+    assert question["options"]["items"][0]["label"] == "Retag, keeping artist/artists"
+    assert result == frozenset({"artist"})

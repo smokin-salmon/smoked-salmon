@@ -816,6 +816,15 @@ def test_select_asks_again_on_a_row_that_isnt_one(monkeypatch: pytest.MonkeyPatc
     assert "Invalid choices: 3." in capsys.readouterr().out
 
 
+def test_select_asks_again_on_a_blank_reply(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    result, _terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), ["s", "  ", "1"])
+
+    assert result == frozenset({"genre"})
+    out = capsys.readouterr().out
+    assert 'Type the numbers of the tags to change, "0" for none or "*" for all.' in out
+    assert "Invalid choices" not in out
+
+
 def test_a_remembered_choice_is_named_and_kept_by_yes(monkeypatch: pytest.MonkeyPatch) -> None:
     result, terminal, described = ask(monkeypatch, retag(["artist"], frozenset({"artist", "date"})), ["y"])
 
