@@ -48,7 +48,7 @@ from salmon.common.strings import numeric_id
 from salmon.config.image_hosts import HOST_RULES
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.constants import ARTIST_IMPORTANCES, ENCODINGS, FORMATS, SOURCES
-from salmon.cross_upload_files import FolderFiles, decide, left_out_note, read_folder
+from salmon.cross_upload_files import FolderFiles, SourceFiles, decide, left_out_note, read_folder
 from salmon.errors import (
     DryRunRefused,
     ImageUploadFailed,
@@ -259,7 +259,7 @@ class Release:
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
     # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232). None: all.
-    torrent_files: tuple[str, ...] | None = None
+    torrent_files: SourceFiles | None = None
 
     @property
     def torrent(self) -> dict[str, Any]:
@@ -615,7 +615,7 @@ async def _prepare(
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
     files = _verify_release_files(response, release.path, target)
-    release.torrent_files = files.kept
+    release.torrent_files = SourceFiles(frozenset(files.kept), source.site_string)
     if note := left_out_note(files.left_out, of="the new torrent", not_in=f"{source.site_string}'s"):
         release.notes.append(note)
     _check_invisible_names(release.path, file_list(response["torrent"]), source)
@@ -1469,7 +1469,7 @@ async def _upload(
         data["groupid"] = group_id
 
     await target.ensure_authenticated()
-    taken = release.torrent_files
+    taken = None if release.torrent_files is None else release.torrent_files.paths
     folder = await placed.place(str(release.path), target.site_code, files=taken)
     torrent_path, torrent = generate_torrent(target, folder, normalize=False, files=taken)
     files = await compile_files(folder, torrent, {"source": release.torrent["media"]}, files=taken)

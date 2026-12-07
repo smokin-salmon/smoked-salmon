@@ -36,7 +36,7 @@ from salmon.cross_upload import (
     upload_each,
     upload_requests,
 )
-from salmon.cross_upload_files import left_out_note
+from salmon.cross_upload_files import SourceFiles, left_out_note
 from salmon.placement import PlacedFolders
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.conversion_choice import downconversion_format
@@ -122,7 +122,7 @@ async def _prepare(
     if claim_folder is not None and (refusal := await claim_folder(release.path)):
         raise CrossUploadRefused(refusal)
     files = _verify_release_files(response, release.path, site)
-    release.torrent_files = files.kept
+    release.torrent_files = SourceFiles(frozenset(files.kept), site.site_string)
     if note := left_out_note(files.left_out, of="the conversions", not_in="the torrent"):
         release.notes.append(note)
     _check_invisible_names(release.path, file_list(release.torrent), site)

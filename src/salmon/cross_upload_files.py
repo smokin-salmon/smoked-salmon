@@ -36,6 +36,19 @@ class Verdict(Enum):
 
 
 @dataclass(frozen=True)
+class SourceFiles:
+    """The source torrent's files, the only ones a cross-upload takes from the album folder.
+
+    Attributes:
+        paths: By path in the folder as written on disk ("CD1/01.flac").
+        tracker: Whose torrent it is, as its name is shown: "OPS".
+    """
+
+    paths: frozenset[str]
+    tracker: str
+
+
+@dataclass(frozen=True)
 class Found:
     """What the album folder holds at a path.
 
@@ -180,6 +193,37 @@ def left_out_note(left_out: Sequence[str], *, of: str, not_in: str) -> str | Non
     """
     if not left_out:
         return None
-    named = ", ".join(left_out[:_SHOWN])
-    more = f" and {len(left_out) - _SHOWN} more" if len(left_out) > _SHOWN else ""
-    return f"left out of {of} (not in {not_in}): {named}{more}"
+    return f"left out of {of} (not in {not_in}): {_named(left_out)}"
+
+
+def _named(names: Sequence[str]) -> str:
+    """The first three names, then how many more: "a, b, c and 2 more"."""
+    more = f" and {len(names) - _SHOWN} more" if len(names) > _SHOWN else ""
+    return ", ".join(names[:_SHOWN]) + more
+
+
+def foreign_refusal(conversion: str, folder: str, files: SourceFiles) -> str | None:
+    """Why a conversion found on disk, not made by this run, cannot go: it holds files the source torrent doesn't
+    list, which its torrent would take; None when it holds none.
+
+    Such a folder (made by `salmon up` from the whole album, say) is left as it is: it may be seeding.
+
+    Args:
+        conversion: Its name, as the run says it: "MP3 V0".
+        folder: The conversion folder.
+        files: The source torrent's files. Audio and hidden files are not compared: a conversion's audio has names
+            of its own, and torf puts no hidden file in a torrent.
+    """
+    foreign = []
+    for entry in sorted(Path(folder).rglob("*")):
+        path = entry.relative_to(folder).as_posix()
+        if any(part.startswith(".") for part in path.split("/")) or not entry.is_file():
+            continue
+        if not path.lower().endswith(tuple(AUDIO_EXTENSIONS)) and path not in files.paths:
+            foreign.append(path)
+    if not foreign:
+        return None
+    return (
+        f"Not uploading {conversion}: {folder} holds {_named(foreign)} that {files.tracker}'s torrent does not list; "
+        "remove them, or the folder so salmon makes it again."
+    )

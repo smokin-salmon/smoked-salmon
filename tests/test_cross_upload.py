@@ -700,6 +700,47 @@ def test_files_the_torrent_does_not_list_are_left_out_of_the_new_torrent_and_lef
     assert _snapshot(album) == before  # The same names, contents and times
 
 
+@pytest.mark.parametrize(
+    ("extras", "named"),
+    [
+        (["origin.yaml"], "origin.yaml"),
+        ([f"note{n}.txt" for n in range(5)], "note0.txt, note1.txt, note2.txt and 2 more"),
+    ],
+    ids=["one", "five"],
+)
+def test_a_conversion_already_on_disk_holding_a_file_the_torrent_does_not_list_is_not_uploaded(
+    monkeypatch, dirs, extras: list[str], named: str
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    answer = with_extras(album, *extras)
+    # An earlier `salmon up` of the whole folder made this V0, which the transcode finds finished and returns.
+    earlier = dirs.downloads / f"{FOLDER} [V0]"
+    earlier.mkdir()
+    for name in ("01. ALFA.mp3", "02. BRAVO.mp3", "cover.jpg", *extras):
+        (earlier / name).write_bytes(b"earlier")
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--transcode", "V0", "--transcode", "320", "-yyy"],
+        input="\n",
+        prepare=prepare,
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert (
+        f"Not uploading MP3 V0: {earlier} holds {named} that OPS's torrent does not list; remove them, or the folder "
+        "so salmon makes it again."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    # The FLAC and the 320, made in this run, go up; the V0 does not, and its files are left where they are.
+    assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["Lossless", "320"]
+    assert all((earlier / name).read_bytes() == b"earlier" for name in ("cover.jpg", *extras))
+
+
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):
     album = _album(dirs.downloads / FOLDER)
     write_lists(monkeypatch, tmp_path / "lists", RED="[[entry]]\nartist = 'sample3000'\nnote = 'Fakes only.'\n")
