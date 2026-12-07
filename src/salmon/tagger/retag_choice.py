@@ -2,7 +2,9 @@
 
 A retag proposes changes to the files' tags. The user can apply them all, none, or only some: each tag with a
 proposed change is a choice, for every file at once. ARTIST and ARTISTS are one choice, as are ALBUMARTIST and
-ALBUMARTISTS, so a pair can't end up contradicting itself. A tag the retag would remove is a choice too.
+ALBUMARTISTS, so a pair can't end up contradicting itself. A track or disc number and its total are one choice too:
+an MP3 or M4A holds them in one frame, where a total can't be written without its number. A tag the retag would
+remove is a choice too.
 
 The choices kept (left as the files have them) are remembered from one pass of the metadata loop to the next, so a
 later pass never overwrites them without being told to.
@@ -20,7 +22,12 @@ if TYPE_CHECKING:
     from salmon.tagger.retagger import Change
 
 # The second tag of a pair, and the choice it belongs to.
-PAIRED = {"artists": "artist", "albumartists": "albumartist"}
+PAIRED = {
+    "artists": "artist",
+    "albumartists": "albumartist",
+    "tracktotal": "tracknumber",
+    "disctotal": "discnumber",
+}
 
 _RETAG = "\nWould you like to auto-tag the files with the updated metadata?"
 _SELECT = '\nWhich tags would you like to change? (space-separated list of IDs, "0" for none, "*" for all)'

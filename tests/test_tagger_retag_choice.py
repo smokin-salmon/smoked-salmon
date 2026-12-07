@@ -241,9 +241,29 @@ def test_still_written_keeps_what_an_earlier_pass_wrote_to_a_kept_tag() -> None:
 
 
 def test_label_of_names_both_tags_of_a_pair() -> None:
-    labels = [label_of(choice) for choice in ("artist", "albumartist", "genre")]
+    labels = [label_of(choice) for choice in ("artist", "albumartist", "tracknumber", "discnumber", "genre")]
 
-    assert labels == ["artist/artists", "albumartist/albumartists", "genre"]
+    assert labels == [
+        "artist/artists",
+        "albumartist/albumartists",
+        "tracknumber/tracktotal",
+        "discnumber/disctotal",
+        "genre",
+    ]
+
+
+def test_a_total_kept_with_its_number_reaches_the_file_with_it(monkeypatch, tmp_path) -> None:
+    # An MP3 holds a disc's number and total in one frame (TPOS "1/2"): with no disc number, a total applied while
+    # the number is kept had nowhere to go and was dropped without a word. They are one choice.
+    _mp3_album(tmp_path)
+    track = {**_trackmeta([("Dree Low", "main")]), "disctotal": "2"}
+    asked = _answering(monkeypatch, frozenset({"discnumber"}))
+
+    _tag(tmp_path, {**_metadata(track), "scene": False})
+
+    choices = asked[0][0]
+    assert "discnumber" in choices
+    assert "disctotal" not in choices
 
 
 def test_changed_album_tags_lists_only_what_some_file_would_change(tmp_path) -> None:
