@@ -409,7 +409,7 @@ class PlacedFolders:
         # One made again is in both.
         self.converted: set[str] = set()
         self.scripted: set[str] = set()
-        # The conversions a cross-upload uploaded, by path: the source torrent's files each went up for (#1232).
+        # The conversions uploaded for a source torrent's files (cross-upload, same-tracker), by path: those files.
         self.uploaded_for: dict[str, frozenset[str]] = {}
 
     def keep(self, *folders: str) -> None:
