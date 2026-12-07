@@ -3,8 +3,6 @@
 The trackers are local fakes answering riplog and torrent from logs of our own (tests/helpers/rip_logs.py).
 """
 
-import base64
-import hashlib
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -16,13 +14,23 @@ import anyio
 import pytest
 from aiohttp import web
 from aiolimiter import AsyncLimiter
-from helpers.rip_logs import eac_log
+from helpers.rip_logs import eac_log, riplog_answer
+from helpers.uploader_dry_run import GROUP_ID as DRY_RUN_GROUP_ID
+from helpers.uploader_dry_run import RLS_DATA, _album, _returning_async, _run_up, album_file_list
+from helpers.uploader_dry_run import FakeTracker as DryRunTracker
+from test_run_exit_status import dirs  # noqa: F401 (a fixture)
 
 from salmon import cfg, interaction
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
-from salmon.uploader.dupe_checker import _confirm_group_id, _group_as_result
+from salmon.uploader import _recheck_group, _take_group_search
+from salmon.uploader.dupe_checker import (
+    _confirm_group_id,
+    _group_as_result,
+    fetch_existing_group_candidates_in_background,
+    recheck_edition,
+)
 from salmon.uploader.log_dupe_check import (
     GroupComparison,
     RipLogCheck,
@@ -71,19 +79,6 @@ def test_an_album_without_a_readable_log_reads_to_none(tmp_path: Path) -> None:
 
 
 # Fetching their logs.
-
-
-def riplog_answer(log: str, torrent_id: int = 1, log_id: int = 10) -> dict[str, Any]:
-    """A riplog answer as RED's and OPS's APIs give it: the raw file in base64, with its SHA-256."""
-    raw = log.encode()
-    return {
-        "id": torrent_id,
-        "log": base64.b64encode(raw).decode(),
-        "log_sha256": hashlib.sha256(raw).hexdigest(),
-        "logid": log_id,
-        "score": 100,
-        "checksum": True,
-    }
 
 
 SAME_LOG = riplog_answer(eac_log(DISC_1, PEAKS))
@@ -155,8 +150,10 @@ async def serving(
     group: dict[str, Any] | None = None,
     riplogs: dict[int, dict[str, Any] | int | None] | None = None,
     torrent_log_ids: Callable[[int], list[int]] = lambda torrent_id: [torrent_id * 10],
+    browse: list[dict[str, Any]] | None = None,
 ) -> AsyncIterator[tuple[FakeTracker, list[str]]]:
-    """A fake tracker answering torrentgroup with group, torrent and riplog; yields it and the actions it was sent.
+    """A fake tracker answering browse with browse, torrentgroup with group, torrent and riplog; yields it and the
+    actions it was sent.
 
     riplogs maps a torrent id to its riplog answer: None answers a failure, an int is the HTTP status answered.
     """
@@ -165,6 +162,8 @@ async def serving(
     async def ajax(request: web.Request) -> web.Response:
         action = request.query["action"]
         hits.append(action)
+        if action == "browse":
+            return web.json_response({"status": "success", "response": {"results": browse or []}})
         torrent_id = int(request.query["id"])
         if action == "torrentgroup":
             return web.json_response({"status": "success", "response": group})
@@ -343,6 +342,7 @@ class Answers:
     upload_anyway: bool = True
     confirms: list[str] = field(default_factory=list)
     defaults: list[str] = field(default_factory=list)
+    replies: list[str] = field(default_factory=list)  # The prompts' answers, in turn, before every other is "y"
 
 
 @pytest.fixture
@@ -351,7 +351,7 @@ def answers(monkeypatch: pytest.MonkeyPatch) -> Answers:
 
     async def prompt(_text: str, *, default: str, **_kwargs: Any) -> str:
         found.defaults.append(default)
-        return "y"
+        return found.replies.pop(0) if found.replies else "y"
 
     async def confirm(text: str, **_kwargs: Any) -> bool:
         found.confirms.append(text)
@@ -368,7 +368,8 @@ CD_FLAC = {"source": "CD", "format": "FLAC", "encoding": "Lossless"}
 def search_row(**torrent: Any) -> dict[str, Any]:
     """A search row print_torrents prints as it is: it lists no file nor log id."""
     found = {"id": 1, "media": "CD", "format": "FLAC", "encoding": "Lossless", **torrent}
-    return {"groupId": GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2001, "torrents": [found]}
+    group = {"groupId": GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2001}
+    return {**group, "releaseType": "Album", "tags": [], "torrents": [found]}
 
 
 async def _confirm(
@@ -504,3 +505,164 @@ def test_without_a_check_nothing_changes(answers: Answers, capsys: pytest.Captur
     assert confirmed(None, FETCHED) == []
     assert answers.defaults == ["Y"]
     assert "Rip logs" not in capsys.readouterr().out
+
+
+# Every route to a group.
+
+ANOTHER_EDITION = {**CD_FLAC, "year": 1999}  # The group's CD FLAC is of 2001: not held, so the recheck asks nothing
+
+
+async def _recheck(
+    check: RipLogCheck, release: dict[str, Any], weighed_against: dict[str, Any] | None, *, picked: bool = False
+) -> tuple[tuple[int | None, dict | None], list[str]]:
+    """recheck_edition on the group, after the pick's question when picked; what it gives, and the actions sent."""
+    async with serving(FakeOps, group=group_of(1, listed=True)) as (site, hits):
+        if picked:
+            await _confirm_group_id(site, GROUP_ID, [FETCHED], offer_deletion=False, release=release, rip_logs=check)
+        return await recheck_edition(site, GROUP_ID, release, weighed_against, rip_logs=check), hits
+
+
+def test_a_group_given_with_group_id_is_compared_at_the_recheck(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    answers.upload_anyway = False
+    (group_id, _), hits = anyio.run(partial(_recheck, check, ANOTHER_EDITION, None))
+    assert hits == ["torrentgroup", "riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+    assert answers.defaults == ["a"]
+    assert group_id == GROUP_ID  # The stub answers yes to the group question
+    assert capsys.readouterr().out.count("Rip logs: compared") == 1
+
+
+def test_a_yes_at_the_recheck_asks_nothing_more(check: RipLogCheck, answers: Answers) -> None:
+    (group_id, group), _ = anyio.run(partial(_recheck, check, ANOTHER_EDITION, None))
+    assert answers.confirms == ["Upload anyway?"]
+    assert answers.defaults == []
+    assert (group_id, group is not None) == (GROUP_ID, True)
+
+
+def test_the_recheck_after_a_pick_adds_nothing(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    _, hits = anyio.run(partial(_recheck, check, ANOTHER_EDITION, ANOTHER_EDITION, picked=True))
+    assert hits == ["riplog", "torrentgroup"]  # The recheck's own fetch of the group, as before
+    assert answers.confirms == ["Upload anyway?"]
+    assert capsys.readouterr().out.count("Rip logs: compared") == 1
+
+
+@pytest.mark.parametrize(
+    ("route", "given", "first_answers"),
+    [
+        # The group given ([Y]es to it), or found by the search and picked ([1], then [Y]).
+        ("given", ("-g", str(DRY_RUN_GROUP_ID)), "\n"),
+        ("searched", (), "\n\n"),
+    ],
+)
+def test_salmon_up_says_it_before_uploading(
+    route: str,
+    given: tuple[str, ...],
+    first_answers: str,
+    monkeypatch: pytest.MonkeyPatch,
+    dirs,  # noqa: F811
+) -> None:
+    downloads, torrents = dirs
+    album = _album(downloads.parent / "ripped" / "Album")
+    log = eac_log(DISC_1, PEAKS)
+    (album / "rip.log").write_text(log)
+    held = {"id": 12, **cd_flac(12, log_ids=None), "remastered": False, "fileList": album_file_list()}
+    # The second tracker's search finds the group, which -yyy picks: the reviewed metadata names it.
+    row = {"groupId": DRY_RUN_GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2020}
+    row |= {"releaseType": "Album", "tags": [], "torrents": [{"id": 12, **{key: held[key] for key in LOGGED}}]}
+    tracker = DryRunTracker(group_torrents=[held], rip_logs={12: log}, browse_results=[row])
+
+    async def no_log_check(*_args: Any) -> None:
+        return None
+
+    run = _run_up(
+        monkeypatch,
+        album,
+        torrents,
+        args=("-s", "CD", "--conversions", "none", *given),
+        # Then upload to OPS too, take the group its search found ([1]) and upload into it ([Y]), then no other.
+        input=f"{first_answers}OPS\n\n\nn\n",
+        tracker=tracker,
+        check_log_cambia=no_log_check,
+        check_spectrals=_returning_async((False, None)),
+        # A year, so the first tracker's search suggests the group (the review gives the rest).
+        construct_rls_data=_returning_async({**RLS_DATA, "year": 2020}),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    for site in ("RED", "OPS"):  # Given with --group-id, then found by the second tracker's search
+        assert f"Within {site}'s reporting thresholds of torrent 12" in run.result.output
+    assert run.result.output.count("likely a dupe (your log scores 100, its 100)") == 2
+    # Searched, at RED's group question; given, after the review: before OPS's turn either way.
+    assert run.result.output.index("Within RED's") < run.result.output.index("Are you sure you would")
+    sent = [(request.method, request.query.get("action")) for request in run.tracker.sent]
+    assert sent.count(("GET", "riplog")) == 2
+    # It warns only: both upload (RED a CD's logs through its upload page), each after its comparison.
+    posts = [index for index, (method, _) in enumerate(sent) if method == "POST"]
+    assert len(posts) == 2
+    assert [index for index, step in enumerate(sent) if step == ("GET", "riplog")][0] < posts[0]
+
+
+LOGGED = ("media", "format", "encoding", "hasLog")
+ROW = search_row(hasLog=True)
+
+
+def test_the_group_picked_from_the_search_is_compared(check: RipLogCheck, answers: Answers) -> None:
+    answers.replies = ["1"]  # The group's number
+
+    async def run() -> tuple[int | None, list[str]]:
+        async with (
+            serving(FakeRed, group=group_of(1, listed=False), browse=[ROW]) as (site, hits),
+            fetch_existing_group_candidates_in_background(site, ["Artist Album"], "Album") as group_fetch,
+        ):
+            assert group_fetch is not None
+            picked = await _take_group_search(
+                site, group_fetch, None, ["Artist Album"], {}, flac_group=None, reachable=None, rip_logs=check
+            )
+            return picked[0], hits
+
+    group_id, hits = anyio.run(run)
+    assert group_id == GROUP_ID
+    assert hits == ["browse", "torrentgroup", "torrent", "riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+
+
+@pytest.mark.parametrize(
+    ("before", "reviewed", "reply"),
+    [
+        (["Before Review"], {"artists": [("Artist", "main")], "title": "Album", "catno": "", "year": 2001}, "1"),
+        # A title that cleans to nothing leaves no search string (#931): the group is typed.
+        ([], {"artists": [("Various Artists", "main")], "title": "(Remastered Edition)", "catno": ""}, str(GROUP_ID)),
+    ],
+    ids=["searched", "nothing-to-search"],
+)
+def test_the_group_picked_after_the_review_is_compared(
+    before: list[str], reviewed: dict[str, Any], reply: str, check: RipLogCheck, answers: Answers
+) -> None:
+    answers.replies = [reply]
+
+    async def run() -> tuple[int | None, list[str]]:
+        async with serving(FakeOps, group=group_of(1, listed=True), browse=[ROW]) as (site, hits):
+            picked = await _recheck_group(site, None, before, reviewed, None, None, can_skip=False, rip_logs=check)
+            return picked[0], hits
+
+    group_id, hits = anyio.run(run)
+    assert group_id == GROUP_ID
+    assert hits[-2:] == ["torrentgroup", "riplog"]
+    assert answers.confirms == ["Upload anyway?"]
+
+
+def test_the_recheck_that_asks_again_shows_it(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    # Picked for another edition, the review moved the release into the CD FLAC's: the question is asked again.
+    (group_id, _), hits = anyio.run(partial(_recheck, check, CD_FLAC, ANOTHER_EDITION))
+    out = capsys.readouterr().out
+    assert "The reviewed edition is already in group" in out
+    assert "Rip logs: compared 1 of 1" in out
+    assert hits == ["torrentgroup", "riplog"]
+    assert answers.confirms == []  # Named a DUPE RISK already
+    assert group_id == GROUP_ID

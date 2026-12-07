@@ -70,7 +70,7 @@ class Recorder:
 def _install(monkeypatch: pytest.MonkeyPatch, rls_data: dict, metadata: dict, recorder: Recorder) -> None:
     path = "/release"
 
-    async def fake_recheck_dupe(gazelle_site, searchstrs, md):
+    async def fake_recheck_dupe(gazelle_site, searchstrs, md, *, rip_logs=None):
         recorder.recheck_dupe_calls.append((gazelle_site, list(searchstrs), md))
         return None
 
@@ -89,6 +89,7 @@ def _install(monkeypatch: pytest.MonkeyPatch, rls_data: dict, metadata: dict, re
         release=None,
         offer_skip=False,
         offer_missing=False,
+        rip_logs=None,
     ):
         recorder.check_existing_group_calls.append((gazelle_site, list(searchstrs), our_title))
         return None

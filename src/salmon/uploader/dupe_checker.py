@@ -408,6 +408,7 @@ async def resolve_existing_group(
     offer_skip: bool = False,
     *,
     offer_missing: bool = False,
+    rip_logs: RipLogCheck | None = None,
 ) -> int | None:
     """Show the candidates fetch_existing_group_candidates found, and prompt the user for a group.
 
@@ -423,6 +424,7 @@ async def resolve_existing_group(
             is up, so that a tracker which already has the release can be passed over without aborting the run.
         offer_missing: Whether the group question offers uploading only the formats the edition is missing, which
             raises UploadOnlyMissing (see _confirm_group_id).
+        rip_logs: The run's rip log comparison, shown at the group question (see _confirm_group_id).
 
     Returns:
         Group ID or None for new group.
@@ -446,7 +448,14 @@ async def resolve_existing_group(
         )
     if group_id:
         confirmation = await _confirm_group_id(
-            gazelle_site, group_id, results, offer_deletion, release, offer_skip, offer_missing=offer_missing
+            gazelle_site,
+            group_id,
+            results,
+            offer_deletion,
+            release,
+            offer_skip,
+            offer_missing=offer_missing,
+            rip_logs=rip_logs,
         )
         if confirmation is True:
             return group_id
@@ -463,6 +472,7 @@ async def check_existing_group(
     offer_skip: bool = False,
     *,
     offer_missing: bool = False,
+    rip_logs: RipLogCheck | None = None,
 ) -> int | None:
     """Check for existing group and prompt user for selection.
 
@@ -476,6 +486,7 @@ async def check_existing_group(
         release: Our release, passed through to resolve_existing_group.
         offer_skip: Whether to offer skipping this tracker, passed through to resolve_existing_group.
         offer_missing: Passed through to resolve_existing_group.
+        rip_logs: Passed through to resolve_existing_group.
 
     Returns:
         Group ID or None for new group.
@@ -490,6 +501,7 @@ async def check_existing_group(
         release,
         offer_skip,
         offer_missing=offer_missing,
+        rip_logs=rip_logs,
     )
 
 
@@ -800,6 +812,7 @@ async def recheck_edition(
     weighed_against: dict[str, Any] | None,
     *,
     only_missing: bool = False,
+    rip_logs: RipLogCheck | None = None,
 ) -> tuple[int | None, dict | None]:
     """Weigh a group picked or given before the review against the reviewed edition.
 
@@ -813,6 +826,8 @@ async def recheck_edition(
             --group-id, which nothing weighed.
         only_missing: Whether the user chose, when the group was picked, to upload only the formats its edition is
             missing. That choice stands unless the question is asked again, which offers it too.
+        rip_logs: The run's rip log comparison. A group no question showed yet (one given with --group-id) is
+            compared here; a no to "Upload anyway?" asks the group question, with abort its default.
 
     Returns:
         The group to upload to (None: a new group), and that group as fetched ({} if the fetch failed: do not refetch).
@@ -835,13 +850,26 @@ async def recheck_edition(
         )
         return group_id, {}
     named = {torrent.get("id") for torrent in held_in_group(group, weighed_against)}
-    if all(torrent.get("id") in named for torrent in held_in_group(group, release)):
+    held = held_in_group(group, release)
+    # The fetched group's own id, so the row is found and not fetched again.
+    group_id_fetched = group["groupId"]
+    if all(torrent.get("id") in named for torrent in held):
         if only_missing:
             raise UploadOnlyMissing(group_id, group)
-        return group_id, group
+        flagged = {torrent.get("id") for torrent in held}
+        if not await rip_log_answer(
+            rip_logs, gazelle_site, group_id_fetched, group, flagged=flagged, describe=describe_torrent, only_new=True
+        ):
+            return group_id, group
+        # Just printed above it: the group question need not show it again.
+        confirmed = await _confirm_group_id(
+            gazelle_site, group_id_fetched, [group], release=release, offer_missing=True, abort_by_default=True
+        )
+        return (group_id, group) if confirmed else (None, None)
     click.secho(f"\nThe reviewed edition is already in group {group_id}:", fg="red", bold=True)
-    # The fetched group's own id, so the row is found and not fetched again.
-    confirmed = await _confirm_group_id(gazelle_site, group["groupId"], [group], release=release, offer_missing=True)
+    confirmed = await _confirm_group_id(
+        gazelle_site, group_id_fetched, [group], release=release, offer_missing=True, rip_logs=rip_logs
+    )
     return (group_id, group) if confirmed else (None, None)
 
 

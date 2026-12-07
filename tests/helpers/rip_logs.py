@@ -4,7 +4,10 @@ Track 1 starts at sector 0 and each next track one sector after the previous end
 second. Our own logs, never a user's: a riplog answer in a fake tracker is built from one of these.
 """
 
+import base64
+import hashlib
 from collections.abc import Sequence
+from typing import Any
 
 SECTORS_PER_SECOND = 75
 
@@ -103,3 +106,16 @@ def xld_log(ends: Sequence[int], peaks: Sequence[float], *, crcs: Sequence[str] 
         + "\n".join(tracks)
         + "\nNo errors occurred\n\nEnd of status report\n"
     )
+
+
+def riplog_answer(log: str, torrent_id: int = 1, log_id: int = 10) -> dict[str, Any]:
+    """A riplog answer as RED's and OPS's APIs give it: the raw file in base64, with its SHA-256."""
+    raw = log.encode()
+    return {
+        "id": torrent_id,
+        "log": base64.b64encode(raw).decode(),
+        "log_sha256": hashlib.sha256(raw).hexdigest(),
+        "logid": log_id,
+        "score": 100,
+        "checksum": True,
+    }

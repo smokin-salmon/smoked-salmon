@@ -41,6 +41,7 @@ from salmon.uploader.dupe_checker import (
     generate_dupe_check_searchstrs,
     print_recent_upload_results,
 )
+from salmon.uploader.log_dupe_check import RipLogCheck
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
@@ -233,7 +234,7 @@ def undo_embedded_cover(path: str, added: tuple[list[str], str | None]) -> None:
         os.remove(downloaded)
 
 
-async def recheck_dupe(gazelle_site, searchstrs, metadata):
+async def recheck_dupe(gazelle_site, searchstrs, metadata, *, rip_logs: RipLogCheck | None = None):
     """Rechecks for a dupe if the artist, album or catno have changed.
 
     With no search string before the review or after it, asks for a group with nothing searched; -yyy stops instead.
@@ -242,6 +243,7 @@ async def recheck_dupe(gazelle_site, searchstrs, metadata):
         gazelle_site: The tracker API instance.
         searchstrs: Original search strings.
         metadata: Release metadata.
+        rip_logs: The run's rip log comparison, shown at the group question (see _confirm_group_id).
 
     Returns:
         Group ID if found, None otherwise.
@@ -258,7 +260,7 @@ async def recheck_dupe(gazelle_site, searchstrs, metadata):
             )
             raise click.exceptions.Exit(1)
         return await check_existing_group(
-            gazelle_site, [], our_title=metadata["title"], release=metadata, offer_missing=True
+            gazelle_site, [], our_title=metadata["title"], release=metadata, offer_missing=True, rip_logs=rip_logs
         )
     if searchstrs and any(n not in searchstrs for n in new_searchstrs) or not searchstrs and new_searchstrs:
         click.secho(
@@ -268,7 +270,12 @@ async def recheck_dupe(gazelle_site, searchstrs, metadata):
             nl=False,
         )
         return await check_existing_group(
-            gazelle_site, new_searchstrs, our_title=metadata["title"], release=metadata, offer_missing=True
+            gazelle_site,
+            new_searchstrs,
+            our_title=metadata["title"],
+            release=metadata,
+            offer_missing=True,
+            rip_logs=rip_logs,
         )
     return None
 

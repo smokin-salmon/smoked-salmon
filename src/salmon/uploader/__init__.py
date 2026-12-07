@@ -60,6 +60,7 @@ from salmon.uploader.dupe_checker import (
     resolve_existing_group,
 )
 from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url_refusal
+from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
 from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
@@ -879,6 +880,8 @@ async def _upload_staged(  # noqa: C901
                     skip_up=skip_up,
                     skip_log_check=skip_log_check,
                 )
+                # A CD FLAC's rip log, compared with those of the group's CD FLACs at each group question (#1228).
+                rip_logs = rip_log_check_for(path, source, rls_data["format"], uploads_flac=flac_group is None)
 
                 if group_fetch is not None:
                     group_id, weighed_against, search_failed, missing_group = await _take_group_search(
@@ -889,6 +892,7 @@ async def _upload_staged(  # noqa: C901
                         rls_data,
                         flac_group=flac_group,
                         reachable=reachable,
+                        rip_logs=rip_logs,
                     )
 
                 spectral_ids, lossy_master = await _spectrals_before_upload(
@@ -945,6 +949,7 @@ async def _upload_staged(  # noqa: C901
                     weighed_against,
                     missing_group,
                     can_skip=_another_can_follow(gazelle_site.site_code, flac_group, reachable),
+                    rip_logs=rip_logs,
                 )
             # From here on, the review may have changed the artists, title or catno, so search strings and
             # our title come from the reviewed metadata, not the pre-review rls_data.
@@ -1122,6 +1127,7 @@ async def _upload_staged(  # noqa: C901
                             release=metadata,
                             offer_skip=bool(run.uploaded),
                             offer_missing=True,
+                            rip_logs=rip_logs,
                         )
                     except UploadOnlyMissing as chosen:
                         # The group as fetched for the answer: the turn reads its editions from it.
@@ -1260,8 +1266,9 @@ async def _take_group_search(
     *,
     flac_group: dict[str, Any] | None,
     reachable: list[str] | None,
+    rip_logs: RipLogCheck | None,
 ) -> tuple[int | None, dict[str, Any] | None, bool, dict[str, Any] | None]:
-    """Ask which group to upload into, from what the background search found.
+    """Ask which group to upload into, from what the background search found, with the run's rip log comparison.
 
     Returns:
         The group (group_id unchanged when the search or the group lookup failed), the release as it was when the
@@ -1277,7 +1284,13 @@ async def _take_group_search(
     missing_group: dict[str, Any] | None = None
     try:
         group_id = await resolve_existing_group(
-            gazelle_site, dupe_searchstrs, results, recent_uploads, release=rls_data, offer_missing=True
+            gazelle_site,
+            dupe_searchstrs,
+            results,
+            recent_uploads,
+            release=rls_data,
+            offer_missing=True,
+            rip_logs=rip_logs,
         )
     except UploadOnlyMissing as chosen:
         group_id, missing_group = chosen.group_id, chosen.group
@@ -1298,6 +1311,7 @@ async def _recheck_group(
     missing_group: dict[str, Any] | None,
     *,
     can_skip: bool,
+    rip_logs: RipLogCheck | None,
 ) -> tuple[int | None, dict[str, Any] | None, dict[str, Any] | None, bool]:
     """Weigh the first tracker's group against the reviewed release: recheck_dupe, or recheck_edition for a group.
 
@@ -1307,6 +1321,7 @@ async def _recheck_group(
     Args:
         can_skip: Whether another tracker can follow: a failed search or group fetch then skips this one, as a
             failed search before the review does (_take_group_search); otherwise the error goes up, as before.
+        rip_logs: The run's rip log comparison, shown at the group question either asks.
 
     Returns:
         The group (None: a new group), the group as recheck_edition fetched it ({} when that failed), the group as
@@ -1315,11 +1330,16 @@ async def _recheck_group(
     """
     try:
         if not group_id:
-            group_id = await recheck_dupe(gazelle_site, searchstrs, metadata)
+            group_id = await recheck_dupe(gazelle_site, searchstrs, metadata, rip_logs=rip_logs)
             click.echo()
             return group_id, None, None, False
         group_id, rechecked = await recheck_edition(
-            gazelle_site, group_id, metadata, weighed_against, only_missing=missing_group is not None
+            gazelle_site,
+            group_id,
+            metadata,
+            weighed_against,
+            only_missing=missing_group is not None,
+            rip_logs=rip_logs,
         )
     except UploadOnlyMissing as chosen:
         # The group as fetched for the answer: the turn reads its editions from it.

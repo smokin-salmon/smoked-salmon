@@ -116,6 +116,13 @@ def rip_log_check_for(path: str, source: str | None, fmt: str | None, *, uploads
     return None if read is None else RipLogCheck(rip=read[0], flac_files=read[1])
 
 
+def most_rip_log_requests(media: str | None, fmt: str | None, target: "BaseGazelleApi") -> int:
+    """The most requests comparing a release's rip logs sends to TARGET: the cap, and the group a search row names."""
+    if cfg.upload.compare_rip_logs and media == "CD" and fmt == "FLAC" and target.RIP_LOG_BOUNDS is not None:
+        return REQUESTS_PER_TRACKER + 1
+    return 0
+
+
 def decode_riplog(response: dict) -> bytes:
     """The log file of a riplog answer: base64 of the raw file, checked against its SHA-256 when given."""
     log = response.get("log")

@@ -124,9 +124,9 @@ def _up(monkeypatch, tmp_path, picks: list[tuple[str, str | None]], **fakes: Any
 
     recheck_dupe = uploader.recheck_dupe
 
-    async def recording_recheck_dupe(site: Any, searchstrs: Any, metadata: dict[str, Any]) -> Any:
+    async def recording_recheck_dupe(site: Any, searchstrs: Any, metadata: dict[str, Any], **kwargs: Any) -> Any:
         events.append(("dupe check", metadata["title"]))
-        return await recheck_dupe(site, searchstrs, metadata)
+        return await recheck_dupe(site, searchstrs, metadata, **kwargs)
 
     async def recording_upload(**kwargs: Any) -> Any:
         events.append(("upload", kwargs["source_url"]))
