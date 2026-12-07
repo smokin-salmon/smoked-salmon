@@ -76,6 +76,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
     base = parse_artists(credits)
     credited_as = {credit["artist"]["name"]: credit.get("name") or credit["artist"]["name"] for credit in credits}
     effects: dict[str, set[Role | Unlisted]] = {}
+    relation_credits: dict[tuple[str, Role | Unlisted], set[str]] = {}
     performers: set[str] = set()
     for relation in recording.get("relations", []):
         if relation["target-type"] != "artist":
@@ -88,7 +89,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
             continue
         effects.setdefault(name, set()).add(role)
         if relation.get("target-credit"):
-            credited_as.setdefault(name, relation["target-credit"])
+            relation_credits.setdefault((name, role), set()).add(relation["target-credit"])
     credited_role = dict(reversed(base))
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
     artists: list[tuple[str, Role]] = [
@@ -97,9 +98,12 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
         for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)[0]
     ]
     artists = list(dict.fromkeys(artists)) or base
+    # The artist credit's name for every role on the track; else each relation's for its own role, the first in
+    # alphabetical order where several differ, so the relations' order decides nothing.
+    spelled = {(n, r): credited_as.get(n) or min(relation_credits.get((n, r), {n})) for n, r in artists}
     variations = [
-        {"name": name, "role": role, "anv": credited_as[name]}
+        {"name": name, "role": role, "anv": spelled[name, role]}
         for name, role in artists
-        if credited_as.get(name, name) != name
+        if spelled[name, role] != name
     ]
     return artists, variations
