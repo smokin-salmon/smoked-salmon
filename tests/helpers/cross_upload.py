@@ -104,6 +104,23 @@ def _file_list(folder: Path) -> str:
     )
 
 
+def in_discs(folder: Path) -> Path:
+    """The album of _album, with its tracks in a disc folder, CD1."""
+    album = _album(folder)
+    (album / "CD1").mkdir()
+    for track in ("01. ALFA.flac", "02. BRAVO.flac"):
+        (album / track).rename(album / "CD1" / track)
+    return album
+
+
+def with_extras(album: Path, *extras: str) -> dict[str, Any]:
+    """OPS's answer for the album as it is, which then gains extras: files its torrent doesn't list (#1232)."""
+    answer = _ops_answer(album)
+    for extra in extras:
+        (album / extra).write_text(f"{extra}: the user's own")
+    return answer
+
+
 def _snapshot(folder: Path) -> dict[str, tuple[bytes, int]]:
     return {
         str(entry.relative_to(folder)): (entry.read_bytes() if entry.is_file() else b"dir", entry.stat().st_mtime_ns)

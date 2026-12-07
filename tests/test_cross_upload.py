@@ -46,6 +46,8 @@ from helpers.cross_upload import (
     _success,
     _transcode,
     _write_flac,
+    in_discs,
+    with_extras,
 )
 from helpers.uploader_fakes import stub_uploader
 from torf import Torrent, WriteError
@@ -647,10 +649,18 @@ def test_a_dry_run_reads_both_trackers_and_sends_nothing(monkeypatch, dirs) -> N
     ("change", "said"),
     [
         (lambda album: (album / "02. BRAVO.flac").unlink(), "missing 02. BRAVO.flac"),
-        (lambda album: (album / "notes.txt").write_text("mine"), "not in the torrent: notes.txt"),
         (lambda album: (album / "cover.jpg").write_bytes(JPEG + b"retagged"), "cover.jpg is 76 bytes, not 68"),
+        # salmon reads every audio file and every log in the folder (#1232).
+        (
+            lambda album: _write_flac(album / "03. CHARLIE.flac"),
+            "not in the torrent: 03. CHARLIE.flac (an audio or log file salmon would read)",
+        ),
+        (
+            lambda album: (album / "Rip.LOG").write_text("a log"),
+            "not in the torrent: Rip.LOG (an audio or log file salmon would read)",
+        ),
     ],
-    ids=["missing", "extra", "resized"],
+    ids=["missing", "resized", "extra-audio", "extra-log"],
 )
 def test_files_that_are_not_the_torrents_stop_it_before_any_target_request(monkeypatch, dirs, change, said) -> None:
     album = _album(dirs.downloads / FOLDER)
@@ -665,6 +675,139 @@ def test_files_that_are_not_the_torrents_stop_it_before_any_target_request(monke
     assert run.result.exit_code == 1
     assert said in run.output
     assert run.target.sent == []
+
+
+def test_files_the_torrent_does_not_list_are_left_out_of_the_new_torrent_and_left_alone(monkeypatch, dirs) -> None:
+    album = in_discs(dirs.downloads / FOLDER)
+    answer = with_extras(album, "origin.yaml", "CD1/notes.txt")
+    before = _snapshot(album)
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert "   left out of the new torrent (not in OPS's): CD1/notes.txt, origin.yaml\n" in run.output
+    [upload] = run.target.posts()
+    sent = Torrent.read_stream(upload.files["file_input"][0])
+    assert sorted(str(file) for file in sent.files) == [
+        f"{FOLDER}/CD1/01. ALFA.flac",
+        f"{FOLDER}/CD1/02. BRAVO.flac",
+        f"{FOLDER}/cover.jpg",
+    ]
+    assert sent.verify(str(album))
+    assert _snapshot(album) == before  # The same names, contents and times
+
+
+@pytest.mark.parametrize(
+    ("extras", "named"),
+    [
+        (["origin.yaml"], "origin.yaml"),
+        ([f"note{n}.txt" for n in range(5)], "note0.txt, note1.txt, note2.txt and 2 more"),
+    ],
+    ids=["one", "five"],
+)
+def test_a_conversion_already_on_disk_holding_a_file_the_torrent_does_not_list_is_not_uploaded(
+    monkeypatch, dirs, extras: list[str], named: str
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    answer = with_extras(album, *extras)
+    # An earlier `salmon up` of the whole folder made this V0, which the transcode finds finished and returns.
+    earlier = dirs.downloads / f"{FOLDER} [V0]"
+    earlier.mkdir()
+    for name in ("01. ALFA.mp3", "02. BRAVO.mp3", "cover.jpg", *extras):
+        (earlier / name).write_bytes(b"earlier")
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--transcode", "V0", "--transcode", "320", "-yyy"],
+        input="\n",
+        prepare=prepare,
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert (
+        f"Not uploading MP3 V0: {earlier} holds {named} that OPS's torrent does not list; remove them, or the folder "
+        "so salmon makes it again."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    # The FLAC and the 320, made in this run, go up; the V0 does not, and its files are left where they are.
+    assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["Lossless", "320"]
+    assert all((earlier / name).read_bytes() == b"earlier" for name in ("cover.jpg", *extras))
+
+
+def test_a_downconversion_already_on_disk_holding_a_file_the_torrent_does_not_list_is_not_uploaded(
+    monkeypatch, dirs
+) -> None:
+    album = _album(dirs.downloads / FOLDER, 96000, bits=24)
+    answer = with_extras(album, "origin.yaml")
+    answer["torrent"]["encoding"] = "24bit Lossless"
+    earlier = dirs.downloads / f"{FOLDER} [16-48000]"
+    earlier.mkdir()
+    for name in ("cover.jpg", "origin.yaml"):
+        (earlier / name).write_bytes(b"earlier")
+    stub_uploader(monkeypatch, {"convert_folder": _converted})
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = answer
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "--downconvert", "-yyy"], input="\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert (
+        f"Not uploading 16bit 48.0 kHz: {earlier} holds origin.yaml that OPS's torrent does not list; remove them, or "
+        "the folder so salmon makes it again."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["24bit Lossless"]
+
+
+@pytest.mark.parametrize("first", ["more", "fewer"])
+def test_a_conversion_this_run_uploaded_for_one_torrent_is_not_uploaded_for_another_that_lists_other_files(
+    monkeypatch, dirs, first: str
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    fewer = _ops_answer(album, TORRENT_ID + 1)
+    (album / "booklet.pdf").write_bytes(b"booklet")
+    more = _ops_answer(album)
+
+    async def transcode(path: str, bitrate: str, *args: Any, files: Any = None, **kw: Any) -> str:
+        """As the real one does, copies the torrent's files that are not audio beside the MP3s it makes, and returns
+        a folder it finds finished as it is."""
+        if (done := Path(f"{path} [{bitrate}]")).exists():
+            return str(done)
+        new_path = await _transcode(path, bitrate, *args, **kw)
+        for name in files:
+            if not name.endswith(".flac"):
+                Path(new_path, name).write_bytes(Path(path, name).read_bytes())
+        return new_path
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = more
+        source.torrents[TORRENT_ID + 1] = fewer
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [*(str(TORRENT_ID + n) for n in ((0, 1) if first == "more" else (1, 0))), "--transcode", "V0", "-yyy"],
+        input="\n\n\n\n",
+        prepare=prepare,
+        transcode=transcode,
+    )
+
+    made = dirs.downloads / f"{FOLDER} [V0]"
+    # The first V0 seeds it: the message asks for nothing to be removed, and nothing is.
+    assert (
+        f"Not uploading MP3 V0: this run uploaded {made} for another OPS torrent, which lists other files; it seeds "
+        "that upload, and is left as it is."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    v0s = [post for post in run.target.posts() if post.fields["bitrate"][0] == "V0 (VBR)"]
+    assert len(v0s) == 1, run.output
+    assert (made / "booklet.pdf").exists() is (first == "more")
 
 
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):

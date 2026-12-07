@@ -17,7 +17,7 @@ import os
 import shutil
 import stat
 import tempfile
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from typing import TYPE_CHECKING
 
@@ -119,6 +119,20 @@ def overlap(dest: str, *folders: str) -> str | None:
         if holds(folder, dest):
             return f"it is inside {folder}, which this run works from"
     return None
+
+
+def only(src: str, files: Collection[str]) -> Ignore:
+    """copytree's ignore for a copy of the folder src that holds only files, by path in it ("CD1/01.flac"), and the
+    folders they are in."""
+    wanted = set(files)
+    wanted |= {name.rsplit("/", depth)[0] for name in files for depth in range(1, name.count("/") + 1)}
+
+    def ignore(folder: str, names: list[str]) -> list[str]:
+        relative = os.path.relpath(folder, src)
+        prefix = "" if relative == os.curdir else f"{relative.replace(os.sep, '/')}/"
+        return [name for name in names if f"{prefix}{name}" not in wanted]
+
+    return ignore
 
 
 def destination(src: str, code: str) -> str | None:
@@ -267,7 +281,7 @@ async def _build(src: str, built: str, dest: str, ignore: Ignore | None) -> bool
         except _LinksUnavailable as why:
             # The links made so far go before the question, and before the copy: copy2 onto one is SameFileError.
             _remove_folder(built)
-            await _agree_to_copy(src, dest, str(why))
+            await _agree_to_copy(src, dest, str(why), ignore)
             await anyio.lowlevel.checkpoint()
     shutil.copytree(src, built, copy_function=shutil.copy2, ignore=ignore)
     return False
@@ -295,10 +309,15 @@ def _reaches_library(src: str) -> bool:
     return False
 
 
-async def _agree_to_copy(src: str, dest: str, why: str) -> None:
+async def _agree_to_copy(src: str, dest: str, why: str, ignore: Ignore | None = None) -> None:
     size = 0
-    for root, _folders, files in os.walk(src):
+    for root, folders, files in os.walk(src):
+        # What the copy leaves out is not counted.
+        left_out = set(ignore(root, [*folders, *files])) if ignore is not None else set()
+        folders[:] = [name for name in folders if name not in left_out]
         for name in files:
+            if name in left_out:
+                continue
             with suppress(OSError):  # Only the question's figure: the copy reports what it can't read
                 size += os.path.getsize(os.path.join(root, name))
     album = f"{src} ({size / 1e6:.0f} MB)"
@@ -384,11 +403,14 @@ class PlacedFolders:
         self._keep = keep
         self._skipped: list[str] = []  # The destinations a tracker was skipped over, whatever the reason
         self._made: dict[str, str] = {}  # Each folder the run made, and the one it was made from
+        self._made_with: dict[str, frozenset[str] | None] = {}  # The files each holds of its source; None: all
         self._conversion_dirs: dict[tuple[str, str], str] = {}
         # Conversions by path: those the run made, or began to, that pre_torrent is not done with, and those it is.
         # One made again is in both.
         self.converted: set[str] = set()
         self.scripted: set[str] = set()
+        # The conversions uploaded for a source torrent's files (cross-upload, same-tracker), by path: those files.
+        self.uploaded_for: dict[str, frozenset[str]] = {}
 
     def keep(self, *folders: str) -> None:
         """Add folders the run works from, once it knows them."""
@@ -418,8 +440,11 @@ class PlacedFolders:
                 return dest
         return None
 
-    async def place(self, src: str, code: str) -> str:
+    async def place(self, src: str, code: str, *, files: Collection[str] | None = None) -> str:
         """The folder tracker `code` uploads and seeds src from, made if it is not there.
+
+        Args:
+            files: The only files of src it holds, by path in src ("CD1/01.flac"); None: all of them.
 
         Raises:
             PlacementDeclined: It was declined, a folder is there already, or none may be made there.
@@ -433,12 +458,15 @@ class PlacedFolders:
             return src
         for made, made_from in self._made.items():
             if same_folder(made, dest):
-                if made_from == src:
-                    # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
-                    return made
-                raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
+                if made_from != src:
+                    raise PlacementDeclined(f"Not using {dest}: this run made it, from another folder.")
+                if self._made_with.get(made) != (None if files is None else frozenset(files)):
+                    # Two torrents of one folder that list different files of it (#1232).
+                    raise PlacementDeclined(f"Not using {dest}: this run made it with other files of {src}.")
+                # The same string each time: the seedbox tasks and remove_local_after_copy go by it.
+                return made
         try:
-            await self._make(src, dest)
+            await self._make(src, dest, files)
         except (OSError, PlacementError) as error:
             self._skipped.append(dest)
             await anyio.lowlevel.checkpoint()  # A cancelled run doesn't go on to the next tracker
@@ -448,13 +476,14 @@ class PlacedFolders:
         await anyio.lowlevel.checkpoint()  # A run cancelled meanwhile doesn't upload from it
         return dest
 
-    async def _make(self, src: str, dest: str) -> None:
+    async def _make(self, src: str, dest: str, files: Collection[str] | None) -> None:
         if (reason := never_placed(dest)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.")
         if (reason := overlap(dest, src, *self._keep, *self._made)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
-        await place_folder(src, dest)
+        await place_folder(src, dest, ignore=None if files is None else only(src, files))
         self._made[dest] = src
+        self._made_with[dest] = None if files is None else frozenset(files)
 
     def conversion_dir(self, album: str, kind: str, code: str) -> str:
         """Where tracker `code`'s conversion of album is made: where this run made that kind, else its directory."""

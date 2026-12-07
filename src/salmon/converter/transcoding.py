@@ -4,7 +4,7 @@ import os
 import re
 import shutil
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -143,18 +143,21 @@ def _bracket_between(foldername: str, flac: re.Match[str], lossless: re.Match[st
     return any(char in "[](){}" for char in between)
 
 
-def _validate_lossless(path: str) -> None:
+def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
     """Validate that a folder contains only lossless audio files, and no DSD: only FLAC is transcoded, and another
     audio file would be copied into the output as it is.
 
     Args:
         path: Path to the directory to validate.
+        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
 
     Raises:
         click.Abort: If a lossy or DSD file is found in the folder.
     """
-    for _root, _, files in os.walk(path):
-        for f in files:
+    for root, _, names in os.walk(path):
+        for f in names:
+            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
+                continue
             ext = os.path.splitext(f)[1].lower()
             if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
                 click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
@@ -367,7 +370,9 @@ def _copy_tags(tag_dict: dict[str, list[str]], flac_obj: flac.FLAC, mp3_path: Pa
     mp3_thing.save(v1=0, v2_version=4)
 
 
-def _copy_extra_files(path: str, new_path: str, *, essential_only: bool = False) -> None:
+def _copy_extra_files(
+    path: str, new_path: str, *, essential_only: bool = False, files: Collection[str] | None = None
+) -> None:
     """Copy the album's top-level non-audio files to the output directory.
 
     By default all non-FLAC files at the top level are copied except those in SKIP_EXTENSIONS, .torrent files and
@@ -379,6 +384,8 @@ def _copy_extra_files(path: str, new_path: str, *, essential_only: bool = False)
         path: Source album directory path.
         new_path: Destination album directory path.
         essential_only: If True, only copy image files; skip everything else.
+        files: The only files of the album that may be copied, by path in it: a cross-upload's source torrent's.
+            None: any.
     """
     src_path = Path(path)
     dst_path = Path(new_path)
@@ -387,6 +394,9 @@ def _copy_extra_files(path: str, new_path: str, *, essential_only: bool = False)
         if not p.is_file() or p.suffix.lower() == ".flac":
             continue
         rel = p.relative_to(src_path)
+        if files is not None and rel.as_posix() not in files:
+            click.secho(f"Skip  {rel} (not in the torrent)", fg="yellow")
+            continue
         if len(rel.parts) > 1:
             click.secho(f"Skip  {rel}", fg="yellow")
             continue
@@ -545,6 +555,7 @@ async def transcode_folder(
     output_dir: str | None = None,
     held: Sequence[str] = (),
     made: set[str] | None = None,
+    files: Collection[str] | None = None,
 ) -> str:
     """Transcode a lossless folder to MP3 at the specified bitrate.
 
@@ -557,11 +568,12 @@ async def transcode_folder(
         held: Folders the run keeps (PlacedFolders.held): an output that is, holds or is inside one is refused,
             unless it is this transcode, finished.
         made: Where to add the output's path once this call starts to make it, not when it was there already.
+        files: The only files of the album its other files are copied from, by path in it (see _copy_extra_files).
 
     Returns:
         Path to the newly created transcoded directory.
     """
-    _validate_lossless(path)
+    _validate_lossless(path, files)
     new_path = _build_output_path(path, bitrate, output_dir)
     # Resolved, so a symlink on the way cannot carry the output, or the removal of an incomplete one, into a library.
     if cfg.directory.protects(new_path):
@@ -610,7 +622,7 @@ async def transcode_folder(
 
     if made is not None:
         made.add(new_path)
-    _copy_extra_files(path, new_path, essential_only=essential_only)
+    _copy_extra_files(path, new_path, essential_only=essential_only, files=files)
     _warn_if_no_cover(new_path, items)
     await _transcode_audio_files(items, bitrate)
 

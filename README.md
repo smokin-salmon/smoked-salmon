@@ -409,9 +409,11 @@ To upload a torrent that is on RED, OPS or DIC to another of them, from the file
 salmon cross-upload 123456 RED OPS
 ```
 Give the source torrent's ID, URL or `.torrent` file, up to 5 per run, then the source and target trackers.
-The files must be exactly the torrent's, in `download_directory/<the torrent's folder>` (or give the folder
-with `--path`). When the source tracker has a `download_directory` of its own, salmon looks there first, then in the
-global one; a folder found there whose files are not the torrent's is refused, not skipped. salmon first reads each torrent and checks its files, its log and its images, and shows the
+The torrent's files must be there unchanged, in `download_directory/<the torrent's folder>` (or give the folder
+with `--path`). A file the torrent doesn't list (an `origin.yaml` you keep, say) is left out of the new torrent, its
+conversions and any copy salmon makes of the folder, and the plan names it; it is never moved or changed. An audio
+file or a `.log` it doesn't list is refused instead, as salmon reads every one in the folder. When the source
+tracker has a `download_directory` of its own, salmon looks there first, then in the global one; a folder found there whose files are not the torrent's is refused, not skipped. salmon first reads each torrent and checks its files, its log and its images, and shows the
 plan. The files are checked against the source torrent's pieces, so an album still downloading (its files
 already at full size) is not uploaded: for an ID or URL, salmon downloads the source `.torrent` once (through
 the tracker's API with its API key, otherwise with its session cookie; never with a freeleech token). When pieces differ, salmon says how many and asks whether to go on (default no;

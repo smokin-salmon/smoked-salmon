@@ -1,13 +1,16 @@
 import os
+import pathlib
 import shutil
 import tempfile
 import unicodedata
+from collections.abc import Collection
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Literal
 
 import anyio
 import asyncclick as click
 from torf import TorfError, Torrent
+from torf import _utils as torf_utils
 
 from salmon import cfg, dryrun
 from salmon.common import UploadFiles, clipboard_copy
@@ -337,29 +340,33 @@ def compile_data_existing_group(
     }
 
 
-async def compile_files(path: str, torrent_content: Torrent, metadata: dict[str, Any]) -> UploadFiles:
+async def compile_files(
+    path: str, torrent_content: Torrent, metadata: dict[str, Any], files: Collection[str] | None = None
+) -> UploadFiles:
     """Compile files to upload (torrent and log files).
 
     Args:
         path: Path to the album folder.
         torrent_content: Torrent object.
         metadata: Release metadata.
+        files: The files of the folder the torrent holds, by path in it: only their logs go. None: every log.
 
     Returns:
         UploadFiles containing file data for upload.
     """
     torrent_data = torrent_content.dump()
-    log_files = await collect_logfiles(path) if metadata["source"] == "CD" else []
+    log_files = await collect_logfiles(path, files=files) if metadata["source"] == "CD" else []
     return UploadFiles(torrent_data=torrent_data, log_files=log_files)
 
 
-async def collect_logfiles(path: str) -> list[tuple[str, bytes]]:
+async def collect_logfiles(path: str, *, files: Collection[str] | None = None) -> list[tuple[str, bytes]]:
     """Collect all log files for upload.
 
     A log is any file ending ".log" in any case ("Rip.LOG" too), as the log checks find them.
 
     Args:
         path: Path to the album folder.
+        files: The only files that may be logs, by path in the folder (a cross-upload's torrent's). None: any.
 
     Returns:
         List of (filename, file_bytes) tuples for each log file found.
@@ -368,6 +375,8 @@ async def collect_logfiles(path: str) -> list[tuple[str, bytes]]:
     # Not rglob("*.log"), which matches case-sensitively; case_sensitive=False needs Python 3.12.
     async for filepath in anyio.Path(path).rglob("*"):
         # The name, not .suffix: a file named ".log" has no suffix.
+        if files is not None and pathlib.PurePath(os.path.relpath(filepath, path)).as_posix() not in files:
+            continue
         if filepath.name.lower().endswith(".log") and not is_apple_double(filepath.name) and await filepath.is_file():
             log_files.append((filepath.name, await filepath.read_bytes()))
     return log_files
@@ -425,13 +434,30 @@ def _normalize_torrent_names(t: Torrent, form: Literal["NFC", "NFD"]) -> None:
                 )
 
 
-def generate_torrent(gazelle_site: "BaseGazelleApi", path: str, normalize: bool = True) -> tuple[str, Torrent]:
+def _only_these(t: Torrent, path: str, files: Collection[str]) -> None:
+    """Make t, a torrent of no path yet, hold only files of the folder at path, by path in the folder.
+
+    Not through Torrent.filepaths, which roots the torrent at the files' common folder (torf 4.3): one whose files
+    are all in CD1/ would be named CD1, or after its only file. torf's include and exclude patterns are matched
+    against a path that depends on that common folder too. Torrent._set_files, which Torrent(path) itself calls, roots
+    it at path; torf still leaves out the hidden files it always does, and empty ones when run from the folder's
+    parent. A torf whose _set_files changes fails tests/test_cross_upload_files.py.
+    """
+    chosen = [os.path.join(path, *name.split("/")) for name in sorted(files)]
+    sized = [torf_utils.File(file, size=os.path.getsize(file)) for file in chosen]
+    t._set_files(sized, pathlib.Path(path))  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def generate_torrent(
+    gazelle_site: "BaseGazelleApi", path: str, normalize: bool = True, files: Collection[str] | None = None
+) -> tuple[str, Torrent]:
     """Generate torrent file for the album.
 
     Args:
         gazelle_site: The tracker API instance.
         path: Path to the album folder.
         normalize: Apply torrent_name_normalization. False names the files exactly as on disk.
+        files: The files it holds, by path in the folder ("CD1/01.flac"); None: every file in the folder.
 
     Returns:
         Tuple of (torrent_path, torrent_object).
@@ -441,11 +467,14 @@ def generate_torrent(gazelle_site: "BaseGazelleApi", path: str, normalize: bool 
     """
     click.secho("Generating torrent file...", fg="yellow", nl=False)
     t = Torrent(
-        path,
+        # With files, nothing else in the folder is read, not even to list it: one salmon may not read stops nothing.
+        path if files is None else None,
         trackers=[gazelle_site.announce],
         private=True,
         source=gazelle_site.site_string,
     )
+    if files is not None:
+        _only_these(t, path, files)
     t.generate()
     # dot_torrents_dir is often a torrent client's watch folder: a dry run writes nothing there.
     tpath = os.path.join(

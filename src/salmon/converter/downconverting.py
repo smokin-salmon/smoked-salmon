@@ -1,7 +1,7 @@
 import os
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -193,18 +193,21 @@ def _collect_convert_items(
 # ---------------------------------------------------------------------------
 
 
-def _validate_lossless(path: str) -> None:
+def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
     """Validate that a folder contains no lossy audio files, and no DSD: only FLAC is converted, and another audio
     file would be copied into the output as it is.
 
     Args:
         path: Path to the directory to validate.
+        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
 
     Raises:
         click.Abort: If a lossy or DSD file is found.
     """
-    for _root, _, files in os.walk(path):
-        for f in files:
+    for root, _, names in os.walk(path):
+        for f in names:
+            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
+                continue
             ext = os.path.splitext(f)[1].lower()
             if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
                 click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
@@ -220,6 +223,7 @@ def _copy_extra_files(
     convert_srcs: frozenset[str],
     *,
     essential_only: bool = False,
+    files: Collection[str] | None = None,
 ) -> None:
     """Copy non-conversion files (images, text, 16-bit audio) to the output directory, but no .torrent or macOS
     metadata file, and not the album's Spectrals folder when salmon made it: an upload moves that folder out of the
@@ -230,6 +234,8 @@ def _copy_extra_files(
         new_path: Destination album directory path.
         convert_srcs: Set of source paths that will be converted (to exclude).
         essential_only: If True, only copy image files; skip everything else.
+        files: The only files of the album that may be copied, by path in it: a cross-upload's source torrent's.
+            None: any.
     """
     from salmon.uploader.spectrals import made_by_salmon  # local: the uploader imports this module
 
@@ -241,6 +247,9 @@ def _copy_extra_files(
         if not p.is_file() or str(p) in convert_srcs:
             continue
         rel = p.relative_to(src_path)
+        if files is not None and rel.as_posix() not in files:
+            click.secho(f"Skip  {rel} (not in the torrent)", fg="yellow")
+            continue
         unwanted = (
             is_torrent_file(p.name) or is_apple_double(p.name) or (salmon_spectrals and rel.parts[0] == "Spectrals")
         )
@@ -405,6 +414,7 @@ async def convert_folder(
     essential_only: bool = False,
     output_dir: str | None = None,
     made: set[str] | None = None,
+    files: Collection[str] | None = None,
 ) -> tuple[int | None, str]:
     """Convert a folder of 24-bit FLAC files to the target bit depth.
 
@@ -416,11 +426,12 @@ async def convert_folder(
             files (scans, cues, logs, etc.) are skipped.
         output_dir: Directory the output goes into; the source's own directory by default.
         made: Where to add the output's path once this call starts to make it, not when it was there already.
+        files: The only files of the album its other files are copied from, by path in it (see _copy_extra_files).
 
     Returns:
         Tuple of (final_sample_rate, new_folder_path).
     """
-    _validate_lossless(path)
+    _validate_lossless(path, files)
     new_path = _output_path_of_its_own(path, bit_depth, sample_rate, output_dir)
     # Resolved, so a symlink on the way cannot carry the output into a library.
     if cfg.directory.protects(new_path):
@@ -441,7 +452,7 @@ async def convert_folder(
     convert_srcs = frozenset(item.src for item in items)
     if made is not None:
         made.add(new_path)
-    _copy_extra_files(path, new_path, convert_srcs, essential_only=essential_only)
+    _copy_extra_files(path, new_path, convert_srcs, essential_only=essential_only, files=files)
     await _convert_audio_files(items, bit_depth)
 
     final_rate = items[-1].target_rate if items else None

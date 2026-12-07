@@ -10,6 +10,7 @@ from salmon import cfg, dryrun
 from salmon.converter.conversions import conversion_of, described_source, recorded_files
 from salmon.converter.downconverting import convert_folder, generate_conversion_description
 from salmon.converter.transcoding import generate_transcode_description, transcode_folder
+from salmon.cross_upload_files import SourceFiles, foreign_refusal
 from salmon.errors import UploadError
 from salmon.placement import PlacedFolders, PlacementError, ensure_directory
 from salmon.tagger.audio_info import gather_audio_info
@@ -135,6 +136,16 @@ async def _placed_conversion(
         return None
 
 
+def _holds_foreign_files(task: dict[str, Any], folder: str, placed: PlacedFolders, files: SourceFiles | None) -> bool:
+    """Say so and give True when the conversion cannot go up for the source torrent (#1232; see foreign_refusal)."""
+    if files is None:
+        return False
+    if (refusal := foreign_refusal(task["name"], folder, files, placed.uploaded_for.get(folder))) is None:
+        return False
+    click.secho(f"  {refusal}", fg="red", bold=True)
+    return True
+
+
 async def execute_downconversion_tasks(
     selected_tasks: list[dict[str, Any]],
     path: str,
@@ -158,6 +169,7 @@ async def execute_downconversion_tasks(
     max_path_length: int | None = None,
     torrent_notes: str | None = None,
     placed: PlacedFolders | None = None,
+    files: SourceFiles | None = None,
 ) -> None:
     """Execute the selected downconversion tasks.
 
@@ -187,6 +199,8 @@ async def execute_downconversion_tasks(
         max_path_length: The longest in-torrent path each conversion may have: the run's limit, the one its album
             folder was checked against. None: gazelle_site's run limit, without the trackers named with -t.
         placed: What the run placed in the trackers' directories. None: nothing yet.
+        files: A cross-upload's source torrent's files, the only ones of the album a conversion copies: one found on
+            disk that holds others, or one this run uploaded for another torrent's, is not uploaded. None: any.
     """
     if uploaded is None:
         uploaded = []
@@ -216,9 +230,12 @@ async def execute_downconversion_tasks(
                         sample_rate=task["target_sample_rate"],
                         output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
                         made=placed.converted,
+                        files=None if files is None else files.paths,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
+                continue
+            if _holds_foreign_files(task, new_path, placed, files):
                 continue
 
             try:
@@ -270,6 +287,8 @@ async def execute_downconversion_tasks(
                 torrent_notes=torrent_notes,
             )
             uploaded.append(new_url)
+            if files is not None:
+                placed.uploaded_for[new_path] = files.paths
 
             click.secho(f"  ✓ {task['name']} conversion completed", fg="green")
 
@@ -287,9 +306,12 @@ async def execute_downconversion_tasks(
                         output_dir=output_dir,
                         held=placed.held(),
                         made=placed.converted,
+                        files=None if files is None else files.paths,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
+                continue
+            if _holds_foreign_files(task, transcoded_path, placed, files):
                 continue
 
             # Update metadata for this transcode
@@ -335,5 +357,7 @@ async def execute_downconversion_tasks(
                 torrent_notes=torrent_notes,
             )
             uploaded.append(new_url)
+            if files is not None:
+                placed.uploaded_for[transcoded_path] = files.paths
 
             click.secho(f"  ✓ {task['name']} transcode completed", fg="green")
