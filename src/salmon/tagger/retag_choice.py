@@ -158,19 +158,33 @@ def own_artist_files(track_changes: Mapping[str, Sequence["Change"]], kept: Coll
     return {name for name, changes in track_changes.items() if any(change.tag == "artist" for change in changes)}
 
 
-def still_written(before: Mapping[str, Any], now: Mapping[str, Any], kept: Collection[str]) -> dict[str, Any]:
-    """The album tags the files hold from salmon's passes: what this pass wrote, and what an earlier one wrote to a
-    tag this pass kept, which the files still hold."""
-    written = {tag: value for tag, value in now.items() if choice_of(tag) not in kept}
-    return written | {tag: value for tag, value in before.items() if choice_of(tag) in kept}
+def still_written(
+    before: Mapping[str, Any], album: Mapping[str, Any], changed: Collection[str], kept: Collection[str]
+) -> dict[str, Any]:
+    """The album tags the files hold from salmon's passes.
+
+    That is what this pass changed in a file (``changed``, of ``album``) and did not keep, what an earlier pass wrote
+    to a tag this pass kept, and what an earlier pass wrote to a tag whose value is the album's already: the files
+    hold it still. A tag the files held with the album's value, that no pass of salmon's wrote, is never listed.
+    """
+    written = {tag: value for tag, value in album.items() if tag in changed and choice_of(tag) not in kept}
+    left = {tag: album[tag] for tag in before if tag in album and tag not in changed and choice_of(tag) not in kept}
+    return written | left | {tag: value for tag, value in before.items() if choice_of(tag) in kept}
 
 
-def record_written(written: dict[str, Any], album: Mapping[str, Any], tags: Mapping[str, Any], kept: Collection[str]):
+def record_written(
+    written: dict[str, Any],
+    album: Mapping[str, Any],
+    tags: Mapping[str, Any],
+    kept: Collection[str],
+    changed: Collection[str],
+):
     """Update ``written`` in place with what a retag wrote of ``album`` to the files ``tags`` reads.
 
-    A field no file has a place for (a catalogue number in MP3s) was not written, so is never cleared.
+    ``changed`` is the album tags a file would get another value for. A field no file has a place for (a catalogue
+    number in MP3s) was not written, so is never cleared.
     """
-    now = {tag: value for tag, value in album.items() if any(t.has_field(tag) for t in tags.values())}
-    recorded = still_written(written, now, kept)
+    placed = {tag: value for tag, value in album.items() if any(t.has_field(tag) for t in tags.values())}
+    recorded = still_written(written, placed, changed, kept)
     written.clear()
     written.update(recorded)
