@@ -48,18 +48,22 @@ def test_a_credit_named_as_its_artist_has_no_variation() -> None:
     assert variations == [{"name": "RZA", "role": "guest", "anv": "The RZA"}]
 
 
-def test_a_tracks_variations_are_marked_on_it_and_nothing_is_guessed() -> None:
+def test_a_tracks_claims_carry_its_credited_names_and_guess_nothing() -> None:
     track = {
         "number": "1",
         "title": "Dark Fantasy",
-        "recording": _recording([_credit("Kanye West", "Ye")]),
+        "recording": _recording([_credit("Kanye West", "Ye"), _credit("RZA", "RZA")]),
     }
 
     tracks = anyio.run(musicbrainz_tagger.Scraper().parse_tracks, {"media": [{"position": 1, "tracks": [track]}]})
 
-    assert tracks["1"]["1"]["artists"] == [("Ye", "main")]
-    assert tracks["1"]["1"]["artist_variations"] == [{"name": "Ye", "role": "main", "anv": "Kanye West"}]
-    assert tracks["1"]["1"]["assumed_artists"] == []
+    assert tracks["1"]["1"]["artists"] == [("Ye", "main"), ("RZA", "main")]
+    assert tracks["1"]["1"]["claims"] == [
+        {"name": "Ye", "credited_as": "Kanye West", "role": "main", "assumed": False},
+        {"name": "RZA", "credited_as": "RZA", "role": "main", "assumed": False},
+    ]
+    assert "artist_variations" not in tracks["1"]["1"]
+    assert "assumed_artists" not in tracks["1"]["1"]
 
 
 @pytest.mark.parametrize(
