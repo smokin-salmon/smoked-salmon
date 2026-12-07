@@ -639,13 +639,10 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
                 left_out = [str(name) for name in tags if name not in receivers]
                 only = f"  (not {named_with_more(left_out)})"
         previous = getattr(track, field, None)
+        is_different = _album_tag_differs(track, field, value)
         if isinstance(value, list):
-            # What the file would hold, so the values are compared as the file keeps them, not as text
             value = _written(track, value)
             previous = _values(previous) if previous is not None else None
-            is_different = (previous or []) != _values(value)
-        else:
-            is_different = _joined(previous) != str(value)
         previous, value = _shown(previous, value)
         if not is_different:
             click.secho(f"> {field.ljust(13)} ••• {previous}{only}")
@@ -659,6 +656,31 @@ def print_changes(album_changes, track_changes, a_track, clear=None, tags=None):
             f"> {click.style(str(field.ljust(13)), bold=True)} ••• {_joined(previous)} "
             f"{ARROWS} {click.style('(removed)', bold=True)}"
         )
+
+
+def changed_album_tags(album_changes, tags):
+    """The album tags, in ``album_changes``' order, that some file would get another value for.
+
+    ALBUMARTISTS doesn't count M4A files: they have no field for it, and ``retag_files`` doesn't write it there.
+    """
+    return [
+        field
+        for field, value in album_changes.items()
+        if any(
+            _album_tag_differs(tagset, field, value)
+            for tagset in tags.values()
+            if field != "albumartists" or not _is_aac(tagset)
+        )
+    ]
+
+
+def _album_tag_differs(tagset, field, value) -> bool:
+    """Whether the file would get another value for an album tag."""
+    previous = getattr(tagset, field, None)
+    if isinstance(value, list):
+        # What the file would hold, so the values are compared as the file keeps them, not as text
+        return (_values(previous) if previous is not None else []) != _values(_written(tagset, value))
+    return _joined(previous) != str(value)
 
 
 def _values(value):
