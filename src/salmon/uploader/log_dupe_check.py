@@ -9,7 +9,7 @@ import base64
 import binascii
 import hashlib
 import os
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -75,7 +75,7 @@ class RipLogCheck:
 
     spent counts the torrent and riplog calls per tracker; groups_fetched, the trackers whose one torrentgroup call
     (a search row lists no file nor log id) is used. results is per tracker and group, None when nothing was
-    compared; asked, where "Upload anyway?" was asked.
+    compared; asked, where "Upload anyway?" was asked, and refused, where the answer was no.
     """
 
     rip: Rip
@@ -84,6 +84,7 @@ class RipLogCheck:
     groups_fetched: set[str] = field(default_factory=set)
     results: dict[tuple[str, int], GroupComparison | None] = field(default_factory=dict)
     asked: set[tuple[str, int]] = field(default_factory=set)
+    refused: set[tuple[str, int]] = field(default_factory=set)
 
 
 def read_album_rip(path: str) -> tuple[Rip, int] | None:
@@ -264,10 +265,15 @@ async def compare_group(
     return comparison
 
 
+def held_ids(held: Iterable[dict]) -> set[int]:
+    """The ids of the torrents the DUPE RISK lines named: a search row names them torrentId, a fetched group id."""
+    return {number for torrent in held if (number := numeric_id(torrent.get("id", torrent.get("torrentId"))))}
+
+
 def _logged_cd_flac(torrent: object) -> bool:
     if not isinstance(torrent, dict):
         return False
-    return (torrent.get("media"), torrent.get("format"), torrent.get("hasLog")) == ("CD", "FLAC", True)
+    return (torrent.get("media"), torrent.get("format")) == ("CD", "FLAC") and torrent.get("hasLog") is True
 
 
 async def _group_to_compare(check: RipLogCheck, site: "BaseGazelleApi", group_id: int, rset: dict) -> dict | None:
@@ -334,15 +340,20 @@ def print_comparison(
 async def _refuses_to_upload_anyway(
     check: RipLogCheck, key: tuple[str, int], comparison: GroupComparison, flagged: Collection[object]
 ) -> bool:
-    """On a likely dupe, "Upload anyway?", once per tracker and group; True when the answer is no.
+    """On a likely dupe, "Upload anyway?", once per tracker and group; True when the answer is no, now or then.
 
     Not asked with -yyy, nor when every likely dupe is a torrent the DUPE RISK lines already named.
     """
+    if key in check.refused:
+        return True
     dupes = {outcome.torrent.get("id") for outcome in comparison.outcomes if outcome.label == "dupe"}
     if not dupes or dupes <= set(flagged) or key in check.asked or await interaction.assume_defaults():
         return False
     check.asked.add(key)
-    return not await interaction.confirm("Upload anyway?", default=True)
+    if await interaction.confirm("Upload anyway?", default=True):
+        return False
+    check.refused.add(key)
+    return True
 
 
 async def rip_log_answer(

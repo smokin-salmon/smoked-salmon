@@ -290,7 +290,8 @@ def test_a_cd_into_a_group_holding_its_rip_is_named_a_likely_dupe(
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _source_has(album, answer=_red_fixture_answer(name))(source, target)
-        target.results = [_result([{key: held[key] for key in ("id", "media", "format", "encoding", "hasLog")}])]
+        row = {"torrentId": 12, **{key: held[key] for key in ("media", "format", "encoding", "hasLog")}}
+        target.results = [_result([row])]
         info = {"id": TARGET_GROUP_ID, "name": "Album", "year": 2018, "musicInfo": {"artists": [{"name": "A"}]}}
         target.groups[TARGET_GROUP_ID] = {"group": info, "torrents": [held]}
         target.torrents[12] = {"group": info, "torrent": {"id": 12, "ripLogIds": [120]}}

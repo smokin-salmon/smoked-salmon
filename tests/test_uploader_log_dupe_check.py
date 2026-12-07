@@ -378,7 +378,7 @@ CD_FLAC = {"source": "CD", "format": "FLAC", "encoding": "Lossless"}
 
 def search_row(**torrent: Any) -> dict[str, Any]:
     """A search row print_torrents prints as it is: it lists no file nor log id."""
-    found = {"id": 1, "media": "CD", "format": "FLAC", "encoding": "Lossless", **torrent}
+    found = {"torrentId": 1, "media": "CD", "format": "FLAC", "encoding": "Lossless", **torrent}
     group = {"groupId": GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2001}
     return {**group, "releaseType": "Album", "tags": [], "torrents": [found]}
 
@@ -475,6 +475,23 @@ def test_none_within_says_so(check: RipLogCheck, answers: Answers, capsys: pytes
     assert answers.defaults == ["Y"]
 
 
+def test_a_likely_dupe_flagged_from_a_search_row_is_not_asked(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    confirmed(check, search_row(hasLog=True), release=CD_FLAC)
+    out = capsys.readouterr().out
+    assert "DUPE RISK" in out
+    assert "likely a dupe" in out
+    assert answers.confirms == []
+
+
+def test_a_no_holds_for_the_next_question_on_that_group(check: RipLogCheck, answers: Answers) -> None:
+    answers.upload_anyway = False
+    confirmed(check, FETCHED, calls=2)
+    assert answers.confirms == ["Upload anyway?"]
+    assert answers.defaults == ["a", "a"]
+
+
 def test_a_likely_trump_only_prints(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
     confirmed(check, _group_as_result(group_of(1, listed=True, score=50)))
     assert "likely a trump (your log scores 100, its 50): report it once yours is up" in capsys.readouterr().out
@@ -493,10 +510,11 @@ def test_a_search_row_with_a_logged_cd_flac_fetches_the_group_once(check: RipLog
     assert answers.confirms == ["Upload anyway?"]
 
 
+@pytest.mark.parametrize("fields", [{}, {"hasLog": 1}], ids=["none", "not-a-bool"])
 def test_a_search_row_without_log_fields_fetches_nothing(
-    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+    fields: dict[str, Any], check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
 ) -> None:
-    assert confirmed(check, search_row()) == []
+    assert confirmed(check, search_row(**fields)) == []
     assert answers.defaults == ["Y"]
     assert "Rip logs" not in capsys.readouterr().out
 
@@ -583,7 +601,8 @@ def test_salmon_up_says_it_before_uploading(
     held = {"id": 12, **cd_flac(12, log_ids=None), "remastered": False, "fileList": album_file_list()}
     # The second tracker's search finds the group, which -yyy picks: the reviewed metadata names it.
     row = {"groupId": DRY_RUN_GROUP_ID, "artist": "Artist", "groupName": "Album", "groupYear": 2020}
-    row |= {"releaseType": "Album", "tags": [], "torrents": [{"id": 12, **{key: held[key] for key in LOGGED}}]}
+    torrent = {"torrentId": 12, **{key: held[key] for key in LOGGED}}
+    row |= {"releaseType": "Album", "tags": [], "torrents": [torrent]}
     tracker = DryRunTracker(group_torrents=[held], rip_logs={12: log}, browse_results=[row])
 
     async def no_log_check(*_args: Any) -> None:

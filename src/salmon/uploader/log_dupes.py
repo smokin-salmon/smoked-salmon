@@ -73,11 +73,12 @@ class _DiscRead:
             self.range_rip = self.range_rip or track.is_range
 
     def disc(self) -> RipDisc | None:
-        if not self.tracks:
+        # The TOC's tracks the log ripped: an enhanced CD's data track is in its TOC only. A track left unripped
+        # leaves one FLAC fewer, which the candidates' file count already tells apart.
+        numbers = sorted(number for number in self.ends if number in self.tracks) if self.ends else sorted(self.tracks)
+        if not numbers:
             return None
-        # The TOC's tracks when there is one: a track it lists that the log did not rip has no peak.
-        numbers = sorted(self.ends or self.tracks)
-        tracks = tuple(RipTrack(self.ends.get(number), *self.tracks.get(number, (None, None))) for number in numbers)
+        tracks = tuple(RipTrack(self.ends.get(number), *self.tracks[number]) for number in numbers)
         return RipDisc(tracks=tracks, ripper=self.ripper, has_toc=bool(self.ends), range_rip=self.range_rip)
 
 
@@ -113,21 +114,38 @@ def verdict(our_score: int | None, their_score: int | None) -> Literal["dupe", "
 
 
 def compare(ours: Rip, theirs: Rip, bounds: RipLogBounds) -> Decision:
-    """Whether two rips are within the bounds: every one of our discs within its own disc of theirs.
-
-    Discs pair greedily: each of ours takes the first disc of theirs not taken yet that is within the bounds.
-    """
+    """Whether two rips are within the bounds: every one of our discs within its own disc of theirs."""
     if len(ours.discs) != len(theirs.discs):
         return Decision(False, f"{counted(len(theirs.discs), 'disc')} against your {len(ours.discs)}")
     if len(ours.discs) == 1:
         return compare_disc(ours.discs[0], theirs.discs[0], bounds)
-    free = list(theirs.discs)
-    for number, our_disc in enumerate(ours.discs, 1):
-        taken = next((disc for disc in free if compare_disc(our_disc, disc, bounds).within), None)
-        if taken is None:
+    within = [[compare_disc(our, their, bounds).within for their in theirs.discs] for our in ours.discs]
+    for number, row in enumerate(within, 1):
+        if not any(row):
             return Decision(False, f"your disc {number} is within none of its discs")
-        free.remove(taken)
+    if not _each_paired(within):
+        return Decision(False, "no pairing of the discs has each within its own")
     return Decision(True, f"each of the {len(ours.discs)} discs within")
+
+
+def _each_paired(within: list[list[bool]]) -> bool:
+    """Whether each of our discs (a row) pairs with a disc of theirs (a column) it is within, no disc twice.
+
+    A matching by augmenting paths: a disc of ours takes a free disc of theirs, or one whose holder can move to
+    another. Greedy pairing would miss one where our first disc takes the disc our second needs.
+    """
+    holder: dict[int, int] = {}  # Their disc: the disc of ours paired with it
+
+    def place(ours: int, tried: set[int]) -> bool:
+        for theirs, fits in enumerate(within[ours]):
+            if fits and theirs not in tried:
+                tried.add(theirs)
+                if theirs not in holder or place(holder[theirs], tried):
+                    holder[theirs] = ours
+                    return True
+        return False
+
+    return all(place(ours, set()) for ours in range(len(within)))
 
 
 def compare_disc(ours: RipDisc, theirs: RipDisc, bounds: RipLogBounds) -> Decision:
@@ -196,6 +214,8 @@ def _full_scale(ours: RipDisc, our_peak: int, theirs: RipDisc, their_peak: int, 
 
 def _peaks_close(a: int, b: int, bounds: RipLogBounds) -> bool:
     difference = abs(a - b)
+    if difference == 0:
+        return True  # Two silent tracks (0) too, which a percent of the smaller cannot tell
     if bounds.max_peak_difference is not None and difference >= bounds.max_peak_difference:
         return False
     return bounds.max_peak_percent is None or difference * 100 < min(a, b) * bounds.max_peak_percent

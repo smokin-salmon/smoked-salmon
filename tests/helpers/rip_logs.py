@@ -30,11 +30,22 @@ def _xld_time(sectors: int) -> str:
     return f"{seconds // 60:02}:{seconds % 60:02}:{frames:02}"
 
 
-def eac_log(ends: Sequence[int], peaks: Sequence[float], *, crcs: Sequence[str] | None = None) -> str:
-    """An EAC log of one disc: peaks 0 to 1, written as EAC does, in percent with one decimal."""
+def eac_log(
+    ends: Sequence[int],
+    peaks: Sequence[float],
+    *,
+    crcs: Sequence[str] | None = None,
+    data_track: tuple[int, int] | None = None,
+) -> str:
+    """An EAC log of one disc: peaks 0 to 1, written as EAC does, in percent with one decimal.
+
+    data_track, its start and end sectors, adds a data track to the TOC after the audio, which the log does not rip
+    (an enhanced CD). cambia reads no TOC unless it starts 11400 sectors after the last audio track ends.
+    """
+    spans = list(zip(_starts(ends), ends, strict=True)) + ([data_track] if data_track else [])
     rows = [
         f"        {number:>2}  | {_eac_time(start):>8} | {_eac_time(end - start + 1):>8} | {start:>9}    | {end:>9}   "
-        for number, (start, end) in enumerate(zip(_starts(ends), ends, strict=True), 1)
+        for number, (start, end) in enumerate(spans, 1)
     ]
     tracks = [
         f"Track {number:>2}\n\n     Filename C:\\{number:02}.wav\n\n     Peak level {peak * 100:.1f} %\n"

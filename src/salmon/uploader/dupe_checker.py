@@ -22,7 +22,7 @@ from salmon.common.strings import (
 )
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import hold_request_messages
-from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_answer
+from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -856,7 +856,7 @@ async def recheck_edition(
     if all(torrent.get("id") in named for torrent in held):
         if only_missing:
             raise UploadOnlyMissing(group_id, group)
-        flagged = {torrent.get("id") for torrent in held}
+        flagged = held_ids(held)
         if not await rip_log_answer(
             rip_logs, gazelle_site, group_id_fetched, group, flagged=flagged, describe=describe_torrent, only_new=True
         ):
@@ -1227,7 +1227,7 @@ async def _confirm_group_id(
             bold=True,
         )
     said_no = await rip_log_answer(
-        rip_logs, gazelle_site, group_id, rset, flagged={t.get("id") for t in held}, describe=describe_torrent
+        rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )
     missing = bool(held) and offer_missing
     default = _group_question_default(bool(held), missing, abort=said_no or abort_by_default)

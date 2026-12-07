@@ -5,6 +5,7 @@ pages give (end sectors, CD 1 then CD 2).
 """
 
 import random
+from collections.abc import Sequence
 
 import cambia
 import pytest
@@ -45,7 +46,7 @@ BOTH = pytest.mark.parametrize("bounds", [RED, OPS], ids=["RED", "OPS"])
 
 def disc(
     ends: list[int],
-    peaks: list[float | None] | None = None,
+    peaks: Sequence[float | None] | None = None,
     *,
     ripper: str = "EAC",
     crcs: list[str] | None = None,
@@ -182,6 +183,32 @@ def test_two_discs_match_only_when_each_does(bounds) -> None:
     other_second = disc([10300, 20300, 30300, 40300])
     assert compare(rip(first, second), rip(first, other_second), bounds).within is False
     assert compare(rip(first, second), rip(second, first), bounds).within is True
+
+
+@BOTH
+def test_discs_pair_whichever_way_they_match(bounds) -> None:
+    # Our first disc is within both of theirs, our second within their first only: the second takes it.
+    ends = [10000, 20000, 30000, 40000]
+    ours = rip(disc([end + 20 for end in ends]), disc([end - 25 for end in ends]))
+    theirs = rip(disc(ends), disc([end + 40 for end in ends]))
+    assert compare(ours, theirs, bounds).within is True
+
+
+@BOTH
+def test_two_silent_tracks_are_within(bounds) -> None:
+    peaks = [0.0, 0.9, 0.9, 0.9, 0.9]
+    assert compare(rip(disc(BASE, peaks)), rip(disc(BASE, peaks)), bounds).within is True
+
+
+@BOTH
+def test_an_enhanced_cds_data_track_is_left_out(bounds) -> None:
+    ends = [13499, 31499, 50000]
+    # The data session starts 11400 sectors after the audio one ends, as on a real disc (cambia checks it).
+    logs = [eac_log(ends, [0.9, 0.9, 0.9], data_track=(50000 + 1 + 11400, 79400)) for _ in range(2)]
+    ours, theirs = (rip_from_cambia([cambia.parse_log_content(log)]) for log in logs)
+    assert ours is not None and theirs is not None
+    assert [track.end_sector for track in ours.discs[0].tracks] == ends
+    assert compare(ours, theirs, bounds).within is True
 
 
 @BOTH
@@ -324,3 +351,15 @@ def test_cost() -> None:
     assert cost(Candidate(torrent=torrent(1), log_ids=(7,), score=100), ONE_DISC) == 1
     assert cost(Candidate(torrent=torrent(1), log_ids=(7, 8), score=100), two_discs) == 2
     assert cost(Candidate(torrent=torrent(1), log_ids=None, score=100), two_discs) == 3
+
+
+def test_discs_in_any_order_with_a_shift_under_the_bound_are_within() -> None:
+    rng = random.Random(1228)
+    for _ in range(200):
+        discs = [_random_ends(rng) for _ in range(rng.randint(2, 6))]
+        shift = rng.randint(-36, 36)  # Under OPS's average and RED's largest
+        theirs = [[end + shift for end in ends] for ends in discs]
+        rng.shuffle(theirs)
+        for bounds in (RED, OPS):
+            ours_rip, theirs_rip = rip(*map(disc, discs)), rip(*map(disc, theirs))
+            assert compare(ours_rip, theirs_rip, bounds).within is True, (discs, theirs)
