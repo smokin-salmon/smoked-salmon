@@ -806,10 +806,13 @@ def test_every_key_of_retag_is_accepted(
 
 
 def test_select_asks_again_on_a_row_that_isnt_one(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    result, terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), ["s", "3", "٢", "two", "1"])
+    # A row past the list, another script's digit, a word, and more digits than int() reads.
+    answers = ["s", "3", "٢", "two", "9" * 5000, "1"]
+
+    result, terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), answers)
 
     assert result == frozenset({"genre"})
-    assert len(terminal.calls) == 5
+    assert len(terminal.calls) == 6
     assert "Invalid choices: 3." in capsys.readouterr().out
 
 

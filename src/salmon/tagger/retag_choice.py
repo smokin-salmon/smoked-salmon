@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 import asyncclick as click
 
 from salmon import interaction
+from salmon.common.strings import numeric_id
 
 if TYPE_CHECKING:
     from salmon.tagger.retagger import Change
@@ -89,16 +90,17 @@ async def _select(choices: list[str], kept: frozenset[str]) -> frozenset[str]:
 def _picked_rows(answer: str, count: int) -> set[int] | None:
     """The row numbers a reply picks, or None (said in red) when it isn't one: ``*`` is every row, ``0`` none.
 
-    ASCII digits only: another script's digit is no row anyone meant.
+    ASCII digits only (``numeric_id``): another script's digit is no row anyone meant.
     """
     words = answer.split()
     if words == ["*"]:
         return set(range(1, count + 1))
     if words == ["0"]:
         return set()
-    bad = [word for word in words if not (word.isascii() and word.isdigit() and 1 <= int(word) <= count)]
+    rows = {word: numeric_id(word) for word in words}
+    bad = [word for word, row in rows.items() if row is None or not 1 <= row <= count]
     if words and not bad:
-        return {int(word) for word in words}
+        return {row for row in rows.values() if row is not None}
     click.secho(f"Invalid choices: {' '.join(bad) or 'none'}. Type numbers between 1 and {count}.", fg="red")
     return None
 

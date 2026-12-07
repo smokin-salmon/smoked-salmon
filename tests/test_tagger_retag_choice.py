@@ -1,5 +1,6 @@
 """Choosing which tags a retag changes (#1240): the choices, the changes kept out, and what a pass wrote."""
 
+from collections.abc import Callable
 from typing import Any
 
 import anyio
@@ -27,7 +28,10 @@ def _album(tmp_path, **tags: str) -> tuple[Any, dict[str, Any]]:
     return file, {**metadata, "scene": False}
 
 
-def _answering(monkeypatch: pytest.MonkeyPatch, answer: Any) -> list[tuple[list[str], frozenset[str]]]:
+Answer = frozenset[str] | None | Callable[[list[str]], frozenset[str]]
+
+
+def _answering(monkeypatch: pytest.MonkeyPatch, answer: Answer) -> list[tuple[list[str], frozenset[str]]]:
     """The retagger's question, answered with ``answer`` (or what it returns for the choices): what it was asked."""
     asked: list[tuple[list[str], frozenset[str]]] = []
 
