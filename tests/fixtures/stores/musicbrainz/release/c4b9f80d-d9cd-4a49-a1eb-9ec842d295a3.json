@@ -74,6 +74,15 @@
       "ended": false,
       "locale": null,
       "primary": null
+     },
+     {
+      "name": "フリッツ・ライナー",
+      "sort-name": "ライナー, フリッツ",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
      }
     ]
    }
@@ -292,6 +301,15 @@
        "primary": true
       },
       {
+       "name": "シュトラウス",
+       "sort-name": "シュトラウス",
+       "type": "Artist name",
+       "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+       "ended": false,
+       "locale": "ja",
+       "primary": false
+      },
+      {
        "name": "ヨハン・シュトラウス",
        "sort-name": "ヨハン・シュトラウス",
        "type": "Artist name",
@@ -403,6 +421,15 @@
       {
        "name": "ウェーバー",
        "sort-name": "ウェーバー",
+       "type": "Artist name",
+       "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+       "ended": false,
+       "locale": "ja",
+       "primary": false
+      },
+      {
+       "name": "ウェーバー",
+       "sort-name": "ウェーバー",
        "type": null,
        "type-id": null,
        "ended": false,
@@ -481,6 +508,15 @@
        "ended": false,
        "locale": "en",
        "primary": true
+      },
+      {
+       "name": "シュトラウス",
+       "sort-name": "シュトラウス",
+       "type": "Artist name",
+       "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+       "ended": false,
+       "locale": "ja",
+       "primary": false
       },
       {
        "name": "リヒャルト・シュトラウス",
@@ -590,6 +626,17 @@
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
         }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
        }
       ]
      }
@@ -641,6 +688,17 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
         }
        }
       ]
@@ -694,6 +752,17 @@
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
         }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
        }
       ]
      }
@@ -746,6 +815,17 @@
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
         }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
        }
       ]
      }
@@ -789,6 +869,15 @@
           "ended": false,
           "locale": null,
           "primary": null
+         },
+         {
+          "name": "シュトラウス",
+          "sort-name": "シュトラウス",
+          "type": "Artist name",
+          "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+          "ended": false,
+          "locale": "ja",
+          "primary": false
          },
          {
           "name": "ヨーゼフ・シュトラウス",
@@ -835,6 +924,17 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
         }
        }
       ]
@@ -887,6 +987,17 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
         }
        }
       ]
@@ -951,6 +1062,28 @@
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
         }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
        }
       ]
      }
@@ -1002,6 +1135,17 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
         }
        }
       ]
@@ -1066,6 +1210,28 @@
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
         }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
        }
       ]
      }
@@ -1128,6 +1294,28 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "509c772e-1164-4457-8d09-0553cfa77d64",
+         "name": "Chicago Symphony Orchestra"
         }
        }
       ]

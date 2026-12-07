@@ -275,6 +275,15 @@
      {
       "name": "ドヴォルザーク",
       "sort-name": "ドヴォルザーク",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
+      "name": "ドヴォルザーク",
+      "sort-name": "ドヴォルザーク",
       "type": "Search hint",
       "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
       "ended": false,
@@ -1218,6 +1227,15 @@
       "ended": false,
       "locale": "ja",
       "primary": true
+     },
+     {
+      "name": "ロストロポーヴィチ",
+      "sort-name": "ロストロポーヴィチ",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
      }
     ]
    }
@@ -1384,6 +1402,15 @@
       "primary": null
      },
      {
+      "name": "カラヤン",
+      "sort-name": "カラヤン",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
       "name": "ヘルベルト・フォン・カラヤン",
       "sort-name": "ヘルベルト・フォン・カラヤン",
       "type": null,
@@ -1522,6 +1549,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "Orquesta Filarmónica de Berlín",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -1581,6 +1632,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "Orquesta Filarmónica de Berlín",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
@@ -1642,6 +1717,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "Orquesta Filarmónica de Berlín",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -1701,6 +1800,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
@@ -1762,6 +1885,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -1821,6 +1968,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
@@ -1882,6 +2053,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -1941,6 +2136,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
@@ -2002,6 +2221,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -2061,6 +2304,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
@@ -2122,6 +2389,30 @@
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
         }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
        }
       ]
      }
@@ -2181,6 +2472,30 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "cello"
+        ],
+        "target-credit": "Mstislav Rostropovich",
+        "artist": {
+         "id": "e2b294b7-f705-4317-a96b-fd94da3719e5",
+         "name": "Мстислав Ростропович"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
         }
        }
       ]
