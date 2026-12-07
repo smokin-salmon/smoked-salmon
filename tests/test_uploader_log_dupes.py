@@ -14,7 +14,18 @@ from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
 from salmon.trackers.rip_log_bounds import RipLogBounds
-from salmon.uploader.log_dupes import Rip, RipDisc, RipTrack, compare, rip_from_cambia, verdict
+from salmon.uploader.log_dupes import (
+    Candidate,
+    Rip,
+    RipDisc,
+    RipTrack,
+    candidates,
+    compare,
+    cost,
+    flac_count,
+    rip_from_cambia,
+    verdict,
+)
 
 
 def bounds_of(tracker: type[BaseGazelleApi]) -> RipLogBounds:
@@ -232,3 +243,81 @@ def test_eac_and_xld_logs_read_to_one_scale() -> None:
         assert [track.end_sector for track in only.tracks] == [13499, 31499, 50000]
         assert [track.peak for track in only.tracks] == [987000, 1000000, 500000]
         assert [track.crc for track in only.tracks] == ["00000001", "00000002", "00000003"]
+
+
+def _file_list(flacs: int) -> str:
+    entries = [f"{number:02} Track.flac{{{{{{2000000}}}}}}" for number in range(1, flacs + 1)]
+    return "|||".join([*entries, "rip.log{{{4000}}}"])
+
+
+def torrent(
+    torrent_id: int,
+    *,
+    media: str = "CD",
+    fmt: str = "FLAC",
+    has_log: bool = True,
+    flacs: int = 10,
+    log_ids: list[int] | None = None,
+    score: int | None = 100,
+) -> dict:
+    found: dict = {"id": torrent_id, "media": media, "format": fmt, "encoding": "Lossless", "hasLog": has_log}
+    found["fileList"] = _file_list(flacs)
+    if log_ids is not None:
+        found["ripLogIds"] = log_ids
+    if score is not None:
+        found["logScore"] = score
+    return found
+
+
+ONE_DISC = rip(disc(BASE))
+
+
+def ids(found: list[Candidate]) -> list[int]:
+    return [candidate.torrent["id"] for candidate in found]
+
+
+def test_flac_count() -> None:
+    assert flac_count("01 a.flac{{{1}}}|||02 b.FLAC{{{2}}}|||rip.log{{{3}}}|||folder.jpg{{{4}}}") == 2
+    assert flac_count("CD 1/01 a.flac{{{1}}}|||CD 2/01 b.flac{{{2}}}") == 2
+    assert flac_count("") == 0
+
+
+def test_candidates_keep_logged_cd_flacs_with_our_track_count() -> None:
+    group = {
+        "torrents": [
+            torrent(1, log_ids=[11]),
+            torrent(2, has_log=False),
+            torrent(3, media="WEB"),
+            torrent(4, flacs=12),
+            torrent(5, log_ids=[51, 52]),
+            torrent(6, fmt="MP3"),
+            torrent(7),  # RED: no log ids in the group
+        ]
+    }
+    found = candidates(group, ONE_DISC, 10, flagged=())
+    assert ids(found) == [1, 7]
+    assert [candidate.log_ids for candidate in found] == [(11,), None]
+
+
+def test_a_cd_flac_without_a_file_list_or_with_no_log_ids_is_dropped() -> None:
+    no_file_list = torrent(1)
+    del no_file_list["fileList"]
+    group = {"torrents": [no_file_list, torrent(2, log_ids=[]), torrent(3, log_ids=[31])]}
+    assert ids(candidates(group, ONE_DISC, 10, flagged=())) == [3]
+
+
+def test_flagged_torrents_come_first() -> None:
+    group = {"torrents": [torrent(1), torrent(2), torrent(3), torrent(4)]}
+    assert ids(candidates(group, ONE_DISC, 10, flagged={3, 2})) == [2, 3, 1, 4]
+
+
+def test_a_missing_log_score_is_none() -> None:
+    (found,) = candidates({"torrents": [torrent(1, score=None)]}, ONE_DISC, 10, flagged=())
+    assert found.score is None
+
+
+def test_cost() -> None:
+    two_discs = rip(disc(BASE), disc(TABLE_2[0]))
+    assert cost(Candidate(torrent=torrent(1), log_ids=(7,), score=100), ONE_DISC) == 1
+    assert cost(Candidate(torrent=torrent(1), log_ids=(7, 8), score=100), two_discs) == 2
+    assert cost(Candidate(torrent=torrent(1), log_ids=None, score=100), two_discs) == 3

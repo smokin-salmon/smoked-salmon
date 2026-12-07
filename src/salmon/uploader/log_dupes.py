@@ -6,13 +6,14 @@ and ``compare`` only applies them. An edition on RED and OPS is its audio (TOC a
 every CD FLAC of the group, whatever its edition heading.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
 import cambia
 
 from salmon.checks.logs import log_score
+from salmon.common.strings import numeric_id
 from salmon.trackers.rip_log_bounds import RipLogBounds
 
 FULL_SCALE = 1_000_000  # A peak of 100.0 % (EAC) or 1.000000 (XLD), in millionths
@@ -205,3 +206,66 @@ def _peaks(ours: RipDisc, theirs: RipDisc, bounds: RipLogBounds) -> Decision:
             peaks = f"{o.peak / FULL_SCALE:.6f}, {t.peak / FULL_SCALE:.6f}"
             return Decision(False, f"track {number}'s peaks differ ({peaks})")
     return Decision(True, "peaks within")
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """A torrent of the group whose log is worth fetching, as the group gives it.
+
+    log_ids is None when the group does not list them (RED): a torrent call gives them. score is its logScore, None
+    when the group gives none.
+    """
+
+    torrent: dict
+    log_ids: tuple[int, ...] | None
+    score: int | None
+
+
+def flac_count(file_list: str) -> int:
+    """The FLAC files of a tracker's fileList: entries of name{{{size}}} joined by |||."""
+    return sum(entry.split("{{{", 1)[0].lower().endswith(".flac") for entry in file_list.split("|||"))
+
+
+def _log_ids(torrent: dict, ours: Rip) -> tuple[int, ...] | None | Literal[False]:
+    """The torrent's log ids when the group lists them, None when it does not; False when they rule it out."""
+    listed = torrent.get("ripLogIds")
+    if listed is None:
+        return None
+    found = (
+        tuple(log_id for value in listed if (log_id := numeric_id(value)) is not None)
+        if isinstance(listed, list)
+        else ()
+    )
+    # One log per disc: another count is another disc count, or rerip logs (not compared, the cautious side).
+    return found if len(found) == len(listed) == len(ours.discs) else False
+
+
+def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
+    if (torrent.get("media"), torrent.get("format")) != ("CD", "FLAC") or torrent.get("hasLog") is not True:
+        return None
+    file_list = torrent.get("fileList")
+    if not isinstance(file_list, str) or flac_count(file_list) != our_flacs:
+        return None
+    log_ids = _log_ids(torrent, ours)
+    if log_ids is False:
+        return None
+    score = torrent.get("logScore")
+    return Candidate(torrent, log_ids, score if isinstance(score, int) and not isinstance(score, bool) else None)
+
+
+def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[int]) -> list[Candidate]:
+    """The group's torrents to compare with our rip: logged CD FLACs with our number of FLAC files.
+
+    Those in flagged (the edition's own, already named as a dupe risk) first, then in the group's order.
+    """
+    found = [
+        candidate
+        for torrent in group.get("torrents") or []
+        if isinstance(torrent, dict) and (candidate := _candidate(torrent, ours, our_flacs)) is not None
+    ]
+    return sorted(found, key=lambda candidate: candidate.torrent.get("id") not in flagged)
+
+
+def cost(candidate: Candidate, ours: Rip) -> int:
+    """The requests comparing a candidate takes: its logs, and first a torrent call when the group lists none."""
+    return len(candidate.log_ids) if candidate.log_ids is not None else 1 + len(ours.discs)
