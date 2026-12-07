@@ -25,6 +25,7 @@ from salmon.tagger.sources.base import (
     fix_artists_list,
     folded_title,
     standardize_genres,
+    title_with_remixers,
     title_with_version,
 )
 
@@ -265,7 +266,9 @@ def _with_folded_titles(tracks):
     """The tracks with each title as its store folds it, for pairing: the files' titles hold their versions. A base
     track is also known by each title a store merged before gave it, so a track one store paired (by its ISRC, say) is
     found by the next store's title for it. In pairing's second title pass every title counts as written too ("Song"
-    for "Song", "Remastered", by strip_useless_versions), as files salmon tagged before may hold it."""
+    for "Song", "Remastered", by strip_useless_versions), as files salmon tagged before may hold it. A track is also
+    known by its title with its credited remixers, as a store that states no credits writes it, for a title that holds
+    the remix where the store gives it in a credit (Discogs' "Song", remixed by Zed, is "Song (Zed Remix)")."""
     return [_for_pairing(track) for track in tracks]
 
 
@@ -273,7 +276,14 @@ def _for_pairing(track):
     named = [(track["title"], track.get("version")), *track.get("store_titles", [])]
     folded = [folded_title({"title": title, "version": version}) for title, version in named]
     written = [title_with_version(title, version) for title, version in named if title]
-    return {**track, "title": folded[0], "titles": tuple(folded[1:]), "written_titles": tuple(written)}
+    remixed = folded[0] and title_with_remixers(folded[0], track.get("artists") or [])
+    return {
+        **track,
+        "title": folded[0],
+        "titles": tuple(folded[1:]),
+        "written_titles": tuple(written),
+        "remixed_titles": (remixed,) if remixed != folded[0] else (),
+    }
 
 
 def _numbers_usable(meta):

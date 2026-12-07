@@ -473,6 +473,82 @@ def test_combine_tracks_merges_each_scraped_track_onto_its_own_local_track():
     }
 
 
+def _remixed(title, track_no, remixer=None):
+    """A track as Discogs gives it: its remixer credited, not in its title."""
+    track = _track(title, track_no)
+    track["artists"] += [(remixer, "remixer")] if remixer else []
+    return track
+
+
+@pytest.mark.parametrize(
+    ("scraped", "files"),
+    [
+        (
+            [("Gamma", "Zed"), ("Beta", "Mia"), ("Alpha", "Abe")],
+            ["Alpha (Abe Remix)", "Beta (Mia Remix)", "Gamma (Zed Remix)"],
+        ),
+        ([("Song", "Zed"), ("Song", None)], ["Song", "Song (Zed Remix)"]),
+    ],
+)
+def test_an_unnumbered_file_titled_with_its_remix_pairs_with_the_track_crediting_that_remixer(scraped, files):
+    """The files hold the remix in the title, Discogs in a credit. Each file carries its title in its peak."""
+    base = {"1": {str(n): _track(title, str(n), peak=title) for n, title in enumerate(files, 1)}}
+    meta = {"1": {str(n): _remixed(title, str(n), remixer) for n, (title, remixer) in enumerate(scraped, 1)}}
+
+    combined = combine_tracks(deepcopy(base), deepcopy(meta), True)
+
+    assert [track["peak"] for track in combined["1"].values()] == [
+        f"{title} ({remixer} Remix)" if remixer else title for title, remixer in scraped
+    ]
+
+
+@pytest.mark.parametrize("remix", ["Song [Zed Remix]", "Song (Zed Mix)", "Song (Abe & Zed Remix)"])
+def test_an_unnumbered_file_naming_the_remix_otherwise_leaves_the_original_to_the_file_titled_as_it(remix):
+    """Discogs' two "Song"s: the original's title is the plain file's alone, and the remix takes the file left."""
+    base = {"1": {"1": _track("Song", "1", peak="song"), "2": _track(remix, "2", peak="remix")}}
+    meta = {
+        "1": {
+            "1": _remixed("Song", "1", "Zed")
+            | {"artists": [("Some Artist", "main"), ("Zed", "remixer"), ("Abe", "remixer")]},
+            "2": _remixed("Song", "2"),
+        }
+    }
+
+    combined = combine_tracks(deepcopy(base), deepcopy(meta), True)
+
+    assert [track["peak"] for track in combined["1"].values()] == ["remix", "song"]
+
+
+def test_a_store_s_title_with_its_remix_pairs_with_the_track_crediting_that_remixer():
+    """Discogs first, without files: the next store's "Song (Zed Remix)" is Discogs' "Song" remixed by Zed."""
+    base = {"1": {"1": _remixed("Song", "1", "Zed") | {"peak": "remix"}, "2": _remixed("Song", "2") | {"peak": "song"}}}
+    meta = {"1": {"1": _track("Song", "1"), "2": _track("Song (Zed Remix)", "2")}}
+
+    combined = combine_tracks(deepcopy(base), deepcopy(meta), True)
+
+    assert [track["peak"] for track in combined["1"].values()] == ["song", "remix"]
+
+
+def test_as_before_a_title_the_store_gives_keeps_its_file_beside_a_track_crediting_its_remixer():
+    """A track crediting Zed but titled "Song" does not take the file a track titled "Song (Zed Remix)" names."""
+    base = {"1": {"1": _track("Song (Zed Remix)", "1", peak="remix"), "2": _track("Song", "2", peak="song")}}
+    meta = {"1": {"1": _remixed("Song (Zed Remix)", "1", "Zed"), "2": _remixed("Song", "2", "Zed")}}
+
+    combined = combine_tracks(deepcopy(base), deepcopy(meta), True)
+
+    assert [track["peak"] for track in combined["1"].values()] == ["remix", "song"]
+
+
+def test_as_before_a_file_titled_without_its_remix_pairs_by_its_title():
+    """Where no file holds the remix in its title, the plain title still pairs it."""
+    base = {"1": {"1": _track("Other", "1", peak="Other"), "2": _track("Song", "2", peak="Song")}}
+    meta = {"1": {"1": _remixed("Song", "1", "Zed"), "2": _remixed("Other", "2")}}
+
+    combined = combine_tracks(deepcopy(base), deepcopy(meta), True)
+
+    assert [track["peak"] for track in combined["1"].values()] == ["Song", "Other"]
+
+
 @pytest.mark.parametrize(
     ("duration", "seconds"),
     [
