@@ -74,7 +74,7 @@ def test_flac_rerun_removes_the_catno_the_first_pass_wrote(monkeypatch, tmp_path
     second = _release(label="Label")
 
     # Retag and re-run, retag and upload
-    _rerun(monkeypatch, tmp_path, file, [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, True, True])
 
     names = {name.upper() for name, _ in _flac_tags(file)}
     assert "CATALOGNUMBER" not in names
@@ -86,7 +86,7 @@ def test_mp3_rerun_removes_the_label_and_genres_the_first_pass_wrote(monkeypatch
     first = _release(label="Label", genres={"Rap"})
     second = _release()
 
-    _rerun(monkeypatch, tmp_path, file, [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, "y", True])
 
     keys = [key for key, _ in _mp3_frames(file)]
     assert "TPUB" not in keys
@@ -99,7 +99,7 @@ def test_a_tag_no_pass_wrote_survives_a_rerun(monkeypatch, tmp_path) -> None:
     first = _release(catno="CAT1")
     second = _release()
 
-    _rerun(monkeypatch, tmp_path, file, [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, True, True])
 
     names = {name.upper() for name, _ in _flac_tags(file)}
     assert "UPC" in names
@@ -109,7 +109,7 @@ def test_a_tag_no_pass_wrote_survives_a_rerun(monkeypatch, tmp_path) -> None:
 def test_the_first_pass_removes_nothing(monkeypatch, tmp_path) -> None:
     file = _flac_album(tmp_path, CATALOGNUMBER="OLD", LABEL="Old")
 
-    _rerun(monkeypatch, tmp_path, file, [_release()], [True, True])
+    _rerun(monkeypatch, tmp_path, file, [_release()], ["y", True])
 
     names = {name.upper() for name, _ in _flac_tags(file)}
     assert {"CATALOGNUMBER", "LABEL"} <= names
@@ -122,7 +122,7 @@ def test_a_declined_pass_leaves_the_record_of_the_pass_before(monkeypatch, tmp_p
     third = _release()
 
     # Pass 1 retags; pass 2 declines the retag; pass 3 clears the catno
-    _rerun(monkeypatch, tmp_path, file, [first, second, third], [True, False, False, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second, third], ["y", False, False, False, True, True])
 
     assert "CATALOGNUMBER" not in {name.upper() for name, _ in _flac_tags(file)}
 
@@ -197,7 +197,7 @@ def test_mp3_rerun_shows_the_comment_it_removes(monkeypatch, tmp_path, capsys) -
     first = _release(comment="Ripped by me")
     second = _release()
 
-    _rerun(monkeypatch, tmp_path, file, [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, True, True])
 
     out = capsys.readouterr().out
     assert any("comment" in line and "Ripped by me" in line and "(removed)" in line for line in out.splitlines())
@@ -213,7 +213,7 @@ def test_a_flac_after_an_mp3_loses_its_catno_and_the_preview_shows_it(monkeypatc
     first = _release(2, catno="CAT1")
     second = _release(2)
 
-    _rerun(monkeypatch, tmp_path, tmp_path / "01.mp3", [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, tmp_path / "01.mp3", [first, second], ["y", False, True, True])
 
     out = capsys.readouterr().out
     assert any("catno" in line and "CAT1" in line and "(removed)" in line for line in out.splitlines())
@@ -225,7 +225,73 @@ def test_a_catno_no_file_has_a_field_for_is_not_listed_as_removed(monkeypatch, t
     first = _release(catno="CAT1")
     second = _release()
 
-    _rerun(monkeypatch, tmp_path, file, [first, second], [True, False, True, True])
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["y", False, True, True])
 
     out = capsys.readouterr().out
     assert "(removed)" not in out
+
+
+# #1240: the tags kept from one pass to the next
+
+# Every album and artist tag of _release, so a pass lists only what the test names. _flac_album's TITLE is "Song" and
+# _release's "Song 1": title is a choice on the first pass only.
+MATCHING = dict(
+    ARTIST="Dree Low",
+    ARTISTS="Dree Low",
+    ALBUM="Album",
+    DATE="2020",
+    ALBUMARTIST="Dree Low",
+    ALBUMARTISTS="Dree Low",
+)
+
+
+def test_a_tag_kept_on_the_first_pass_is_kept_by_yes_on_the_next(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING, LABEL="Mine")
+    release = _release(label="Label", catno="CAT1")  # pass 1 choices: title, label, catno; pass 2: label
+
+    # Select: apply title and catno, keep label; re-run; the next pass names label and yes keeps it; upload
+    _rerun(monkeypatch, tmp_path, file, [release, release], ["s", "1 3", False, "y", True])
+
+    tags = dict(_flac_tags(file))
+    assert tags["LABEL"] == "Mine"
+    assert tags["CATALOGNUMBER"] == "CAT1"
+
+
+def test_a_later_pass_can_still_remove_a_kept_tag_an_earlier_pass_wrote(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING)
+    first = _release(label="Label", catno="CAT1")  # choices: title, label, catno
+    second = _release(catno="CAT2")  # choices: catno, label (removed); on pass 3, label (removed), kept
+
+    # Retag all; re-run, keep the label pass 1 wrote; re-run, change every tag after all; upload
+    _rerun(monkeypatch, tmp_path, file, [first, second, second], ["y", False, "s", "1", False, "s", "*", True])
+
+    tags = dict(_flac_tags(file))
+    assert "LABEL" not in tags
+    assert tags["CATALOGNUMBER"] == "CAT2"
+
+
+def test_a_pass_that_keeps_every_tag_leaves_what_an_earlier_pass_wrote_to_remove(monkeypatch, tmp_path) -> None:
+    file = _flac_album(tmp_path, **MATCHING)
+    first = _release(label="Label", catno="CAT1")  # choices: title, label, catno
+    second = _release(label="Other", catno="CAT2")  # choices: label, catno
+    third = _release()  # choices: catno, label (both removed), kept
+
+    # Retag all; re-run, keep every tag; re-run, change every tag after all; upload
+    _rerun(monkeypatch, tmp_path, file, [first, second, third], ["y", False, "s", "0", False, "s", "*", True])
+
+    names = {name.upper() for name, _ in _flac_tags(file)}
+    assert "LABEL" not in names
+    assert "CATALOGNUMBER" not in names
+
+
+def test_a_pass_that_keeps_every_tag_leaves_the_files_own_tags_out_of_what_a_later_pass_removes(
+    monkeypatch, tmp_path
+) -> None:
+    file = _flac_album(tmp_path, **MATCHING, LABEL="Mine")
+    first = _release(label="Mine", catno="CAT1")  # choices: title, catno; the files already have this label
+    second = _release(catno="CAT1")  # no label: only one a pass wrote is removed
+
+    # Select, tick none; re-run; Enter (Yes, keeping title and catno); upload
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["s", "0", False, "Y", True])
+
+    assert dict(_flac_tags(file))["LABEL"] == "Mine"

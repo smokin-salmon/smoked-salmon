@@ -38,6 +38,7 @@ import salmon.tagger.review as review
 from salmon import cfg, interaction, trackers
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.errors import AbortAndDeleteFolder, PickOtherResults, SkipTracker
+from salmon.tagger.retag_choice import ask_retag
 from salmon.uploader import dupe_checker, request_checker, spectrals
 
 
@@ -752,3 +753,90 @@ def test_the_group_questions_with_yyy_ask_as_on_master(monkeypatch: pytest.Monke
     result, terminal, _described = ask(monkeypatch, recent_group(), [""], yyy=True)
     assert result is None
     assert terminal.calls == [prompt_call(recent_text(True, False), "")]
+
+
+# #1240 retagger: auto-tag the files, and which tags to change
+
+
+def retag(choices: list[str], kept: frozenset[str] = frozenset()) -> Any:
+    return partial(ask_retag, choices, kept)
+
+
+def test_retag_asks_yes_or_no_as_before_with_one_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, terminal, _described = ask(monkeypatch, retag(["genre"]), [True])
+
+    assert result == frozenset()
+    assert terminal.calls[0][:2] == (
+        "confirm",
+        click.style("\nWould you like to auto-tag the files with the updated metadata?", fg="magenta"),
+    )
+
+
+def test_retag_offers_select_with_two_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    _result, terminal, described = ask(monkeypatch, retag(["artist", "genre"]), ["y"])
+
+    assert terminal.calls[0] == prompt_call(
+        "\nWould you like to auto-tag the files with the updated metadata? [Y]es, [n]o, [s]elect the tags to change",
+        "Y",
+    )
+    assert keys(described.options[0]) == [
+        ("y", "Retag the files"),
+        ("n", "Leave the files as they are"),
+        ("s", "Choose the tags to change"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answers", "outcome"),
+    [
+        (["y"], frozenset()),
+        (["n"], None),
+        (["s", "2"], frozenset({"artist"})),
+        (["s", "*"], frozenset()),
+        (["s", "0"], frozenset({"artist", "genre"})),
+    ],
+)
+def test_every_key_of_retag_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, answers: list[str], outcome: frozenset[str] | None
+) -> None:
+    result, terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), answers)
+
+    assert result == outcome
+    assert len(terminal.calls) == len(answers)
+
+
+def test_select_asks_again_on_a_row_that_isnt_one(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    # A row past the list, another script's digit, a word, and more digits than int() reads.
+    answers = ["s", "3", "٢", "two", "9" * 5000, "1"]
+
+    result, terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), answers)
+
+    assert result == frozenset({"genre"})
+    assert len(terminal.calls) == 6
+    assert "Invalid choices: 3." in capsys.readouterr().out
+
+
+def test_select_asks_again_on_a_blank_reply(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    result, _terminal, _described = ask(monkeypatch, retag(["artist", "genre"]), ["s", "  ", "1"])
+
+    assert result == frozenset({"genre"})
+    out = capsys.readouterr().out
+    assert 'Type the numbers of the tags to change, "0" for none or "*" for all.' in out
+    assert "Invalid choices" not in out
+
+
+def test_a_remembered_choice_is_named_and_kept_by_yes(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, terminal, described = ask(monkeypatch, retag(["artist"], frozenset({"artist", "date"})), ["y"])
+
+    assert result == frozenset({"artist", "date"})
+    assert "[Y]es, keeping artist/artists as the files have them, [n]o" in terminal.calls[0][1]
+    assert keys(described.options[0])[0] == ("y", "Retag, keeping artist/artists")
+
+
+def test_select_starts_from_the_remembered_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    site = retag(["artist", "genre", "label"], frozenset({"genre", "upc"}))
+
+    result, terminal, _described = ask(monkeypatch, site, ["s", "1"])
+
+    assert terminal.calls[1][2]["default"] == "1 3"
+    assert result == frozenset({"genre", "label", "upc"})

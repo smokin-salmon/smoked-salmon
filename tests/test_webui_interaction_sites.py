@@ -33,6 +33,7 @@ from helpers.webui_interaction import Browser
 from salmon import cfg, interaction, trackers
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.errors import AbortAndDeleteFolder, PickOtherResults, SkipTracker
+from salmon.tagger.retag_choice import ask_retag
 from salmon.uploader import request_checker, spectrals
 from salmon.webui.interaction import Picked, WebInteraction
 
@@ -418,3 +419,45 @@ def test_a_recent_upload_past_the_fifth_typed_as_an_id_is_refused() -> None:
     result, browser = web(recent_group(rows), [Picked(texts=["6"]), Picked(texts=["8"])])
     assert result == 8
     assert browser.questions[1]["error"] == "Error: 6 is result 6 above: pick it there, or paste the URL."
+
+
+# #1240 retagger: auto-tag the files, and which tags to change
+
+
+@pytest.mark.parametrize(("key", "outcome"), [("y", frozenset()), ("n", None)])
+def test_retag_preselects_yes_and_each_pick_reaches_the_site(key: str, outcome: frozenset[str] | None) -> None:
+    result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset()), [picks(key)])
+
+    assert browser.questions[0]["preselected"] == sel("y")
+    assert result == outcome
+
+
+@pytest.mark.parametrize(
+    ("answer", "outcome"),
+    [
+        (picks("2"), frozenset({"artist"})),
+        (picks("*"), frozenset()),
+        (picks("0"), frozenset({"artist", "genre"})),
+    ],
+)
+def test_select_preselects_all_and_each_pick_reaches_the_site(answer: Picked, outcome: frozenset[str]) -> None:
+    result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset()), [picks("s"), answer])
+
+    assert browser.questions[1]["preselected"] == sel("*")
+    assert browser.questions[1]["options"]["several"] is True
+    assert result == outcome
+
+
+def test_select_preselects_the_tags_not_kept() -> None:
+    _result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset({"genre"})), [picks("s"), picks("1")])
+
+    assert browser.questions[1]["preselected"] == sel("1")
+
+
+def test_a_later_retag_preselects_yes_keeping_the_remembered_tags() -> None:
+    result, browser = web(partial(ask_retag, ["artist", "genre"], frozenset({"artist"})), [picks("y")])
+
+    question = browser.questions[0]
+    assert question["preselected"] == sel("y")
+    assert question["options"]["items"][0]["label"] == "Retag, keeping artist/artists"
+    assert result == frozenset({"artist"})

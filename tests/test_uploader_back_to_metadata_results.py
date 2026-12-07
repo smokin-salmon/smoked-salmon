@@ -323,7 +323,7 @@ def test_what_the_pick_after_going_back_writes_is_what_a_rerun_clears(monkeypatc
         return await up_with_a_way_back(picked)
 
     # The pick's retag, then re-run the metadata step; the retag of the re-run, then upload.
-    ask(monkeypatch, site, [True, False, True, True])
+    ask(monkeypatch, site, ["y", False, True, True])
 
     assert after_going_back == [["ORIGINAL"]]
     names = {name.upper() for name, _ in _flac_tags(file)}

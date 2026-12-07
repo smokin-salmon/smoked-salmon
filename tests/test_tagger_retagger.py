@@ -173,6 +173,8 @@ def _tagset(title, tracknumber, discnumber):
         discnumber=discnumber,
         tracktotal=None,
         disctotal=None,
+        # As a FLAC's tags: a field for every tag.
+        has_field=lambda _key: True,
     )
 
 
@@ -1186,7 +1188,7 @@ def test_tag_files_auto_tag_question(monkeypatch, assume) -> None:
     monkeypatch.setattr(retagger, "check_whether_to_tag", lambda tags, metadata: True)
     monkeypatch.setattr(retagger, "collect_album_data", lambda metadata: {})
     monkeypatch.setattr(retagger, "pair_files_with_tracks", lambda tags, metadata, **kw: [])
-    monkeypatch.setattr(retagger, "_track_changes", lambda pairs: {"x": 1})
+    monkeypatch.setattr(retagger, "_track_changes", lambda pairs: {"x": []})
     monkeypatch.setattr(retagger, "print_changes", lambda *args, **kwargs: None)
     monkeypatch.setattr(retagger, "retag_files", lambda path, album, tracks, **kwargs: written.append(tracks))
 
@@ -1249,7 +1251,12 @@ def test_tag_files_returns_each_retagged_files_track(monkeypatch, agrees) -> Non
     async def confirm(*_args, **_kwargs):
         return agrees
 
+    async def prompt(*_args, **_kwargs):
+        # The retag question offers select when two or more tags change (#1240).
+        return "y" if agrees else "n"
+
     monkeypatch.setattr(interaction, "confirm", confirm)
+    monkeypatch.setattr(interaction, "prompt", prompt)
     monkeypatch.setattr("salmon.tagger.retagger.retag_files", lambda *_args, **_kwargs: None)
     track = _trackmeta("New", "1", "1")
     metadata = {
