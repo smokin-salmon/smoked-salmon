@@ -369,6 +369,10 @@
 # {artist} of the file names salmon retags, and "(Remixed)" for remixers. The track ARTIST always names its main
 # artists, and a file salmon does not retag keeps its ARTIST tag in its name.
 # various_artist_threshold = 4
+# ALBUMARTISTS lists each main artist of the album, one value each, in FLAC and MP3 files, beside the joined
+# ALBUMARTIST. On a various-artists album (the threshold above reached) it is left out, and removed from a file that
+# has one; true writes every main artist into it there too. ALBUMARTIST and the folder name stay the various word.
+# album_artists_when_various = false
 # blacklisted_substitution = "_"
 # guests_in_track_title = false
 # various_artist_word = "Various"
