@@ -15,6 +15,7 @@ from torf import Torrent
 
 from salmon import interaction, placement
 from salmon.cross_upload_files import Found, SourceFiles, Verdict, decide, foreign_refusal, left_out_note, read_folder
+from salmon.uploader.conversion_upload import _holds_foreign_files
 from salmon.uploader.upload import collect_logfiles, generate_torrent
 
 LIMIT = 180
@@ -343,3 +344,19 @@ def test_a_conversion_found_on_disk_holding_a_broken_link_is_refused(tmp_path: P
         f"Not uploading MP3 V0: {folder} holds scan.jpg that OPS's torrent does not list; remove them, or the folder "
         "so salmon makes it again."
     )
+
+
+@pytest.mark.parametrize(("made_from", "goes"), [({"01.flac"}, True), ({"01.flac", "booklet.pdf"}, False)])
+def test_a_conversion_this_run_made_goes_with_what_pre_torrent_added_only_for_the_files_it_was_made_from(
+    tmp_path: Path, made_from: set[str], goes: bool
+) -> None:
+    folder = tmp_path / "Album [V0]"
+    folder.mkdir()
+    (folder / "01.mp3").write_bytes(b"audio")
+    (folder / "checksums.md5").write_text("added by pre_torrent")
+    placed = placement.PlacedFolders()
+    placed.converted_from[str(folder)] = frozenset(made_from)
+
+    held = _holds_foreign_files({"name": "MP3 V0"}, str(folder), placed, SourceFiles(frozenset({"01.flac"}), "OPS"))
+
+    assert held is not goes

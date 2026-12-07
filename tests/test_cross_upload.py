@@ -766,6 +766,45 @@ def test_a_downconversion_already_on_disk_holding_a_file_the_torrent_does_not_li
     assert [post.fields["bitrate"][0] for post in run.target.posts()] == ["24bit Lossless"]
 
 
+def test_a_conversion_this_run_made_for_one_torrent_is_not_uploaded_for_another_that_lists_fewer_files(
+    monkeypatch, dirs
+) -> None:
+    album = _album(dirs.downloads / FOLDER)
+    fewer = _ops_answer(album, TORRENT_ID + 1)
+    (album / "booklet.pdf").write_bytes(b"booklet")
+    more = _ops_answer(album)
+
+    async def transcode(path: str, bitrate: str, *args: Any, files: Any = None, **kw: Any) -> str:
+        """As the real one does, copies the torrent's files that are not audio, beside the MP3s."""
+        new_path = await _transcode(path, bitrate, *args, **kw)
+        for name in files:
+            if not name.endswith(".flac") and not Path(new_path, name).exists():
+                Path(new_path, name).write_bytes(Path(path, name).read_bytes())
+        return new_path
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID] = more
+        source.torrents[TORRENT_ID + 1] = fewer
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), str(TORRENT_ID + 1), "--transcode", "V0", "-yyy"],
+        input="\n\n\n\n",
+        prepare=prepare,
+        transcode=transcode,
+    )
+
+    made = dirs.downloads / f"{FOLDER} [V0]"
+    assert (
+        f"Not uploading MP3 V0: {made} holds booklet.pdf that OPS's torrent does not list; remove them, or the folder "
+        "so salmon makes it again."
+    ) in click.unstyle(run.output).replace("\n", " ")
+    v0s = [post for post in run.target.posts() if post.fields["bitrate"][0] == "V0 (VBR)"]
+    assert len(v0s) == 1, run.output
+    assert (made / "booklet.pdf").read_bytes() == b"booklet"  # Left where it is: the first V0 seeds it
+
+
 def test_a_release_on_the_targets_do_not_upload_list_stops_before_any_target_request(monkeypatch, dirs, tmp_path):
     album = _album(dirs.downloads / FOLDER)
     write_lists(monkeypatch, tmp_path / "lists", RED="[[entry]]\nartist = 'sample3000'\nnote = 'Fakes only.'\n")

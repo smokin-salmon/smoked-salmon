@@ -1,5 +1,7 @@
 """Making and uploading the conversions an upload chose, each from the album folder."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -136,12 +138,26 @@ async def _placed_conversion(
         return None
 
 
-def _holds_foreign_files(task: dict[str, Any], folder: str, placed: PlacedFolders, files: SourceFiles | None) -> bool:
-    """Say so and give True when a conversion this run did not make holds files the source torrent doesn't list.
+@contextmanager
+def _made_from(placed: PlacedFolders, files: SourceFiles | None) -> Iterator[None]:
+    """Note the source torrent's files each conversion the block makes is made from, even one it fails to finish."""
+    before = set(placed.converted)
+    try:
+        yield
+    finally:
+        if files is not None:
+            for folder in placed.converted - before:
+                placed.converted_from[folder] = files.paths
 
-    One made now copied the torrent's files only. One found on disk is left as it is (#1232).
+
+def _holds_foreign_files(task: dict[str, Any], folder: str, placed: PlacedFolders, files: SourceFiles | None) -> bool:
+    """Say so and give True when a conversion holds files the source torrent doesn't list, unless this run made it
+    from that torrent's files.
+
+    One made now copied the torrent's files only, and pre_torrent may have added some since. One found on disk, or
+    made in this run for another torrent of the folder that lists other files, is left as it is (#1232).
     """
-    if files is None or folder in placed.converted or folder in placed.scripted:
+    if files is None or placed.converted_from.get(folder) == files.paths:
         return False
     if (refusal := foreign_refusal(task["name"], folder, files)) is None:
         return False
@@ -226,7 +242,7 @@ async def execute_downconversion_tasks(
         if task["action"] == "downconvert":
             # Execute downconversion
             try:
-                with removed_unless_scripted(placed, metadata):
+                with removed_unless_scripted(placed, metadata), _made_from(placed, files):
                     sample_rate, new_path = await convert_folder(
                         base_path,
                         bit_depth=task["target_bitdepth"],
@@ -300,7 +316,7 @@ async def execute_downconversion_tasks(
             # Execute transcoding
             try:
                 output_dir = _output_dir(placed, base_path, task, gazelle_site.site_code)
-                with removed_unless_scripted(placed, metadata):
+                with removed_unless_scripted(placed, metadata), _made_from(placed, files):
                     transcoded_path = await transcode_folder(
                         base_path,
                         task["encoding"],

@@ -409,6 +409,8 @@ class PlacedFolders:
         # One made again is in both.
         self.converted: set[str] = set()
         self.scripted: set[str] = set()
+        # A cross-upload's conversions, by path: the source torrent's files each was made from (#1232).
+        self.converted_from: dict[str, frozenset[str]] = {}
 
     def keep(self, *folders: str) -> None:
         """Add folders the run works from, once it knows them."""
