@@ -30,6 +30,7 @@ from salmon.uploader.log_dupes import (
     candidates,
     compare,
     cost,
+    counted,
     rip_from_cambia,
     verdict,
 )
@@ -192,7 +193,8 @@ async def _compare_candidate(
             _spend(check, site, 1)
             log_ids = await log_ids_of(site, torrent_id)
             if len(log_ids) != len(check.rip.discs):
-                return _skipped(candidate, f"{len(log_ids)} logs for your {len(check.rip.discs)} discs")
+                logs = counted(len(log_ids), "log")
+                return _skipped(candidate, f"{logs} for your {counted(len(check.rip.discs), 'disc')}")
         _spend(check, site, len(log_ids))
         theirs = await fetch_rip(site, torrent_id, log_ids)
     except LogFetchFailed as err:

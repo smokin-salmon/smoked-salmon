@@ -16,6 +16,7 @@ from salmon.trackers.red import RedApi
 from salmon.trackers.rip_log_bounds import RipLogBounds
 from salmon.uploader.log_dupes import (
     Candidate,
+    Decision,
     Rip,
     RipDisc,
     RipTrack,
@@ -170,7 +171,9 @@ def test_bonus_tracks_are_no_match(bounds) -> None:
 
 @BOTH
 def test_another_disc_count_is_no_match(bounds) -> None:
-    assert compare(rip(disc(BASE)), rip(disc(BASE), disc(TABLE_2[0])), bounds).within is False
+    decision = compare(rip(disc(BASE)), rip(disc(BASE), disc(TABLE_2[0])), bounds)
+    assert decision == Decision(False, "2 discs against your 1")
+    assert compare(rip(disc(BASE), disc(TABLE_2[0])), rip(disc(BASE)), bounds).reason == "1 disc against your 2"
 
 
 @BOTH

@@ -269,7 +269,7 @@ def test_on_red_another_log_count_stops_after_the_torrent_call(check: RipLogChec
     assert hits == ["torrent"]
     assert comparison is not None
     assert comparison.outcomes[0].compared is False
-    assert "2 logs" in comparison.outcomes[0].reason
+    assert comparison.outcomes[0].reason == "2 logs for your 1 disc"
 
 
 def test_a_session_turned_away_sends_nothing_more(check: RipLogCheck) -> None:

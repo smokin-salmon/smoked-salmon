@@ -97,6 +97,11 @@ def rip_from_cambia(responses: Sequence[cambia.CambiaResponse]) -> Rip | None:
     return Rip(discs=discs, score=min(scores) if scores else None)
 
 
+def counted(number: int, thing: str) -> str:
+    """A number of things, in words: "1 disc", "2 discs"."""
+    return f"{number} {thing}{'' if number == 1 else 's'}"
+
+
 def verdict(our_score: int | None, their_score: int | None) -> Literal["dupe", "trump"] | None:
     """For two rips within the bounds: a likely dupe unless ours scores better, which is a likely trump.
 
@@ -113,7 +118,7 @@ def compare(ours: Rip, theirs: Rip, bounds: RipLogBounds) -> Decision:
     Discs pair greedily: each of ours takes the first disc of theirs not taken yet that is within the bounds.
     """
     if len(ours.discs) != len(theirs.discs):
-        return Decision(False, f"{len(theirs.discs)} discs against your {len(ours.discs)}")
+        return Decision(False, f"{counted(len(theirs.discs), 'disc')} against your {len(ours.discs)}")
     if len(ours.discs) == 1:
         return compare_disc(ours.discs[0], theirs.discs[0], bounds)
     free = list(theirs.discs)
@@ -128,7 +133,7 @@ def compare(ours: Rip, theirs: Rip, bounds: RipLogBounds) -> Decision:
 def compare_disc(ours: RipDisc, theirs: RipDisc, bounds: RipLogBounds) -> Decision:
     """Whether one disc of ours is within the bounds of one disc of theirs."""
     if len(ours.tracks) != len(theirs.tracks):
-        return Decision(False, f"{len(theirs.tracks)} tracks against your {len(ours.tracks)}")
+        return Decision(False, f"{counted(len(theirs.tracks), 'track')} against your {len(ours.tracks)}")
     if ours.range_rip or theirs.range_rip:
         return Decision(False, "a range rip: no peak per track")
     if not (ours.has_toc and theirs.has_toc):
