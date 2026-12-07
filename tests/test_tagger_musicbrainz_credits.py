@@ -191,6 +191,36 @@ def test_the_credits_do_not_depend_on_the_order_of_the_relations() -> None:
     assert len(results) == 1
 
 
+def test_each_relation_credits_its_own_role_whatever_their_order() -> None:
+    credits = [_credit("A", "A")]
+    relations = [
+        _relation("conductor", "B", credited="Maestro B"),
+        _relation("remixer", "B", credited="DJ B"),
+        _relation("remixer", "C", credited="C2"),
+        _relation("remixer", "C", credited="C1"),
+    ]
+
+    results = [track_credits(_recording(credits, list(order)))[1] for order in itertools.permutations(relations)]
+
+    assert {repr(sorted(variations, key=repr)) for variations in results} == {repr(sorted(results[0], key=repr))}
+    assert results[0] == [
+        {"name": "B", "role": "conductor", "anv": "Maestro B"},
+        {"name": "B", "role": "remixer", "anv": "DJ B"},
+        {"name": "C", "role": "remixer", "anv": "C1"},
+    ]
+
+
+def test_an_artist_credited_on_the_recording_keeps_that_name_in_every_role() -> None:
+    credits = [_credit("Depeche Mode", "Depeche Mode (band)")]
+
+    _, variations = track_credits(_recording(credits, [_relation("remixer", "Depeche Mode (band)", credited="DM")]))
+
+    assert variations == [
+        {"name": "Depeche Mode (band)", "role": "main", "anv": "Depeche Mode"},
+        {"name": "Depeche Mode (band)", "role": "remixer", "anv": "Depeche Mode"},
+    ]
+
+
 def test_a_conductor_who_is_also_the_chorus_master_is_the_conductor() -> None:
     credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll"), _credit("Chor", "Chor")]
     relations = [_relation("conductor", "Walter Hagen-Groll"), _relation("chorus master", "Walter Hagen-Groll")]
