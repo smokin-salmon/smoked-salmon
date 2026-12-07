@@ -199,3 +199,13 @@ def test_no_main_artist_leaves_an_existing_albumartists(tmp_path, kind):
         tags = MP3(path).tags
         assert tags is not None
         assert tags["TXXX:ALBUMARTISTS"].text == ["Kept"]
+
+
+def test_a_various_album_with_an_empty_various_word_still_removes_an_existing_albumartists(tmp_path, monkeypatch):
+    # The empty word leaves ALBUMARTIST unwritten too, but the album has main artists: it is various, not artist-less.
+    _formatting(monkeypatch, various_artist_word="")
+    path = _flac_album(tmp_path, ALBUMARTISTS=["Old"])
+
+    _tag(tmp_path, CROWD)
+
+    assert "albumartists" not in FLAC(path)

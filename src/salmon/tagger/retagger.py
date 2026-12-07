@@ -67,7 +67,7 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None):
     if not check_whether_to_tag(tags, metadata):
         return None
     album_changes = collect_album_data(metadata)
-    clear = _with_stale_album_artists(clear, album_changes, tags)
+    clear = _with_stale_album_artists(clear, album_changes, tags, metadata)
     try:
         pairs = pair_files_with_tracks(tags, metadata)
     except AmbiguousTrackOrderError as e:
@@ -172,12 +172,13 @@ def _album_artists_list(artists):
     return mains
 
 
-def _with_stale_album_artists(clear, album_changes, tags):
+def _with_stale_album_artists(clear, album_changes, tags, metadata):
     """``clear``, plus the ALBUMARTISTS a file holds when this metadata writes none: it is removed too.
 
-    Only where ALBUMARTIST is written (the various word included): with no main artist, both are left as they are.
+    Only when the album has a main artist (a various one included, even with an empty various word): with none, both
+    ALBUMARTIST and ALBUMARTISTS are left as they are.
     """
-    if "albumartists" in album_changes or "albumartist" not in album_changes:
+    if "albumartists" in album_changes or not any(role == "main" for _, role in metadata.get("artists", ())):
         return clear
     held = next((v for t in tags.values() if not _is_aac(t) and (v := getattr(t, "albumartists", None))), None)
     return {**clear, "albumartists": held} if held else clear
