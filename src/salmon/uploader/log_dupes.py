@@ -82,20 +82,39 @@ class _DiscRead:
         return RipDisc(tracks=tracks, ripper=self.ripper, has_toc=bool(self.ends), range_rip=self.range_rip)
 
 
+class UnclearDiscs(ValueError):
+    """A log file holds appended logs, one of them without a TOC: which disc each track is on is unknown.
+
+    index is the file's place among the parses given. The log check refuses these logs too (checks/logs.py).
+    """
+
+    def __init__(self, index: int) -> None:
+        super().__init__("appended logs without a TOC")
+        self.index = index
+
+
 def rip_from_cambia(responses: Sequence[cambia.CambiaResponse]) -> Rip | None:
     """A rip from its logs as cambia parsed them, one disc per TOC; None when no log holds a track.
 
-    Logs without a TOC have no TOC id: each file's stay a disc of their own. The score is the lowest of the logs'.
+    A log without a TOC has no TOC id: each such file is a disc of its own. The score is the lowest of the logs', and
+    unknown when one of them is.
+
+    Raises:
+        UnclearDiscs: A file holds appended logs and one has no TOC: they would merge into one disc.
     """
     reads: dict[str, _DiscRead] = {}
     for index, response in enumerate(responses):
-        for parsed in response.parsed.parsed_logs:
+        logs = response.parsed.parsed_logs
+        if len(logs) > 1 and not all(parsed.toc.accurip_tocid.hash for parsed in logs):
+            raise UnclearDiscs(index)
+        for parsed in logs:
             reads.setdefault(parsed.toc.accurip_tocid.hash or f"no TOC, log {index}", _DiscRead()).add(parsed)
     discs = tuple(disc for read in reads.values() if (disc := read.disc()) is not None)
     if not discs:
         return None
-    scores = [score for response in responses if (score := log_score(response)) is not None]
-    return Rip(discs=discs, score=min(scores) if scores else None)
+    scores = [log_score(response) for response in responses]
+    known = [score for score in scores if score is not None]
+    return Rip(discs=discs, score=min(known) if known and len(known) == len(scores) else None)
 
 
 def counted(number: int, thing: str) -> str:
@@ -291,5 +310,8 @@ def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[objec
 
 
 def cost(candidate: Candidate, ours: Rip) -> int:
-    """The requests comparing a candidate takes: its logs, and first a torrent call when the group lists none."""
+    """The requests comparing a candidate takes: its logs, and first a torrent call when the group lists none.
+
+    Without the group's list, one log per disc of ours; the torrent call tells the count, checked against the cap then.
+    """
     return len(candidate.log_ids) if candidate.log_ids is not None else 1 + len(ours.discs)

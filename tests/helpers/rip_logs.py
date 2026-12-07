@@ -36,11 +36,13 @@ def eac_log(
     *,
     crcs: Sequence[str] | None = None,
     data_track: tuple[int, int] | None = None,
+    toc: bool = True,
 ) -> str:
     """An EAC log of one disc: peaks 0 to 1, written as EAC does, in percent with one decimal.
 
     data_track, its start and end sectors, adds a data track to the TOC after the audio, which the log does not rip
-    (an enhanced CD). cambia reads no TOC unless it starts 11400 sectors after the last audio track ends.
+    (an enhanced CD). cambia reads no TOC unless it starts 11400 sectors after the last audio track ends. Without toc,
+    the log has none, as EAC's before 0.99 did.
     """
     spans = list(zip(_starts(ends), ends, strict=True)) + ([data_track] if data_track else [])
     rows = [
@@ -75,14 +77,21 @@ def eac_log(
         "Add ID3 tag                     : No\n"
         "Command line compressor         : C:\\Program Files\\FLAC\\flac.exe\n"
         "Additional command line options : -8 -V %source% -o %dest%\n\n\n"
-        "TOC of the extracted CD\n\n"
-        "     Track |   Start  |  Length  | Start sector | End sector \n"
-        "    ---------------------------------------------------------\n"
-        + "\n".join(rows)
-        + "\n\n\n"
+        + (
+            "TOC of the extracted CD\n\n"
+            "     Track |   Start  |  Length  | Start sector | End sector \n"
+            "    ---------------------------------------------------------\n" + "\n".join(rows) + "\n\n\n"
+            if toc
+            else ""
+        )
         + "\n".join(tracks)
         + "\nNo errors occurred\n\nEnd of status report\n"
     )
+
+
+def appended(*logs: str) -> str:
+    """EAC logs appended in one file, as EAC writes them: CRLF, a line of dashes between (cambia splits on it)."""
+    return ("\n\n" + "-" * 60 + "\n\n").join(logs).replace("\n", "\r\n")
 
 
 def xld_log(ends: Sequence[int], peaks: Sequence[float], *, crcs: Sequence[str] | None = None) -> str:

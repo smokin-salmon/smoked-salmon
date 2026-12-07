@@ -9,10 +9,12 @@ import base64
 import binascii
 import hashlib
 import os
+import sys
 from collections.abc import Callable, Collection, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal
 
+import anyio
 import anyio.to_thread
 import asyncclick as click
 import cambia
@@ -27,10 +29,10 @@ from salmon.uploader.log_dupes import (
     SAME_AUDIO,
     Candidate,
     Rip,
+    UnclearDiscs,
     candidates,
     compare,
     cost,
-    counted,
     rip_from_cambia,
     verdict,
 )
@@ -71,7 +73,7 @@ class GroupComparison:
 
 @dataclass
 class RipLogCheck:
-    """One upload's rip and what comparing it spent and found, per tracker: made once per run, never module-wide.
+    """One upload's rip and what comparing it spent and found, per tracker: made once per upload, never module-wide.
 
     spent counts the torrent and riplog calls per tracker; groups_fetched, the trackers whose one torrentgroup call
     (a search row lists no file nor log id) is used. results is per tracker and group, None when nothing was
@@ -92,7 +94,7 @@ def read_album_rip(path: str) -> tuple[Rip, int] | None:
 
     A .log cambia can't read (another program's) is left out, with one line.
     """
-    responses = []
+    responses, names = [], []
     flacs = 0
     for root, _folders, files in os.walk(path):
         for name in sorted(files):
@@ -106,8 +108,29 @@ def read_album_rip(path: str) -> tuple[Rip, int] | None:
                     responses.append(parse_log(os.path.join(root, name)))
                 except (LogCheckSkipped, OSError) as err:
                     click.secho(f"Left out of the rip log comparison: {err}", fg="yellow")
-    rip = rip_from_cambia(responses)
+                else:
+                    names.append(name)
+    try:
+        rip = rip_from_cambia(responses)
+    except UnclearDiscs as err:
+        click.secho(
+            f"No rip log comparison: {names[err.index]} holds appended logs without a TOC, so which disc each track is "
+            "on is unknown.",
+            fg="yellow",
+        )
+        return None
     return None if rip is None else (rip, flacs)
+
+
+def rip_logs_after_script(check: RipLogCheck | None, path: str) -> RipLogCheck | None:
+    """The comparison for the trackers still to come, once pre_torrent changed the album's logs: the rip read again.
+
+    What was spent and answered stays; what was compared with the old rip goes. None when no log is left to read.
+    """
+    if check is None:
+        return None
+    read = read_album_rip(path)
+    return None if read is None else replace(check, rip=read[0], flac_files=read[1], results={})
 
 
 def rip_log_check_for(path: str, source: str | None, fmt: str | None, *, uploads_flac: bool) -> RipLogCheck | None:
@@ -148,10 +171,30 @@ async def log_ids_of(site: "BaseGazelleApi", torrent_id: int) -> tuple[int, ...]
         raise LogFetchFailed(f"could not look it up: {err}") from err
     torrent = answer.get("torrent")
     listed = torrent.get("ripLogIds") if isinstance(torrent, dict) else None
-    found = tuple(log_id for value in listed or () if (log_id := numeric_id(value)) is not None)
-    if not isinstance(listed, list) or not found or len(found) != len(listed):
+    if not isinstance(listed, list) or not listed:
+        raise LogFetchFailed("the tracker lists no log for it")
+    found = tuple(log_id for value in listed if (log_id := numeric_id(value)) is not None)
+    if len(found) != len(listed):
         raise LogFetchFailed("the tracker lists no log for it")
     return found
+
+
+# Some malformed logs make cambia panic, which aborts the process: no except catches it. A fetched log is another
+# user's file, so a child parses it first, and only a log it read is parsed here.
+_PARSE_IN_A_CHILD = "import sys, cambia; cambia.parse_log_content(sys.stdin.buffer.read())"
+PARSE_SECONDS = 30
+
+
+async def _parse_fetched(raw: bytes) -> "cambia.CambiaResponse":
+    """A fetched log as cambia parses it, once a child parsed it without failing or ending, within PARSE_SECONDS."""
+    with anyio.move_on_after(PARSE_SECONDS):
+        child = await anyio.run_process([sys.executable, "-I", "-c", _PARSE_IN_A_CHILD], input=raw, check=False)
+        if child.returncode == 0:
+            try:
+                return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)
+            except ValueError:
+                pass
+    raise LogFetchFailed("cambia could not read its log")
 
 
 async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[int]) -> Rip:
@@ -162,12 +205,11 @@ async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[i
             answer = await site.api_call("riplog", params={"id": torrent_id, "logid": log_id})
         except RequestFailedError as err:
             raise LogFetchFailed(f"could not fetch its log: {err}") from err
-        raw = decode_riplog(answer)
-        try:
-            responses.append(await anyio.to_thread.run_sync(cambia.parse_log_content, raw))
-        except ValueError as err:
-            raise LogFetchFailed("cambia could not read its log") from err
-    rip = rip_from_cambia(responses)
+        responses.append(await _parse_fetched(decode_riplog(answer)))
+    try:
+        rip = rip_from_cambia(responses)
+    except UnclearDiscs as err:
+        raise LogFetchFailed("its log holds appended logs without a TOC") from err
     if rip is None:
         raise LogFetchFailed("its log lists no track")
     return rip
@@ -177,14 +219,6 @@ def _skipped(candidate: Candidate, reason: str) -> Outcome:
     return Outcome(candidate.torrent, compared=False, within=False, label=None, reason=reason)
 
 
-def _another_log_count(log_ids: Sequence[int], check: RipLogCheck) -> str | None:
-    """Why a torrent's logs are not compared: one log per disc, so another count is another disc count, or a rerip
-    log (not compared, the cautious side). None when the counts are the same."""
-    if len(log_ids) == len(check.rip.discs):
-        return None
-    return f"{counted(len(log_ids), 'log')} for your {counted(len(check.rip.discs), 'disc')}"
-
-
 def _spend(check: RipLogCheck, site: "BaseGazelleApi", requests: int) -> None:
     check.spent[site.site_code] = check.spent.get(site.site_code, 0) + requests
 
@@ -192,7 +226,10 @@ def _spend(check: RipLogCheck, site: "BaseGazelleApi", requests: int) -> None:
 async def _compare_candidate(
     check: RipLogCheck, site: "BaseGazelleApi", candidate: Candidate, bounds: RipLogBounds
 ) -> Outcome:
-    """One candidate, its logs fetched within what its cost said: a log id lookup first when the group gave none."""
+    """One candidate, its logs fetched within the cap: a log id lookup first when the group gave none.
+
+    However many logs it has (a rerip log, both discs in one file), compare tells by the discs they hold.
+    """
     torrent_id = numeric_id(candidate.torrent.get("id"))
     if torrent_id is None:
         return _skipped(candidate, "the tracker gave no torrent id")
@@ -201,8 +238,8 @@ async def _compare_candidate(
         if log_ids is None:
             _spend(check, site, 1)
             log_ids = await log_ids_of(site, torrent_id)
-            if reason := _another_log_count(log_ids, check):
-                return _skipped(candidate, reason)
+            if len(log_ids) > REQUESTS_PER_TRACKER - check.spent.get(site.site_code, 0):
+                return _skipped(candidate, "request cap")
         _spend(check, site, len(log_ids))
         theirs = await fetch_rip(site, torrent_id, log_ids)
     except LogFetchFailed as err:
@@ -224,11 +261,8 @@ async def _outcomes(
     outcomes: list[Outcome] = []
     turned_away = False
     for candidate in found:
-        listed = candidate.log_ids
         if turned_away:
             outcomes.append(_skipped(candidate, "the tracker turned the session away"))
-        elif listed is not None and (reason := _another_log_count(listed, check)):
-            outcomes.append(_skipped(candidate, reason))  # The group lists them: no request
         elif cost(candidate, check.rip) > REQUESTS_PER_TRACKER - check.spent.get(site.site_code, 0):
             outcomes.append(_skipped(candidate, "request cap"))
         else:

@@ -9,18 +9,20 @@ from collections.abc import Sequence
 
 import cambia
 import pytest
-from helpers.rip_logs import eac_log, xld_log
+from helpers.rip_logs import appended, eac_log, xld_log
 
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
 from salmon.trackers.rip_log_bounds import RipLogBounds
+from salmon.uploader import log_dupes
 from salmon.uploader.log_dupes import (
     Candidate,
     Decision,
     Rip,
     RipDisc,
     RipTrack,
+    UnclearDiscs,
     candidates,
     compare,
     cost,
@@ -198,6 +200,39 @@ def test_discs_pair_whichever_way_they_match(bounds) -> None:
 def test_two_silent_tracks_are_within(bounds) -> None:
     peaks = [0.0, 0.9, 0.9, 0.9, 0.9]
     assert compare(rip(disc(BASE, peaks)), rip(disc(BASE, peaks)), bounds).within is True
+
+
+def test_a_rip_with_a_log_of_unknown_score_has_an_unknown_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    scores = iter([100, None])
+    monkeypatch.setattr(log_dupes, "log_score", lambda _response: next(scores))
+    logs = [eac_log(BASE, [0.9] * 5), eac_log(TABLE_2[0], [0.9] * 5)]
+    found = rip_from_cambia([cambia.parse_log_content(log) for log in logs])
+    assert found is not None
+    assert len(found.discs) == 2
+    assert found.score is None
+
+
+def test_appended_logs_of_two_discs_are_two_discs() -> None:
+    found = rip_from_cambia(
+        [cambia.parse_log_content(appended(eac_log(BASE, [0.9] * 5), eac_log(TABLE_2[0], [0.9] * 5)))]
+    )
+    assert found is not None
+    assert sorted([track.end_sector for track in disc.tracks] for disc in found.discs) == [BASE, TABLE_2[0]]
+
+
+def test_appended_logs_without_a_toc_can_not_be_told_apart() -> None:
+    # Two discs' logs, or a disc and its rerip log: without a TOC, which disc a track is on is unknown.
+    logs = appended(eac_log(BASE, [0.9] * 5, toc=False), eac_log(TABLE_2[0], [0.8] * 5, toc=False))
+    with pytest.raises(UnclearDiscs):
+        rip_from_cambia([cambia.parse_log_content(logs)])
+
+
+def test_one_log_without_a_toc_is_a_disc_of_its_crcs() -> None:
+    found = rip_from_cambia([cambia.parse_log_content(eac_log(BASE, [0.9] * 5, toc=False))])
+    assert found is not None
+    (only,) = found.discs
+    assert only.has_toc is False
+    assert len(only.tracks) == 5
 
 
 @BOTH

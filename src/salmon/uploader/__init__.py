@@ -60,7 +60,7 @@ from salmon.uploader.dupe_checker import (
     resolve_existing_group,
 )
 from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url_refusal
-from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for
+from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for, rip_logs_after_script
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
 from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
@@ -973,7 +973,7 @@ async def _upload_staged(  # noqa: C901
     )
     try:
         # Before anything is uploaded: a script that fails leaves no image on a host and no torrent up.
-        await run_pre_torrent(
+        logs_changed = await run_pre_torrent(
             path,
             metadata,
             spectral_uploads,
@@ -988,6 +988,8 @@ async def _upload_staged(  # noqa: C901
             max_path_length=max_path_length,
             skip_log_check=skip_log_check,
         )
+        if logs_changed:  # The trackers still to come compare the logs the torrent will have
+            rip_logs = rip_logs_after_script(rip_logs, path)
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:
