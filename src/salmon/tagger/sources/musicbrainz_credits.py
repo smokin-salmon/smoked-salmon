@@ -42,20 +42,29 @@ def relation_role(relation: dict[str, Any]) -> tuple[Role | Unlisted | None, str
     return None, f"a {kind} relation adds nothing to the credit"
 
 
-def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs: bool) -> list[Role]:
-    """The roles one artist has on a track, decided from all they do: the role their credit gives them (None if it
-    names them not), what their relations say (`relation_role`), and whether any says they performed. A conductor is a
-    conductor in place of their credit's role, unless they performed too; a chorus master who did not perform is out; a
-    remixer is one beside it, for the merge's clean_metadata to decide (ADR 0007 decision 3)."""
+def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs: bool) -> tuple[list[Role], str]:
+    """The roles one artist has on a track, and why, decided from all they do: the role their credit gives them (None
+    if it names them not), what their relations say (`relation_role`), and whether any says they performed. A
+    conductor is a conductor in place of their credit's role, unless they performed too; a chorus master who did not
+    perform is out; a remixer is one beside it, for the merge's clean_metadata to decide (ADR 0007 decision 3)."""
     roles: list[Role] = [credited] if credited else []
+    reasons = [f"credited {credited}" if credited else "not in the artist credit"]
     if "conductor" in effects:
         roles = roles if performs else []
         roles.append("conductor")
-    elif "unlisted" in effects and not performs:
-        roles = []
+        if not credited:
+            reasons.append("conductor relation")
+        elif performs:
+            reasons.append("conductor relation beside it, as they performed too")
+        else:
+            reasons.append("conductor relation, in place of it")
+    elif "unlisted" in effects:
+        roles = roles if performs else []
+        reasons.append("a chorus master who performed too" if performs else "a chorus master who did not perform: out")
     if "remixer" in effects:
         roles.append("remixer")
-    return roles
+        reasons.append("remixer relation")
+    return roles, "; ".join(reasons)
 
 
 def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
@@ -85,7 +94,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
     artists: list[tuple[str, Role]] = [
         (name, role)
         for name in names
-        for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)
+        for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)[0]
     ]
     artists = list(dict.fromkeys(artists)) or base
     variations = [

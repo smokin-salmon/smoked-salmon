@@ -7,8 +7,9 @@ import itertools
 import anyio
 import pytest
 
+from salmon.common.credits import Role
 from salmon.tagger.sources import musicbrainz as musicbrainz_tagger
-from salmon.tagger.sources.musicbrainz_credits import relation_role, track_credits
+from salmon.tagger.sources.musicbrainz_credits import Unlisted, artist_roles, relation_role, track_credits
 
 
 def _credit(credited: str, artist: str, joinphrase: str = "") -> dict:
@@ -83,6 +84,27 @@ def test_a_relation_gives_a_role_withdraws_the_credit_or_says_nothing(relation: 
 
     assert decided == role
     assert reason
+
+
+@pytest.mark.parametrize(
+    ("credited", "effects", "performs", "roles", "why"),
+    [
+        ("main", set(), False, ["main"], "credited main"),
+        (None, {"remixer"}, False, ["remixer"], "remixer relation"),
+        ("main", {"conductor"}, False, ["conductor"], "in place of"),
+        ("main", {"conductor"}, True, ["main", "conductor"], "performed too"),
+        ("main", {"unlisted"}, False, [], "did not perform"),
+        ("main", {"unlisted"}, True, ["main"], "performed too"),
+        ("main", {"conductor", "remixer"}, False, ["conductor", "remixer"], "remixer relation"),
+    ],
+)
+def test_an_artists_roles_come_with_the_reason_for_them(
+    credited: Role | None, effects: set[Role | Unlisted], performs: bool, roles: list[Role], why: str
+) -> None:
+    decided, reason = artist_roles(credited, effects, performs)
+
+    assert decided == roles
+    assert why in reason
 
 
 def test_a_conductor_relation_makes_a_credited_main_the_conductor() -> None:
