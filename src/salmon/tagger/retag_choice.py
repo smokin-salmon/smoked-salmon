@@ -11,11 +11,96 @@ later pass never overwrites them without being told to.
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
+import asyncclick as click
+
+from salmon import interaction
+
 if TYPE_CHECKING:
     from salmon.tagger.retagger import Change
 
 # The second tag of a pair, and the choice it belongs to.
 PAIRED = {"artists": "artist", "albumartists": "albumartist"}
+
+_RETAG = "\nWould you like to auto-tag the files with the updated metadata?"
+_SELECT = '\nWhich tags would you like to change? (space-separated list of IDs, "0" for none, "*" for all)'
+
+
+async def ask_retag(choices: list[str], kept: frozenset[str]) -> frozenset[str] | None:
+    """Ask whether to retag the files: [Y]es, [n]o, or [s]elect the tags to change.
+
+    Returns the choices to keep as the files have them from now on (none: change every tag), or None to leave the
+    files as they are. ``kept`` is an earlier pass's answer: yes keeps those choices again, and select starts from it.
+    With fewer than two choices and none of them kept, only yes or no is asked, as before #1240.
+    """
+    shown = [choice for choice in choices if choice in kept]
+    if len(choices) < 2 and not shown:
+        return kept if await interaction.confirm(click.style(_RETAG, fg="magenta"), default=True) else None
+    names = ", ".join(label_of(choice) for choice in shown)
+    keeping = f", keeping {names} as the files have them" if shown else ""
+    options = interaction.Options(
+        (
+            interaction.Option("y", f"Retag, keeping {names}" if shown else "Retag the files"),
+            interaction.Option("n", "Leave the files as they are"),
+            interaction.Option("s", "Choose the tags to change"),
+        )
+    )
+    while True:
+        answer = await interaction.prompt(
+            click.style(f"{_RETAG} [Y]es{keeping}, [n]o, [s]elect the tags to change", fg="magenta"),
+            default="Y",
+            options=options,
+        )
+        key = str(answer).strip()[:1].lower()
+        if key == "y":
+            return kept
+        if key == "n":
+            return None
+        if key == "s":
+            return await _select(choices, kept)
+        click.secho("Type y, n or s.", fg="red")
+
+
+async def _select(choices: list[str], kept: frozenset[str]) -> frozenset[str]:
+    """Ask which choices to apply, ticked as ``kept`` leaves them, and return the choices kept from now on.
+
+    A kept choice that isn't listed (it has no change on this pass) stays kept.
+    """
+    click.secho("\nTags with a proposed change:", fg="yellow", bold=True)
+    for number, choice in enumerate(choices, 1):
+        click.echo(f"  {number}. {label_of(choice)}")
+    applied = [str(number) for number, choice in enumerate(choices, 1) if choice not in kept]
+    default = "*" if len(applied) == len(choices) else " ".join(applied) or "0"
+    options = interaction.Options(
+        (
+            *(interaction.Option(str(number), label_of(choice)) for number, choice in enumerate(choices, 1)),
+            interaction.Option("*", "All tags", alone=True),
+            interaction.Option("0", "None", alone=True),
+        ),
+        several=True,
+    )
+    while True:
+        answer = await interaction.prompt(click.style(_SELECT, fg="magenta"), default=default, options=options)
+        picked = _picked_rows(str(answer), len(choices))
+        if picked is not None:
+            unticked = {choice for number, choice in enumerate(choices, 1) if number not in picked}
+            return frozenset((kept - set(choices)) | unticked)
+
+
+def _picked_rows(answer: str, count: int) -> set[int] | None:
+    """The row numbers a reply picks, or None (said in red) when it isn't one: ``*`` is every row, ``0`` none.
+
+    ASCII digits only: another script's digit is no row anyone meant.
+    """
+    words = answer.split()
+    if words == ["*"]:
+        return set(range(1, count + 1))
+    if words == ["0"]:
+        return set()
+    bad = [word for word in words if not (word.isascii() and word.isdigit() and 1 <= int(word) <= count)]
+    if words and not bad:
+        return {int(word) for word in words}
+    click.secho(f"Invalid choices: {' '.join(bad) or 'none'}. Type numbers between 1 and {count}.", fg="red")
+    return None
 
 
 def choice_of(tag: str) -> str:
