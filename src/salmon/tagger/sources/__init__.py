@@ -54,9 +54,16 @@ def without_tracking(url: str) -> str:
 
 # What a scraper keeps beside each track for the merge alone: a store's claims, which mark its guesses and the names
 # it credits artists as (Discogs' ANVs, say), and a version given apart from the title; and what the merge gathers:
-# those credited names, and the stores' titles (with the store that named a placeholder). The merge drops them once it
-# has decided, and a scrape shown on its own never holds them.
-MERGE_ONLY_KEYS = ("claims", "artist_variations", "version", "store_titles", "placeholder_from")
+# those credited names, the stores' titles (with the store that named a placeholder), and Apple Music's explicit-main
+# marker. The merge drops them once it has decided, and a scrape shown on its own never holds them.
+MERGE_ONLY_KEYS = (
+    "claims",
+    "artist_variations",
+    "version",
+    "store_titles",
+    "placeholder_from",
+    "explicit_main_artists",
+)
 
 
 def without_merge_only_keys(metadata: dict[str, Any]) -> None:

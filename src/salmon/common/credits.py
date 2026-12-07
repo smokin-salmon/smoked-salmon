@@ -103,6 +103,10 @@ TrackMetadata = TypedDict(
         # Merge-only: the store whose title the merge took for the base's placeholder ("Track 01"), None when
         # combine_tracks is given no sources.
         "placeholder_from": NotRequired[str | None],
+        # Merge-only (Apple Music): its main credits were read artist by artist, so the bad-split repair and
+        # fragment check keep Apple's own mains intact while still letting other sources' credits repair against
+        # them. Until Apple's credits become stated claims (ADR 0007), this carries that distinction.
+        "explicit_main_artists": NotRequired[bool],
         # The files' only.
         "numbered": NotRequired[bool],
     },

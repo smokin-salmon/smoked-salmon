@@ -449,6 +449,8 @@ def combine_tracks(base, meta, update_track_numbers, claims=None, sources=None):
                 dict.fromkeys([*btrack.get("credited_remixers", []), *track.get("credited_remixers", [])])
             )
 
+            if track.get("explicit_main_artists"):
+                btrack["explicit_main_artists"] = True
             if track["explicit"]:
                 btrack["explicit"] = True
             if not btrack["format"]:
@@ -696,7 +698,24 @@ def _drop_fragments(tracks, claims):
     for track in (track for disc in tracks.values() for track in disc.values() if id(track) in claims):
         variations = _credited_names(track)
         guesses = _guesses(track["artists"], claims[id(track)], variations)
-        track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
+        if track.get("explicit_main_artists"):
+            # Protect only the main credits Apple's relationship stated. Run the fragment check over the full list so
+            # Apple's mains can still drop another source's fragments, while keeping Apple's own mains intact even when
+            # an earlier source spelled the artist differently.
+            joins = _credited_joins(variations)
+            apple_mains = {
+                (_joined(joins, same_artist_key(claim.name)), claim.role)
+                for claim in claims[id(track)]
+                if claim.source == "Apple Music" and claim.role == "main"
+            }
+            kept = set(check_for_artist_fragments(list(track["artists"]), variations, guesses))
+            track["artists"] = [
+                credit
+                for credit in track["artists"]
+                if (_joined(joins, same_artist_key(credit[0])), credit[1]) in apple_mains or credit in kept
+            ]
+        else:
+            track["artists"] = check_for_artist_fragments(track["artists"], variations, guesses)
 
 
 def _decide_credits(tracks, claims, base_source, corrected=False):
@@ -737,7 +756,7 @@ def _decide_credits(tracks, claims, base_source, corrected=False):
             kept = {(spelling[name], role) for name, role in track["artists"]}
             stays = [claim for claim in own[disc, num] if (spelling[claim.name], claim.role) in kept]
             respelled = [msgspec.structs.replace(claim, name=spelling[claim.name]) for claim in stays]
-            by_track[disc, num] = _join_split_names(respelled, to_replace)
+            by_track[disc, num] = _join_split_names(respelled, to_replace, track.get("explicit_main_artists", False))
             _note_joins(joined, stays, shown[disc, num])
             if "credited_remixers" in track:
                 # A remixer split and joined back is credited under the whole name, so REMIXER finds it.
@@ -826,7 +845,7 @@ def _joined(joins, key):
     return key
 
 
-def _join_split_names(claims, to_replace):
+def _join_split_names(claims, to_replace, explicit_main_artists=False):
     """A track's claims with its badly split names joined back with a store's parse's repair (fix_artists_list, with
     `to_replace` from the release's names) over each source's claims: in a role where one source claims every part of a
     name, each claim of a part, by any source, becomes a claim of the whole name, keeping its source and whether it is
@@ -837,7 +856,9 @@ def _join_split_names(claims, to_replace):
     decided.
 
     Parts that two sources claim between them are not joined (#1188): Alice from the files and Bob from Deezer are two
-    stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name.
+    stated credits, and a third source's guess of "Alice & Bob" is not what makes them one name. With
+    `explicit_main_artists`, Apple Music's own main credits keep the boundaries its artist relationships stated;
+    another source's split mains can still join.
 
     A claim the decision overrules (`_overruled`) joins nothing: it follows the claim that beat it, into the whole name
     when that one is joined, and loses to it again. One that agrees with a claim the decision keeps (the files' own
@@ -845,6 +866,12 @@ def _join_split_names(claims, to_replace):
     overruled = _overruled(claims)
     kept = [claim for at, claim in enumerate(claims) if at not in overruled]
     joined = _joins_each_source_completes(kept, to_replace)
+    if explicit_main_artists:
+        apple_mains = {
+            (claim.name, claim.role) for claim in kept if claim.source == "Apple Music" and claim.role == "main"
+        }
+        blocked = {(part[1], whole) for part, whole in joined.items() if part in apple_mains}
+        joined = {part: whole for part, whole in joined.items() if (part[1], whole) not in blocked}
     kept_keys = {(claim.name, claim.role) for claim in kept}
     renamed = []
     for at, claim in enumerate(claims):
