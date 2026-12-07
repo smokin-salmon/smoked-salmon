@@ -163,3 +163,14 @@ def still_written(before: Mapping[str, Any], now: Mapping[str, Any], kept: Colle
     tag this pass kept, which the files still hold."""
     written = {tag: value for tag, value in now.items() if choice_of(tag) not in kept}
     return written | {tag: value for tag, value in before.items() if choice_of(tag) in kept}
+
+
+def record_written(written: dict[str, Any], album: Mapping[str, Any], tags: Mapping[str, Any], kept: Collection[str]):
+    """Update ``written`` in place with what a retag wrote of ``album`` to the files ``tags`` reads.
+
+    A field no file has a place for (a catalogue number in MP3s) was not written, so is never cleared.
+    """
+    now = {tag: value for tag, value in album.items() if any(t.has_field(tag) for t in tags.values())}
+    recorded = still_written(written, now, kept)
+    written.clear()
+    written.update(recorded)

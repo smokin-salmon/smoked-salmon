@@ -282,3 +282,16 @@ def test_a_pass_that_keeps_every_tag_leaves_what_an_earlier_pass_wrote_to_remove
     names = {name.upper() for name, _ in _flac_tags(file)}
     assert "LABEL" not in names
     assert "CATALOGNUMBER" not in names
+
+
+def test_a_pass_that_keeps_every_tag_leaves_the_files_own_tags_out_of_what_a_later_pass_removes(
+    monkeypatch, tmp_path
+) -> None:
+    file = _flac_album(tmp_path, **MATCHING, LABEL="Mine")
+    first = _release(label="Mine", catno="CAT1")  # choices: title, catno; the files already have this label
+    second = _release(catno="CAT1")  # no label: only one a pass wrote is removed
+
+    # Select, tick none; re-run; Enter (Yes, keeping title and catno); upload
+    _rerun(monkeypatch, tmp_path, file, [first, second], ["s", "0", False, "Y", True])
+
+    assert dict(_flac_tags(file))["LABEL"] == "Mine"

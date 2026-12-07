@@ -40,7 +40,14 @@ from salmon.tagger.mutation import abort_partial
 from salmon.tagger.pairing import BY_ISRC_OR_TITLE, norm_title, pair_by_content
 from salmon.tagger.playlists import rewrite_playlists
 from salmon.tagger.renames import RenameStopped, plan_renames, rename_all
-from salmon.tagger.retag_choice import ask_retag, changed_choices, label_of, own_artist_files, without_kept
+from salmon.tagger.retag_choice import (
+    ask_retag,
+    changed_choices,
+    label_of,
+    own_artist_files,
+    record_written,
+    without_kept,
+)
 from salmon.tagger.sources.base import featuring_clause
 from salmon.tagger.tagfile import TagFile
 
@@ -53,7 +60,7 @@ class Change(msgspec.Struct, frozen=True):
     new: Any
 
 
-async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None):
+async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None, written=None):
     """
     Wrapper function that calls the functions that create and print the
     proposed changes, and then prompts for confirmation to retag the file.
@@ -64,6 +71,10 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
     ``kept`` is the set of choices (``retag_choice``) the user keeps as the files have them, remembered from one pass
     to the next. It is updated in place with this pass's answer, and left as it is when the user declines or isn't
     asked: a run that doesn't ask applies every change but those.
+
+    ``written`` maps the album fields salmon's passes wrote to their values, for a later pass's ``clear``. It is
+    updated in place by a pass that retags the files, and left as it is by one that keeps every listed tag: that pass
+    sets no value, so a tag the files already had stays theirs, never one a later pass removes.
 
     Returns each retagged file's track, by filename, or None when the files were not retagged. Keeping every tag
     still retags them, changing no value. A file whose ARTIST change is kept out has no track: its {artist} in its
@@ -108,8 +119,12 @@ async def tag_files(path, tags, metadata, auto_rename, *, clear=None, kept=None)
             fg="yellow",
         )
     own_artist = own_artist_files(track_changes, answer)
+    album = album_changes
     album_changes, track_changes, clear = without_kept(album_changes, track_changes, clear, answer)
     retag_files(path, album_changes, track_changes, clear=clear)
+    kept_every_one = bool(keeping) and len(keeping) == len(choices)
+    if written is not None and not kept_every_one:
+        record_written(written, album, tags, answer)
     return {filename: trackmeta for filename, _tagset, trackmeta in pairs if filename not in own_artist}
 
 

@@ -30,7 +30,6 @@ from salmon.tagger.cover import (
 )
 from salmon.tagger.foldername import rename_folder
 from salmon.tagger.folderstructure import check_folder_structure
-from salmon.tagger.retag_choice import still_written
 from salmon.tagger.retagger import collect_album_data, rename_files, tag_files
 from salmon.tagger.review import review_metadata
 from salmon.tagger.tags import check_tags, gather_tags
@@ -105,7 +104,7 @@ async def edit_metadata(
     given = path
     # The metadata as the pick gave it: going back drops every change since, the AI review's included.
     picked = deepcopy(metadata) if offer_other_results else None
-    written: dict[str, Any] = {}  # The album fields the passes that retagged the files wrote, with their values
+    written: dict[str, Any] = {}  # The album fields the passes that retagged the files wrote; tag_files keeps it
     kept: set[str] = set()  # The tags the user keeps as the files have them, remembered from pass to pass (#1240)
     while True:
         metadata = await review_metadata_with_ai(
@@ -124,12 +123,7 @@ async def edit_metadata(
             if written:
                 album = collect_album_data(metadata)
                 clear = {tag: value for tag, value in written.items() if tag not in album}
-            tracks_by_file = await tag_files(path, tags, metadata, auto_rename, clear=clear, kept=kept)
-            if tracks_by_file is not None:
-                # A field no file has a place for (a catalogue number in MP3s) was not written, so is never cleared.
-                album = collect_album_data(metadata)
-                now = {tag: value for tag, value in album.items() if any(t.has_field(tag) for t in tags.values())}
-                written = still_written(written, now, kept)
+            tracks_by_file = await tag_files(path, tags, metadata, auto_rename, clear=clear, kept=kept, written=written)
 
         tags = await check_tags(path)
         tag_messages = process_tag_issues(
