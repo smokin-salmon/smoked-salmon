@@ -13,13 +13,13 @@ Unlisted = Literal["unlisted"]
 _PERFORMER_RELATIONS = frozenset({"instrument", "vocal", "performing orchestra"})
 
 
-def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, str]]:
+def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, Role]]:
     """
     Create the artists list from a MusicBrainz artist credit. Each credit carries the join
     phrase to the next; after a feat. one (" feat. ", " ft. ", " featuring "), all of the
     artists are guests, as for a Discogs join.
     """
-    artists = []
+    artists: list[tuple[str, Role]] = []
     is_guest = False
     for credit in artist_credits:
         artists.append((credit["artist"]["name"], "guest" if is_guest else "main"))
@@ -42,12 +42,12 @@ def relation_role(relation: dict[str, Any]) -> tuple[Role | Unlisted | None, str
     return None, f"a {kind} relation adds nothing to the credit"
 
 
-def artist_roles(credited: str | None, effects: set[str], performs: bool) -> list[str]:
+def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs: bool) -> list[Role]:
     """The roles one artist has on a track, decided from all they do: the role their credit gives them (None if it
     names them not), what their relations say (`relation_role`), and whether any says they performed. A conductor is a
     conductor in place of their credit's role, unless they performed too; a chorus master who did not perform is out; a
     remixer is one beside it, for the merge's clean_metadata to decide (ADR 0007 decision 3)."""
-    roles = [credited] if credited else []
+    roles: list[Role] = [credited] if credited else []
     if "conductor" in effects:
         roles = roles if performs else []
         roles.append("conductor")
@@ -58,7 +58,7 @@ def artist_roles(credited: str | None, effects: set[str], performs: bool) -> lis
     return roles
 
 
-def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, str]], list[dict[str, str]]]:
+def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
     """A recording's credits as MusicBrainz states them: its artist credit, with what its artist relations say of
     each artist applied (`artist_roles`), each name and role once, and the name each artist is credited as where it is
     not their own (#1114), in the shape Discogs' variations have: the artist's name and role, and the name they are
@@ -66,7 +66,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, str]], lis
     credits = recording["artist-credit"]
     base = parse_artists(credits)
     credited_as = {credit["artist"]["name"]: credit.get("name") or credit["artist"]["name"] for credit in credits}
-    effects: dict[str, set[str]] = {}
+    effects: dict[str, set[Role | Unlisted]] = {}
     performers: set[str] = set()
     for relation in recording.get("relations", []):
         if relation["target-type"] != "artist":
@@ -82,7 +82,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, str]], lis
             credited_as.setdefault(name, relation["target-credit"])
     credited_role = dict(reversed(base))
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
-    artists = [
+    artists: list[tuple[str, Role]] = [
         (name, role)
         for name in names
         for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)
