@@ -34,6 +34,7 @@ from salmon.uploader.log_dupes import (
     cost,
     logless,
     rip_from_cambia,
+    unfetchable,
     verdict,
 )
 
@@ -64,13 +65,15 @@ class GroupComparison:
     """A group's candidates (CD FLACs with a log and our track count) and what comparing them gave.
 
     group_info is the group's own fields (its year), which a torrent's description falls back on. logless, its CD
-    FLACs with our track count and no log, named without a request.
+    FLACs with our track count and no log, named without a request; unfetchable, how many with our track count have
+    a log the group lists no id for.
     """
 
     candidates: int
     outcomes: tuple[Outcome, ...]
     group_info: dict = field(default_factory=dict)
     logless: tuple[dict, ...] = ()
+    unfetchable: int = 0
 
 
 @dataclass
@@ -327,7 +330,13 @@ async def compare_group(
     comparison = None
     if found or unlogged:
         outcomes = await _outcomes(check, site, found, bounds)
-        comparison = GroupComparison(len(found), outcomes, group_info=group.get("group") or {}, logless=unlogged)
+        comparison = GroupComparison(
+            len(found),
+            outcomes,
+            group_info=group.get("group") or {},
+            logless=unlogged,
+            unfetchable=unfetchable(group, check.flac_files),
+        )
     check.results[key] = comparison
     return comparison
 
@@ -388,6 +397,8 @@ def print_comparison(
         heading = (
             f"compared {len(compared)} of {comparison.candidates} CD FLACs with your track count on {site.site_string}"
         )
+    elif comparison.unfetchable:
+        heading = f"no CD FLAC with your track count on {site.site_string} has a log salmon can fetch"
     else:
         heading = f"no CD FLAC with your track count on {site.site_string} has a log"
     click.secho(f"\nRip logs: {heading}", fg="cyan", bold=True)

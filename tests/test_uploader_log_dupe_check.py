@@ -658,6 +658,20 @@ def test_a_group_whose_only_cd_flac_has_no_log_names_it_and_asks_nothing(
     assert answers.defaults == ["Y"]
 
 
+def test_a_logged_cd_flac_whose_log_ids_the_group_leaves_out_is_not_called_logless(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    group = _without_a_log(group_of(2, listed=True), 2)
+    group["torrents"][0]["ripLogIds"] = []  # hasLog, but no id to fetch it by
+    hits = confirmed(check, _group_as_result(group))
+    assert hits == []
+    lines = click.unstyle(capsys.readouterr().out).splitlines()
+    assert "Rip logs: no CD FLAC with your track count on OPS has a log salmon can fetch" in lines
+    assert "Rip logs: no CD FLAC with your track count on OPS has a log" not in lines
+    assert any(line.startswith("  Torrent 2 (") and line.endswith(NO_LOG) for line in lines)
+    assert answers.confirms == []
+
+
 def test_a_logless_cd_flac_is_named_beside_a_likely_dupe(
     check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
 ) -> None:

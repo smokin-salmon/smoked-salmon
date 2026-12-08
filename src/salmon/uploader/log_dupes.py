@@ -288,11 +288,17 @@ def _log_ids(torrent: dict) -> tuple[int, ...] | None | Literal[False]:
     return found if len(found) == len(listed) else False
 
 
-def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
+def _logged_with_our_count(torrent: object, our_flacs: int) -> bool:
+    if not isinstance(torrent, dict):
+        return False
     if (torrent.get("media"), torrent.get("format")) != ("CD", "FLAC") or torrent.get("hasLog") is not True:
-        return None
+        return False
     file_list = torrent.get("fileList")
-    if not isinstance(file_list, str) or flac_count(file_list) != our_flacs:
+    return isinstance(file_list, str) and flac_count(file_list) == our_flacs
+
+
+def _candidate(torrent: dict, ours: Rip, our_flacs: int) -> Candidate | None:
+    if not _logged_with_our_count(torrent, our_flacs):
         return None
     log_ids = _log_ids(torrent)
     if log_ids is False:
@@ -312,6 +318,15 @@ def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[objec
         if isinstance(torrent, dict) and (candidate := _candidate(torrent, ours, our_flacs)) is not None
     ]
     return sorted(found, key=lambda candidate: candidate.torrent.get("id") not in flagged)
+
+
+def unfetchable(group: dict, our_flacs: int) -> int:
+    """The group's CD FLACs with a log and our number of FLAC files that it lists no log id for, or one that is not
+    an id: not compared, since their log cannot be fetched."""
+    return sum(
+        _logged_with_our_count(torrent, our_flacs) and _log_ids(torrent) is False
+        for torrent in group.get("torrents") or []
+    )
 
 
 def logless(group: dict, our_flacs: int) -> list[dict]:
