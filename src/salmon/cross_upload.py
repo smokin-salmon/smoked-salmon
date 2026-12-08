@@ -85,6 +85,7 @@ from salmon.uploader.dupe_checker import (
     held_formats,
 )
 from salmon.uploader.held_edition import edition_in_group
+from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import report_lossy_master
 from salmon.uploader.staging import run_directory
@@ -1324,6 +1325,8 @@ def most_requests(
         if cfg.upload.requests.check_recent_uploads and target.has_session_cookie:
             gets += LOG_MAX_PAGES  # The pages of the site log, read when the search finds nothing
     gets += 1  # The group, for the editions it holds, when the upload goes into one
+    # A CD FLAC's logs, compared with those of the group's CD FLACs (#1228).
+    gets += most_rip_log_requests(release.torrent.get("media"), release.torrent.get("format"), target)
     if release.tasks:
         gets += 1  # The group, for the formats it already has
     upload_gets, posts = upload_requests(uploads, target, lossy_report=release.lossy_report is not None)
@@ -1451,13 +1454,18 @@ async def _upload(
     data = dict(release.data)
     click.secho(f"\nCross-uploading {data['title']} to {target.site_string}", fg="cyan", bold=True)
     edition = _edition(release)
+    # Its logs, compared with those of the group's CD FLACs at the group question (#1228).
+    torrent = release.torrent
+    media, fmt = torrent.get("media"), torrent.get("format")
+    rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
     if group_id is not None:
-        group_id = (
-            group_id if await _confirm_group_id(target, group_id, [], offer_deletion=False, release=edition) else None
+        confirmed = await _confirm_group_id(
+            target, group_id, [], offer_deletion=False, release=edition, rip_logs=rip_logs
         )
+        group_id = group_id if confirmed else None
     else:
         group_id = await check_existing_group(
-            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=edition
+            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=edition, rip_logs=rip_logs
         )
     existing_group = group_id is not None
     if group_id is not None:

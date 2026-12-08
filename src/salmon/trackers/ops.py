@@ -11,11 +11,15 @@ from salmon.errors import (
 )
 from salmon.trackers.base import BaseGazelleApi, TagRules
 from salmon.trackers.credentials import credentials
+from salmon.trackers.rip_log_bounds import RipLogBounds
 
 
 class OpsApi(BaseGazelleApi):
     # No DSD: its upload form's formats are MP3, FLAC, Ogg Vorbis, AAC, AC3 and DTS.
     TAG_RULES = TagRules(max_path_length=255, sixteen_bit_above_48khz="refused", takes_dsd=False)
+    # knowledge/tracker-rules.md (2026-12-07): the average shift over every track, peaks within 1% (the relative
+    # margin, the smaller one: the cautious reading).
+    RIP_LOG_BOUNDS = RipLogBounds(max_average_shift=37, max_peak_percent=1)
 
     def __init__(self):
         self.site_code = "OPS"

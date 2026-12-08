@@ -43,6 +43,7 @@ from salmon.errors import (
 )
 from salmon.trackers import account as accounts
 from salmon.trackers.account import POOL_CONNECTIONS, TrackerAccount, account_for
+from salmon.trackers.rip_log_bounds import RipLogBounds
 
 
 @dataclass(frozen=True, slots=True)
@@ -493,6 +494,8 @@ class BaseGazelleApi:
     """Base API client for Gazelle-based trackers."""
 
     TAG_RULES: TagRules = TagRules()
+    # Its bounds for reporting a CD rip as the same mastering, from both logs: None compares no logs (#1228).
+    RIP_LOG_BOUNDS: RipLogBounds | None = None
 
     # Subclasses must set these attributes before calling __init__
     cookie: str

@@ -27,6 +27,7 @@ import salmon.trackers
 import salmon.uploader
 import salmon.uploader.spectrals
 from helpers.album_files import write_flac
+from helpers.rip_logs import riplog_answer
 from helpers.uploader_fakes import stub_uploader
 from salmon import cfg
 from salmon.config.validations import Seedbox
@@ -114,12 +115,23 @@ def _group() -> dict[str, Any]:
 class FakeTracker:
     """A local Gazelle tracker that answers what an upload asks for, and records every request it gets."""
 
-    def __init__(self, group_torrents: list[dict[str, Any]] | None = None) -> None:
-        """`group_torrents` replaces the torrents of the group torrentgroup answers (_group's WEB FLAC)."""
+    def __init__(
+        self,
+        group_torrents: list[dict[str, Any]] | None = None,
+        rip_logs: dict[int, str] | None = None,
+        browse_results: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """`group_torrents` replaces the torrents of the group torrentgroup answers (_group's WEB FLAC).
+
+        `rip_logs` are the logs of its torrents, by torrent id: torrent and riplog answer them, as RED does (#1228).
+        `browse_results` is what a search finds (nothing by default).
+        """
         self.sent: list[Sent] = []
         self.url = ""
         self._next_torrent_id = FIRST_TORRENT_ID
         self._group_torrents = group_torrents
+        self._rip_logs = rip_logs or {}
+        self._browse_results = browse_results or []
 
     async def _handle(self, request: web.Request) -> web.StreamResponse:
         fields = await _form_fields(request)
@@ -131,13 +143,17 @@ class FakeTracker:
         action = request.query.get("action")
         if request.path == "/ajax.php" and action == "index":
             return _success({"authkey": AUTHKEY, "passkey": PASSKEY})
-        if request.path == "/ajax.php" and action in ("browse", "requests"):
+        if request.path == "/ajax.php" and action == "browse":
+            return _success({"results": self._browse_results})
+        if request.path == "/ajax.php" and action == "requests":
             return _success({"results": []})
         if request.path == "/ajax.php" and action == "torrentgroup":
             group = _group()
             if self._group_torrents is not None:
                 group["torrents"] = self._group_torrents
             return _success(group)
+        if request.path == "/ajax.php" and action in ("torrent", "riplog"):
+            return self._rip_log_answer(action, int(request.query["id"]))
         if request.path == "/ajax.php" and action == "upload" and request.method == "POST":
             torrent_id, self._next_torrent_id = self._next_torrent_id, self._next_torrent_id + 1
             return _success({"torrentid": torrent_id, "groupid": GROUP_ID})
@@ -154,6 +170,15 @@ class FakeTracker:
         if request.path == "/torrents.php":
             return web.Response(text="<html></html>")
         return web.Response(status=404)
+
+    def _rip_log_answer(self, action: str, torrent_id: int) -> web.StreamResponse:
+        """A torrent's log ids (torrent_id * 10), or its log as riplog gives it: base64, with its SHA-256."""
+        log = self._rip_logs.get(torrent_id)
+        if log is None:
+            return web.Response(status=404)
+        if action == "torrent":
+            return _success({"group": {"id": GROUP_ID}, "torrent": {"id": torrent_id, "ripLogIds": [torrent_id * 10]}})
+        return _success(riplog_answer(log, torrent_id, torrent_id * 10))
 
     @asynccontextmanager
     async def serving(self) -> AsyncIterator["FakeTracker"]:

@@ -49,6 +49,7 @@ from helpers.cross_upload import (
     in_discs,
     with_extras,
 )
+from helpers.rip_logs import eac_log, riplog_answer
 from helpers.uploader_fakes import stub_uploader
 from torf import Torrent, WriteError
 
@@ -80,9 +81,12 @@ from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
 from salmon.uploader.description import upload_footer
 from salmon.uploader.dupe_checker import generate_dupe_check_searchstrs
+from salmon.uploader.log_dupe_check import REQUESTS_PER_TRACKER
 from salmon.uploader.upload import generate_torrent
 
 GROUP_ID = 500002
+# A CD FLAC's logs compared with the group's CD FLACs' (#1228): the cap, and the group a search row names.
+RIP_LOGS = REQUESTS_PER_TRACKER + 1
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 # The lossy report comment a cross-upload offers when the torrent description shows spectrals.
 SPECTRALS_COMMENT = "Spectrals are in the torrent description."
@@ -203,8 +207,8 @@ def test_a_red_upload_with_a_log_goes_through_the_api_and_the_budget_counts_no_u
     (post,) = run.target.posts()
     assert post.authorization
     assert [unquote(log) for log in post.fields["logfiles[]"]] == ["Example Artist - Example Album.log"]
-    # The search, a group pasted at its prompt, its editions, a lost upload.
-    assert "at most 5 GET and 1 POST to RED" in run.output
+    # The search, a group pasted at its prompt, its editions, a lost upload, and the CD's logs compared.
+    assert f"at most {1 + 1 + 1 + 2 + RIP_LOGS} GET and 1 POST to RED" in run.output
     assert _within_the_plans_bound(run)
 
 
@@ -227,21 +231,21 @@ def test_a_red_upload_with_a_log_and_a_session_cookie_only_goes_through_its_uplo
     assert (post.authorization, post.cookie) == (False, True)
     assert [unquote(log) for log in post.fields["logfiles[]"]] == ["Example Artist - Example Album.log"]
     # The search, a group pasted at its prompt, the site log, its editions, RED's upload page for an existing group,
-    # the redirect, a lost upload.
-    assert f"at most {1 + 1 + LOG_MAX_PAGES + 1 + 1 + 1 + 2} GET and 1 POST to RED" in run.output
+    # the redirect, a lost upload, and the CD's logs compared.
+    assert f"at most {1 + 1 + LOG_MAX_PAGES + 1 + 1 + 1 + 2 + RIP_LOGS} GET and 1 POST to RED" in run.output
     assert _within_the_plans_bound(run)
 
 
 @pytest.mark.parametrize(
     ("api_key", "group_id", "gets"),
     [
-        # The group given, to confirm it, its editions, and a lost upload.
-        ("red-api-key", TARGET_GROUP_ID, 1 + 1 + 2),
+        # The group given, to confirm it, its editions, a lost upload, and the CD's logs compared.
+        ("red-api-key", TARGET_GROUP_ID, 1 + 1 + 2 + RIP_LOGS),
         # The search, a group pasted at its prompt, the site log, its editions, and a lost upload.
-        ("red-api-key", None, 1 + 1 + LOG_MAX_PAGES + 1 + 2),
+        ("red-api-key", None, 1 + 1 + LOG_MAX_PAGES + 1 + 2 + RIP_LOGS),
         # Through the upload page: RED's upload page for an existing group's fields, and the redirect to the torrent.
-        ("", TARGET_GROUP_ID, 1 + 1 + 2 + 1 + 1),
-        ("", None, 1 + 1 + LOG_MAX_PAGES + 1 + 2 + 1 + 1),
+        ("", TARGET_GROUP_ID, 1 + 1 + 2 + 1 + 1 + RIP_LOGS),
+        ("", None, 1 + 1 + LOG_MAX_PAGES + 1 + 2 + 1 + 1 + RIP_LOGS),
     ],
     ids=["api-key-group-given", "api-key-searched", "cookie-only-group-given", "cookie-only-searched"],
 )
@@ -255,6 +259,82 @@ def test_the_budget_counts_reds_upload_page_and_its_redirect_only_without_an_api
     assert len(cross_upload_module._searchstrs(release.data)) == 1
 
     assert cross_upload_module.most_requests(release, OpsApi(), target, group_id) == (gets, 1, 0)
+
+
+@pytest.mark.parametrize(
+    ("given", "steps"),
+    [
+        # A search row lists no file nor log id: the group is fetched, then the torrent's log ids (RED).
+        ((), {"GET ajax.php?action=browse": 1, "GET ajax.php?action=torrentgroup": 2}),
+        # The group given is fetched to confirm it, which gives them.
+        (("--group-id", str(TARGET_GROUP_ID)), {"GET ajax.php?action=torrentgroup": 2}),
+    ],
+    ids=["searched", "given"],
+)
+def test_a_cd_into_a_group_holding_its_rip_is_named_a_likely_dupe(
+    monkeypatch, dirs, given: tuple[str, ...], steps: dict[str, int]
+) -> None:
+    name = "ops-torrent-cd-log.json"
+    album = _red_album(name, dirs.downloads)
+    log = eac_log([15000 * number - 1 for number in range(1, 16)], [0.9] * 15)
+    (album / "Example Artist - Example Album.log").write_text(log)
+    held = {
+        "id": 12,
+        "media": "CD",
+        "format": "FLAC",
+        "encoding": "Lossless",
+        "hasLog": True,
+        "logScore": 100,
+        "fileList": _fixture(name)["torrent"]["fileList"],
+    }
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_red_fixture_answer(name))(source, target)
+        row = {"torrentId": 12, **{key: held[key] for key in ("media", "format", "encoding", "hasLog")}}
+        target.results = [_result([row])]
+        info = {"id": TARGET_GROUP_ID, "name": "Album", "year": 2018, "musicInfo": {"artists": [{"name": "A"}]}}
+        target.groups[TARGET_GROUP_ID] = {"group": info, "torrents": [held]}
+        target.torrents[12] = {"group": info, "torrent": {"id": 12, "ripLogIds": [120]}}
+        target.answers["GET ajax.php?action=riplog"] = lambda: _success(riplog_answer(log, 12, 120))
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy", *given], input="1\n\n", prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert "Within RED's reporting thresholds of torrent 12" in run.output
+    assert "likely a dupe (your log scores 100, its 100)" in run.output
+    assert run.target.steps() == {
+        "GET ajax.php?action=index": 1,
+        **steps,
+        "GET ajax.php?action=torrent": 1,
+        "GET ajax.php?action=riplog": 1,
+        "POST ajax.php?action=upload": 1,  # It warns: -yyy uploads all the same
+    }
+    assert _within_the_plans_bound(run)
+
+
+@pytest.mark.parametrize(
+    ("media", "setting", "target", "added"),
+    [
+        ("CD", True, OpsApi, REQUESTS_PER_TRACKER + 1),  # Its logs within the cap, and the group a search row names
+        ("CD", True, RedApi, REQUESTS_PER_TRACKER + 1),
+        ("CD", False, OpsApi, 0),
+        ("WEB", True, OpsApi, 0),
+        ("CD", True, DICApi, 0),  # No reporting bounds known: nothing compared
+    ],
+)
+def test_the_budget_counts_the_rip_log_comparison(
+    monkeypatch, media: str, setting: bool, target: type[BaseGazelleApi], added: int
+) -> None:
+    response = _fixture("ops-torrent-cd-log.json")
+    response["torrent"]["media"] = media
+    release = Release(label="1", response=response, path=Path("."), data=_release_data())
+
+    def gets(compare: bool) -> int:
+        monkeypatch.setattr(cfg.upload, "compare_rip_logs", compare)
+        return cross_upload_module.most_requests(release, RedApi(), target(), None)[0]
+
+    compared = gets(setting)
+    assert compared - gets(False) == added
 
 
 def test_the_site_log_is_read_when_the_search_is_empty_and_a_cookie_is_set(monkeypatch, dirs) -> None:

@@ -9,6 +9,7 @@ from salmon.common import UploadFiles
 from salmon.errors import RequestFailedError
 from salmon.trackers.base import BaseGazelleApi, TagRules
 from salmon.trackers.credentials import credentials
+from salmon.trackers.rip_log_bounds import RipLogBounds
 
 
 def _get_input_value(soup: BeautifulSoup, name: str) -> str | None:
@@ -114,6 +115,11 @@ def _parse_upload_form(data: dict, soup: BeautifulSoup) -> None:
 class RedApi(BaseGazelleApi):
     # Its upload form has the format DSD, with the bitrates DSD64 to DSD512.
     TAG_RULES = TagRules(max_path_length=180, sixteen_bit_above_48khz="trumpable", takes_dsd=True)
+    # knowledge/tracker-rules.md (2026-12-07): the largest shift, a 150-sector postgap on the last track, and EAC at
+    # 100.0 against XLD under 0.999 (from 0.990: salmon's floor, the cautious reading).
+    RIP_LOG_BOUNDS = RipLogBounds(
+        max_largest_shift=50, max_peak_difference=1000, postgap=150, full_scale_xld=(990_000, 999_000)
+    )
     # RED's image host (/i/) serves an image only on a URL carrying the key, expiry and user id that
     # ajax.php?action=imgauth gives. Neither the API key nor the session cookie alone gets one (#695).
     SIGNED_IMAGES = True

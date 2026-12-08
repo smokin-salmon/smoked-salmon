@@ -17,6 +17,7 @@ import signal
 import stat
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any, Literal
@@ -128,7 +129,7 @@ async def run_pre_torrent(
     essential_only: bool,
     max_path_length: int,
     skip_log_check: bool,
-) -> None:
+) -> bool:
     """Run pre_torrent on the reviewed album, if it is configured, before anything is uploaded for any tracker.
 
     The album is as its torrents will have it: the cover is there if it stays, and salmon's spectrals are not. What the
@@ -143,12 +144,15 @@ async def run_pre_torrent(
     Raises:
         ScriptFailed: It failed, and the user did not choose to run it again, or it changed the audio.
         click.Abort: A check of what it changed stopped the upload.
+
+    Returns:
+        Whether it changed the album's logs: added, edited or removed one (one only renamed is the same log).
     """
     if not _command("pre_torrent") or _scene("pre_torrent", metadata["scene"]):
-        return
+        return False
     if not gets_torrent:
         click.secho("\nNot running pre_torrent on the album: no tracker of this run gets its torrent.", fg="yellow")
-        return
+        return False
     if keep_cover:
         await download_cover_if_nonexistent(path, metadata["cover"])
     spectral_uploads.keep_out_of_album()
@@ -164,10 +168,12 @@ async def run_pre_torrent(
         album_itself=original is None and same_folder(path, source_folder),
     )
     # A log only renamed was checked. An edited one must not go up on the strength of the check before it.
-    unchecked = set((await _digests(path, (".log",))).values()) - set(logs.values())
+    after = Counter((await _digests(path, (".log",))).values())
+    unchecked = set(after) - set(logs.values())
     if unchecked and source == "CD" and not skip_log_check:
         click.secho("\npre_torrent changed or added a log.", fg="yellow")
         await _check_logs(path)
+    return after != Counter(logs.values())  # Counted: removing one of two identical logs is a change too
 
 
 def _unlink_others(folder: str) -> None:

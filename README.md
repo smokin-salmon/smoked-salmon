@@ -361,6 +361,17 @@ not one salmon scrapes, or the scrape fails, salmon searches as usual:
 salmon up /data/path/to/album -s WEB --source-url https://www.qobuz.com/us-en/album/... --skip-search
 ```
 
+When a CD FLAC with a rip log goes into an existing group on RED or OPS (with `salmon up` or `salmon cross-upload`),
+salmon fetches the logs of the group's CD FLACs that have your number of FLAC files, in every edition, and compares
+their TOC and peaks with yours against that tracker's reporting thresholds. Under the torrent list it names each
+torrent within them: a likely dupe when its log scores 100 or yours no higher, or a likely trump if the tracker scores
+your log higher than its (salmon scores yours with cambia). For any torrent within them it asks "Upload anyway?"
+(default yes; not asked with `-yyy`, nor when the torrent is already named a dupe risk), and a no makes abort the group
+question's default. A CD FLAC of the group with your number of files and no log is named too, without a question: if
+it is the same mastering, your logged rip would likely trump it. It only warns: moderators still decide. It sends at
+most 4 of these requests to a tracker per upload, and one more for the group when the search result lists no files.
+`salmon up --skip-log-check` skips it, and `compare_rip_logs = false` under `[upload]` turns it off for both commands.
+
 If the FLAC torrent is already in an existing group, skip re-uploading it and
 select the lower formats to transcode and upload:
 ```bash
