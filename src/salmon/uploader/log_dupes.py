@@ -314,6 +314,20 @@ def candidates(group: dict, ours: Rip, our_flacs: int, flagged: Collection[objec
     return sorted(found, key=lambda candidate: candidate.torrent.get("id") not in flagged)
 
 
+def logless(group: dict, our_flacs: int) -> list[dict]:
+    """The group's CD FLACs without a log and with our number of FLAC files, in every edition: if one is the same
+    mastering, a logged rip would likely trump it. One whose log or files the group does not say is not named."""
+    return [
+        torrent
+        for torrent in group.get("torrents") or []
+        if isinstance(torrent, dict)
+        and (torrent.get("media"), torrent.get("format")) == ("CD", "FLAC")
+        and torrent.get("hasLog") is False
+        and isinstance(file_list := torrent.get("fileList"), str)
+        and flac_count(file_list) == our_flacs
+    ]
+
+
 def cost(candidate: Candidate, ours: Rip) -> int:
     """The requests comparing a candidate takes: its logs, and first a torrent call when the group lists none.
 

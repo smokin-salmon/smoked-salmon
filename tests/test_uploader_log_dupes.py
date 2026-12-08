@@ -27,6 +27,7 @@ from salmon.uploader.log_dupes import (
     compare,
     cost,
     flac_count,
+    logless,
     rip_from_cambia,
     verdict,
 )
@@ -378,6 +379,24 @@ def test_a_cd_flac_without_a_file_list_or_with_no_log_ids_is_dropped() -> None:
     del no_file_list["fileList"]
     group = {"torrents": [no_file_list, torrent(2, log_ids=[]), torrent(3, log_ids=[31])]}
     assert ids(candidates(group, ONE_DISC, 10, flagged=())) == [3]
+
+
+def test_logless_names_cd_flacs_without_a_log_and_our_file_count() -> None:
+    no_file_list = {key: value for key, value in torrent(6, has_log=False).items() if key != "fileList"}
+    group = {
+        "torrents": [
+            torrent(1, has_log=False),
+            torrent(2),  # A log: a candidate instead
+            torrent(3, has_log=False, flacs=7),
+            torrent(4, has_log=False, media="WEB"),
+            {**torrent(5), "hasLog": None},  # Not said
+            no_file_list,
+            torrent(7, has_log=False, fmt="MP3"),
+            torrent(8, has_log=False),
+        ]
+    }
+    assert [found["id"] for found in logless(group, 10)] == [1, 8]
+    assert ids(candidates(group, ONE_DISC, 10, flagged=())) == [2]
 
 
 def test_flagged_torrents_come_first() -> None:

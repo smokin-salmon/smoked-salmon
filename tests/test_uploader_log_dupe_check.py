@@ -632,6 +632,44 @@ def test_a_no_holds_for_the_next_question_on_that_group(check: RipLogCheck, answ
     assert answers.defaults == ["a", "a"]
 
 
+NO_LOG = "has no log: if it is the same mastering, your logged rip would likely trump it."
+
+
+def _without_a_log(group: dict[str, Any], *numbers: int) -> dict[str, Any]:
+    for torrent in group["torrents"]:
+        if torrent["id"] in numbers:
+            torrent["hasLog"] = False
+            torrent.pop("ripLogIds", None)
+            torrent.pop("logScore", None)
+    return group
+
+
+def test_a_group_whose_only_cd_flac_has_no_log_names_it_and_asks_nothing(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    hits = confirmed(check, _group_as_result(_without_a_log(group_of(1, listed=True), 1)))
+    assert hits == []  # No log to fetch
+    lines = click.unstyle(capsys.readouterr().out).splitlines()
+    assert "Rip logs: no CD FLAC with your track count on OPS has a log" in lines
+    named = [line for line in lines if line.endswith(NO_LOG)]
+    assert len(named) == 1
+    assert named[0].startswith("  Torrent 1 (")
+    assert answers.confirms == []
+    assert answers.defaults == ["Y"]
+
+
+def test_a_logless_cd_flac_is_named_beside_a_likely_dupe(
+    check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture
+) -> None:
+    hits = confirmed(check, _group_as_result(_without_a_log(group_of(2, listed=True), 2)))
+    assert hits == ["riplog"]  # The logged one's only
+    out = click.unstyle(capsys.readouterr().out)
+    assert "Rip logs: compared 1 of 1 CD FLACs with your track count on OPS" in out
+    assert "likely a dupe" in out
+    assert "  Torrent 2 (" in out and NO_LOG in out
+    assert answers.confirms == ["Upload anyway?"]  # For the dupe; the logless one asks nothing
+
+
 def test_a_likely_trump_asks_too(check: RipLogCheck, answers: Answers, capsys: pytest.CaptureFixture) -> None:
     confirmed(check, _group_as_result(group_of(1, listed=True, score=50)))
     assert "a likely trump, if OPS scores your log higher than 50" in capsys.readouterr().out

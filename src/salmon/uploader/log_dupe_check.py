@@ -32,6 +32,7 @@ from salmon.uploader.log_dupes import (
     candidates,
     compare,
     cost,
+    logless,
     rip_from_cambia,
     verdict,
 )
@@ -62,12 +63,14 @@ class Outcome:
 class GroupComparison:
     """A group's candidates (CD FLACs with a log and our track count) and what comparing them gave.
 
-    group_info is the group's own fields (its year), which a torrent's description falls back on.
+    group_info is the group's own fields (its year), which a torrent's description falls back on. logless, its CD
+    FLACs with our track count and no log, named without a request.
     """
 
     candidates: int
     outcomes: tuple[Outcome, ...]
     group_info: dict = field(default_factory=dict)
+    logless: tuple[dict, ...] = ()
 
 
 @dataclass
@@ -307,7 +310,8 @@ async def _outcomes(
 async def compare_group(
     check: RipLogCheck, site: "BaseGazelleApi", group: dict, flagged: Collection[object]
 ) -> GroupComparison | None:
-    """Our rip against the group's candidates, as a torrentgroup answer gives them; None when nothing is compared.
+    """Our rip against the group's candidates, as a torrentgroup answer gives them, and its CD FLACs with no log;
+    None when it has neither.
 
     None too when the tracker has no bounds (DIC). Kept per tracker and group: asked again, it sends nothing.
     """
@@ -319,10 +323,11 @@ async def compare_group(
     if key in check.results:
         return check.results[key]
     found = candidates(group, check.rip, check.flac_files, flagged)
+    unlogged = tuple(logless(group, check.flac_files))
     comparison = None
-    if found:
+    if found or unlogged:
         outcomes = await _outcomes(check, site, found, bounds)
-        comparison = GroupComparison(len(found), outcomes, group_info=group.get("group") or {})
+        comparison = GroupComparison(len(found), outcomes, group_info=group.get("group") or {}, logless=unlogged)
     check.results[key] = comparison
     return comparison
 
@@ -376,19 +381,27 @@ def _within_lines(site: "BaseGazelleApi", outcome: Outcome, our_score: int | Non
 def print_comparison(
     site: "BaseGazelleApi", comparison: GroupComparison, describe: Callable[[dict, dict], str], our_score: int | None
 ) -> None:
-    """The comparison under the torrent list: the torrents within the thresholds, and those not compared, by reason."""
+    """The comparison under the torrent list: the torrents within the thresholds, those with no log, and those not
+    compared, by reason."""
     compared = [outcome for outcome in comparison.outcomes if outcome.compared]
-    click.secho(
-        f"\nRip logs: compared {len(compared)} of {comparison.candidates} CD FLACs with your track count on "
-        f"{site.site_string}",
-        fg="cyan",
-        bold=True,
-    )
+    if comparison.candidates:
+        heading = (
+            f"compared {len(compared)} of {comparison.candidates} CD FLACs with your track count on {site.site_string}"
+        )
+    else:
+        heading = f"no CD FLAC with your track count on {site.site_string} has a log"
+    click.secho(f"\nRip logs: {heading}", fg="cyan", bold=True)
     within = [outcome for outcome in compared if outcome.within]
     for outcome in within:
         lines = _within_lines(site, outcome, our_score, describe(outcome.torrent, comparison.group_info))
         color = {"dupe": "red", "trump": "green"}.get(outcome.label or "")
         click.secho("\n".join(lines), fg=color)
+    for torrent in comparison.logless:
+        click.secho(
+            f"  Torrent {torrent.get('id')} ({describe(torrent, comparison.group_info)}) has no log: if it is the same "
+            "mastering, your logged rip would likely trump it.",
+            fg="green",
+        )
     for outcome in compared:
         if not outcome.within:
             click.secho(f"  Not within: torrent {outcome.torrent.get('id')} ({outcome.reason})")
@@ -432,7 +445,9 @@ async def rip_log_answer(
     describe: Callable[[dict, dict], str],
     only_new: bool = False,
 ) -> bool:
-    """Compare our rip with the group's CD FLACs, print it, and on a likely dupe ask; True when the user said no.
+    """Compare our rip with the group's CD FLACs and print it; with a torrent within the thresholds (a likely dupe, a
+    likely trump or neither), ask "Upload anyway?". A CD FLAC with no log is named, never asked about. True when the
+    user said no.
 
     rset is the group as printed: a search row or a fetched group. Compared once per tracker and group, and printed
     again from that after, unless only_new.

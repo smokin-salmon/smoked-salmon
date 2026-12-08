@@ -1190,7 +1190,8 @@ async def _confirm_group_id(
     When the group's edition already holds our media, format and encoding, that torrent is named and
     the default answer is abort, or with offer_missing uploading only what the edition is missing. It is not
     refused: a trump is a legitimate upload. With rip_logs, our CD rip is compared with the group's CD FLACs' logs
-    under the list (#1228): a no to "Upload anyway?" on a likely dupe makes abort the default.
+    under the list (#1228): a no to "Upload anyway?", asked when a torrent is within the tracker's reporting
+    thresholds, makes abort the default.
 
     Args:
         gazelle_site: The tracker API instance.
