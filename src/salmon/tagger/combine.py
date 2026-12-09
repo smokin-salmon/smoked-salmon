@@ -266,10 +266,11 @@ def _with_folded_titles(tracks):
     """The tracks with each title as its store folds it, for pairing: the files' titles hold their versions. A base
     track is also known by each title a store merged before gave it, so a track one store paired (by its ISRC, say) is
     found by the next store's title for it. In pairing's second title pass every title counts as written too ("Song"
-    for "Song", "Remastered", by strip_useless_versions), as files salmon tagged before may hold it. A track crediting
-    remixers is known by its title with them, as a store that states no credits writes it, for a title that holds the
-    remix where the store gives it in a credit (Discogs' "Song", remixed by Zed, is "Song (Zed Remix)"); its title as
-    written stays for the second pass."""
+    for "Song", "Remastered", by strip_useless_versions), as files salmon tagged before may hold it. A store's track
+    crediting remixers is known in both passes by its title with them, as a store that states no credits writes it, for
+    a title that holds the remix where the store gives it in a credit (Discogs' "Song", remixed by Zed, is "Song (Zed
+    Remix)"): the plain "Song" is the original's, which strip_useless_versions may write "Song" too ("Song (Original
+    Mix)")."""
     return [_for_pairing(track) for track in tracks]
 
 
@@ -277,7 +278,11 @@ def _for_pairing(track):
     named = [(track["title"], track.get("version")), *track.get("store_titles", [])]
     folded = [folded_title({"title": title, "version": version}) for title, version in named]
     written = [title_with_version(title, version) for title, version in named if title]
-    title = folded[0] and title_with_remixers(folded[0], track.get("artists") or [])
+    # A store's track only, as on master: a file's title says what it holds, whatever its credits.
+    remixed = "numbered" not in track and folded[0] and title_with_remixers(folded[0], track.get("artists") or [])
+    title = remixed or folded[0]
+    if title != folded[0]:
+        written[0] = title_with_version(title, None)
     return {**track, "title": title, "titles": tuple(folded[1:]), "written_titles": tuple(written)}
 
 

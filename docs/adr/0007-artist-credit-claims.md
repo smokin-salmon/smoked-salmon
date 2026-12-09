@@ -195,8 +195,7 @@ stays on the store's title with its version folded back in: a remix can sit in a
   decided too, as a merge of that one source. Parsers never decide.*
   *Amended 2026-12-07 (#1135): Discogs' `parse_credits` stays, as its parser's reading of a track's claims;
   `parse_artists` gives their names and roles. Discogs gives no version, so for pairing the merge knows a track crediting
-  remixers by its title with them, in place of its own (which the second title pass still compares), for files that
-  hold the remix in the title.*
+  remixers by its title with them, in place of its own, as on master, for files that hold the remix in the title.*
 - **Step 4:** the files' plain ARTIST becomes assumed, ALBUMARTIST gives the order, and the classical
   rule becomes part of the files' claims.
   *Amended 2026-11-23 (#869): the classical rule also runs on the decided credits (decision 3), as a store's main can
