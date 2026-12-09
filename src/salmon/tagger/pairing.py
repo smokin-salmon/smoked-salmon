@@ -34,11 +34,6 @@ def _norm_titles(track, *keys):
     return frozenset(filter(None, map(norm_title, titles)))
 
 
-def _remixed(track):
-    """The track's titles with the remixers it credits, as an exact-title pass compares them."""
-    return frozenset(filter(None, map(norm_title, track.get("remixed_titles") or ())))
-
-
 def title_words(title):
     """The title's words, so a local title is found in a longer scraped one only as whole words."""
     return tuple(re.findall(r"[a-z0-9]+", unidecode(title).lower())) if title else ()
@@ -60,8 +55,7 @@ def pair_by_content(locals_, metas, *, numbered=False):
     Both arguments are sequences of mappings with ``title``, ``isrc`` and ``duration`` keys; a missing or empty
     one is skipped as a signal. A track's ``titles``, when given, are other titles it is
     known by, which the exact-title pass takes beside its ``title``; its ``written_titles``, a second exact-title
-    pass takes too, for the tracks still waiting. Its ``remixed_titles``, its title with the remixers it credits, a
-    pass between the two takes in place of its own titles.
+    pass takes too, for the tracks still waiting.
 
     Passes run in confidence order: ISRC, exact title, then a local title found as whole words in the scraped
     one ("Django" in "Django (Original Mix)", but not "Work" in "Homework"). A pass only pairs a scraped track and
@@ -123,15 +117,6 @@ def pair_by_content(locals_, metas, *, numbered=False):
         "title",
         lambda m: _norm_titles(m, "titles"),
         lambda t, want: not _norm_titles(t, "titles").isdisjoint(want),
-        duration_breaks_ties=True,
-    )
-    # Then a track crediting remixers by its title with them in place of its own, for a store that gives the remix in a
-    # credit and not in the title (Discogs' "Song", remixed by Zed): "Song (Zed Remix)" is that remix, and "Song" the
-    # original beside it, which both wanted above.
-    run_pass(
-        "title",
-        lambda m: _remixed(m) or _norm_titles(m, "titles"),
-        lambda t, want: not (_remixed(t) or _norm_titles(t, "titles", "written_titles")).isdisjoint(want),
         duration_breaks_ties=True,
     )
     # Then by its titles as written too, for those still waiting ("Song" for "Song", "Remastered"), after the titles
