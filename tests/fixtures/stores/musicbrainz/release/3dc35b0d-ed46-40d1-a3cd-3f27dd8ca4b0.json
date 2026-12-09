@@ -5,6 +5,8 @@
  "barcode": "0724356982253",
  "artist-credit": [
   {
+   "name": "Wolfgang Amadeus Mozart",
+   "joinphrase": "; ",
    "artist": {
     "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
     "name": "Wolfgang Amadeus Mozart",
@@ -235,11 +237,11 @@
       "primary": false
      }
     ]
-   },
-   "joinphrase": "; ",
-   "name": "Wolfgang Amadeus Mozart"
+   }
   },
   {
+   "name": "Daniel Barenboim",
+   "joinphrase": ", ",
    "artist": {
     "id": "fac566b2-7a0e-4977-ad92-533f43420975",
     "name": "Daniel Barenboim",
@@ -252,13 +254,22 @@
       "ended": false,
       "locale": "ja",
       "primary": true
+     },
+     {
+      "name": "バレンボイム",
+      "sort-name": "バレンボイム",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
      }
     ]
-   },
-   "joinphrase": ", ",
-   "name": "Daniel Barenboim"
+   }
   },
   {
+   "name": "English Chamber Orchestra",
+   "joinphrase": "",
    "artist": {
     "id": "8c936585-f1e5-4729-9402-98f319d265b0",
     "name": "English Chamber Orchestra",
@@ -316,21 +327,20 @@
       "ended": true,
       "locale": null,
       "primary": null
+     },
+     {
+      "name": "イギリス室内管弦楽団",
+      "sort-name": "イギリス室内管弦楽団",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
      }
     ]
-   },
-   "joinphrase": "",
-   "name": "English Chamber Orchestra"
+   }
   }
  ],
- "release-events": [
-  {
-   "date": "1997-01-01"
-  }
- ],
- "cover-art-archive": {
-  "front": true
- },
  "release-group": {
   "id": "2f7109d4-6597-30a2-ba9f-bc9191c62244",
   "title": "Piano Concertos Nos. 22 & 23",
@@ -339,30 +349,38 @@
   "secondary-types": [],
   "artist-credit": [
    {
+    "name": "Mozart",
+    "joinphrase": "; ",
     "artist": {
      "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
      "name": "Wolfgang Amadeus Mozart"
-    },
-    "joinphrase": "; ",
-    "name": "Mozart"
+    }
    },
    {
+    "name": "English Chamber Orchestra",
+    "joinphrase": ", ",
     "artist": {
      "id": "8c936585-f1e5-4729-9402-98f319d265b0",
      "name": "English Chamber Orchestra"
-    },
-    "joinphrase": ", ",
-    "name": "English Chamber Orchestra"
+    }
    },
    {
+    "name": "Daniel Barenboim",
+    "joinphrase": "",
     "artist": {
      "id": "fac566b2-7a0e-4977-ad92-533f43420975",
      "name": "Daniel Barenboim"
-    },
-    "joinphrase": "",
-    "name": "Daniel Barenboim"
+    }
    }
   ]
+ },
+ "release-events": [
+  {
+   "date": "1997-01-01"
+  }
+ ],
+ "cover-art-archive": {
+  "front": true
  },
  "label-info": [
   {
@@ -384,12 +402,12 @@
      "title": "Piano Concerto no. 22 in E-flat major, K. 482: I. Allegro (cadenza by Barenboim)",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -398,20 +416,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }
@@ -423,12 +478,12 @@
      "title": "Piano Concerto no. 22 in E-flat major, K. 482: II. Andante",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -437,20 +492,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }
@@ -462,12 +554,12 @@
      "title": "Piano Concerto no. 22 in E-flat major, K. 482: III. Allegro (cadenza by Edwin Fischer)",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -476,20 +568,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }
@@ -501,12 +630,12 @@
      "title": "Piano Concerto no. 23 in A major, K. 488: I. Allegro",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -515,20 +644,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }
@@ -540,12 +706,12 @@
      "title": "Piano Concerto no. 23 in A major, K. 488: II. Andante",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -554,20 +720,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }
@@ -579,12 +782,12 @@
      "title": "Piano Concerto no. 23 in A major, K. 488: III. Allegro assai",
      "artist-credit": [
       {
+       "name": "Wolfgang Amadeus Mozart",
+       "joinphrase": "",
        "artist": {
         "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
         "name": "Wolfgang Amadeus Mozart"
-       },
-       "joinphrase": "",
-       "name": "Wolfgang Amadeus Mozart"
+       }
       }
      ],
      "recording": {
@@ -593,20 +796,57 @@
       "first-release-date": "1977",
       "artist-credit": [
        {
+        "name": "Daniel Barenboim",
+        "joinphrase": ", ",
         "artist": {
          "id": "fac566b2-7a0e-4977-ad92-533f43420975",
          "name": "Daniel Barenboim"
-        },
-        "joinphrase": ", ",
-        "name": "Daniel Barenboim"
+        }
        },
        {
+        "name": "English Chamber Orchestra",
+        "joinphrase": "",
         "artist": {
          "id": "8c936585-f1e5-4729-9402-98f319d265b0",
          "name": "English Chamber Orchestra"
-        },
-        "joinphrase": "",
-        "name": "English Chamber Orchestra"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "instrument",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "piano"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "fac566b2-7a0e-4977-ad92-533f43420975",
+         "name": "Daniel Barenboim"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "8c936585-f1e5-4729-9402-98f319d265b0",
+         "name": "English Chamber Orchestra"
+        }
        }
       ]
      }

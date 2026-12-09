@@ -275,6 +275,15 @@
      {
       "name": "ドヴォルザーク",
       "sort-name": "ドヴォルザーク",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
+      "name": "ドヴォルザーク",
+      "sort-name": "ドヴォルザーク",
       "type": "Search hint",
       "type-id": "1937e404-b981-3cb7-8151-4c86ebfc8d8e",
       "ended": false,
@@ -382,6 +391,15 @@
       "primary": true
      },
      {
+      "name": "ブラームス",
+      "sort-name": "ブラームス",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
       "name": "ヨハネス・ブラームス",
       "sort-name": "ヨハネス・ブラームス",
       "type": "Artist name",
@@ -471,6 +489,15 @@
       "ended": false,
       "locale": null,
       "primary": null
+     },
+     {
+      "name": "フリッツ・ライナー",
+      "sort-name": "ライナー, フリッツ",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
      }
     ]
    }
@@ -703,6 +730,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -740,6 +791,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]
@@ -781,6 +856,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -818,6 +917,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]
@@ -859,6 +982,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -896,6 +1043,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]
@@ -937,6 +1108,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -974,6 +1169,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]
@@ -1015,6 +1234,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -1052,6 +1295,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]
@@ -1093,6 +1360,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -1132,6 +1423,30 @@
          "name": "Fritz Reiner"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
+        }
+       }
       ]
      }
     },
@@ -1169,6 +1484,30 @@
         "artist": {
          "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
          "name": "Fritz Reiner"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6a720f84-d307-4aa4-a75f-7d85bef56ede",
+         "name": "Fritz Reiner"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
+         "name": "Wiener Philharmoniker"
         }
        }
       ]

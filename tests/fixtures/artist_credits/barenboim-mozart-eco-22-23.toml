@@ -25,7 +25,7 @@ tracks = 6
 credits = ["1.1: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.2: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.3: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.4: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.5: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)", "1.6: English Chamber Orchestra (main), Daniel Barenboim (conductor), Wolfgang Amadeus Mozart (composer)"]
 
 [today.musicbrainz]
-release = ["Daniel Barenboim (main)", "English Chamber Orchestra (main)"]
+release = ["Daniel Barenboim (main)", "Daniel Barenboim (conductor)", "English Chamber Orchestra (main)"]
 tracks = 6
 
 [today.merge]

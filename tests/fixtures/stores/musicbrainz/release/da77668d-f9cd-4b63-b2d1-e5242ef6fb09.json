@@ -84,6 +84,15 @@
       "primary": null
      },
      {
+      "name": "パヴァロッティ",
+      "sort-name": "パヴァロッティ",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
       "name": "ルチアーノ・パヴァロッティ",
       "sort-name": "ルチアーノ・パヴァロッティ",
       "type": "Artist name",
@@ -494,6 +503,15 @@
       "primary": null
      },
      {
+      "name": "カラヤン",
+      "sort-name": "カラヤン",
+      "type": "Artist name",
+      "type-id": "894afba6-2816-3c24-8072-eadb66bd04bc",
+      "ended": false,
+      "locale": "ja",
+      "primary": false
+     },
+     {
       "name": "ヘルベルト・フォン・カラヤン",
       "sort-name": "ヘルベルト・フォン・カラヤン",
       "type": null,
@@ -655,6 +673,15 @@
          "name": "Chor der Deutschen Oper Berlin",
          "aliases": [
           {
+           "name": "Berlin Civic Opera Chorus",
+           "sort-name": "Berlin Civic Opera Chorus",
+           "type": null,
+           "type-id": null,
+           "ended": false,
+           "locale": null,
+           "primary": null
+          },
+          {
            "name": "Berlin State Opera Chorus",
            "sort-name": "Berlin State Opera Chorus",
            "type": null,
@@ -743,6 +770,106 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       }
       ]
      }
     },
@@ -828,6 +955,106 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -923,6 +1150,119 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -1029,6 +1369,132 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
+         "name": "Michel Sénéchal"
+        }
+       }
       ]
      }
     },
@@ -1122,6 +1588,119 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -1219,6 +1798,119 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       }
       ]
      }
     },
@@ -1298,6 +1990,93 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       }
       ]
      }
     },
@@ -1343,6 +2122,43 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -1416,6 +2232,95 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       }
       ]
      }
     },
@@ -1469,6 +2374,69 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -1572,6 +2540,132 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -1686,6 +2780,145 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "259bc419-804a-469c-8eed-9f4c3e77eff2",
+         "name": "Gernot Pietsch"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       }
       ]
      }
     },
@@ -1787,6 +3020,132 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -1908,6 +3267,158 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
+         "name": "Michel Sénéchal"
+        }
+       }
       ]
      }
     },
@@ -2027,6 +3538,158 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
+         "name": "Michel Sénéchal"
+        }
+       }
       ]
      }
     },
@@ -2138,6 +3801,145 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
+        }
+       }
       ]
      }
     }
@@ -2222,6 +4024,93 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "6f43bd08-a3c2-479e-aecd-fbcbbb5af729",
+         "name": "Walter Hagen-Groll"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "739a663e-a15d-4fe7-8dbc-53ec238d2b8f",
+         "name": "Chor der Deutschen Oper Berlin"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6854b4b5-415a-424c-9c3b-1c7ef34fb207",
+         "name": "Hans-Dietrich Pohl"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "choir vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
+         "name": "Schöneberger Sängerknaben"
         }
        }
       ]
@@ -2312,6 +4201,69 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "0459f3da-0c36-462c-9b09-ee8475c63d55",
+         "name": "Hans-Dieter Appelt"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6854b4b5-415a-424c-9c3b-1c7ef34fb207",
+         "name": "Hans-Dietrich Pohl"
+        }
+       }
       ]
      }
     },
@@ -2389,6 +4341,56 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
         }
        }
       ]
@@ -2478,6 +4480,69 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       }
       ]
      }
     },
@@ -2555,6 +4620,56 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -2644,6 +4759,69 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       }
       ]
      }
     },
@@ -2715,6 +4893,43 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       }
       ]
      }
     },
@@ -2784,6 +4999,82 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -2863,6 +5154,56 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -2960,6 +5301,82 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       }
       ]
      }
     },
@@ -3053,6 +5470,82 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -3166,6 +5659,108 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
+        }
+       }
       ]
      }
     },
@@ -3245,6 +5840,56 @@
          "name": "Herbert von Karajan"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       }
       ]
      }
     },
@@ -3322,6 +5967,56 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]
@@ -3433,6 +6128,108 @@
         "artist": {
          "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
          "name": "Herbert von Karajan"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "d2ced2f1-6b58-47cf-ae87-5943e2ab6d99",
+         "name": "Herbert von Karajan"
+        }
+       },
+       {
+        "type": "performing orchestra",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
+         "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
+         "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "bass vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "15775a2f-be83-4aa8-9fff-66bc7ed2784b",
+         "name": "Nicolaï Ghiaurov"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "soprano vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "a3083be7-1941-45b7-b281-2074e6ec21b0",
+         "name": "Elizabeth Harwood"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
+         "name": "Gianni Maffeo"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "baritone vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
+         "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "vocal",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [
+         "tenor vocals"
+        ],
+        "target-credit": "",
+        "artist": {
+         "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
+         "name": "Luciano Pavarotti"
         }
        }
       ]

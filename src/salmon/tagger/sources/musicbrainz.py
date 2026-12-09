@@ -4,11 +4,12 @@ from typing import Any
 
 import asyncclick as click
 
-from salmon.common import RE_FEAT_JOIN
+from salmon.common.credits import claimed, set_claims
 from salmon.errors import ScrapeError
 from salmon.sources import MusicBrainzBase, is_placeholder_catno
 from salmon.sources.musicbrainz import NotFoundError
 from salmon.tagger.sources.base import MetadataMixin, add_track
+from salmon.tagger.sources.musicbrainz_credits import track_credits
 
 RELEASE_TYPES = {
     "Album": "Album",
@@ -44,6 +45,8 @@ def release_group_type(group: dict[str, Any]) -> str | None:
 
 
 class Scraper(MusicBrainzBase, MetadataMixin):
+    states_credits = True
+
     async def fetch_data(
         self,
         url: str,
@@ -152,36 +155,19 @@ class Scraper(MusicBrainzBase, MetadataMixin):
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):
                 try:
-                    artists = parse_artists(track["recording"]["artist-credit"])
-                    credited_remixers = []
-                    for relation in track["recording"].get("relations", []):
-                        if relation["type"] == "remixer" and relation["target-type"] == "artist":
-                            credited_remixers.append(relation["artist"]["name"])
-                            artists.append((relation["artist"]["name"], "remixer"))
-
+                    artists, variations = track_credits(track["recording"])
                     new_track = self.generate_track(
                         trackno=track["number"],
                         discno=disc["position"],
-                        artists=artists,
-                        credited_remixers=credited_remixers,
+                        artists=[],
                         title=track["title"] if "title" in track else track["recording"]["title"],
+                    )
+                    credited_as = {(v["name"], v["role"]): v["anv"] for v in variations}
+                    set_claims(
+                        new_track,
+                        [claimed(n, r, credited_as=credited_as.get((n, r))) for n, r in artists],
                     )
                     add_track(tracks, str(disc["position"]), str(track["number"]), new_track)
                 except (ValueError, IndexError) as e:
                     raise ScrapeError("Could not parse tracks.") from e
         return dict(tracks)
-
-
-def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """
-    Create the artists list from a MusicBrainz artist credit. Each credit carries the join
-    phrase to the next; after a feat. one (" feat. ", " ft. ", " featuring "), all of the
-    artists are guests, as for a Discogs join.
-    """
-    artists = []
-    is_guest = False
-    for credit in artist_credits:
-        artists.append((credit["artist"]["name"], "guest" if is_guest else "main"))
-        if RE_FEAT_JOIN.fullmatch((credit.get("joinphrase") or "").strip()):
-            is_guest = True
-    return artists
