@@ -377,3 +377,18 @@ def test_a_file_with_the_new_name_in_another_case_is_kept_where_each_name_has_it
         rename_all([(track, upper)])
 
     assert sorted(os.listdir(tmp_path)) == ["Track.flac", "track.flac"]
+
+
+def test_a_file_in_a_folder_spelled_in_another_case_is_kept_where_each_name_has_its_own_inode(
+    tmp_path, monkeypatch
+) -> None:
+    for folder in ("cd01", "CD01"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "song.flac").write_text(folder)
+    _an_inode_per_name(monkeypatch)
+
+    with pytest.raises(RenameStopped, match="Another file already has the new name"):
+        rename_all([(str(tmp_path / "cd01" / "song.flac"), str(tmp_path / "CD01" / "song.flac"))])
+
+    assert (tmp_path / "cd01" / "song.flac").read_text() == "cd01"
+    assert (tmp_path / "CD01" / "song.flac").read_text() == "CD01"
