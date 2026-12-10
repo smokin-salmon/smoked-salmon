@@ -49,15 +49,14 @@ def _same_entry(a: str, b: str) -> bool:
     The inode says so, except on a volume giving each looked-up name its own (a CIFS mount without server inode
     numbers): there the folder's listing does, holding exactly one entry that the two names fold to.
     """
-    # A second hard link is another entry for the file: os.rename onto it does nothing and leaves both names.
+    # The names fold equal, so the folders do too. A second hard link is another entry for the file: os.rename onto
+    # it does nothing and leaves both names.
     if _folded(a) != _folded(b):
         return False
     try:
         if os.path.samestat(os.lstat(a), os.lstat(b)):
             return True
         directory = os.path.dirname(a)
-        if _folded(directory) != _folded(os.path.dirname(b)):
-            return False
         wanted = _folded(a)
         return sum(_folded(os.path.join(directory, entry)) == wanted for entry in os.listdir(directory or ".")) == 1
     except OSError:
