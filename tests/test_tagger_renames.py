@@ -307,3 +307,88 @@ def test_a_file_whose_names_have_their_own_inodes_survives_a_failed_rename(
 
     assert sorted(path.name for path in tmp_path.iterdir()) == left
     assert (tmp_path / "a").read_text() == "a"
+
+
+def _a_share_ignoring_case(monkeypatch) -> None:
+    """A CIFS share with server inode numbers off: lookups ignore case, and each looked-up name has its own inode."""
+    real = SimpleNamespace(lstat=os.lstat, rename=os.rename, link=os.link, unlink=os.unlink)
+
+    def resolve(path):
+        path = os.fspath(path)
+        directory, name = os.path.split(path)
+        try:
+            real.lstat(path)
+            return path
+        except OSError:
+            pass
+        for entry in os.listdir(directory or "."):
+            if entry.casefold() == name.casefold():
+                return os.path.join(directory, entry)
+        return path
+
+    def lstat(path):
+        found = real.lstat(resolve(path))
+        return SimpleNamespace(
+            st_mode=found.st_mode,
+            st_dev=found.st_dev,
+            st_ino=zlib.crc32(os.fsencode(os.fspath(path))),
+            st_nlink=found.st_nlink,
+            st_size=found.st_size,
+            st_mtime_ns=found.st_mtime_ns,
+        )
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    monkeypatch.setattr(os, "rename", lambda old, new: real.rename(resolve(old), new))
+    monkeypatch.setattr(os, "link", lambda old, new: real.link(resolve(old), new))
+    monkeypatch.setattr(os, "unlink", lambda path: real.unlink(resolve(path)))
+
+
+def test_a_case_only_rename_is_made_on_a_share_giving_each_name_its_own_inode(tmp_path, monkeypatch) -> None:
+    (track,) = _files(tmp_path, "track.flac")
+    _a_share_ignoring_case(monkeypatch)
+
+    rename_all([(track, str(tmp_path / "Track.flac"))])
+
+    assert os.listdir(tmp_path) == ["Track.flac"]
+
+
+def test_a_case_only_rename_is_no_clash_on_a_share_giving_each_name_its_own_inode(tmp_path, monkeypatch) -> None:
+    (track,) = _files(tmp_path, "track.flac")
+    new = str(tmp_path / "Track.flac")
+    _a_share_ignoring_case(monkeypatch)
+
+    assert plan_renames([(track, new)]) == ([(track, new)], [])
+
+
+def test_a_share_giving_each_name_its_own_inode_is_found_to_ignore_case(tmp_path, monkeypatch) -> None:
+    (track,) = _files(tmp_path, "track.flac")
+    _a_share_ignoring_case(monkeypatch)
+
+    assert renames._folds_case(track)
+
+
+def test_a_file_with_the_new_name_in_another_case_is_kept_where_each_name_has_its_own_inode(
+    tmp_path, monkeypatch
+) -> None:
+    track, upper = _files(tmp_path, "track.flac", "Track.flac")
+    _an_inode_per_name(monkeypatch)
+
+    with pytest.raises(RenameStopped, match="Another file already has the new name"):
+        rename_all([(track, upper)])
+
+    assert sorted(os.listdir(tmp_path)) == ["Track.flac", "track.flac"]
+
+
+def test_a_file_in_a_folder_spelled_in_another_case_is_kept_where_each_name_has_its_own_inode(
+    tmp_path, monkeypatch
+) -> None:
+    for folder in ("cd01", "CD01"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "song.flac").write_text(folder)
+    _an_inode_per_name(monkeypatch)
+
+    with pytest.raises(RenameStopped, match="Another file already has the new name"):
+        rename_all([(str(tmp_path / "cd01" / "song.flac"), str(tmp_path / "CD01" / "song.flac"))])
+
+    assert (tmp_path / "cd01" / "song.flac").read_text() == "cd01"
+    assert (tmp_path / "CD01" / "song.flac").read_text() == "CD01"
