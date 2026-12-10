@@ -610,17 +610,24 @@ def _ends_in_a_version(title):
 
 
 def append_remixers_to_track_titles(data):
-    for dnum, disc in data.items():
-        for tnum, track in disc.items():
-            # A "Various" remixer credit names nobody, and is dropped later (remove_various_artists).
-            remix_artists = [a for a, i in track["artists"] if i == "remixer" and not names_no_artist(a)]
-            if not any(x in track["title"] for x in ("Remix", "Mix")) and not _ends_in_a_version(track["title"]):
-                if reaches_various_threshold(remix_artists):
-                    data[dnum][tnum]["title"] += " (Remixed)"
-                elif remix_artists:
-                    data[dnum][tnum]["title"] += f" ({join_artists(remix_artists)} Remix)"
-
+    for disc in data.values():
+        for track in disc.values():
+            track["title"] = title_with_remixers(track["title"], track["artists"])
     return data
+
+
+def title_with_remixers(title, artists):
+    """The title with its credited remixers, as a store that doesn't state its credits writes it: "Song (Zed Remix)".
+    A title that already names a mix or ends in a version stays as it is."""
+    # A "Various" remixer credit names nobody, and is dropped later (remove_various_artists).
+    remix_artists = [a for a, i in artists if i == "remixer" and not names_no_artist(a)]
+    if any(x in title for x in ("Remix", "Mix")) or _ends_in_a_version(title):
+        return title
+    if reaches_various_threshold(remix_artists):
+        return f"{title} (Remixed)"
+    if remix_artists:
+        return f"{title} ({join_artists(remix_artists)} Remix)"
+    return title
 
 
 def add_track(tracks, disc, number, track):

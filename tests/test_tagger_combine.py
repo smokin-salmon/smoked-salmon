@@ -693,6 +693,15 @@ def test_remixers_are_separated_as_the_artists_are():
     assert remix_title("Song", ("A", "B", "C")) == "Song (A, B, C Remix)"
 
 
+@pytest.mark.parametrize("title", ["Remix Song", "Mixtape"])
+def test_as_before_remixer_is_not_appended_to_a_title_that_names_a_mix(title):
+    assert remix_title(title) == title
+
+
+def test_as_before_many_remixers_are_appended_as_remixed():
+    assert remix_title("Song", tuple("ABCDEFGHIJ")) == "Song (Remixed)"
+
+
 def test_remixed_is_not_appended_to_a_title_that_ends_in_a_version():
     assert remix_title("Song (Dub)", ("A", "B", "C", "D")) == "Song (Dub)"
 
