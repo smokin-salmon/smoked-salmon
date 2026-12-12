@@ -6,13 +6,28 @@ from bs4 import BeautifulSoup
 from salmon.sources import bandcamp_challenge
 from salmon.sources.base import PAGE_TIMEOUT, BaseScraper
 
+# Other stores, whose links can have the form of Bandcamp's ("https://open.spotify.com/album/..."): Bandcamp's
+# pattern takes any host, for artists' own domains, but not theirs or their subdomains'. The scraped stores are here
+# for their links their own patterns leave out (a Beatport track).
+OTHER_STORE_DOMAINS = (
+    "spotify.com",
+    "apple.com",
+    "beatport.com",
+    "deezer.com",
+    "discogs.com",
+    "musicbrainz.org",
+    "qobuz.com",
+    "tidal.com",
+)
+_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/]*\.)?(?:{'|'.join(map(re.escape, OTHER_STORE_DOMAINS))})(?::\d+)?/))"
+
 
 class BandcampBase(BaseScraper):
     store = "Bandcamp"
     proxy_service = "bandcamp"
     is_json_api = False
     search_url = "https://bandcamp.com/search/"
-    regex = re.compile(r"^https?://([^/]+)/(album|track)/([^/]+)/?")
+    regex = re.compile(rf"^https?://{_NOT_ANOTHER_STORE}([^/]+)/(album|track)/([^/]+)/?")
     release_format = "https://{rls_url}/{type}/{rls_id}"
 
     @classmethod
