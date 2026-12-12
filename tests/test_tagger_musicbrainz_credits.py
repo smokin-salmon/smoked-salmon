@@ -422,6 +422,109 @@ def test_a_track_whose_only_credit_is_a_chorus_master_keeps_it() -> None:
     assert artists == [("Walter Hagen-Groll", "main")]
 
 
+def _work_relation(*artist_relations: tuple[str, str]) -> dict:
+    # A recording's performance relation to a work, as the trimmed fixtures keep it: the work's artist relations carry
+    # no target-type.
+    return {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+            "id": "work-id",
+            "title": "Piano Concerto no. 1",
+            "relations": [
+                {"type": kind, "direction": "backward", "attributes": [], "target-credit": "", "artist": {"name": name}}
+                for kind, name in artist_relations
+            ],
+        },
+    }
+
+
+def test_a_works_composer_is_a_composer_credit_on_a_classical_release() -> None:
+    # Rachmaninov's piano concertos, DG: the recording credits the soloist, the orchestra and the conductor, and the
+    # work names its composer.
+    recording = _recording(
+        [_credit("Krystian Zimerman", "Krystian Zimerman")],
+        [_work_relation(("composer", "Сергей Васильевич Рахманинов"), ("revised by", "Сергей Васильевич Рахманинов"))],
+    )
+
+    artists, _ = track_credits(recording, classical=True)
+
+    assert artists == [("Krystian Zimerman", "main"), ("Сергей Васильевич Рахманинов", "composer")]
+
+
+def test_a_works_composer_is_no_credit_on_any_other_release() -> None:
+    # A songwriter: Kanye West's songs have works too.
+    recording = _recording([_credit("Kanye West", "Ye")], [_work_relation(("composer", "Kanye Omari West"))])
+
+    artists, _ = track_credits(recording)
+
+    assert artists == [("Ye", "main")]
+
+
+def test_a_work_with_no_composer_relation_gives_no_composer() -> None:
+    recording = _recording(
+        [_credit("Krystian Zimerman", "Krystian Zimerman")],
+        [_work_relation(("lyricist", "Someone"), ("librettist", "Someone Else"), ("arranger", "An Arranger"))],
+    )
+
+    artists, _ = track_credits(recording, classical=True)
+
+    assert artists == [("Krystian Zimerman", "main")]
+
+
+def test_a_recording_with_no_work_gives_no_composer() -> None:
+    recording = _recording(
+        [_credit("Krystian Zimerman", "Krystian Zimerman")],
+        [_relation("instrument", "Krystian Zimerman", ("piano",))],
+    )
+
+    artists, _ = track_credits(recording, classical=True)
+
+    assert artists == [("Krystian Zimerman", "main")]
+
+
+def test_each_composer_of_a_medley_is_credited_once() -> None:
+    recording = _recording(
+        [_credit("Orchestra", "Orchestra")],
+        [_work_relation(("composer", "A")), _work_relation(("composer", "A")), _work_relation(("composer", "B"))],
+    )
+
+    artists, _ = track_credits(recording, classical=True)
+
+    assert artists == [("Orchestra", "main"), ("A", "composer"), ("B", "composer")]
+
+
+@pytest.mark.parametrize(
+    ("release_genres", "group_genres", "composers"),
+    [
+        ([], ["classical", "opera"], True),  # La bohème: the release has none, its release group says classical
+        (["classical"], [], True),
+        ([], ["hip hop", "pop rap"], False),  # My Beautiful Dark Twisted Fantasy
+        ([], [], False),  # Weekend Classics: classical, and no genre on MusicBrainz at all
+    ],
+)
+def test_a_release_is_classical_by_its_own_or_its_groups_genres(
+    release_genres: list[str], group_genres: list[str], composers: bool
+) -> None:
+    track = {
+        "number": "1",
+        "title": "Piano Concerto",
+        "recording": _recording(
+            [_credit("Krystian Zimerman", "Krystian Zimerman")], [_work_relation(("composer", "A"))]
+        ),
+    }
+    release = {
+        "media": [{"position": 1, "tracks": [track]}],
+        "genres": [{"name": name, "count": 1} for name in release_genres],
+        "release-group": {"genres": [{"name": name, "count": 1} for name in group_genres]},
+    }
+
+    tracks = anyio.run(musicbrainz_tagger.Scraper().parse_tracks, release)
+
+    assert (("A", "composer") in tracks["1"]["1"]["artists"]) is composers
+
+
 def test_a_credit_with_no_credited_name_has_no_variation() -> None:
     credits = [{"joinphrase": "", "artist": {"name": "Lady Gaga"}}]
 

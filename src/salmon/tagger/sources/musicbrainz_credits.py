@@ -119,13 +119,27 @@ def credited_name(name: str, credited: str | None, relation_credits: set[str]) -
     return name, "no credited name: the artist's own"
 
 
+def work_composers(recording: dict[str, Any]) -> list[str]:
+    """The composers of the works a recording performs, each once, in order: the artists of the works' `composer`
+    relations. A `revised by`, lyricist, librettist or arranger relation names none."""
+    names = [
+        relation["artist"]["name"]
+        for performance in recording.get("relations", [])
+        if performance["target-type"] == "work"
+        for relation in performance["work"].get("relations", [])
+        if relation["type"] == "composer" and relation.get("artist")
+    ]
+    return list(dict.fromkeys(names))
+
+
 def track_credits(
     recording: dict[str, Any], *, classical: bool = False
 ) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
     """A recording's credits as MusicBrainz states them: its artist credit, with what its artist relations say of
     each artist applied (`artist_roles`; a conductor's on a classical release only), each name and role once, and the
     name each artist is credited as where it is not their own (#1114), in the shape Discogs' variations have: the
-    artist's name and role, and the name they are credited as."""
+    artist's name and role, and the name they are credited as. On a classical release (EXTRA_ROLES) the works'
+    composers follow as composers."""
     credits = recording["artist-credit"]
     base = parse_artists(credits)
     # Each artist's first credit, whose role credited_role takes too.
@@ -148,6 +162,8 @@ def track_credits(
     credited_role = dict(reversed(base))
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
     artists, _ = track_roles(names, credited_role, effects, performers)
+    if classical:
+        artists.extend([(name, "composer") for name in work_composers(recording) if (name, "composer") not in artists])
     spelled = {(n, r): credited_name(n, credited_as.get(n), relation_credits.get((n, r), set()))[0] for n, r in artists}
     variations = [
         {"name": name, "role": role, "anv": spelled[name, role]}
