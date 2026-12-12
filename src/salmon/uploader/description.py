@@ -19,9 +19,10 @@ from salmon.common.strings import (
 )
 from salmon.release_notification import get_version
 from salmon.sources import SOURCE_ICONS
+from salmon.sources.link_only import link_only_source
 from salmon.tagger.combine import _extract_remixers_from_title
 from salmon.tagger.pre_data import parse_artists
-from salmon.tagger.sources import METASOURCES, without_tracking
+from salmon.tagger.sources import matching_source, without_tracking
 from salmon.uploader.spectrals import make_spectral_bbcode
 
 
@@ -402,18 +403,10 @@ def generate_t_description(
 
     source = ""
     if source_url is not None:
-        for name, src in METASOURCES.items():
-            if src.Scraper.regex.match(source_url):
-                source = (
-                    f"[b]Source:[/b] [pad=0|3][url={source_url}][img]{SOURCE_ICONS[name]}[/img] {name}[/url][/pad]\n"
-                    if cfg.upload.description.icons_in_descriptions
-                    else f"[b]Source:[/b] [url={source_url}]{name}[/url]\n"
-                )
-                break
-        if not source:
-            hostname = re.match(r"https?://(?:www\.)?([^/]+)", source_url)
-            if hostname:
-                source = f"[b]Source:[/b] [url={source_url}]{hostname.group(1)}[/url]\n"
+        if name := source_name(source_url):
+            source = f"[b]Source:[/b] {_named_link(source_url, name)}\n"
+        elif hostname := re.match(r"https?://(?:www\.)?([^/]+)", source_url):
+            source = f"[b]Source:[/b] [url={source_url}]{hostname.group(1)}[/url]\n"
 
     more_info_links = generate_source_links(metadata_urls, source_url) if metadata_urls else ""
     more_info = f"[b]More info:[/b] {more_info_links}\n" if more_info_links else ""
@@ -456,6 +449,19 @@ def upload_footer() -> str:
     )
 
 
+def source_name(url: str) -> str | None:
+    """The store a description names a link by, with its icon (SOURCE_ICONS): one salmon reads metadata from, or one it
+    only links to, looked at first, as Bandcamp's pattern takes any host. None for any other site."""
+    return link_only_source(url) or matching_source(url)
+
+
+def _named_link(url: str, name: str) -> str:
+    """A link by its store's name, after the store's icon when descriptions show icons."""
+    if cfg.upload.description.icons_in_descriptions:
+        return f"[pad=0|3][url={url}][img]{SOURCE_ICONS[name]}[/img] {name}[/url][/pad]"
+    return f"[url={url}]{name}[/url]"
+
+
 def generate_source_links(metadata_urls: list[str], source_url: str | None = None) -> str:
     """Generate BBCode links for metadata sources.
 
@@ -477,20 +483,10 @@ def generate_source_links(metadata_urls: list[str], source_url: str | None = Non
             continue
         shown.add(normalized_url)
 
-        matched = False
-        for name, source in METASOURCES.items():
-            if source.Scraper.regex.match(normalized_url):
-                if cfg.upload.description.icons_in_descriptions:
-                    links.append(f"[pad=0|3][url={normalized_url}][img]{SOURCE_ICONS[name]}[/img] {name}[/url][/pad]")
-                else:
-                    links.append(f"[url={normalized_url}]{name}[/url]")
-                matched = True
-                break
-
-        if not matched:
-            hostname = re.match(r"https?://(?:www\.)?([^/]+)", normalized_url)
-            if hostname:
-                unmatched_urls.append(f"[url={normalized_url}]{hostname.group(1)}[/url]")
+        if name := source_name(normalized_url):
+            links.append(_named_link(normalized_url, name))
+        elif hostname := re.match(r"https?://(?:www\.)?([^/]+)", normalized_url):
+            unmatched_urls.append(f"[url={normalized_url}]{hostname.group(1)}[/url]")
 
     result = " ".join(links) if cfg.upload.description.icons_in_descriptions else " | ".join(links)
 
