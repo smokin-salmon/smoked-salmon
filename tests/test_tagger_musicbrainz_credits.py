@@ -16,6 +16,7 @@ from salmon.tagger.sources.musicbrainz_credits import (
     relation_role,
     release_is_classical,
     track_credits,
+    track_roles,
 )
 
 
@@ -142,21 +143,29 @@ def test_a_relation_gives_a_role_withdraws_the_credit_or_says_nothing(relation: 
 
 
 @pytest.mark.parametrize(
-    ("credited", "effects", "performs", "roles", "why"),
+    ("credited", "effects", "performs", "roles", "why", "keeps_main"),
     [
-        ("main", set(), False, ["main"], "credited main"),
-        (None, {"remixer"}, False, ["remixer"], "remixer relation"),
-        ("main", {"conductor"}, False, ["conductor"], "in place of"),
-        ("main", {"conductor"}, True, ["main", "conductor"], "performed too"),
-        ("main", {"unlisted"}, False, [], "did not perform"),
-        ("main", {"unlisted"}, True, ["main"], "performed too"),
-        ("main", {"conductor", "remixer"}, False, ["conductor", "remixer"], "remixer relation"),
+        ("main", set(), False, ["main"], "credited main", False),
+        (None, {"remixer"}, False, ["remixer"], "remixer relation", False),
+        ("main", {"conductor"}, False, ["conductor"], "in place of", False),
+        ("main", {"conductor"}, True, ["main", "conductor"], "performed too", False),
+        ("main", {"unlisted"}, False, [], "did not perform", False),
+        ("main", {"unlisted"}, True, ["main"], "performed too", False),
+        ("main", {"conductor", "remixer"}, False, ["conductor", "remixer"], "remixer relation", False),
+        ("main", {"conductor"}, False, ["main", "conductor"], "keeps a main", True),
+        ("main", {"unlisted"}, False, ["main"], "keeps a main", True),
+        ("guest", {"conductor"}, False, ["conductor"], "in place of", True),
     ],
 )
 def test_an_artists_roles_come_with_the_reason_for_them(
-    credited: Role | None, effects: set[Role | Unlisted], performs: bool, roles: list[Role], why: str
+    credited: Role | None,
+    effects: set[Role | Unlisted],
+    performs: bool,
+    roles: list[Role],
+    why: str,
+    keeps_main: bool,
 ) -> None:
-    decided, reason = artist_roles(credited, effects, performs)
+    decided, reason = artist_roles(credited, effects, performs, keeps_main)
 
     assert decided == roles
     assert why in reason
@@ -179,6 +188,35 @@ def test_an_artists_credited_name_comes_with_the_reason_for_it(
 
     assert decided == name
     assert why in reason
+
+
+def test_a_track_whose_relations_leave_a_main_keeps_them_as_they_are() -> None:
+    artists, why = track_roles(
+        ["Berliner Philharmoniker", "Herbert von Karajan"],
+        {"Berliner Philharmoniker": "main", "Herbert von Karajan": "main"},
+        {"Herbert von Karajan": {"conductor"}},
+        set(),
+    )
+
+    assert artists == [("Berliner Philharmoniker", "main"), ("Herbert von Karajan", "conductor")]
+    assert "as their credit and relations make them" in why
+
+
+def test_a_track_whose_relations_would_leave_no_main_keeps_its_credited_mains() -> None:
+    artists, why = track_roles(
+        ["Leonard Bernstein"], {"Leonard Bernstein": "main"}, {"Leonard Bernstein": {"conductor"}}, set()
+    )
+
+    assert artists == [("Leonard Bernstein", "main"), ("Leonard Bernstein", "conductor")]
+    assert "no main" in why
+
+
+def test_a_chorus_master_credited_twice_and_alone_is_kept_once() -> None:
+    credits = [_credit("A", "A", " & "), _credit("A", "A")]
+
+    artists, _ = track_credits(_recording(credits, [_relation("chorus master", "A")]), classical=True)
+
+    assert artists == [("A", "main")]
 
 
 def test_a_conductor_relation_makes_a_credited_main_the_conductor() -> None:
@@ -372,7 +410,7 @@ def test_a_name_and_role_are_on_a_track_once() -> None:
 
     artists, _ = track_credits(_recording(credits, [_relation("conductor", "A")]), classical=True)
 
-    assert artists == [("A", "conductor")]
+    assert artists == [("A", "main"), ("A", "conductor")]
 
 
 def test_a_track_whose_only_credit_is_a_chorus_master_keeps_it() -> None:

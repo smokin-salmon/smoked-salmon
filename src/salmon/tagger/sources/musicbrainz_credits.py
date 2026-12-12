@@ -1,5 +1,6 @@
 """What MusicBrainz states about a track's credits, decided here and applied by the parser (ADR 0007, step 3)."""
 
+from collections.abc import Mapping
 from typing import Any, Literal
 
 from salmon.common import RE_FEAT_JOIN
@@ -46,29 +47,63 @@ def relation_role(relation: dict[str, Any], classical: bool) -> tuple[Role | Unl
     return None, f"a {kind} relation adds nothing to the credit"
 
 
-def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs: bool) -> tuple[list[Role], str]:
+def artist_roles(
+    credited: Role | None, effects: set[Role | Unlisted], performs: bool, keeps_main: bool = False
+) -> tuple[list[Role], str]:
     """The roles one artist has on a track, and why, decided from all they do: the role their credit gives them (None
     if it names them not), what their relations say (`relation_role`), and whether any says they performed. A
     conductor is a conductor in place of their credit's role, unless they performed too; a chorus master who did not
-    perform is out; a remixer is one beside it, for the merge's clean_metadata to decide (ADR 0007 decision 3)."""
+    perform is out; a remixer is one beside it, for the merge's clean_metadata to decide (ADR 0007 decision 3). Where
+    the track would be left with no main (`keeps_main`, decided by `track_roles`), a credited main stays main."""
     roles: list[Role] = [credited] if credited else []
     reasons = [f"credited {credited}" if credited else "not in the artist credit"]
+    kept = keeps_main and credited == "main"
     if "conductor" in effects:
-        roles = roles if performs else []
+        roles = roles if performs or kept else []
         roles.append("conductor")
         if not credited:
             reasons.append("conductor relation")
         elif performs:
             reasons.append("conductor relation beside it, as they performed too")
+        elif kept:
+            reasons.append("conductor relation beside it, as the track keeps a main")
         else:
             reasons.append("conductor relation, in place of it")
     elif "unlisted" in effects:
-        roles = roles if performs else []
-        reasons.append("a chorus master who performed too" if performs else "a chorus master who did not perform: out")
+        roles = roles if performs or kept else []
+        if performs:
+            reasons.append("a chorus master who performed too")
+        elif kept:
+            reasons.append("a chorus master who did not perform, kept as the track keeps a main")
+        else:
+            reasons.append("a chorus master who did not perform: out")
     if "remixer" in effects:
         roles.append("remixer")
         reasons.append("remixer relation")
     return roles, "; ".join(reasons)
+
+
+def track_roles(
+    names: list[str],
+    credited_role: Mapping[str, Role],
+    effects: Mapping[str, set[Role | Unlisted]],
+    performers: set[str],
+) -> tuple[list[tuple[str, Role]], str]:
+    """A track's credits, each name and role once, and why: each artist's roles from `artist_roles`, unless that leaves
+    the track no main, where the credited mains stay main beside what their relations make them, as the merge's
+    classical rule keeps a track a main (`_mains_to_drop`)."""
+
+    def decided(keeps_main: bool) -> list[tuple[str, Role]]:
+        roles = (
+            artist_roles(credited_role.get(name), effects.get(name, set()), name in performers, keeps_main)[0]
+            for name in names
+        )
+        return list(dict.fromkeys((name, role) for name, theirs in zip(names, roles, strict=True) for role in theirs))
+
+    artists = decided(keeps_main=False)
+    if any(role == "main" for _, role in artists) or not any(role == "main" for role in credited_role.values()):
+        return artists, "each artist's roles as their credit and relations make them"
+    return decided(keeps_main=True), "the relations would leave no main, so the credited mains stay main"
 
 
 def credited_name(name: str, credited: str | None, relation_credits: set[str]) -> tuple[str, str]:
@@ -112,12 +147,7 @@ def track_credits(
             relation_credits.setdefault((name, role), set()).add(relation["target-credit"])
     credited_role = dict(reversed(base))
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
-    artists: list[tuple[str, Role]] = [
-        (name, role)
-        for name in names
-        for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)[0]
-    ]
-    artists = list(dict.fromkeys(artists)) or base
+    artists, _ = track_roles(names, credited_role, effects, performers)
     spelled = {(n, r): credited_name(n, credited_as.get(n), relation_credits.get((n, r), set()))[0] for n, r in artists}
     variations = [
         {"name": name, "role": role, "anv": spelled[name, role]}
