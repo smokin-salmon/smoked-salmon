@@ -398,11 +398,12 @@ def test_a_conductor_who_also_plays_keeps_their_credit_as_a_performer() -> None:
 
 @pytest.mark.parametrize("kind", ["instrument", "vocal", "performing orchestra", "performer"])
 def test_each_performer_relation_keeps_a_conductors_credit(kind: str) -> None:
-    credits = [_credit("A", "A")]
+    # B keeps the track a main, so A's main is down to the performer relation alone, not track_roles' fallback.
+    credits = [_credit("A", "A", " & "), _credit("B", "B")]
 
     artists, _ = track_credits(_recording(credits, [_relation(kind, "A"), _relation("conductor", "A")]), classical=True)
 
-    assert artists == [("A", "main"), ("A", "conductor")]
+    assert artists == [("A", "main"), ("A", "conductor"), ("B", "main")]
 
 
 def test_a_name_and_role_are_on_a_track_once() -> None:
