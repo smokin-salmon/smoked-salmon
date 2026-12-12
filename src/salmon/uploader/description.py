@@ -1,13 +1,11 @@
 """The group and torrent descriptions: the tracklist, its credit rules, and the source links and footer."""
 
-import os
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
 from salmon import cfg, interaction
 from salmon.common import re_split
-from salmon.common.dsd import track_dsd_encoding
 from salmon.common.numbers import tag_number, unreadable_number
 from salmon.common.strings import (
     comparable,
@@ -17,31 +15,22 @@ from salmon.common.strings import (
     reaches_various_threshold,
     strip_numbered_suffixes,
 )
-from salmon.release_notification import get_version
-from salmon.sources import SOURCE_ICONS
-from salmon.sources.link_only import link_only_source
 from salmon.tagger.combine import _extract_remixers_from_title
 from salmon.tagger.pre_data import parse_artists
-from salmon.tagger.sources import matching_source, without_tracking
-from salmon.uploader.spectrals import make_spectral_bbcode
+from salmon.uploader.description_context import (
+    Conversion,
+    Credit,
+    GroupDescription,
+    described_links,
+    format_tracklist_artists,
+    release_of,
+    salmon_info,
+    source_name,
+    torrent_description,
+)
+from salmon.uploader.description_templates import GROUP_TEMPLATE, TORRENT_TEMPLATE, render, render_links
 
-
-def format_tracklist_artists(artists: list[str]) -> str:
-    """Format a track's artist list for the group description's tracklist.
-
-    Args:
-        artists: Track artist names.
-
-    Returns:
-        The joined artist names, wrapped in [artist][/artist] BBCode when the
-        `artist_tags_in_tracklist` setting is on. A name containing "[" or "]" is
-        left plain, since wrapping it could break the tag.
-    """
-    if not cfg.upload.description.artist_tags_in_tracklist:
-        return ", ".join(artists)
-    return ", ".join(
-        f"[artist]{artist}[/artist]" if "[" not in artist and "]" not in artist else artist for artist in artists
-    )
+__all__ = ["format_tracklist_artists", "source_name"]
 
 
 # Release types whose lines all name their artist or all leave it out (#971): on a compilation, anthology or DJ mix,
@@ -241,18 +230,18 @@ class TracklistLine(NamedTuple):
     title: str
     artist: str | None  # None: the line leaves the artist out (#895)
     seconds: int | None  # None: the source gave no length
-
-
-def _clock(seconds: int) -> str:
-    """A length as a tracklist gives it, in minutes and seconds: 3723 is "62:03"."""
-    return f"{seconds // 60}:{seconds % 60:02d}"
+    credits: tuple[Credit, ...] = ()  # Everyone the track credits, as (name, role), whatever the line shows of them.
 
 
 def tracklist_description(
-    lines: Sequence[TracklistLine], comment: str | None, urls: list[str] | None, remixers: list[str] | None = None
+    lines: Sequence[TracklistLine],
+    comment: str | None,
+    urls: list[str] | None,
+    remixers: list[str] | None = None,
+    metadata: Mapping[str, Any] | None = None,
 ) -> str:
     """A group description: the tracklist, who remixed every track, its total length, the comment and the links to
-    the release's sources.
+    the release's sources, as the group description template writes them.
 
     It knows nothing of tags or stores: each caller reads its own numbers, artists and lengths into the lines.
 
@@ -261,30 +250,24 @@ def tracklist_description(
         comment: A note to add after the tracklist, if any.
         urls: The release's source links, if any.
         remixers: The remixers of every track, said once after the tracklist (#971), if any.
+        metadata: The release's metadata, for the template; None when there is none (a cross-upload's).
 
     Returns:
         BBCode description string. The total is shown for more than one line, and only when every line has a
         length, as a total of some of them would be wrong.
     """
-    description = "[b][size=4]Tracklist[/size][/b]\n"
-    for line in lines:
-        credit = "" if line.artist is None else f"{line.artist} - "
-        length = "" if line.seconds is None else f" [i]({_clock(line.seconds)})[/i]"
-        description += f"[b]{line.number}.[/b] {credit}{line.title}{length}\n"
-    if remixers:
-        description += f"\nAll tracks remixed by {format_tracklist_artists(remixers)}.\n"
-
     known = [line.seconds for line in lines if line.seconds is not None]
-    if len(lines) > 1 and len(known) == len(lines):
-        description += f"\n[b]Total length: [/b]{_clock(sum(known))}\n"
-
-    if comment:
-        description += f"\n{comment}\n"
-
-    if urls:
-        description += "\n[b]More info:[/b] " + generate_source_links(urls)
-
-    return description
+    description = GroupDescription(
+        release=release_of(metadata or {}),
+        tracks=list(lines),
+        remixed_by=tuple(remixers or ()),
+        total_seconds=sum(known) if len(lines) > 1 and len(known) == len(lines) else None,
+        comment=comment,
+        urls=tuple(urls or ()),
+        links=described_links(urls or []),
+        options=cfg.upload.description,
+    )
+    return render(GROUP_TEMPLATE, description)
 
 
 def generate_description(track_data: dict[str, Any], metadata: dict[str, Any]) -> str:
@@ -311,13 +294,14 @@ def generate_description(track_data: dict[str, Any], metadata: dict[str, Any]) -
     multi_disc = len(unreadable_discs | (numbered_discs if unreadable_discs else set())) > 1 or any(
         _names_several_discs(t["t"]) for t in track_data.values()
     )
+    credits = [_tag_credits(track["t"], album) for track in track_data.values()]
     titles, remixers = listed_titles(
-        [(_tag_credits(track["t"], album), track["t"].title) for track in track_data.values()],
+        [(credit, track["t"].title) for credit, track in zip(credits, track_data.values(), strict=True)],
         album,
         metadata.get("rls_type"),
     )
     lines: list[TracklistLine] = []
-    for track, bare in zip(track_data.values(), titles, strict=True):
+    for track, credit, bare in zip(track_data.values(), credits, titles, strict=True):
         number = _listed_number(track["t"], "tracknumber")
         if multi_disc:
             # A disc with no number is listed as the first.
@@ -327,9 +311,9 @@ def generate_description(track_data: dict[str, Any], metadata: dict[str, Any]) -
             title, artist = track["t"].title, format_tracklist_artists(track["t"].artist)
         else:
             title, artist = bare, None
-        lines.append(TracklistLine(number, title, artist, track["duration"]))
+        lines.append(TracklistLine(number, title, artist, track["duration"], tuple(Credit(*named) for named in credit)))
 
-    return tracklist_description(lines, metadata["comment"], metadata["urls"], remixers)
+    return tracklist_description(lines, metadata["comment"], metadata["urls"], remixers, metadata)
 
 
 def generate_t_description(
@@ -341,9 +325,9 @@ def generate_t_description(
     spectral_ids: dict[int, str] | None,
     lossy_comment: str | None,
     source_url: str | None,
-    conversion_note: str | None = None,
+    conversion: Conversion | None = None,
 ) -> str:
-    """Generate torrent description with spectrals and file info.
+    """Generate torrent description with spectrals and file info, as the torrent description template writes it.
 
     Args:
         metadata: Release metadata.
@@ -354,68 +338,15 @@ def generate_t_description(
         spectral_ids: Spectral IDs.
         lossy_comment: Lossy approval comment.
         source_url: Source URL.
-        conversion_note: How the folder was converted, put before the footer.
+        conversion: How the folder was made from another torrent's FLAC, if it was.
 
     Returns:
         BBCode description string.
     """
-    spectrals = make_spectral_bbcode(spectral_ids, spectral_urls) if spectral_urls else ""
-
-    if not hybrid:
-        track = next(iter(track_data.values()))
-        sample_rate = track["sample rate"] / 1000
-        if track["precision"]:
-            icon_url = (
-                "https://i.ibb.co/hPnL0dT/cdq.png"
-                if track["precision"] == 16
-                else "https://i.ibb.co/4R16Ktwx/hires.png"
-            )
-            prefix = f"[img]{icon_url}[/img]" if cfg.upload.description.icons_in_descriptions else "Encode Specifics:"
-            if dsd := track_dsd_encoding(track):
-                # "DSD64 2.8224 MHz", not "1 bit 2822.4 kHz".
-                mhz = f"{track['sample rate'] / 1_000_000:g}"
-                encode_specifics = f"{prefix} [b]{dsd} [color=#2E86C1]{mhz}[/color] MHz[/b]\n"
-            else:
-                encode_specifics = (
-                    f"{prefix} [b]{track['precision']} bit [color=#2E86C1]{sample_rate:.01f}[/color] kHz[/b]\n"
-                )
-        else:
-            encode_specifics = f"Encode Specifics: {sample_rate:.01f} kHz\n"
-    else:
-        encode_specifics = ""
-
-    release_date = f"Released on [b]{metadata['date']}[/b]\n" if metadata["date"] else ""
-
-    tracklist = ""
-    if cfg.upload.description.include_tracklist_in_t_desc or hybrid:
-        for filename, track in track_data.items():
-            bitrate = f" [{track['bit rate'] / 1000:.01f}kbps]" if cfg.upload.description.bitrates_in_t_desc else ""
-            bits = f"{track['precision']} bit / " if track["precision"] is not None else ""
-            hybrid_info = f" [{bits}{track['sample rate'] / 1000} kHz]" if hybrid else ""
-            tracklist += f"{os.path.splitext(filename)[0]} [i]({_clock(track['duration'])})[/i]{bitrate}{hybrid_info}\n"
-        tracklist += "\n"
-
-    lossy_notes = (
-        f"[u]Lossy Notes:[/u]\n{lossy_comment}\n\n"
-        if lossy_comment and cfg.upload.description.lma_comment_in_t_desc
-        else ""
+    description = torrent_description(
+        metadata, track_data, hybrid, metadata_urls, spectral_urls, spectral_ids, lossy_comment, source_url, conversion
     )
-
-    source = ""
-    if source_url is not None:
-        if name := source_name(source_url):
-            source = f"[b]Source:[/b] {_named_link(source_url, name)}\n"
-        elif hostname := re.match(r"https?://(?:www\.)?([^/]+)", source_url):
-            source = f"[b]Source:[/b] [url={source_url}]{hostname.group(1)}[/url]\n"
-
-    more_info_links = generate_source_links(metadata_urls, source_url) if metadata_urls else ""
-    more_info = f"[b]More info:[/b] {more_info_links}\n" if more_info_links else ""
-
-    conversion = conversion_note or ""
-    return (
-        f"{spectrals}{encode_specifics}{release_date}{tracklist}{lossy_notes}{source}{more_info}{conversion}"
-        f"{upload_footer()}"
-    )
+    return render(TORRENT_TEMPLATE, description)
 
 
 def with_notes(description: str, notes: str | None) -> str:
@@ -443,23 +374,8 @@ async def ask_torrent_notes() -> str | None:
 
 def upload_footer() -> str:
     """The line every torrent description salmon writes ends with."""
-    return (
-        f"[hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon]"
-        f"[b]smoked-salmon[/b] v{get_version()}[/url]"
-    )
-
-
-def source_name(url: str) -> str | None:
-    """The store a description names a link by, with its icon (SOURCE_ICONS): one salmon reads metadata from, or one it
-    only links to, looked at first, as Bandcamp's pattern takes any host. None for any other site."""
-    return link_only_source(url) or matching_source(url)
-
-
-def _named_link(url: str, name: str) -> str:
-    """A link by its store's name, after the store's icon when descriptions show icons."""
-    if cfg.upload.description.icons_in_descriptions:
-        return f"[pad=0|3][url={url}][img]{SOURCE_ICONS[name]}[/img] {name}[/url][/pad]"
-    return f"[url={url}]{name}[/url]"
+    salmon = salmon_info()
+    return f"[hr]Uploaded with [url={salmon.url}][b]smoked-salmon[/b] v{salmon.version}[/url]"
 
 
 def generate_source_links(metadata_urls: list[str], source_url: str | None = None) -> str:
@@ -472,27 +388,4 @@ def generate_source_links(metadata_urls: list[str], source_url: str | None = Non
     Returns:
         BBCode formatted links string.
     """
-    links: list[str] = []
-    unmatched_urls: list[str] = []
-    # The source link's, then each one listed: two forms of one store link list it once.
-    shown = {without_tracking(source_url.strip())} if source_url else set()
-
-    for url in metadata_urls:
-        normalized_url = without_tracking(url.strip())
-        if normalized_url in shown:
-            continue
-        shown.add(normalized_url)
-
-        if name := source_name(normalized_url):
-            links.append(_named_link(normalized_url, name))
-        elif hostname := re.match(r"https?://(?:www\.)?([^/]+)", normalized_url):
-            unmatched_urls.append(f"[url={normalized_url}]{hostname.group(1)}[/url]")
-
-    result = " ".join(links) if cfg.upload.description.icons_in_descriptions else " | ".join(links)
-
-    if unmatched_urls:
-        if links:
-            result += " | "
-        result += " | ".join(unmatched_urls)
-
-    return result
+    return render_links(described_links(metadata_urls, source_url), cfg.upload.description)

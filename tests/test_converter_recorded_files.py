@@ -326,7 +326,7 @@ def test_a_folder_the_run_keeps_is_never_deleted_for_a_transcode(made, tmp_path,
     monkeypatch.setattr(click, "confirm", lambda _text, **_kwargs: True)
     monkeypatch.setattr(conversion_upload, "upload_and_report", upload_and_report)
     monkeypatch.setattr(conversion_upload, "check_folder_structure", check)
-    monkeypatch.setattr(conversion_upload, "generate_transcode_description", lambda *_a, **_k: "desc")
+    monkeypatch.setattr(conversion_upload, "generate_t_description", lambda *_a, **_k: "desc")
     anyio.run(
         lambda: conversion_upload.execute_downconversion_tasks(
             [{"name": "MP3 V0", "action": "transcode", "encoding": "V0"}],
@@ -519,7 +519,7 @@ def test_a_refused_transcode_is_skipped_and_the_next_task_runs(monkeypatch, caps
     monkeypatch.setattr(conversion_upload, "transcode_folder", transcode_folder)
     monkeypatch.setattr(conversion_upload, "upload_and_report", upload_and_report)
     monkeypatch.setattr(conversion_upload, "check_folder_structure", check)
-    monkeypatch.setattr(conversion_upload, "generate_transcode_description", lambda *_a, **_k: "desc")
+    monkeypatch.setattr(conversion_upload, "generate_t_description", lambda *_a, **_k: "desc")
     tasks = [
         {"name": "MP3 320", "action": "transcode", "encoding": "320"},
         {"name": "MP3 V0", "action": "transcode", "encoding": "V0"},

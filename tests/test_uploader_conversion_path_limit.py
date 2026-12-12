@@ -38,8 +38,7 @@ def recorded_checks(monkeypatch):
 def _base_setup(monkeypatch) -> None:
     monkeypatch.setattr(cfg.upload, "multi_tracker_upload", False)
     monkeypatch.setattr(conversion_upload, "downconversion_format", lambda task: ("MP3", "320"))
-    monkeypatch.setattr(conversion_upload, "generate_conversion_description", lambda *a, **k: "desc")
-    monkeypatch.setattr(conversion_upload, "generate_transcode_description", lambda *a, **k: "desc")
+    monkeypatch.setattr(conversion_upload, "generate_t_description", lambda *a, **k: "desc")
     monkeypatch.setattr(
         conversion_upload, "upload_and_report", _returning_async((1, 5, "", None, "https://tracker.test/t"))
     )

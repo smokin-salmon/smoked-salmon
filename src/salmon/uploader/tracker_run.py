@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, Any, cast
 import asyncclick as click
 
 from salmon import cfg, dryrun
-from salmon.converter.downconverting import BitDepth, conversion_note
-from salmon.converter.transcoding import Bitrate, transcode_note
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
 from salmon.trackers.connection import print_certificate_hint
@@ -21,6 +19,7 @@ from salmon.uploader.conversion_choice import (
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
+from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
 from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
@@ -32,6 +31,8 @@ from salmon.uploader.upload import upload_and_report
 from salmon.uploader.upload_checks import _do_not_upload_refusal
 
 if TYPE_CHECKING:
+    from salmon.converter.downconverting import BitDepth
+    from salmon.converter.transcoding import Bitrate
     from salmon.trackers.base import BaseGazelleApi
 
 
@@ -93,14 +94,15 @@ class Turn(enum.Enum):
     NOTHING_MISSING = enum.auto()
 
 
-def converted_from_note(conversion: dict[str, Any] | None, url: str | None) -> str | None:
-    """The conversion note for a folder a converter made, worded as the in-run conversion upload's."""
+def converted_from(conversion: dict[str, Any] | None, url: str | None) -> Conversion | None:
+    """How a folder a converter made was converted (its record), for the description of its upload on its own."""
     if not conversion:
         return None
     click.secho(f"\nThis folder was converted from {conversion.get('source')}; describing the conversion.", fg="cyan")
     if conversion.get("kind") == "transcode":
-        return transcode_note(url or "", cast("Bitrate", conversion.get("bitrate")))
-    return conversion_note(url or "", conversion.get("sample_rate"), cast("BitDepth", conversion.get("bit_depth", 16)))
+        return transcode(url or "", cast("Bitrate", conversion.get("bitrate")), with_source=False)
+    bit_depth = cast("BitDepth", conversion.get("bit_depth", 16))
+    return downconversion(url or "", conversion.get("sample_rate"), bit_depth, with_source=False)
 
 
 def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
@@ -303,7 +305,7 @@ async def upload_to_tracker(
                 release.source_url,
                 run.seedbox_uploader,
                 source=release.source,
-                conversion_note=converted_from_note(release.conversion, group_link),
+                conversion=converted_from(release.conversion, group_link),
                 torrent_notes=release.torrent_notes,
             )
 
