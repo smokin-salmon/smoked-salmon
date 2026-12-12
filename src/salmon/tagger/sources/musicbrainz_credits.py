@@ -71,6 +71,19 @@ def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs:
     return roles, "; ".join(reasons)
 
 
+def credited_name(name: str, credited: str | None, relation_credits: set[str]) -> tuple[str, str]:
+    """The name an artist is credited as in one role on a track, and why: the artist credit's (their first credit's)
+    in every role; else the names that role's relations credit them as, the first in alphabetical order where several
+    differ, so the relations' order decides nothing; else their own."""
+    if credited:
+        return credited, "the artist credit's name, in every role"
+    if len(relation_credits) > 1:
+        return min(relation_credits), "the relations of this role credit several names: the first alphabetically"
+    if relation_credits:
+        return next(iter(relation_credits)), "the name this role's relation credits"
+    return name, "no credited name: the artist's own"
+
+
 def track_credits(
     recording: dict[str, Any], *, classical: bool = False
 ) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
@@ -105,9 +118,7 @@ def track_credits(
         for role in artist_roles(credited_role.get(name), effects.get(name, set()), name in performers)[0]
     ]
     artists = list(dict.fromkeys(artists)) or base
-    # The artist credit's name for every role on the track; else each relation's for its own role, the first in
-    # alphabetical order where several differ, so the relations' order decides nothing.
-    spelled = {(n, r): credited_as.get(n) or min(relation_credits.get((n, r), {n})) for n, r in artists}
+    spelled = {(n, r): credited_name(n, credited_as.get(n), relation_credits.get((n, r), set()))[0] for n, r in artists}
     variations = [
         {"name": name, "role": role, "anv": spelled[name, role]}
         for name, role in artists

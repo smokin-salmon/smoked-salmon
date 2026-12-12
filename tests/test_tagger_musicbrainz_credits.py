@@ -12,6 +12,7 @@ from salmon.tagger.sources import musicbrainz as musicbrainz_tagger
 from salmon.tagger.sources.musicbrainz_credits import (
     Unlisted,
     artist_roles,
+    credited_name,
     relation_role,
     release_is_classical,
     track_credits,
@@ -158,6 +159,25 @@ def test_an_artists_roles_come_with_the_reason_for_them(
     decided, reason = artist_roles(credited, effects, performs)
 
     assert decided == roles
+    assert why in reason
+
+
+@pytest.mark.parametrize(
+    ("credited", "relation_credits", "name", "why"),
+    [
+        ("Kanye West", {"Yeezy"}, "Kanye West", "artist credit"),
+        (None, {"DM", "Depeche"}, "DM", "first alphabetically"),
+        (None, {"DM"}, "DM", "relation credits"),
+        (None, set(), "Depeche Mode", "the artist's own"),
+    ],
+    ids=["credited", "several relation names", "one relation name", "none"],
+)
+def test_an_artists_credited_name_comes_with_the_reason_for_it(
+    credited: str | None, relation_credits: set[str], name: str, why: str
+) -> None:
+    decided, reason = credited_name("Depeche Mode", credited, relation_credits)
+
+    assert decided == name
     assert why in reason
 
 
