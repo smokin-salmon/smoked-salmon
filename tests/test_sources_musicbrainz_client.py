@@ -99,12 +99,22 @@ def test_sixty_artists_are_looked_up_in_two_searches_for_the_first_fifty(server:
 
 
 def test_a_failed_alias_search_is_no_error_and_finds_nothing(server: FakeMusicBrainz) -> None:
-    server.status = [404, 404]
+    # The second search would be answered, and is never sent: no more requests to a MusicBrainz that just failed.
+    server.status = [404]
+    server.body = json.dumps({"artists": [{"id": "artist-28", "aliases": [{"name": "Alias"}]}]})
     ids = [f"artist-{number}" for number in range(30)]
 
     found = anyio.run(MusicBrainzBase().fetch_artist_aliases, ids)
 
     assert found == {}
+    assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize("body", ['{"artists": null}', '{"artists": [{"aliases": []}, "x", null]}', "{}"])
+def test_an_alias_answer_that_is_not_what_it_should_be_finds_nothing(server: FakeMusicBrainz, body: str) -> None:
+    server.body = body
+
+    assert anyio.run(MusicBrainzBase().fetch_artist_aliases, ["artist-1"]) == {}
 
 
 def test_requests_carry_salmons_user_agent(server: FakeMusicBrainz) -> None:

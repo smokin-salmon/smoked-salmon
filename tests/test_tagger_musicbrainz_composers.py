@@ -211,9 +211,120 @@ def test_a_composer_is_credited_under_their_latin_name_from_the_looked_up_aliase
 
 def test_a_composer_with_no_latin_name_is_left_out_and_the_uploader_told(capsys: pytest.CaptureFixture[str]) -> None:
     release = _classical(TCHAIKOVSKY)
-    release[ALIASES] = {}
+    release[ALIASES] = {TCHAIKOVSKY["id"]: [_alias("Чайковский", "ru", primary=True)]}
 
     tracks = anyio.run(Scraper().parse_tracks, release)
 
     assert tracks["1"]["1"]["artists"] == []
-    assert "Пётр Ильич Чайковский" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Пётр Ильич Чайковский" in out
+    assert "no Latin-alphabet" in out
+
+
+def test_a_composer_whose_aliases_were_not_found_is_not_said_to_have_no_latin_name(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The search failed, or was capped, or MusicBrainz's index lagged: a retry may find them.
+    release = _classical(TCHAIKOVSKY)
+    release[ALIASES] = {}
+
+    anyio.run(Scraper().parse_tracks, release)
+
+    out = capsys.readouterr().out
+    assert "Пётр Ильич Чайковский" in out
+    assert "no Latin-alphabet" not in out
+    assert "aliases" in out
+
+
+@pytest.mark.parametrize(
+    "genres",
+    [["minimalism", "contemporary classical"], ["early music"], ["oratorio"], ["lied", "art song"]],
+)
+def test_a_release_with_only_musicbrainzs_narrower_classical_genres_is_classical(genres: list[str]) -> None:
+    release = _classical(TCHAIKOVSKY)
+    release["release-group"] = {"genres": [{"name": genre} for genre in genres]}
+    release[ALIASES] = {TCHAIKOVSKY["id"]: TCHAIKOVSKY_ALIASES}
+
+    tracks = anyio.run(Scraper().parse_tracks, release)
+
+    assert ("Pyotr Ilyich Tchaikovsky", "composer") in tracks["1"]["1"]["artists"]
+
+
+@pytest.mark.parametrize("genres", [["baroque pop", "chamber pop"], ["rock opera"], ["hip hop"], ["symphonic metal"]])
+def test_a_release_with_a_classical_sounding_genre_that_is_not_one_is_not_classical(genres: list[str]) -> None:
+    release = _classical(TCHAIKOVSKY)
+    release["release-group"] = {"genres": [{"name": genre} for genre in genres]}
+
+    tracks = anyio.run(Scraper().parse_tracks, release)
+
+    assert tracks["1"]["1"]["artists"] == []
+
+
+def test_a_composer_who_also_performs_has_one_name_for_all_they_do() -> None:
+    # Bartók at the piano: his artist name is "Bartók Béla", the recording credits him "Béla Bartók".
+    credit = {"name": "Béla Bartók", "joinphrase": "", "artist": {**BARTOK, "aliases": BARTOK_ALIASES}}
+    recording = {
+        "title": "T",
+        "artist-credit": [credit],
+        "relations": [
+            {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": ["piano"],
+                "target-credit": "",
+                "artist": BARTOK,
+            },
+            _performance(BARTOK),
+        ],
+    }
+
+    artists, variations = track_credits(recording, classical=True, named={"fd14da1b": "Béla Bartók"})
+
+    assert artists == [("Béla Bartók", "main"), ("Béla Bartók", "composer")]
+    assert variations == []
+
+
+def test_a_renamed_composer_keeps_the_name_their_relation_credits() -> None:
+    orchestra = {"name": "Orchestra", "joinphrase": "", "artist": {"id": "o", "name": "Orchestra"}}
+    conductor = {"type": "conductor", "target-type": "artist", "attributes": [], "target-credit": "B. Bartók"}
+    recording = {
+        "title": "T",
+        "artist-credit": [orchestra],
+        "relations": [{**conductor, "artist": BARTOK}, _performance(BARTOK)],
+    }
+
+    _, variations = track_credits(recording, classical=True, named={"fd14da1b": "Béla Bartók"})
+
+    assert variations == [{"name": "Béla Bartók", "role": "conductor", "anv": "B. Bartók"}]
+
+
+def test_a_composer_with_no_looked_up_name_is_named_from_the_aliases_on_their_own_artist() -> None:
+    rachmaninov = {
+        "id": "r",
+        "name": "Сергей Васильевич Рахманинов",
+        "aliases": [_alias("Sergei Rachmaninoff", "en", True)],
+    }
+    recording = {"title": "T", "artist-credit": [], "relations": [_performance(rachmaninov, TCHAIKOVSKY)]}
+
+    artists, _ = track_credits(recording, classical=True)
+
+    assert artists == [("Sergei Rachmaninoff", "composer")]
+
+
+@pytest.mark.parametrize("aliases", [[("Czech", "en_GB"), ("English", "en")], [("English", "en"), ("Czech", "en_GB")]])
+def test_the_primary_alias_for_exactly_en_wins_whatever_the_order(aliases: list[tuple[str, str]]) -> None:
+    assert composer_name(TCHAIKOVSKY, [_alias(name, locale, primary=True) for name, locale in aliases])[0] == "English"
+
+
+def test_the_longest_english_alias_is_an_artist_name_that_has_not_ended() -> None:
+    aliases = [
+        _alias("Sergei Prokofiev", "en"),
+        {**_alias("Sergei Sergeyevich Prokofiev", "en"), "type": "Legal name"},
+        {**_alias("S. S. Prokofiev (old)", "en"), "ended": True},
+    ]
+
+    assert composer_name({"id": "p", "name": "Сергей Прокофьев"}, aliases)[0] == "Sergei Prokofiev"
+
+
+def test_a_modifier_letter_does_not_make_a_latin_name_not_latin() -> None:
+    assert composer_name({"id": "s", "name": "Saʿid"}, [])[0] == "Saʿid"

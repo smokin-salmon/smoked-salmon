@@ -75,8 +75,8 @@ class Scraper(MusicBrainzBase, MetadataMixin):
         return release
 
     async def composer_aliases(self, release: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
-        """The aliases of the composers a classical release's works name that the release gives none for, in one
-        bounded search (`fetch_artist_aliases`); none, and no request, for a release that is not classical."""
+        """The aliases of the composers a classical release's works name that the release gives none for, from a
+        bounded lookup (`fetch_artist_aliases`); none, and no request, for a release that is not classical."""
         if not release_is_classical(release):
             return {}
         ids = unaliased_composers(release)
@@ -170,9 +170,11 @@ class Scraper(MusicBrainzBase, MetadataMixin):
     async def parse_tracks(self, soup):
         tracks = defaultdict(dict)
         classical = release_is_classical(soup)
-        named = composer_names(soup, soup.get(ALIASES) or {}) if classical else {}
-        for name in unnamed_composers(soup, named):
-            click.secho(f"MusicBrainz names the composer {name} in no Latin-alphabet form: not credited.", fg="yellow")
+        looked_up = soup.get(ALIASES) or {}
+        named = composer_names(soup, looked_up) if classical else {}
+        for name, has_aliases in unnamed_composers(soup, named, looked_up) if classical else []:
+            why = "in no Latin-alphabet form" if has_aliases else "with no aliases found (the lookup may have failed)"
+            click.secho(f"MusicBrainz names the composer {name} {why}: not credited.", fg="yellow")
         for disc in soup["media"]:
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):

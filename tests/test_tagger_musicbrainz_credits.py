@@ -445,12 +445,12 @@ def test_a_works_composer_is_a_composer_credit_on_a_classical_release() -> None:
     # work names its composer.
     recording = _recording(
         [_credit("Krystian Zimerman", "Krystian Zimerman")],
-        [_work_relation(("composer", "Сергей Васильевич Рахманинов"), ("revised by", "Сергей Васильевич Рахманинов"))],
+        [_work_relation(("composer", "Sergei Rachmaninoff"), ("revised by", "Sergei Rachmaninoff"))],
     )
 
     artists, _ = track_credits(recording, classical=True)
 
-    assert artists == [("Krystian Zimerman", "main"), ("Сергей Васильевич Рахманинов", "composer")]
+    assert artists == [("Krystian Zimerman", "main"), ("Sergei Rachmaninoff", "composer")]
 
 
 def test_a_works_composer_is_no_credit_on_any_other_release() -> None:

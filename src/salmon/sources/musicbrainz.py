@@ -20,7 +20,7 @@ from .base import BaseScraper
 
 MAX_REQUESTS = 2  # One retry, and only for a failure that may pass
 ALIAS_SEARCH_IDS = 25  # Artist ids to an alias search (MusicBrainz's search takes a Lucene query)
-MAX_ALIAS_SEARCHES = 2  # A release's composers cost at most this many requests, whatever their number
+MAX_ALIAS_SEARCHES = 2  # A release's composers cost at most this many searches, whatever their number
 MAX_REDIRECTS = 5  # The Cover Art Archive sends its image list on to archive.org in two
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
@@ -146,9 +146,10 @@ class MusicBrainzBase(BaseScraper):
         )
 
     async def fetch_artist_aliases(self, ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
-        """The aliases of artists, by MusicBrainz id: an artist search over their ids, ALIAS_SEARCH_IDS to a request
-        and at most MAX_ALIAS_SEARCHES requests, so no release costs more than that. Ids past the cap are left
-        out, and so is every id after a failed search: the answer is whatever was found, never an error."""
+        """The aliases of artists, by MusicBrainz id: an artist search over their ids, ALIAS_SEARCH_IDS to a search and
+        at most MAX_ALIAS_SEARCHES searches (each with `get_json`'s one retry), so no release costs more than that.
+        Ids past the cap are left out, and so is every id after a failed search: the answer is whatever was found,
+        and an answer that is not what MusicBrainz sends finds nothing, never an error."""
         found: dict[str, list[dict[str, Any]]] = {}
         for chunk in itertools.batched(ids[: ALIAS_SEARCH_IDS * MAX_ALIAS_SEARCHES], ALIAS_SEARCH_IDS, strict=False):
             query = {"query": f"arid:({' OR '.join(chunk)})", "limit": str(len(chunk))}
@@ -156,8 +157,9 @@ class MusicBrainzBase(BaseScraper):
                 answer = await self.get_json("/artist", query)
             except ScrapeError:
                 break
-            for artist in answer.get("artists", []):
-                found[artist["id"]] = artist.get("aliases", [])
+            for artist in answer.get("artists") or []:
+                if isinstance(artist, dict) and artist.get("id"):
+                    found[artist["id"]] = artist.get("aliases") or []
         return found
 
     async def fetch_cover_art(self, mbid: str) -> dict:
