@@ -156,6 +156,24 @@
      "name": "Emmylou Harris"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "country",
+    "count": 2
+   },
+   {
+    "name": "country rock",
+    "count": 2
+   },
+   {
+    "name": "folk rock",
+    "count": 2
+   },
+   {
+    "name": "rock",
+    "count": 3
+   }
   ]
  },
  "release-events": [
@@ -900,5 +918,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

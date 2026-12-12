@@ -534,7 +534,8 @@
      "name": "Fritz Reiner"
     }
    }
-  ]
+  ],
+  "genres": []
  },
  "release-events": [
   {
@@ -1515,5 +1516,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

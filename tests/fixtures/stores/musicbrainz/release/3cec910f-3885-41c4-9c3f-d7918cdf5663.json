@@ -57,6 +57,24 @@
      "name": "Nirvana"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "alternative rock",
+    "count": 24
+   },
+   {
+    "name": "grunge",
+    "count": 52
+   },
+   {
+    "name": "punk rock",
+    "count": 2
+   },
+   {
+    "name": "rock",
+    "count": 7
+   }
   ]
  },
  "release-events": [
@@ -2270,5 +2288,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

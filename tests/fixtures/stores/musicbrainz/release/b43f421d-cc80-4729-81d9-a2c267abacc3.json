@@ -48,6 +48,40 @@
      "name": "Santana"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "blues rock",
+    "count": 8
+   },
+   {
+    "name": "hard rock",
+    "count": 1
+   },
+   {
+    "name": "jazz",
+    "count": 1
+   },
+   {
+    "name": "latin",
+    "count": 2
+   },
+   {
+    "name": "latin pop",
+    "count": 1
+   },
+   {
+    "name": "latin rock",
+    "count": 7
+   },
+   {
+    "name": "pop rock",
+    "count": 1
+   },
+   {
+    "name": "rock",
+    "count": 9
+   }
   ]
  },
  "release-events": [
@@ -1027,5 +1061,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

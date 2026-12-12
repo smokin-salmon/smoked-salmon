@@ -87,6 +87,32 @@
      "name": "Kruder & Dorfmeister"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "blues",
+    "count": 3
+   },
+   {
+    "name": "breaks",
+    "count": 4
+   },
+   {
+    "name": "downtempo",
+    "count": 4
+   },
+   {
+    "name": "drum and bass",
+    "count": 1
+   },
+   {
+    "name": "electronic",
+    "count": 3
+   },
+   {
+    "name": "rock",
+    "count": 3
+   }
   ]
  },
  "release-events": [
@@ -789,5 +815,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

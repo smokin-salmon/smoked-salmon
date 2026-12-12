@@ -246,6 +246,16 @@
      "name": "John Coltrane"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "hard bop",
+    "count": 1
+   },
+   {
+    "name": "jazz",
+    "count": 4
+   }
   ]
  },
  "release-events": [
@@ -590,5 +600,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

@@ -25,7 +25,7 @@ as MusicBrainz asks.
 
 Includes for a release:
 `artists labels recordings release-groups media artist-credits artist-rels
-recording-level-rels`, and for the casebook's releases (both keys) also
+recording-level-rels genres` (`genres` since #1136), and for the casebook's releases (both keys) also
 `aliases release-group-level-rels` (#1133).
 
 These answers were first recorded in both of MusicBrainz's formats, XML and
@@ -46,12 +46,15 @@ Mozart concertos and *I giorni*). Barenboim conducts and plays on his, so his pe
 credit beside the conductor one. *West Side Story*'s recordings have been renamed on MusicBrainz since, so it was left
 as recorded on 2026-11-29; Bernstein has no performer relation there.
 
+The genres of the release and its release group, which say whether a release is classical (#1136), were added to
+every answer from fetches between 2026-11-29 and 2026-12-07; the rest of each answer is as above.
+
 Each answer keeps only the fields salmon's parsers read:
 
 | Part | Kept |
 | --- | --- |
-| release | id, title, date, barcode, release event dates, the cover's `front` flag |
-| release group | id, title, first release date, primary and secondary types |
+| release | id, title, date, barcode, release event dates, the cover's `front` flag, genres (name, count) |
+| release group | id, title, first release date, primary and secondary types, genres (name, count) |
 | label info | label name, catalogue number |
 | medium | position, format |
 | track | id, position, number, title, artist credit |

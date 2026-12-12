@@ -41,7 +41,8 @@
      "name": "Asking Alexandria"
     }
    }
-  ]
+  ],
+  "genres": []
  },
  "release-events": [
   {
@@ -348,5 +349,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

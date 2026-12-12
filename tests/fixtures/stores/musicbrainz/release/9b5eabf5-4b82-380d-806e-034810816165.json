@@ -336,6 +336,12 @@
      "name": "Marilyn Horne"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 2
+   }
   ]
  },
  "release-events": [
@@ -2167,6 +2173,20 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "classical",
+   "count": 1
+  },
+  {
+   "name": "contemporary classical",
+   "count": 1
+  },
+  {
+   "name": "opera",
+   "count": 1
   }
  ]
 }

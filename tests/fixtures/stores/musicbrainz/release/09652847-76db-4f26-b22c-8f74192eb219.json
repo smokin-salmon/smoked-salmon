@@ -131,6 +131,28 @@
      "name": "Earth, Wind & Fire"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "disco",
+    "count": 2
+   },
+   {
+    "name": "funk",
+    "count": 7
+   },
+   {
+    "name": "jazz-funk",
+    "count": 1
+   },
+   {
+    "name": "r&b",
+    "count": 2
+   },
+   {
+    "name": "soul",
+    "count": 5
+   }
   ]
  },
  "release-events": [
@@ -404,5 +426,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

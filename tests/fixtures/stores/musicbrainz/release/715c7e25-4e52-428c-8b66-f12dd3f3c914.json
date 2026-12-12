@@ -39,6 +39,24 @@
      "name": "Rush"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "art rock",
+    "count": 1
+   },
+   {
+    "name": "hard rock",
+    "count": 9
+   },
+   {
+    "name": "progressive rock",
+    "count": 17
+   },
+   {
+    "name": "rock",
+    "count": 8
+   }
   ]
  },
  "release-events": [
@@ -281,5 +299,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

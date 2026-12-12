@@ -138,6 +138,20 @@
      "name": "Ye"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "hip hop",
+    "count": 10
+   },
+   {
+    "name": "pop rap",
+    "count": 5
+   },
+   {
+    "name": "pop soul",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -1848,5 +1862,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

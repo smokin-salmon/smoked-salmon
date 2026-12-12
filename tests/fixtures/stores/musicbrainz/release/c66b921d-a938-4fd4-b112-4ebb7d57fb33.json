@@ -51,6 +51,48 @@
      "name": "Depeche Mode"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "alternative dance",
+    "count": 2
+   },
+   {
+    "name": "alternative rock",
+    "count": 2
+   },
+   {
+    "name": "downtempo",
+    "count": 2
+   },
+   {
+    "name": "electro",
+    "count": 3
+   },
+   {
+    "name": "electronic",
+    "count": 5
+   },
+   {
+    "name": "new romantic",
+    "count": 1
+   },
+   {
+    "name": "new wave",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 1
+   },
+   {
+    "name": "synth-pop",
+    "count": 1
+   },
+   {
+    "name": "techno",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -1769,5 +1811,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

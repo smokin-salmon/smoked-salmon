@@ -372,6 +372,16 @@
      "name": "Daniel Barenboim"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 2
+   },
+   {
+    "name": "concerto",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -852,6 +862,16 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "classical",
+   "count": 1
+  },
+  {
+   "name": "concerto",
+   "count": 1
   }
  ]
 }

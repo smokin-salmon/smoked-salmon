@@ -57,6 +57,12 @@
      "name": "Ludovico Einaudi"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 4
+   }
   ]
  },
  "release-events": [
@@ -738,6 +744,12 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "classical",
+   "count": 1
   }
  ]
 }

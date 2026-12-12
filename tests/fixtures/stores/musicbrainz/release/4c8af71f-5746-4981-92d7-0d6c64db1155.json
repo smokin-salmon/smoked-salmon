@@ -84,6 +84,28 @@
      "name": "Miles Davis"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "cool jazz",
+    "count": 7
+   },
+   {
+    "name": "hard bop",
+    "count": 3
+   },
+   {
+    "name": "jazz",
+    "count": 28
+   },
+   {
+    "name": "modal jazz",
+    "count": 4
+   },
+   {
+    "name": "post-bop",
+    "count": 2
+   }
   ]
  },
  "release-events": [
@@ -264,5 +286,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

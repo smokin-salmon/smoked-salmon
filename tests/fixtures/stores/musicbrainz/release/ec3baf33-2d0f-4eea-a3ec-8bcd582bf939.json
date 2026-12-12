@@ -806,6 +806,28 @@
      "name": "Lady Gaga"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "dance",
+    "count": 2
+   },
+   {
+    "name": "electronic",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 2
+   },
+   {
+    "name": "progressive house",
+    "count": 1
+   },
+   {
+    "name": "synth-pop",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -1587,5 +1609,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

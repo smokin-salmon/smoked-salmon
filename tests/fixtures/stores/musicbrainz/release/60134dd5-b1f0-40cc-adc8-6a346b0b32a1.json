@@ -29,6 +29,32 @@
      "name": "Marcus King"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "blues",
+    "count": 2
+   },
+   {
+    "name": "blues rock",
+    "count": 2
+   },
+   {
+    "name": "boogie rock",
+    "count": 1
+   },
+   {
+    "name": "rock",
+    "count": 2
+   },
+   {
+    "name": "rock and roll",
+    "count": 1
+   },
+   {
+    "name": "southern rock",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -432,5 +458,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

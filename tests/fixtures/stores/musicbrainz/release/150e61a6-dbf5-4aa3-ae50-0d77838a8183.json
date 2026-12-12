@@ -69,6 +69,24 @@
      ]
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "cool jazz",
+    "count": 3
+   },
+   {
+    "name": "instrumental",
+    "count": 1
+   },
+   {
+    "name": "jazz",
+    "count": 7
+   },
+   {
+    "name": "post-bop",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -431,6 +449,12 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "jazz",
+   "count": 1
   }
  ]
 }

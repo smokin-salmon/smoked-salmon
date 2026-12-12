@@ -102,6 +102,16 @@
      "name": "Miles Davis Quintet"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "hard bop",
+    "count": 4
+   },
+   {
+    "name": "jazz",
+    "count": 6
+   }
   ]
  },
  "release-events": [
@@ -312,6 +322,12 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "jazz",
+   "count": 1
   }
  ]
 }

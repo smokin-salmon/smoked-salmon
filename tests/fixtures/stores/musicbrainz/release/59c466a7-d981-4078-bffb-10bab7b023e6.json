@@ -57,6 +57,52 @@
      "name": "Queen"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "arena rock",
+    "count": 3
+   },
+   {
+    "name": "art rock",
+    "count": 9
+   },
+   {
+    "name": "baroque pop",
+    "count": 5
+   },
+   {
+    "name": "classic rock",
+    "count": 4
+   },
+   {
+    "name": "glam rock",
+    "count": 7
+   },
+   {
+    "name": "hard rock",
+    "count": 18
+   },
+   {
+    "name": "music hall",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 3
+   },
+   {
+    "name": "pop rock",
+    "count": 3
+   },
+   {
+    "name": "progressive rock",
+    "count": 4
+   },
+   {
+    "name": "rock",
+    "count": 14
+   }
   ]
  },
  "release-events": [
@@ -460,5 +506,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

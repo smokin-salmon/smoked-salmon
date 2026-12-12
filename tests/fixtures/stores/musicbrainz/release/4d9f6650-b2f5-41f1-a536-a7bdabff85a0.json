@@ -555,6 +555,12 @@
      "name": "Chicago Symphony Orchestra"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -2727,5 +2733,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

@@ -603,6 +603,16 @@
      "name": "Herbert von Karajan"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 2
+   },
+   {
+    "name": "opera",
+    "count": 2
+   }
   ]
  },
  "release-events": [
@@ -6237,5 +6247,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

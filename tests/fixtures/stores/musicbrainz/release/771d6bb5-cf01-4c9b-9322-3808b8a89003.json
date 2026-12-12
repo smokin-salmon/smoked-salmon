@@ -83,7 +83,8 @@
     "joinphrase": "",
     "name": "Max Richter"
    }
-  ]
+  ],
+  "genres": []
  },
  "label-info": [
   {
@@ -1214,5 +1215,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }
