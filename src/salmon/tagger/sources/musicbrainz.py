@@ -9,7 +9,7 @@ from salmon.errors import ScrapeError
 from salmon.sources import MusicBrainzBase, is_placeholder_catno
 from salmon.sources.musicbrainz import NotFoundError
 from salmon.tagger.sources.base import MetadataMixin, add_track
-from salmon.tagger.sources.musicbrainz_credits import track_credits
+from salmon.tagger.sources.musicbrainz_credits import release_is_classical, track_credits
 
 RELEASE_TYPES = {
     "Album": "Album",
@@ -151,11 +151,12 @@ class Scraper(MusicBrainzBase, MetadataMixin):
 
     async def parse_tracks(self, soup):
         tracks = defaultdict(dict)
+        classical = release_is_classical(soup)
         for disc in soup["media"]:
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):
                 try:
-                    artists, variations = track_credits(track["recording"])
+                    artists, variations = track_credits(track["recording"], classical=classical)
                     new_track = self.generate_track(
                         trackno=track["number"],
                         discno=disc["position"],

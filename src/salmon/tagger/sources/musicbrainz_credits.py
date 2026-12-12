@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from salmon.common import RE_FEAT_JOIN
 from salmon.common.credits import Role
+from salmon.tagger.sources.base import is_classical_release
 
 # A relation that takes its artist out of the track's credits: MusicBrainz credits the chorus master on the recording,
 # but the chorus master did not perform the track.
@@ -28,13 +29,16 @@ def parse_artists(artist_credits: list[dict[str, Any]]) -> list[tuple[str, Role]
     return artists
 
 
-def relation_role(relation: dict[str, Any]) -> tuple[Role | Unlisted | None, str]:
+def relation_role(relation: dict[str, Any], classical: bool) -> tuple[Role | Unlisted | None, str]:
     """What a relation to an artist says of the track's credits, and why: the role it gives its artist, "unlisted"
     where they are not an artist of the track, or None where it adds nothing to the credit by itself (a performer's
-    instrument, a producer)."""
+    instrument, a producer). A conductor or chorus master relation counts on a classical release only, as the other
+    stores read a conductor (EXTRA_ROLES)."""
     kind = relation["type"]
     if kind == "remixer":
         return "remixer", "remixer relation"
+    if kind in ("conductor", "chorus master") and not classical:
+        return None, f"a {kind} relation counts on a classical release only"
     if kind == "conductor":
         return "conductor", "conductor relation"
     if kind == "chorus master":
@@ -67,11 +71,13 @@ def artist_roles(credited: Role | None, effects: set[Role | Unlisted], performs:
     return roles, "; ".join(reasons)
 
 
-def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
+def track_credits(
+    recording: dict[str, Any], *, classical: bool = False
+) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
     """A recording's credits as MusicBrainz states them: its artist credit, with what its artist relations say of
-    each artist applied (`artist_roles`), each name and role once, and the name each artist is credited as where it is
-    not their own (#1114), in the shape Discogs' variations have: the artist's name and role, and the name they are
-    credited as."""
+    each artist applied (`artist_roles`; a conductor's on a classical release only), each name and role once, and the
+    name each artist is credited as where it is not their own (#1114), in the shape Discogs' variations have: the
+    artist's name and role, and the name they are credited as."""
     credits = recording["artist-credit"]
     base = parse_artists(credits)
     # Each artist's first credit, whose role credited_role takes too.
@@ -85,7 +91,7 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
         name = relation["artist"]["name"]
         if relation["type"] in _PERFORMER_RELATIONS:
             performers.add(name)
-        role, _ = relation_role(relation)
+        role, _ = relation_role(relation, classical)
         if role is None:
             continue
         effects.setdefault(name, set()).add(role)
@@ -108,3 +114,39 @@ def track_credits(recording: dict[str, Any]) -> tuple[list[tuple[str, Role]], li
         if spelled[name, role] != name
     ]
     return artists, variations
+
+
+def release_genres(release: dict[str, Any]) -> list[str]:
+    """The genres MusicBrainz gives a release and its release group, which often carries them alone. Read for the
+    classical gate only: the release's own genres in the merge are left as they were."""
+    group = release.get("release-group") or {}
+    return [genre["name"] for genre in [*(release.get("genres") or []), *(group.get("genres") or [])]]
+
+
+# MusicBrainz's genres that name classical music on their own, where salmon's genre table (the other stores' gate)
+# knows only classical, baroque, chamber music, choral, modern classical, opera and orchestral.
+_CLASSICAL_GENRES = frozenset(
+    {
+        "contemporary classical",
+        "minimalism",
+        "post-minimalism",
+        "early music",
+        "renaissance",
+        "romantic classical",
+        "impressionism",
+        "symphony",
+        "concerto",
+        "string quartet",
+        "oratorio",
+        "operetta",
+        "lied",
+        "art song",
+    }
+)
+
+
+def release_is_classical(release: dict[str, Any]) -> bool:
+    """Whether a release is classical by its own or its release group's genres: salmon's table, as for the other
+    stores (EXTRA_ROLES), or one of MusicBrainz's narrower classical genres."""
+    genres = release_genres(release)
+    return is_classical_release(genres) or any(genre.lower() in _CLASSICAL_GENRES for genre in genres)

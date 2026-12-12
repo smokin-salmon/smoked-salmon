@@ -9,7 +9,13 @@ import pytest
 
 from salmon.common.credits import Role
 from salmon.tagger.sources import musicbrainz as musicbrainz_tagger
-from salmon.tagger.sources.musicbrainz_credits import Unlisted, artist_roles, relation_role, track_credits
+from salmon.tagger.sources.musicbrainz_credits import (
+    Unlisted,
+    artist_roles,
+    relation_role,
+    release_is_classical,
+    track_credits,
+)
 
 
 def _credit(credited: str, artist: str, joinphrase: str = "") -> dict:
@@ -44,7 +50,7 @@ def test_a_credit_whose_name_differs_from_its_artists_is_kept_as_a_variation() -
 def test_a_credit_named_as_its_artist_has_no_variation() -> None:
     credits = [_credit("Lady Gaga", "Lady Gaga", " feat. "), _credit("The RZA", "RZA")]
 
-    _, variations = track_credits(_recording(credits))
+    _, variations = track_credits(_recording(credits), classical=True)
 
     assert variations == [{"name": "RZA", "role": "guest", "anv": "The RZA"}]
 
@@ -68,6 +74,54 @@ def test_a_tracks_claims_carry_its_credited_names_and_guess_nothing() -> None:
 
 
 @pytest.mark.parametrize(
+    ("genres", "artists"),
+    [
+        (["classical", "concerto"], [("Berliner Philharmoniker", "main"), ("Herbert von Karajan", "conductor")]),
+        (["pop"], [("Berliner Philharmoniker", "main"), ("Herbert von Karajan", "main")]),
+        ([], [("Berliner Philharmoniker", "main"), ("Herbert von Karajan", "main")]),
+    ],
+    ids=["classical", "not classical", "no genre"],
+)
+def test_the_parser_reads_a_conductor_relation_by_the_release_groups_genres(genres: list[str], artists: list) -> None:
+    track = {
+        "number": "1",
+        "title": "Symphony No. 5",
+        "recording": _recording(
+            [
+                _credit("Berliner Philharmoniker", "Berliner Philharmoniker", ", "),
+                _credit("Karajan", "Herbert von Karajan"),
+            ],
+            [_relation("conductor", "Herbert von Karajan")],
+        ),
+    }
+    release = {
+        "release-group": {"genres": [{"name": g} for g in genres]},
+        "media": [{"position": 1, "tracks": [track]}],
+    }
+
+    tracks = anyio.run(musicbrainz_tagger.Scraper().parse_tracks, release)
+
+    assert tracks["1"]["1"]["artists"] == artists
+
+
+@pytest.mark.parametrize(
+    "genres",
+    [["minimalism", "contemporary classical"], ["early music"], ["oratorio"], ["lied", "art song"], ["Opera"]],
+)
+def test_a_release_with_musicbrainzs_narrower_classical_genres_is_classical(genres: list[str]) -> None:
+    assert release_is_classical({"release-group": {"genres": [{"name": genre} for genre in genres]}})
+
+
+@pytest.mark.parametrize("genres", [["baroque pop", "chamber pop"], ["rock opera"], ["hip hop"], ["symphonic metal"]])
+def test_a_release_with_a_classical_sounding_genre_that_is_not_one_is_not_classical(genres: list[str]) -> None:
+    assert not release_is_classical({"release-group": {"genres": [{"name": genre} for genre in genres]}})
+
+
+def test_a_releases_own_genres_count_beside_its_release_groups() -> None:
+    assert release_is_classical({"genres": [{"name": "classical"}], "release-group": {"genres": []}})
+
+
+@pytest.mark.parametrize(
     ("relation", "role"),
     [
         (_relation("remixer", "Passion Pit"), "remixer"),
@@ -80,7 +134,7 @@ def test_a_tracks_claims_carry_its_credited_names_and_guess_nothing() -> None:
     ],
 )
 def test_a_relation_gives_a_role_withdraws_the_credit_or_says_nothing(relation: dict, role: str | None) -> None:
-    decided, reason = relation_role(relation)
+    decided, reason = relation_role(relation, classical=True)
 
     assert decided == role
     assert reason
@@ -116,10 +170,38 @@ def test_a_conductor_relation_makes_a_credited_main_the_conductor() -> None:
         [_relation("conductor", "Herbert von Karajan")],
     )
 
-    artists, variations = track_credits(recording)
+    artists, variations = track_credits(recording, classical=True)
 
     assert artists == [("Berliner Philharmoniker", "main"), ("Herbert von Karajan", "conductor")]
     assert variations == []
+
+
+@pytest.mark.parametrize("kind", ["conductor", "chorus master"])
+def test_a_conductor_or_chorus_master_relation_says_nothing_off_a_classical_release(kind: str) -> None:
+    decided, reason = relation_role(_relation(kind, "David Campbell"), classical=False)
+
+    assert decided is None
+    assert "classical release only" in reason
+
+
+def test_a_remixer_relation_counts_on_any_release() -> None:
+    assert relation_role(_relation("remixer", "PNAU"), classical=False)[0] == "remixer"
+
+
+def test_off_a_classical_release_a_conductor_relation_neither_adds_nor_moves_a_credit() -> None:
+    recording = _recording(
+        [_credit("Elton John", "Elton John", " & "), _credit("Stevie Wonder", "Stevie Wonder")],
+        [
+            _relation("conductor", "David Campbell"),
+            _relation("conductor", "Stevie Wonder"),
+            _relation("chorus master", "Elton John"),
+            _relation("remixer", "PNAU"),
+        ],
+    )
+
+    artists, _ = track_credits(recording)
+
+    assert artists == [("Elton John", "main"), ("Stevie Wonder", "main"), ("PNAU", "remixer")]
 
 
 def test_a_chorus_master_is_not_an_artist_of_the_track() -> None:
@@ -131,7 +213,7 @@ def test_a_chorus_master_is_not_an_artist_of_the_track() -> None:
         [_relation("chorus master", "Walter Hagen-Groll")],
     )
 
-    artists, _ = track_credits(recording)
+    artists, _ = track_credits(recording, classical=True)
 
     assert artists == [("Chor der Deutschen Oper Berlin", "main")]
 
@@ -143,7 +225,7 @@ def test_a_relations_credited_name_is_the_variation_of_the_role_it_gives() -> No
         [_relation("conductor", "小澤征爾", credited="Seiji Ozawa")],
     )
 
-    artists, variations = track_credits(recording)
+    artists, variations = track_credits(recording, classical=True)
 
     assert artists == [("Krystian Zimerman", "main"), ("小澤征爾", "conductor")]
     assert variations == [{"name": "小澤征爾", "role": "conductor", "anv": "Seiji Ozawa"}]
@@ -158,7 +240,7 @@ def test_a_remixer_the_credit_lacks_is_added_with_the_name_the_relation_credits_
         ],
     )
 
-    artists, variations = track_credits(recording)
+    artists, variations = track_credits(recording, classical=True)
 
     assert artists == [("Lady Gaga", "main"), ("Richard “Humpty” Vission", "remixer")]
     assert variations == [{"name": "Richard “Humpty” Vission", "role": "remixer", "anv": "Richard Vission"}]
@@ -172,7 +254,7 @@ def test_a_credited_main_who_also_remixes_keeps_main_for_the_merge_to_decide() -
         [_relation("remixer", "Depeche Mode")],
     )
 
-    artists, _ = track_credits(recording)
+    artists, _ = track_credits(recording, classical=True)
 
     assert artists == [("Depeche Mode", "main"), ("Depeche Mode", "remixer")]
 
@@ -186,7 +268,10 @@ def test_the_credits_do_not_depend_on_the_order_of_the_relations() -> None:
         _relation("instrument", "Chor", ("piano",)),
     ]
 
-    results = {repr(track_credits(_recording(credits, list(order)))) for order in itertools.permutations(relations)}
+    results = {
+        repr(track_credits(_recording(credits, list(order)), classical=True))
+        for order in itertools.permutations(relations)
+    }
 
     assert len(results) == 1
 
@@ -200,7 +285,10 @@ def test_each_relation_credits_its_own_role_whatever_their_order() -> None:
         _relation("remixer", "C", credited="C1"),
     ]
 
-    results = [track_credits(_recording(credits, list(order)))[1] for order in itertools.permutations(relations)]
+    results = [
+        track_credits(_recording(credits, list(order)), classical=True)[1]
+        for order in itertools.permutations(relations)
+    ]
 
     assert {repr(sorted(variations, key=repr)) for variations in results} == {repr(sorted(results[0], key=repr))}
     assert results[0] == [
@@ -214,7 +302,7 @@ def test_an_artist_credited_twice_takes_role_and_name_from_the_first_credit() ->
     # Keeping both credits, each with its own name and role, waits for claims tied to the artist's MBID (#1114).
     credits = [_credit("Original A", "A", " feat. "), _credit("Guest A", "A")]
 
-    artists, variations = track_credits(_recording(credits))
+    artists, variations = track_credits(_recording(credits), classical=True)
 
     assert artists == [("A", "main")]
     assert variations == [{"name": "A", "role": "main", "anv": "Original A"}]
@@ -235,7 +323,7 @@ def test_a_conductor_who_is_also_the_chorus_master_is_the_conductor() -> None:
     credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll"), _credit("Chor", "Chor")]
     relations = [_relation("conductor", "Walter Hagen-Groll"), _relation("chorus master", "Walter Hagen-Groll")]
 
-    artists, _ = track_credits(_recording(credits, relations))
+    artists, _ = track_credits(_recording(credits, relations), classical=True)
 
     assert artists == [("Walter Hagen-Groll", "conductor"), ("Chor", "main")]
 
@@ -245,7 +333,7 @@ def test_a_conductor_who_also_plays_keeps_their_credit_as_a_performer() -> None:
     credits = [_credit("Daniel Barenboim", "Daniel Barenboim", ", "), _credit("English Chamber Orchestra", "ECO")]
     relations = [_relation("instrument", "Daniel Barenboim", ("piano",)), _relation("conductor", "Daniel Barenboim")]
 
-    artists, _ = track_credits(_recording(credits, relations))
+    artists, _ = track_credits(_recording(credits, relations), classical=True)
 
     assert artists == [("Daniel Barenboim", "main"), ("Daniel Barenboim", "conductor"), ("ECO", "main")]
 
@@ -254,7 +342,7 @@ def test_a_conductor_who_also_plays_keeps_their_credit_as_a_performer() -> None:
 def test_each_performer_relation_keeps_a_conductors_credit(kind: str) -> None:
     credits = [_credit("A", "A")]
 
-    artists, _ = track_credits(_recording(credits, [_relation(kind, "A"), _relation("conductor", "A")]))
+    artists, _ = track_credits(_recording(credits, [_relation(kind, "A"), _relation("conductor", "A")]), classical=True)
 
     assert artists == [("A", "main"), ("A", "conductor")]
 
@@ -262,7 +350,7 @@ def test_each_performer_relation_keeps_a_conductors_credit(kind: str) -> None:
 def test_a_name_and_role_are_on_a_track_once() -> None:
     credits = [_credit("A", "A", " & "), _credit("A", "A")]
 
-    artists, _ = track_credits(_recording(credits, [_relation("conductor", "A")]))
+    artists, _ = track_credits(_recording(credits, [_relation("conductor", "A")]), classical=True)
 
     assert artists == [("A", "conductor")]
 
@@ -270,7 +358,7 @@ def test_a_name_and_role_are_on_a_track_once() -> None:
 def test_a_track_whose_only_credit_is_a_chorus_master_keeps_it() -> None:
     credits = [_credit("Walter Hagen-Groll", "Walter Hagen-Groll")]
 
-    artists, _ = track_credits(_recording(credits, [_relation("chorus master", "Walter Hagen-Groll")]))
+    artists, _ = track_credits(_recording(credits, [_relation("chorus master", "Walter Hagen-Groll")]), classical=True)
 
     assert artists == [("Walter Hagen-Groll", "main")]
 
@@ -278,7 +366,7 @@ def test_a_track_whose_only_credit_is_a_chorus_master_keeps_it() -> None:
 def test_a_credit_with_no_credited_name_has_no_variation() -> None:
     credits = [{"joinphrase": "", "artist": {"name": "Lady Gaga"}}]
 
-    artists, variations = track_credits(_recording(credits))
+    artists, variations = track_credits(_recording(credits), classical=True)
 
     assert artists == [("Lady Gaga", "main")]
     assert variations == []
