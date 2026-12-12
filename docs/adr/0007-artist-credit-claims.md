@@ -225,16 +225,17 @@ stays on the store's title with its version folded back in: a remix can sit in a
   today's stores first would let their known errors win.
   *Amended 2026-11-23 (#869): a store's stated composer or conductor does the same on a classical release: files
   tagged by Picard, whose ARTIST is often the composer alone, lose him as main once a store credits him as composer.*
-  *Amended 2026-11-29 (#1136): MusicBrainz states its credits (`tagger/sources/musicbrainz_credits.py`). A conductor
-  relation makes the credited main the conductor, unless they also performed; a chorus master who did not perform is out;
-  a remixer is added beside their main, for `clean_metadata` to decide; and the name each credit gives its artist is
-  its claim's `credited_as`, as Discogs' ANVs are. On a release whose own or release group genres say classical (salmon's
-  genre table, or one of MusicBrainz's narrower classical genres), the composers of the recording's works are composer
-  credits, in the form RED's composer tag takes: the primary English alias, else the longest other English one, else their
-  own name if every letter is Latin, else left out and said so; a composer who also performs has that one name for all
-  they do on the track. The aliases a release does not give are looked up in artist searches of 25 ids, at most two a
-  release. Known gaps: a release with no genre on MusicBrainz is not classical to salmon, and a composer named only on a
-  work's parent work is not found, as `work-level-rels` gives the performed work's own relations.*
+  *Amended 2026-11-29 (#1136): MusicBrainz states its credits (`tagger/sources/musicbrainz_credits.py`). A remixer
+  relation adds the remixer beside their main, for `clean_metadata` to decide, and the name each credit gives its artist
+  is its claim's `credited_as`, as Discogs' ANVs are. On a release whose own or release group genres say classical
+  (salmon's genre table, or one of MusicBrainz's narrower classical genres), as the other stores read a conductor only
+  there: a conductor relation makes the credited main the conductor, unless they also performed or the track would be
+  left with no main; a chorus master who did not perform is out; and the composers of the recording's works are composer
+  credits, in the form RED's composer tag takes: the primary English alias, else the longest other English one, else
+  their own name if every letter is Latin, else left out and said so; a composer who also performs has that one name for
+  all they do on the track. The aliases a release does not give are looked up in artist searches of 25 ids, at most two
+  a release. Known gaps: a release with no genre on MusicBrainz is not classical to salmon, and a composer named only on
+  a work's parent work is not found, as `work-level-rels` gives the performed work's own relations.*
 
 ### 6. The rules follow the cases, and are expected to change
 
