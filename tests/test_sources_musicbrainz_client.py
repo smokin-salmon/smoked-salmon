@@ -67,6 +67,13 @@ def test_a_release_is_asked_for_with_its_genres(server: FakeMusicBrainz) -> None
     assert "genres" in query["inc"].split()
 
 
+def test_a_release_is_asked_for_with_the_relations_of_its_works(server: FakeMusicBrainz) -> None:
+    anyio.run(MusicBrainzBase().fetch_data, f"https://musicbrainz.org/release/{KIND_OF_BLUE}")
+
+    [(_path, query, _headers)] = server.requests
+    assert {"work-rels", "work-level-rels"} <= set(query["inc"].split())
+
+
 def test_requests_carry_salmons_user_agent(server: FakeMusicBrainz) -> None:
     _get_release()
     anyio.run(MusicBrainzBase().fetch_cover_art, KIND_OF_BLUE)

@@ -33,6 +33,8 @@ INCLUDES = (
     "artist-credits",
     "artist-rels",
     "recording-level-rels",
+    "work-rels",
+    "work-level-rels",
     "genres",
 )
 RETRY_WAIT = 2.0  # Seconds before the retry, unless a 503 names a wait of its own
