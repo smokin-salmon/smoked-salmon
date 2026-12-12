@@ -25,8 +25,8 @@ as MusicBrainz asks.
 
 Includes for a release:
 `artists labels recordings release-groups media artist-credits artist-rels
-recording-level-rels genres` (`genres` since #1136), and for the casebook's releases (both keys) also
-`aliases release-group-level-rels` (#1133).
+recording-level-rels genres work-rels work-level-rels` (the last three since #1136), and for the casebook's releases
+(both keys) also `aliases release-group-level-rels` (#1133).
 
 These answers were first recorded in both of MusicBrainz's formats, XML and
 JSON, fetched one straight after the other. The casebook's `today`, the search
@@ -58,7 +58,7 @@ Each answer keeps only the fields salmon's parsers read:
 | label info | label name, catalogue number |
 | medium | position, format |
 | track | id, position, number, title, artist credit |
-| recording | id, title, first release date, artist credit, and its artist relations of type remixer, conductor and chorus master, and on the releases refreshed on 2026-12-07 the performer ones too (instrument, vocal, performing orchestra, performer): type, direction, attributes, credited name (`target-credit`), the artist (#1136) |
+| recording | id, title, first release date, artist credit, and its artist relations of type remixer, conductor and chorus master, and on the releases refreshed on 2026-12-07 the performer ones too (instrument, vocal, performing orchestra, performer): type, direction, attributes, credited name (`target-credit`), the artist (#1136); and its `performance` relations to works that have composer or arranger relations to an artist: the work's id and title, and each of those relations as above |
 | artist credit | join phrase, credited name, artist id and name |
 | search result | id, title, artist credit, label info, track count, format |
 

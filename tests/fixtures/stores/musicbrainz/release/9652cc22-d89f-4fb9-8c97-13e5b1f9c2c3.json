@@ -1579,6 +1579,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "710830c6-79d6-30ee-956d-f7079681ddf5",
+         "title": "Cello Concerto in B minor, op. 104: I. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1662,6 +1683,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7ac7bb10-188c-3a75-af56-629263fda0c1",
+         "title": "Cello Concerto in B minor, op. 104: II. Adagio ma non troppo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1747,6 +1789,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1a49f8cc-1b48-3b84-b2a8-f8a8fec80b06",
+         "title": "Cello Concerto in B minor, op. 104: III. Finale. Allegro moderato – Andante – Allegro vivo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1830,6 +1893,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0aa6068e-fa38-3474-81cd-d5f366e18b48",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Moderato quasi andante",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1915,6 +1999,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7e5f7d87-d7cb-3caa-b7db-c45720091e2e",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Tema. Moderato semplice",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1998,6 +2103,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "286c3d20-99e5-3d1d-94cd-c192bee9b855",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione I. Tempo del Tema",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2083,6 +2209,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6e00045f-139e-35ca-bbe8-29e77d4cd425",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione II. Tempo del Tema",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2166,6 +2313,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "06f14e3e-7830-38a8-a853-d46a309c8557",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione III. Andante sostenuto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2251,6 +2419,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "310324bd-ca40-3508-879e-c8117a662276",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione IV. Andante grazioso",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2334,6 +2523,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "613efd12-4242-3586-a565-b712ef2775ce",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione V. Allegro moderato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2419,6 +2629,27 @@
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ea229d93-3d5e-3aae-a030-3fd05adb7f81",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione VI. Andante",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2502,6 +2733,27 @@
         "artist": {
          "id": "dea28aa9-1086-4ffa-8739-0ccc759de1ce",
          "name": "Berliner Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "125da14d-1257-324b-9ede-8a95d300e6f7",
+         "title": "Variations on a Rococo Theme for Cello and Orchestra, op. 33: Variazione VII. e Coda. Allegro vivo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9",
+            "name": "Пётр Ильич Чайковский"
+           }
+          }
+         ]
         }
        }
       ]

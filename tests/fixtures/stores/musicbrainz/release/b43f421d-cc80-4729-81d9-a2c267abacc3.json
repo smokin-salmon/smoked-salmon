@@ -299,6 +299,29 @@
          "name": "Everlast"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "97beb69d-7cdb-35aa-bed7-b1f0bdebd6f1",
+         "title": "Put Your Lights On",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa009db4-63c6-4928-b171-e23dd19faded",
+            "name": "Erik Schrody"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -376,6 +399,39 @@
         "artist": {
          "id": "e42680f7-e439-4666-9c2c-536c2b3c6db3",
          "name": "Rob Thomas"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "08662bc5-ba9e-3888-86a7-c8c0495b7b6e",
+         "title": "Smooth",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c0f669f7-3068-4f6e-9cb5-3f18cc7e72d0",
+            "name": "Itaal Shur"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e42680f7-e439-4666-9c2c-536c2b3c6db3",
+            "name": "Rob Thomas"
+           }
+          }
+         ]
         }
        }
       ]
@@ -643,6 +699,29 @@
          "name": "CeeLo Green"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f403f6cb-e5f5-332c-bd88-55e55cd2a555",
+         "title": "Do You Like the Way",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e8414012-4a1c-4ad4-be5e-fc55294e28cc",
+            "name": "Ms. Lauryn Hill"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -810,6 +889,27 @@
          "id": "f9b259f3-6e87-4319-ab86-daf5f66669f5",
          "name": "José Quintana"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5ab7aa10-29f0-330a-8bae-81f73b2e5656",
+         "title": "Corazón espinado",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6e4ade31-1181-4083-aeaa-1a326eda715f",
+            "name": "Fher Olvera"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -907,6 +1007,39 @@
         "artist": {
          "id": "9a3bf45c-347d-4630-894d-7cf3e8e0b632",
          "name": "Santana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e3f2c662-e541-3237-815e-ee2e71823832",
+         "title": "El farol",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "b8f01aa3-5ebd-4dd9-906b-febb2e1bf0df",
+            "name": "K.C. Porter"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "f7fda030-0ba1-42e9-a385-3deebc939bc9",
+            "name": "Carlos Santana"
+           }
+          }
+         ]
         }
        }
       ]

@@ -222,6 +222,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "70f619c1-d9a5-3faa-b972-0e86f5582c6f",
+         "title": "String Quartet no. 1, Sz. 40, BB 52: I. Lento",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -251,6 +274,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "29db24f9-8ee9-3072-b7f1-5153f85c0585",
+         "title": "String Quartet no. 1, Sz. 40, BB 52: II. Allegretto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -284,6 +330,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4cc1937b-51c5-3576-919b-899e449a8258",
+         "title": "String Quartet no. 1, Sz. 40, BB 52: Introduzione [Allegro] – III. Allegro vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -313,6 +382,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8696d19d-a272-3662-9451-c535ec5314c0",
+         "title": "String Quartet no. 3, Sz. 85, BB 93: I. Prima parte. Moderato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -346,6 +438,50 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6017b9e9-089d-3ac3-b163-b45f4f7c69c5",
+         "title": "String Quartet no. 3, Sz. 85, BB 93: II. Seconda parte. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "09c86e50-b3a5-3c09-bc0b-d6d21e32845e",
+         "title": "String Quartet no. 3, Sz. 85, BB 93: III. Ricapitulazione della prima parte. Moderato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -375,6 +511,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "89a2d69d-4b91-306f-9e79-870315a698c4",
+         "title": "String Quartet no. 3, Sz. 85, BB 93: IV. Coda. Allegro molto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -408,6 +567,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8ed2dd06-62ef-3519-9f34-40c4e8ba0008",
+         "title": "String Quartet no. 5, Sz. 102, BB 110: I. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -437,6 +619,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b0644ccc-8041-3075-9dc8-ec8cce8d1d92",
+         "title": "String Quartet no. 5, Sz. 102, BB 110: II. Adagio molto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -470,6 +675,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17ec4ad0-06fd-3f11-bf01-ff38725e6ef2",
+         "title": "String Quartet no. 5, Sz. 102, BB 110: III. Scherzo, alla bulgarese. Trio",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -501,6 +729,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ac28a220-59de-333b-a313-b96235fc5a9c",
+         "title": "String Quartet no. 5, Sz. 102, BB 110: IV. Andante",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -530,6 +781,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8cdebd45-7560-37bd-b22d-dd8dff91828e",
+         "title": "String Quartet no. 5, Sz. 102, BB 110: V. Finale. Allegro vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -569,6 +843,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "756fdaf8-6cf4-3c8c-8115-ee7e3209dbe2",
+         "title": "String Quartet no. 2, op. 17, Sz. 67, BB 75: I. Moderato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -598,6 +895,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "13e96450-2956-3f52-9d08-d847dd88c6b1",
+         "title": "String Quartet no. 2, op. 17, Sz. 67, BB 75: II. Allegro molto capriccioso",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -631,6 +951,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "911378a7-9760-38d1-8726-a4b01f6334b8",
+         "title": "String Quartet no. 2, op. 17, Sz. 67, BB 75: III. Lento",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -660,6 +1003,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6a25bca8-cdda-3a6d-bc60-fc3933c22d4d",
+         "title": "String Quartet no. 4, Sz. 91, BB 95: I. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -693,6 +1059,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1ea0f1f2-0724-3df4-9e4b-2078bedb83c0",
+         "title": "String Quartet no. 4, Sz. 91, BB 95: II. Prestissimo, con sordino",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -722,6 +1111,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4c4797ac-de5f-33cf-bd72-0282b432d869",
+         "title": "String Quartet no. 4, Sz. 91, BB 95: III. Non troppo lento",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -801,6 +1213,29 @@
          ]
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "76cca2d1-cf28-3836-949b-023e441fa910",
+         "title": "String Quartet no. 4, Sz. 91, BB 95: IV. Allegretto pizzicato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -830,6 +1265,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9d661d64-df16-3204-8cf7-bc932feffc56",
+         "title": "String Quartet no. 4, Sz. 91, BB 95: V. Allegro molto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -863,6 +1321,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f2456b2a-c786-3eef-a5bc-dcaafb609ed0",
+         "title": "String Quartet no. 6, Sz. 114, BB 119: I. Mesto. Vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -892,6 +1373,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "07330bbd-1436-35af-8013-71b71a48cd38",
+         "title": "String Quartet no. 6, Sz. 114, BB 119: II. Mesto. Marcia",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]
@@ -925,6 +1429,29 @@
          "name": "Emerson String Quartet"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "edee7a70-83d3-311a-8422-3e41e47a21c6",
+         "title": "String Quartet no. 6, Sz. 114, BB 119: III. Mesto. Burletta. Moderato",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -954,6 +1481,29 @@
         "artist": {
          "id": "fd20e8ed-0736-44db-8d97-530fbf00e813",
          "name": "Emerson String Quartet"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "23a3695f-ff35-30fd-aa94-b155b20ae73d",
+         "title": "String Quartet no. 6, Sz. 114, BB 119: IV. Mesto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fd14da1b-3c2d-4cc8-9ca6-fc8c62ce6988",
+            "name": "Bartók Béla"
+           }
+          }
+         ]
         }
        }
       ]

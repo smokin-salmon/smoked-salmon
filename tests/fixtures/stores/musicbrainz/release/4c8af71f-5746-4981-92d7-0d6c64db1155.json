@@ -157,6 +157,29 @@
          "name": "Miles Davis"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2fafd730-423f-342e-b6c7-3a7d6599a72e",
+         "title": "So What",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -186,6 +209,29 @@
         "artist": {
          "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
          "name": "Miles Davis"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "500ecdf1-a82e-3afc-9268-382bacca0923",
+         "title": "Freddie Freeloader",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          }
+         ]
         }
        }
       ]
@@ -219,6 +265,39 @@
          "name": "Miles Davis"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "54d591f2-e928-3263-b963-d7943efb9a03",
+         "title": "Blue in Green",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8247a3f2-3a8e-4256-b322-6c57b03a4e36",
+            "name": "Bill Evans"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -250,6 +329,29 @@
          "name": "Miles Davis"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "46e6bfc3-5f37-3e6e-a2be-1938072b1375",
+         "title": "All Blues",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -279,6 +381,39 @@
         "artist": {
          "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
          "name": "Miles Davis"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "36ff917b-6e10-3ee0-9e42-c46c80a82e1b",
+         "title": "Flamenco Sketches",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8247a3f2-3a8e-4256-b322-6c57b03a4e36",
+            "name": "Bill Evans"
+           }
+          }
+         ]
         }
        }
       ]

@@ -900,6 +900,48 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6f9ecc3-24d1-38ed-b8a0-091f7cd0c6b2",
+         "title": "Symphony no. 5 in C minor, op. 67: I. Allegro con brio",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+            "name": "Ludwig van Beethoven"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6f9ecc3-24d1-38ed-b8a0-091f7cd0c6b2",
+         "title": "Symphony no. 5 in C minor, op. 67: I. Allegro con brio",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+            "name": "Ludwig van Beethoven"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -962,6 +1004,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3bc742da-f67b-36c9-b31e-6ed09fdbdadd",
+         "title": "Symphony no. 5 in C minor, op. 67: II. Andante con moto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+            "name": "Ludwig van Beethoven"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1026,6 +1089,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5831439d-e776-3b0e-ad34-c1a112d96e6d",
+         "title": "Symphony no. 5 in C minor, op. 67: III. Scherzo. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+            "name": "Ludwig van Beethoven"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1088,6 +1172,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7eacabfd-c702-3eb6-8738-322555d6a521",
+         "title": "Symphony no. 5 in C minor, op. 67: IV. Allegro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+            "name": "Ludwig van Beethoven"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1173,6 +1278,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "63348c90-54ee-328a-88f1-edc3b9d4bf55",
+         "title": "Konzert für Violine und Orchester D-Dur, op. 77: I. Allegro non troppo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1257,6 +1383,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3534470d-cd9c-381d-b718-3be79b61e3b7",
+         "title": "Konzert für Violine und Orchester D-Dur, op. 77: II. Adagio",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Johannes Brahms",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1340,6 +1487,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "75b253de-77d4-3f70-8a98-7cb4f78ca971",
+         "title": "Konzert für Violine und Orchester D-Dur, op. 77: III. Allegro giocoso, ma non troppo vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
         }
        }
       ]

@@ -126,6 +126,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9840e142-269d-3fa3-9805-041a9235c18a",
+         "title": "Smells Like Teen Spirit",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -155,6 +198,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9928c4f9-de11-3a16-b75d-b6730c9407bb",
+         "title": "In Bloom",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -188,6 +254,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6f84ea2-62b6-3c96-8fc3-1eef05d5b297",
+         "title": "Come as You Are",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -217,6 +306,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8600462a-9a49-3a0b-98e5-4cf8084943c3",
+         "title": "Breed",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -250,6 +382,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8b01d145-f9d7-3988-ab29-df7e502b186d",
+         "title": "Lithium",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -279,6 +434,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f548fa27-1655-3a56-8985-6070b69b2f03",
+         "title": "Polly",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -343,6 +541,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5c6fe999-dccf-3787-acdc-2f34f89764d9",
+         "title": "Drain You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -372,6 +613,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60532845-551d-342d-8e69-2476f6b31edc",
+         "title": "Lounge Act",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -405,6 +669,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "59dc616e-b638-393f-b3c8-aca28b2427a4",
+         "title": "Stay Away",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -434,6 +721,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca5fafaf-5166-3b32-a7c0-db3a3edd3425",
+         "title": "On a Plain",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -467,6 +777,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "124d8193-b050-3bce-a0cf-9d2c6da70e03",
+         "title": "Something in the Way",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -496,6 +829,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "09fd9873-81d5-3203-beb1-84ef9b00ab8d",
+         "title": "Endless, Nameless",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -529,6 +905,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0cfdddd9-c1b1-3951-8f18-10345d1c7f75",
+         "title": "Even in His Youth",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -558,6 +957,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "abac9810-ab63-3570-a08e-e340b13da816",
+         "title": "Aneurysm",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -591,6 +1033,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "529995a6-6073-35a9-bcdb-64f8431da9f8",
+         "title": "Curmudgeon",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -620,6 +1105,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3f0f900e-a2ac-3e31-ad40-9c5f5ea67999",
+         "title": "D-7",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "275a4de2-cdc4-445b-b17a-501b0f75e460",
+            "name": "Greg Sage"
+           }
+          }
+         ]
         }
        }
       ]
@@ -653,6 +1161,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cc2bb445-dd6c-32f1-9d39-05d1f32f6329",
+         "title": "Been a Son",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -682,6 +1233,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2390c8d3-8e18-3f99-b725-3634e8cee8e6",
+         "title": "School",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -715,6 +1289,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5c6fe999-dccf-3787-acdc-2f34f89764d9",
+         "title": "Drain You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -746,6 +1363,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9d6cb62b-3070-3409-a1c4-ef0a65c62eb7",
+         "title": "Sliver",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -775,6 +1435,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f548fa27-1655-3a56-8985-6070b69b2f03",
+         "title": "Polly",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -814,6 +1517,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9928c4f9-de11-3a16-b75d-b6730c9407bb",
+         "title": "In Bloom",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -843,6 +1569,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8600462a-9a49-3a0b-98e5-4cf8084943c3",
+         "title": "Breed",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -876,6 +1645,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8b01d145-f9d7-3988-ab29-df7e502b186d",
+         "title": "Lithium",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -905,6 +1697,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f548fa27-1655-3a56-8985-6070b69b2f03",
+         "title": "Polly",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -938,6 +1773,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e79999e0-10b4-36c4-b510-559b7e096947",
+         "title": "Pay to Play",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -967,6 +1825,59 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "04841313-b158-34be-b7b1-b13ef9268d61",
+         "title": "Here She Comes Now",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "72c090b6-a68e-4cb9-b330-85278681a714",
+            "name": "John Cale"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af1b9cbb-bba5-4601-b4e3-9b06617ace21",
+            "name": "Sterling Morrison"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9d1ebcfe-4c15-4d18-95d3-d919898638a1",
+            "name": "Lou Reed"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "66742cdb-d1c2-4546-8204-3ff36db12da9",
+            "name": "Moe Tucker"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1031,6 +1942,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "18c1c7c7-e8bd-30f1-8a75-6a9c35447b61",
+         "title": "Sappy",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1062,6 +1996,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9840e142-269d-3fa3-9805-041a9235c18a",
+         "title": "Smells Like Teen Spirit",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1091,6 +2068,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0a05eab6-ba13-3f31-bc3e-a89c9937c027",
+         "title": "Verse Chorus Verse",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1155,6 +2155,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60532845-551d-342d-8e69-2476f6b31edc",
+         "title": "Lounge Act",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1184,6 +2207,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6f84ea2-62b6-3c96-8fc3-1eef05d5b297",
+         "title": "Come as You Are",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1217,6 +2263,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "21937261-ab9a-3d3e-86e3-d737ad125af8",
+         "title": "Old Age",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1246,6 +2315,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "124d8193-b050-3bce-a0cf-9d2c6da70e03",
+         "title": "Something in the Way",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1279,6 +2371,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca5fafaf-5166-3b32-a7c0-db3a3edd3425",
+         "title": "On a Plain",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1310,6 +2425,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5c6fe999-dccf-3787-acdc-2f34f89764d9",
+         "title": "Drain You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1339,6 +2497,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "124d8193-b050-3bce-a0cf-9d2c6da70e03",
+         "title": "Something in the Way",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1378,6 +2559,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9840e142-269d-3fa3-9805-041a9235c18a",
+         "title": "Smells Like Teen Spirit",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1407,6 +2631,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9928c4f9-de11-3a16-b75d-b6730c9407bb",
+         "title": "In Bloom",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1440,6 +2687,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6f84ea2-62b6-3c96-8fc3-1eef05d5b297",
+         "title": "Come as You Are",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1471,6 +2741,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8600462a-9a49-3a0b-98e5-4cf8084943c3",
+         "title": "Breed",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1500,6 +2813,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8b01d145-f9d7-3988-ab29-df7e502b186d",
+         "title": "Lithium",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1564,6 +2900,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5c6fe999-dccf-3787-acdc-2f34f89764d9",
+         "title": "Drain You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1593,6 +2972,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60532845-551d-342d-8e69-2476f6b31edc",
+         "title": "Lounge Act",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1626,6 +3028,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "59dc616e-b638-393f-b3c8-aca28b2427a4",
+         "title": "Stay Away",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1657,6 +3082,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca5fafaf-5166-3b32-a7c0-db3a3edd3425",
+         "title": "On a Plain",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1686,6 +3134,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "124d8193-b050-3bce-a0cf-9d2c6da70e03",
+         "title": "Something in the Way",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1725,6 +3196,39 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "fd85cd3f-e57c-363f-9e98-8318d2b9f807",
+         "title": "Jesus Wants Me for a Sunbeam",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "d1779852-7f21-4658-b1fe-fc300faf5a61",
+            "name": "Eugene Kelly"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "539b6bef-28dc-4ae0-9785-a3e90d777079",
+            "name": "Frances McKee"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1754,6 +3258,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "abac9810-ab63-3570-a08e-e340b13da816",
+         "title": "Aneurysm",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1787,6 +3334,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5c6fe999-dccf-3787-acdc-2f34f89764d9",
+         "title": "Drain You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1816,6 +3406,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2390c8d3-8e18-3f99-b725-3634e8cee8e6",
+         "title": "School",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1849,6 +3462,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "dcfb9266-2bd7-312e-ac66-4278052151d9",
+         "title": "Floyd the Barber",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1878,6 +3514,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9840e142-269d-3fa3-9805-041a9235c18a",
+         "title": "Smells Like Teen Spirit",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1911,6 +3590,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f4e29ec5-4806-3c2b-bc84-c802552e8f35",
+         "title": "About a Girl",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1940,6 +3642,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f548fa27-1655-3a56-8985-6070b69b2f03",
+         "title": "Polly",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1973,6 +3718,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8600462a-9a49-3a0b-98e5-4cf8084943c3",
+         "title": "Breed",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -2002,6 +3790,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9d6cb62b-3070-3409-a1c4-ef0a65c62eb7",
+         "title": "Sliver",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2035,6 +3866,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4298ff98-0cc8-3813-8864-a6af7ecea014",
+         "title": "Love Buzz",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "R. v. Leeuwen",
+           "artist": {
+            "id": "a8e9957b-09ae-4ec9-aeb2-a4fff78a034a",
+            "name": "Robbie van Leeuwen"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -2064,6 +3918,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8b01d145-f9d7-3988-ab29-df7e502b186d",
+         "title": "Lithium",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2097,6 +3974,49 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cc2bb445-dd6c-32f1-9d39-05d1f32f6329",
+         "title": "Been a Son",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e2f28104-72bb-4c8f-b0f9-78d4eaf492fd",
+            "name": "Chad Channing"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -2126,6 +4046,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "50069492-438a-33e7-9a37-a0ddc4486c67",
+         "title": "Negative Creep",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2159,6 +4102,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca5fafaf-5166-3b32-a7c0-db3a3edd3425",
+         "title": "On a Plain",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -2190,6 +4156,29 @@
          "name": "Nirvana"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0b1efcd7-a3ed-3fb9-8a52-5d3678c516ed",
+         "title": "Blew",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Kurdt Kobain",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -2219,6 +4208,29 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "46d9a773-e8cd-32b9-8132-3e26ca3e4c1a",
+         "title": "Rape Me",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2281,6 +4293,49 @@
         "artist": {
          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
          "name": "Nirvana"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "09fd9873-81d5-3203-beb1-84ef9b00ab8d",
+         "title": "Endless, Nameless",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3c9b356d-d1db-4f4e-a7a3-2d00c1d70255",
+            "name": "Kurt Cobain"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "David Grohl",
+           "artist": {
+            "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+            "name": "Dave Grohl"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Chris Novoselic",
+           "artist": {
+            "id": "ac05e29f-0561-4445-bb26-5562d2389531",
+            "name": "Krist Novoselic"
+           }
+          }
+         ]
         }
        }
       ]

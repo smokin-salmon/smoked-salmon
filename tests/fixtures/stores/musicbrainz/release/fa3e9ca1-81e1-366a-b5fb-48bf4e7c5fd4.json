@@ -377,6 +377,29 @@
          "name": "Antônio Carlos Jobim"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "69f81329-a815-3ec2-aaee-1f781a1e026d",
+         "title": "The Girl From Ipanema",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -503,6 +526,29 @@
          "name": "Antônio Carlos Jobim"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d9fc0415-edc9-328a-8749-fd52ebf94be4",
+         "title": "Pra machucar meu coração",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1e6a38d6-6939-4a0f-8cdc-7866a114aff7",
+            "name": "Ary Barroso"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -564,6 +610,29 @@
         "artist": {
          "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
          "name": "Antônio Carlos Jobim"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "807b8169-cb39-30c7-a9e2-d8491fc97651",
+         "title": "Desafinado",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
         }
        }
       ]
@@ -629,6 +698,29 @@
          "name": "Antônio Carlos Jobim"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c93c9224-5608-36ee-980a-3dbba3c603e5",
+         "title": "Corcovado",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -690,6 +782,50 @@
         "artist": {
          "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
          "name": "Antônio Carlos Jobim"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0b102419-df08-3fde-9e1b-f82f5158aa62",
+         "title": "Só danço samba",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0b102419-df08-3fde-9e1b-f82f5158aa62",
+         "title": "Só danço samba",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
         }
        }
       ]
@@ -755,6 +891,29 @@
          "name": "Antônio Carlos Jobim"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c61c36cd-b941-304b-8077-48bf1ec69844",
+         "title": "O grande amor",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -816,6 +975,29 @@
         "artist": {
          "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
          "name": "Antônio Carlos Jobim"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6505ce53-f8a2-3b61-bde4-03f5222f3d21",
+         "title": "Vivo sonhando",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a8dbe84-f4c0-4457-bfa3-edced1f8cde0",
+            "name": "Antônio Carlos Jobim"
+           }
+          }
+         ]
         }
        }
       ]

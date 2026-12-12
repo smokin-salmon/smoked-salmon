@@ -323,6 +323,29 @@
          "name": "John Coltrane"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "67b862b6-1e78-3770-b292-378af1c0e899",
+         "title": "Ruby, My Dear",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -368,6 +391,29 @@
         "artist": {
          "id": "b625448e-bf4a-41c3-a421-72ad46cdb831",
          "name": "John Coltrane"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "067eccc9-5533-34b9-a676-1003e9b588f3",
+         "title": "Trinkle Tinkle",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
         }
        }
       ]
@@ -417,6 +463,29 @@
          "name": "John Coltrane"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3eb13fd1-40f9-441e-95bc-14a23f4f5723",
+         "title": "Off Minor",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -462,6 +531,29 @@
         "artist": {
          "id": "b625448e-bf4a-41c3-a421-72ad46cdb831",
          "name": "John Coltrane"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "87840895-875d-435f-a473-56d82de9b78b",
+         "title": "Nutty",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
         }
        }
       ]
@@ -511,6 +603,39 @@
          "name": "John Coltrane"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6b1949e5-0f1c-3768-923f-e229183b0762",
+         "title": "Epistrophy",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "48eaf8a1-6e44-488c-a91a-736867f1ba50",
+            "name": "Kenny Clarke"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -540,6 +665,29 @@
         "artist": {
          "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
          "name": "Thelonious Monk"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "47c3b238-4042-33d0-9772-684cebd0a0aa",
+         "title": "Functional",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8e8c7417-c905-46b1-b42a-5260b4274ed4",
+            "name": "Thelonious Monk"
+           }
+          }
+         ]
         }
        }
       ]

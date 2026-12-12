@@ -266,6 +266,49 @@
          "name": "Earth, Wind & Fire"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4eb291c6-fe4a-4749-a1b8-4d1b3a8636fd",
+         "title": "Happy Feelin’",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "f4b25300-be93-49bc-9d44-15f9de480f50",
+            "name": "Philip Bailey"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "20ed1946-1317-4f9e-ae72-817548b4ace2",
+            "name": "Al McKay"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e16cc224-7803-46cb-8615-ccf9068199a1",
+            "name": "Maurice White"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },

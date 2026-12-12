@@ -1559,6 +1559,37 @@
          "id": "25d6c9b6-051e-4b98-8eb7-bf648889521a",
          "name": "The Sound of Arrows"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ac8daee0-b538-428d-bf39-63f519ee7536",
+         "title": "Alejandro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "650e7db6-b795-4eb5-a702-5ea2fc46c848",
+            "name": "Lady Gaga"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8c84402d-f282-4afc-8d64-049bdaabb92d",
+            "name": "RedOne"
+           }
+          }
+         ]
+        }
        }
       ]
      }

@@ -426,6 +426,29 @@
          "name": "Simon & Garfunkel"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ac967d83-36c2-3bf5-a2a6-562c4b1fdb2e",
+         "title": "The Sound of Silence",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -455,6 +478,29 @@
         "artist": {
          "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
          "name": "Dave Grusin"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5cf2f64b-6a3c-4ee0-bf7b-1097b4f9f1e3",
+         "title": "The Singleman Party Foxtrot",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
         }
        }
       ]
@@ -488,6 +534,29 @@
          "name": "Simon & Garfunkel"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "eb7035ee-23a9-36a7-837b-e8508ea17c6e",
+         "title": "Mrs. Robinson",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -517,6 +586,29 @@
         "artist": {
          "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
          "name": "Dave Grusin"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "31906f2a-4288-45c3-abeb-4e509df5d996",
+         "title": "Sunporch Cha‐Cha‐Cha",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
         }
        }
       ]
@@ -581,6 +673,29 @@
          "name": "Dave Grusin"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a0aa9d3a-5e34-4710-830d-41bd27d7f311",
+         "title": "On the Strip",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -612,6 +727,29 @@
          "name": "Simon & Garfunkel"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "580791b7-0fee-4f2d-9c8b-e93e631cfa86",
+         "title": "April Come She Will",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -641,6 +779,29 @@
         "artist": {
          "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
          "name": "Dave Grusin"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "20707ecd-3b16-41c5-9b7d-fce430c74f42",
+         "title": "The Folks",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
         }
        }
       ]
@@ -705,6 +866,29 @@
          "name": "Dave Grusin"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ad3c6f81-483c-4d9c-9d5d-c59b3a05d32c",
+         "title": "A Great Effect",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -734,6 +918,29 @@
         "artist": {
          "id": "5d02f264-e225-41ff-83f7-d9b1f0b1874a",
          "name": "Simon & Garfunkel"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "902e8583-e639-4a0e-9a7e-21ac56b27946",
+         "title": "The Big Bright Green Pleasure Machine",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
         }
        }
       ]
@@ -767,6 +974,29 @@
          "name": "Dave Grusin"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "582cc5d0-4901-422b-95e6-8bffb7d4170a",
+         "title": "Whew",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7915b61a-da59-4e4e-83d3-bde7a24bd1ba",
+            "name": "Dave Grusin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -798,6 +1028,29 @@
          "name": "Simon & Garfunkel"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "eb7035ee-23a9-36a7-837b-e8508ea17c6e",
+         "title": "Mrs. Robinson",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -827,6 +1080,29 @@
         "artist": {
          "id": "5d02f264-e225-41ff-83f7-d9b1f0b1874a",
          "name": "Simon & Garfunkel"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ac967d83-36c2-3bf5-a2a6-562c4b1fdb2e",
+         "title": "The Sound of Silence",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "05517043-ff78-4988-9c22-88c68588ebb9",
+            "name": "Paul Simon"
+           }
+          }
+         ]
         }
        }
       ]
