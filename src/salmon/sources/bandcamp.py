@@ -21,7 +21,7 @@ OTHER_STORE_DOMAINS = (
     "tidal.com",
 )
 _STORES = "|".join(map(re.escape, OTHER_STORE_DOMAINS))
-_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/]*@)?(?:[^/@]*\.)?(?:{_STORES})\.?(?::\d+)?/))"
+_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/?#]*@)?(?:[^/@?#]*\.)?(?:{_STORES})\.?(?::\d+)?/))"
 
 
 class BandcampBase(BaseScraper):

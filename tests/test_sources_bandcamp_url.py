@@ -43,6 +43,9 @@ def test_another_stores_link_is_not_bandcamps(url) -> None:
         # A userinfo on an artist's domain, or one that holds a store's name, does not change the host.
         pytest.param("https://listener@artist.bandcamp.com/album/some-album", id="bandcamp-userinfo"),
         pytest.param("https://spotify.com@music.example.com/album/some-album", id="store-name-as-userinfo"),
+        # A store's name in the query or fragment is not the host.
+        pytest.param("https://music.example.com?release=@spotify.com/album/x", id="store-name-in-query"),
+        pytest.param("https://music.example.com#@spotify.com/album/x", id="store-name-in-fragment"),
     ],
 )
 def test_a_bandcamp_link_on_any_other_host_stays_bandcamps(url) -> None:
