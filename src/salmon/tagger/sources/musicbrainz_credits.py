@@ -1,6 +1,7 @@
 """What MusicBrainz states about a track's credits, decided here and applied by the parser (ADR 0007, step 3)."""
 
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any, Literal
 
@@ -239,16 +240,23 @@ def _composer_name_for(artist: dict[str, Any], named: Mapping[str, str | None] |
 
 def _composer_renames(recording: dict[str, Any], chosen: Mapping[str, str | None]) -> dict[str, str]:
     """The names in a recording's credits that are a composer's own, to the names they are credited under as composers
-    (`chosen`, by id). A name that another artist of the recording shares stays: the credits past here are names."""
+    (`chosen`, by id). The credits past here are names, so a name stays where renaming it would make two artists one:
+    another artist of the recording has it, or has or would take the composer's name."""
     artists = [credit["artist"] for credit in recording["artist-credit"]]
     artists += [r["artist"] for r in recording.get("relations", []) if r["target-type"] == "artist"]
     sharing: dict[str, set[str]] = {}
     for artist in artists:
         sharing.setdefault(artist["name"], set()).add(_artist_key(artist))
-    return {
-        artist["name"]: name
+    performing = [
+        (key, artist["name"], name)
         for artist in work_composers(recording)
-        if (name := chosen[_artist_key(artist)]) and sharing.get(artist["name"]) == {_artist_key(artist)}
+        if (name := chosen[key := _artist_key(artist)]) and key in sharing.get(artist["name"], set())
+    ]
+    taken = Counter(name for _, _, name in performing)
+    return {
+        own: name
+        for key, own, name in performing
+        if sharing[own] == {key} and sharing.get(name, set()) <= {key} and taken[name] == 1
     }
 
 
@@ -296,7 +304,8 @@ def track_credits(
     variations = [
         {"name": name, "role": role, "anv": spelled[name, role]}
         for name, role in artists
-        if spelled[name, role] != name
+        # A composer goes by the name `composer_name` chose, never by a performing credit's.
+        if role != "composer" and spelled[name, role] != name
     ]
     return artists, variations
 

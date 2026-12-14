@@ -110,7 +110,16 @@ def test_a_failed_alias_search_is_no_error_and_finds_nothing(server: FakeMusicBr
     assert len(server.requests) == 1
 
 
-@pytest.mark.parametrize("body", ['{"artists": null}', '{"artists": [{"aliases": []}, "x", null]}', "{}"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "{}",
+        '{"artists": null}',
+        '{"artists": 1}',
+        '{"artists": [{"aliases": []}, "x", null]}',
+        '{"artists": [{"id": ["x"]}, {"id": 1}, {"id": ""}]}',
+    ],
+)
 def test_an_alias_answer_that_is_not_what_it_should_be_finds_nothing(server: FakeMusicBrainz, body: str) -> None:
     server.body = body
 

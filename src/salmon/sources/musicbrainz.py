@@ -157,8 +157,9 @@ class MusicBrainzBase(BaseScraper):
                 answer = await self.get_json("/artist", query)
             except ScrapeError:
                 break
-            for artist in answer.get("artists") or []:
-                if isinstance(artist, dict) and artist.get("id"):
+            artists = answer.get("artists")
+            for artist in artists if isinstance(artists, list) else []:
+                if isinstance(artist, dict) and isinstance(artist.get("id"), str) and artist["id"]:
                     found[artist["id"]] = artist.get("aliases") or []
         return found
 

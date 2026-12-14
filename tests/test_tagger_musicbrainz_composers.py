@@ -151,6 +151,37 @@ def test_artists_who_share_a_name_are_each_named_as_themselves() -> None:
     assert artists == [("Александр", "main"), ("Alexander", "composer"), ("Alexandre", "composer")]
 
 
+def _credit(name: str, artist_id: str, credited: str | None = None) -> dict:
+    return {"name": credited or name, "joinphrase": "", "artist": {"id": artist_id, "name": name}}
+
+
+def test_a_composer_does_not_take_the_credited_name_of_an_artist_with_their_english_name() -> None:
+    recording = {
+        "title": "T",
+        "artist-credit": [_credit("Alexander", "player", "Alex B")],
+        "relations": [_performance({"id": "writer", "name": "Александр"})],
+    }
+
+    artists, variations = track_credits(recording, classical=True, named={"writer": "Alexander"})
+
+    assert artists == [("Alexander", "main"), ("Alexander", "composer")]
+    assert variations == [{"name": "Alexander", "role": "main", "anv": "Alex B"}]
+
+
+@pytest.mark.parametrize("other", ["Alexander", "Алехандр"], ids=["their-own-name", "a-composers-english-name"])
+def test_two_performers_are_not_renamed_into_one(other: str) -> None:
+    writer, second = {"id": "writer", "name": "Александр"}, {"id": "other", "name": other}
+    recording = {
+        "title": "T",
+        "artist-credit": [_credit(other, "other"), _credit("Александр", "writer")],
+        "relations": [_performance(writer, second) if other != "Alexander" else _performance(writer)],
+    }
+
+    artists, _ = track_credits(recording, classical=True, named={"writer": "Alexander", "other": "Alexander"})
+
+    assert artists == [(other, "main"), ("Александр", "main"), ("Alexander", "composer")]
+
+
 @pytest.mark.parametrize(
     "junk", [None, "Tchaikovsky", {"locale": "en"}, {"name": None, "locale": "en"}, {"name": "T", "locale": 1}]
 )
