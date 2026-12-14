@@ -329,7 +329,8 @@ def test_a_composer_is_credited_under_their_latin_name_from_the_looked_up_aliase
     tracks = anyio.run(Scraper().parse_tracks, release)
 
     assert tracks["1"]["1"]["artists"] == [("Pyotr Ilyich Tchaikovsky", "composer"), ("Béla Bartók", "composer")]
-    assert capsys.readouterr().out == ""
+    said = capsys.readouterr().out
+    assert said == ""
 
 
 def test_a_composer_with_no_latin_name_is_left_out_and_the_uploader_told(capsys: pytest.CaptureFixture[str]) -> None:

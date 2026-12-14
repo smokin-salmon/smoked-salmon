@@ -123,7 +123,9 @@ def test_a_failed_alias_search_is_no_error_and_finds_nothing(server: FakeMusicBr
 def test_an_alias_answer_that_is_not_what_it_should_be_finds_nothing(server: FakeMusicBrainz, body: str) -> None:
     server.body = body
 
-    assert anyio.run(MusicBrainzBase().fetch_artist_aliases, ["artist-1"]) == {}
+    found = anyio.run(MusicBrainzBase().fetch_artist_aliases, ["artist-1"])
+
+    assert found == {}
 
 
 def test_requests_carry_salmons_user_agent(server: FakeMusicBrainz) -> None:
