@@ -17,6 +17,12 @@ def _files(root, *names):
     return [str(root / name) for name in names]
 
 
+@pytest.fixture
+def two_cases_are_two_files(tmp_path) -> None:
+    if renames._folds_case(str(tmp_path)):
+        pytest.skip("this volume ignores case: the two names would be one file")
+
+
 def test_plan_puts_a_file_moving_away_before_the_one_taking_its_name(tmp_path) -> None:
     a, b = _files(tmp_path, "a", "b")
     c = str(tmp_path / "c")
@@ -367,6 +373,7 @@ def test_a_share_giving_each_name_its_own_inode_is_found_to_ignore_case(tmp_path
     assert renames._folds_case(track)
 
 
+@pytest.mark.usefixtures("two_cases_are_two_files")
 def test_a_file_with_the_new_name_in_another_case_is_kept_where_each_name_has_its_own_inode(
     tmp_path, monkeypatch
 ) -> None:
@@ -379,6 +386,7 @@ def test_a_file_with_the_new_name_in_another_case_is_kept_where_each_name_has_it
     assert sorted(os.listdir(tmp_path)) == ["Track.flac", "track.flac"]
 
 
+@pytest.mark.usefixtures("two_cases_are_two_files")
 def test_a_file_in_a_folder_spelled_in_another_case_is_kept_where_each_name_has_its_own_inode(
     tmp_path, monkeypatch
 ) -> None:
