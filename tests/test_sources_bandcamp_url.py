@@ -17,6 +17,9 @@ from salmon.tagger.sources import matching_source
         # A host may end with the root's dot, and is the same host.
         pytest.param("https://open.spotify.com./album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-root-dot"),
         pytest.param("https://open.spotify.com.:443/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-root-dot-port"),
+        # The host may end at a query or a fragment instead of a slash.
+        pytest.param("https://open.spotify.com?next=/album/x", id="spotify-query-host-end"),
+        pytest.param("https://open.spotify.com#next/album/x", id="spotify-fragment-host-end"),
         # The scraped stores' links that their own patterns leave out.
         pytest.param("https://www.beatport.com/track/some-track/12345678", id="beatport-track"),
         pytest.param("https://open.qobuz.com/track/12345678", id="qobuz-track"),
