@@ -233,7 +233,7 @@ stays on the store's title with its version folded back in: a remix can sit in a
   left with no main; a chorus master who did not perform is out; and the composers of the recording's works are composer
   credits, in the form RED's composer tag takes: the primary English alias, else the longest other English one, else
   their own name if every letter is Latin, else left out and said so; a composer who also performs has that one name for
-  all they do on the track. The aliases a release does not give are looked up in artist searches of 25 ids, at most two
+  all they do on the track, unless another artist of the recording shares their own name. The aliases a release does not give are looked up in artist searches of 25 ids, at most two
   a release. Known gaps: a release with no genre on MusicBrainz is not classical to salmon, and a composer named only on
   a work's parent work is not found, as `work-level-rels` gives the performed work's own relations.*
 

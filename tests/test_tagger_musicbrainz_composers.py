@@ -138,6 +138,34 @@ def test_a_composer_with_no_english_alias_and_a_name_in_another_alphabet_has_no_
     assert reason
 
 
+def test_artists_who_share_a_name_are_each_named_as_themselves() -> None:
+    player, first, second = ({"id": i, "name": "Александр"} for i in ("player", "first", "second"))
+    recording = {
+        "title": "T",
+        "artist-credit": [{"name": "Александр", "joinphrase": "", "artist": player}],
+        "relations": [_performance(first, second)],
+    }
+
+    artists, _ = track_credits(recording, classical=True, named={"first": "Alexander", "second": "Alexandre"})
+
+    assert artists == [("Александр", "main"), ("Alexander", "composer"), ("Alexandre", "composer")]
+
+
+@pytest.mark.parametrize(
+    "junk", [None, "Tchaikovsky", {"locale": "en"}, {"name": None, "locale": "en"}, {"name": "T", "locale": 1}]
+)
+def test_an_alias_that_is_not_what_musicbrainz_sends_is_passed_over(junk: Any) -> None:
+    assert composer_name(TCHAIKOVSKY, [junk, _alias("Peter Tchaikovsky", "en")])[0] == "Peter Tchaikovsky"
+
+
+def test_aliases_that_are_no_list_name_nobody(server: FakeMusicBrainz, monkeypatch: pytest.MonkeyPatch) -> None:
+    server.body = json.dumps({"artists": [{"id": TCHAIKOVSKY["id"], "aliases": 1}]})
+
+    release = _fetched(monkeypatch, _classical(TCHAIKOVSKY))
+
+    assert composer_names(release, release[ALIASES]) == {TCHAIKOVSKY["id"]: None}
+
+
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeMusicBrainz]:
     with serving_musicbrainz(monkeypatch) as fake:

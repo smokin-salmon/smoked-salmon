@@ -62,9 +62,10 @@ Each answer keeps only the fields salmon's parsers read:
 | artist credit | join phrase, credited name, artist id and name |
 | search result | id, title, artist credit, label info, track count, format |
 
-The casebook's releases keep two more parts, which salmon's parsers don't read.
-The casebook's Picard-tagged files (`[[picard_track]]`) are built from them,
-and they are there for deciding whether aliases are worth a later step (#1131):
+The casebook's releases keep two more parts. The casebook's Picard-tagged files
+(`[[picard_track]]`) are built from them. salmon's parser reads the aliases, to
+name the composers of a classical release (#1136), and not the release and
+release group relations:
 
 | Part | Kept |
 | --- | --- |
@@ -73,7 +74,7 @@ and they are there for deciding whether aliases are worth a later step (#1131):
 
 An artist's aliases sit on one of its credits only, so look them up by the artist's id across the whole file: read from
 each credit's own artist, the later credits seem to have none. None of the casebook's releases has a composer,
-conductor or remixer relation of its own yet; a recording's composers come from its works, which are not recorded.
+conductor or remixer relation of its own yet; a recording's composers come from its works' relations (above).
 
 To add or refresh a release, fetch it and trim it the same way. If the
 casebook's `today` changes, say why in the commit.

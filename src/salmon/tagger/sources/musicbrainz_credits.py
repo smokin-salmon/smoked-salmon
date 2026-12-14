@@ -134,8 +134,10 @@ def composer_name(artist: dict[str, Any], aliases: list[dict[str, Any]]) -> tupl
     the name out rather than write one RED would trump."""
     english = [
         alias
-        for alias in aliases
-        if ((alias.get("locale") or "") == "en" or (alias.get("locale") or "").startswith("en_"))
+        for alias in (aliases if isinstance(aliases, list) else [])
+        if isinstance(alias, dict)
+        and isinstance(alias.get("name"), str)
+        and str(alias.get("locale")).partition("_")[0] == "en"
         and _is_latin(alias["name"])
     ]
     primary = sorted((alias for alias in english if alias.get("primary")), key=lambda alias: alias["locale"] != "en")
@@ -235,6 +237,21 @@ def _composer_name_for(artist: dict[str, Any], named: Mapping[str, str | None] |
     return composer_name(artist, artist.get("aliases", []))[0]
 
 
+def _composer_renames(recording: dict[str, Any], chosen: Mapping[str, str | None]) -> dict[str, str]:
+    """The names in a recording's credits that are a composer's own, to the names they are credited under as composers
+    (`chosen`, by id). A name that another artist of the recording shares stays: the credits past here are names."""
+    artists = [credit["artist"] for credit in recording["artist-credit"]]
+    artists += [r["artist"] for r in recording.get("relations", []) if r["target-type"] == "artist"]
+    sharing: dict[str, set[str]] = {}
+    for artist in artists:
+        sharing.setdefault(artist["name"], set()).add(_artist_key(artist))
+    return {
+        artist["name"]: name
+        for artist in work_composers(recording)
+        if (name := chosen[_artist_key(artist)]) and sharing.get(artist["name"]) == {_artist_key(artist)}
+    }
+
+
 def track_credits(
     recording: dict[str, Any], *, classical: bool = False, named: Mapping[str, str | None] | None = None
 ) -> tuple[list[tuple[str, Role]], list[dict[str, str]]]:
@@ -266,9 +283,9 @@ def track_credits(
     names = list(dict.fromkeys([name for name, _ in base] + list(effects)))
     artists, _ = track_roles(names, credited_role, effects, performers)
     if classical:
-        chosen = {a["name"]: _composer_name_for(a, named) for a in work_composers(recording)}
+        chosen = {_artist_key(a): _composer_name_for(a, named) for a in work_composers(recording)}
         # One name for all they do on the track: a composer who also plays or conducts is not two artists.
-        rename = {own: name for own, name in chosen.items() if name and name != own}
+        rename = _composer_renames(recording, chosen)
         artists: list[tuple[str, Role]] = list(dict.fromkeys((rename.get(name, name), role) for name, role in artists))
         credited_as = {rename.get(name, name): credited for name, credited in credited_as.items()}
         relation_credits = {(rename.get(name, name), role): names for (name, role), names in relation_credits.items()}
