@@ -130,9 +130,10 @@ def _is_latin(name: str) -> bool:
 def composer_name(artist: dict[str, Any], aliases: list[dict[str, Any]]) -> tuple[str | None, str]:
     """The name a composer is credited under, and why: RED's composer tag takes the Latin alphabet, diacritics kept,
     in the English form ("Béla Bartók", not MusicBrainz's "Bartók Béla"; "Pyotr Ilyich Tchaikovsky", not the Cyrillic).
-    That is the primary English alias ("en" before "en_GB"), else the longest other English one that is an artist name
-    and has not ended, else their own name if every letter of it is Latin. None without any of those: salmon leaves
-    the name out rather than write one RED would trump."""
+    That is the primary English alias ("en" before "en_GB"), else the longest other English one, taken from those that
+    are an artist name and have not ended where there are any, and from all of them (an ended name, a search hint)
+    where there are none; else their own name if every letter of it is Latin. None without any of those: salmon
+    leaves the name out rather than write one RED would trump."""
     english = [
         alias
         for alias in (aliases if isinstance(aliases, list) else [])
