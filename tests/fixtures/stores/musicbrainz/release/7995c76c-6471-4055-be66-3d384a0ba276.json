@@ -84,6 +84,12 @@
      "name": "Queens of the Stone Age"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "rock",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -388,5 +394,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

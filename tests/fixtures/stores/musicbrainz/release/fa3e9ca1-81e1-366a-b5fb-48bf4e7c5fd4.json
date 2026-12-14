@@ -264,6 +264,36 @@
      "name": "Antônio Carlos Jobim"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "bossa nova",
+    "count": 11
+   },
+   {
+    "name": "cool jazz",
+    "count": 3
+   },
+   {
+    "name": "jazz",
+    "count": 8
+   },
+   {
+    "name": "latin",
+    "count": 1
+   },
+   {
+    "name": "latin jazz",
+    "count": 2
+   },
+   {
+    "name": "samba-canção",
+    "count": 4
+   },
+   {
+    "name": "samba-jazz",
+    "count": 5
+   }
   ]
  },
  "release-events": [
@@ -792,6 +822,12 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "jazz",
+   "count": 1
   }
  ]
 }

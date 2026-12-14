@@ -59,6 +59,36 @@
      "name": "Queen"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "arena rock",
+    "count": 2
+   },
+   {
+    "name": "art rock",
+    "count": 2
+   },
+   {
+    "name": "glam rock",
+    "count": 5
+   },
+   {
+    "name": "hard rock",
+    "count": 3
+   },
+   {
+    "name": "pop rock",
+    "count": 7
+   },
+   {
+    "name": "rock",
+    "count": 14
+   },
+   {
+    "name": "symphonic rock",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -611,5 +641,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

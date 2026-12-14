@@ -29,7 +29,8 @@
      "name": "Disclosure"
     }
    }
-  ]
+  ],
+  "genres": []
  },
  "release-events": [
   {
@@ -1993,5 +1994,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

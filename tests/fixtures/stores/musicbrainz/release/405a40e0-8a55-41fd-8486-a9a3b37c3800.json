@@ -156,6 +156,24 @@
      "name": "Emmylou Harris"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "country",
+    "count": 2
+   },
+   {
+    "name": "country rock",
+    "count": 2
+   },
+   {
+    "name": "folk rock",
+    "count": 2
+   },
+   {
+    "name": "rock",
+    "count": 3
+   }
   ]
  },
  "release-events": [
@@ -554,6 +572,19 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
+        }
+       }
       ]
      }
     },
@@ -743,6 +774,19 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
+        }
+       }
       ]
      }
     },
@@ -874,5 +918,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

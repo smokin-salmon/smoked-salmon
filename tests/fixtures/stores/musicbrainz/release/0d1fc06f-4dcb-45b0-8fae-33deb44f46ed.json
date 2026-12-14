@@ -156,6 +156,36 @@
      "name": "Led Zeppelin"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "arena rock",
+    "count": 1
+   },
+   {
+    "name": "blues",
+    "count": 3
+   },
+   {
+    "name": "blues rock",
+    "count": 13
+   },
+   {
+    "name": "classic rock",
+    "count": 3
+   },
+   {
+    "name": "hard rock",
+    "count": 17
+   },
+   {
+    "name": "heavy metal",
+    "count": 3
+   },
+   {
+    "name": "rock",
+    "count": 15
+   }
   ]
  },
  "release-events": [
@@ -460,5 +490,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

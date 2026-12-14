@@ -50,6 +50,16 @@
      "name": "The Ahmad Jamal Trio"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "cool jazz",
+    "count": 1
+   },
+   {
+    "name": "jazz",
+    "count": 3
+   }
   ]
  },
  "release-events": [
@@ -379,5 +389,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

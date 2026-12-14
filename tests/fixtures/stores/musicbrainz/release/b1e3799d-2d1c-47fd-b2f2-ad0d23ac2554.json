@@ -66,6 +66,36 @@
      "name": "Sigur Rós"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "alternative rock",
+    "count": 3
+   },
+   {
+    "name": "ambient",
+    "count": 4
+   },
+   {
+    "name": "art rock",
+    "count": 1
+   },
+   {
+    "name": "chamber pop",
+    "count": 1
+   },
+   {
+    "name": "dream pop",
+    "count": 1
+   },
+   {
+    "name": "experimental",
+    "count": 1
+   },
+   {
+    "name": "post-rock",
+    "count": 10
+   }
   ]
  },
  "release-events": [
@@ -401,5 +431,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

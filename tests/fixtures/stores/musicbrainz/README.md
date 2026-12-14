@@ -25,7 +25,7 @@ as MusicBrainz asks.
 
 Includes for a release:
 `artists labels recordings release-groups media artist-credits artist-rels
-recording-level-rels`, and for the casebook's releases (both keys) also
+recording-level-rels genres` (`genres` since #1136), and for the casebook's releases (both keys) also
 `aliases release-group-level-rels` (#1133).
 
 These answers were first recorded in both of MusicBrainz's formats, XML and
@@ -35,16 +35,30 @@ salmon moved to the JSON; the XML was then dropped.
 
 ## Trimmed
 
+The answers of the casebook's releases were fetched again on 2026-11-29 for the recording relations of #1136, and
+trimmed with them. Three of them had changed on MusicBrainz since they were first recorded (Pulp Fiction's release
+credit, and the track lists of *Settle* and *Funk Wav Bounces*), so they were left as first recorded and keep their
+remixer relations only.
+
+On 2026-12-07 the releases where a performer relation can change a credit were fetched again for their performer
+relations: those whose artist credit names a conductor, and the two #1222 added after the first fetch (Barenboim's
+Mozart concertos and *I giorni*). Barenboim conducts and plays on his, so his performer relation keeps his main
+credit beside the conductor one. *West Side Story*'s recordings have been renamed on MusicBrainz since, so it was left
+as recorded on 2026-11-29; Bernstein has no performer relation there.
+
+The genres of the release and its release group, which say whether a release is classical (#1136), were added to
+every answer from fetches between 2026-11-29 and 2026-12-07; the rest of each answer is as above.
+
 Each answer keeps only the fields salmon's parsers read:
 
 | Part | Kept |
 | --- | --- |
-| release | id, title, date, barcode, release event dates, the cover's `front` flag |
-| release group | id, title, first release date, primary and secondary types |
+| release | id, title, date, barcode, release event dates, the cover's `front` flag, genres (name, count) |
+| release group | id, title, first release date, primary and secondary types, genres (name, count) |
 | label info | label name, catalogue number |
 | medium | position, format |
 | track | id, position, number, title, artist credit |
-| recording | id, title, first release date, artist credit, remixer relations |
+| recording | id, title, first release date, artist credit, and its artist relations of type remixer, conductor and chorus master, and on the releases refreshed on 2026-12-07 the performer ones too (instrument, vocal, performing orchestra, performer): type, direction, attributes, credited name (`target-credit`), the artist (#1136) |
 | artist credit | join phrase, credited name, artist id and name |
 | search result | id, title, artist credit, label info, track count, format |
 

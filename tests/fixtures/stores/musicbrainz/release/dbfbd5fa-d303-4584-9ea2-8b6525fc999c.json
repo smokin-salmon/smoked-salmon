@@ -165,6 +165,12 @@
      "name": "Emerson String Quartet"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "classical",
+    "count": 2
+   }
   ]
  },
  "release-events": [
@@ -955,5 +961,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

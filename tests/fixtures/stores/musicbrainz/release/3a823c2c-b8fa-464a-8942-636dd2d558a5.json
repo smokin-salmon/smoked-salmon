@@ -165,6 +165,36 @@
      "name": "Elton John"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "dance-pop",
+    "count": 1
+   },
+   {
+    "name": "electronic",
+    "count": 1
+   },
+   {
+    "name": "electropop",
+    "count": 1
+   },
+   {
+    "name": "nu disco",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 5
+   },
+   {
+    "name": "pop rock",
+    "count": 1
+   },
+   {
+    "name": "pop soul",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -285,6 +315,8 @@
         "type": "remixer",
         "target-type": "artist",
         "direction": "backward",
+        "attributes": [],
+        "target-credit": "PNAU",
         "artist": {
          "id": "b04df404-eefa-4ae4-9f3e-ba220d9dce16",
          "name": "PNAU"
@@ -1843,6 +1875,41 @@
          "name": "Stevie Wonder"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "9a962b90-74cd-473a-8557-c35a57073e2f",
+         "name": "Jason White"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "afbf0314-f4de-46a4-9c2d-0b24ac23171d",
+         "name": "Suzie Katayama"
+        }
+       }
       ]
      }
     },
@@ -1899,6 +1966,30 @@
         "artist": {
          "id": "b7f2cca2-72c6-41fb-ae33-53370fc62fe7",
          "name": "Stevie Nicks"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
+         "name": "David Campbell"
+        }
+       },
+       {
+        "type": "conductor",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "afbf0314-f4de-46a4-9c2d-0b24ac23171d",
+         "name": "Suzie Katayama"
         }
        }
       ]
@@ -2018,5 +2109,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

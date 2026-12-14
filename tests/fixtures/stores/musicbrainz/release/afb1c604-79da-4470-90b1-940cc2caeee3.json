@@ -192,6 +192,24 @@
      "name": "Damian “Jr. Gong” Marley"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "conscious hip hop",
+    "count": 1
+   },
+   {
+    "name": "hip hop",
+    "count": 3
+   },
+   {
+    "name": "political hip hop",
+    "count": 1
+   },
+   {
+    "name": "reggae",
+    "count": 7
+   }
   ]
  },
  "release-events": [
@@ -1090,6 +1108,16 @@
      }
     }
    ]
+  }
+ ],
+ "genres": [
+  {
+   "name": "hip hop",
+   "count": 1
+  },
+  {
+   "name": "reggae",
+   "count": 1
   }
  ]
 }
