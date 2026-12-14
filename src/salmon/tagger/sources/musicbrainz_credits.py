@@ -135,7 +135,8 @@ def composer_name(artist: dict[str, Any], aliases: list[dict[str, Any]]) -> tupl
     english = [
         alias
         for alias in aliases
-        if (alias.get("locale") or "") == "en" or (alias.get("locale") or "").startswith("en_")
+        if ((alias.get("locale") or "") == "en" or (alias.get("locale") or "").startswith("en_"))
+        and _is_latin(alias["name"])
     ]
     primary = sorted((alias for alias in english if alias.get("primary")), key=lambda alias: alias["locale"] != "en")
     if primary:

@@ -59,6 +59,13 @@ def test_with_no_english_alias_a_latin_own_name_is_kept() -> None:
     )
 
 
+def test_an_english_alias_in_another_alphabet_is_not_a_name() -> None:
+    cyrillic = _alias("Пётр Чайковский", "en", primary=True)
+
+    assert composer_name(TCHAIKOVSKY, [cyrillic, _alias("Peter Tchaikovsky", "en")])[0] == "Peter Tchaikovsky"
+    assert composer_name(TCHAIKOVSKY, [cyrillic])[0] is None
+
+
 def _performance(*composers: dict) -> dict:
     return {
         "type": "performance",
