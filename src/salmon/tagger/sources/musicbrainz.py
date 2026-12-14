@@ -11,10 +11,11 @@ from salmon.sources.musicbrainz import NotFoundError
 from salmon.tagger.sources.base import MetadataMixin, add_track
 from salmon.tagger.sources.musicbrainz_credits import (
     composer_names,
+    composer_renames,
+    composer_warnings,
     release_is_classical,
     track_credits,
     unaliased_composers,
-    unnamed_composers,
 )
 
 RELEASE_TYPES = {
@@ -172,14 +173,16 @@ class Scraper(MusicBrainzBase, MetadataMixin):
         classical = release_is_classical(soup)
         looked_up = soup.get(ALIASES) or {}
         named = composer_names(soup, looked_up) if classical else {}
-        for name, has_aliases in unnamed_composers(soup, named, looked_up) if classical else []:
-            why = "in no Latin-alphabet form" if has_aliases else "with no aliases found (the lookup may have failed)"
-            click.secho(f"MusicBrainz names the composer {name} {why}: not credited.", fg="yellow")
+        renames = composer_renames(soup, named) if classical else {}
+        for warning in composer_warnings(soup, named, looked_up) if classical else []:
+            click.secho(warning, fg="yellow")
         for disc in soup["media"]:
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):
                 try:
-                    artists, variations = track_credits(track["recording"], classical=classical, named=named)
+                    artists, variations = track_credits(
+                        track["recording"], classical=classical, named=named, renames=renames
+                    )
                     new_track = self.generate_track(
                         trackno=track["number"],
                         discno=disc["position"],

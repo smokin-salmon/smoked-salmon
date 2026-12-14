@@ -197,6 +197,52 @@ def test_aliases_that_are_no_list_name_nobody(server: FakeMusicBrainz, monkeypat
     assert composer_names(release, release[ALIASES]) == {TCHAIKOVSKY["id"]: None}
 
 
+@pytest.mark.parametrize("nobody", ["[traditional]", "[unknown]", "[anonymous]"])
+def test_a_special_purpose_artist_is_not_a_composer(nobody: str) -> None:
+    release = _classical({"id": "special", "name": nobody})
+    recording = release["media"][0]["tracks"][0]["recording"]
+
+    assert unaliased_composers(release) == []
+    assert track_credits(recording, classical=True)[0] == []
+
+
+def _parsed(release: dict[str, Any]) -> list[list[tuple[str, str]]]:
+    tracks = anyio.run(Scraper().parse_tracks, release)
+    return [track["artists"] for track in tracks["1"].values()]
+
+
+def test_a_composer_who_performs_has_one_name_on_every_track_of_the_release() -> None:
+    writer = {"id": "writer", "name": "坂本龍一", "aliases": [_alias("Ryuichi Sakamoto", "en", primary=True)]}
+    credit = [_credit("坂本龍一", "writer")]
+    release = {**_classical(writer), **_release({"relations": [_performance(writer)]}, {})}
+    for track in release["media"][0]["tracks"]:
+        track["recording"]["artist-credit"] = credit
+
+    first, second = _parsed(release)
+
+    assert first == [("Ryuichi Sakamoto", "main"), ("Ryuichi Sakamoto", "composer")]
+    assert second == [("Ryuichi Sakamoto", "main")]
+
+
+@pytest.mark.parametrize(
+    ("name", "looked_up", "warning"),
+    [
+        ("Bartók Béla", {}, "could not be looked up: credited as Bartók Béla"),
+        ("Bartók Béla", {"writer": []}, None),
+        ("Чайковский", {}, "the lookup may have failed"),
+        ("Чайковский", {"writer": []}, "in no Latin-alphabet form"),
+    ],
+    ids=["unanswered-latin", "answered-latin", "unanswered-other", "answered-other"],
+)
+def test_a_composer_whose_alias_lookup_went_unanswered_is_said(
+    capsys: pytest.CaptureFixture[str], name: str, looked_up: dict, warning: str | None
+) -> None:
+    _parsed({**_classical({"id": "writer", "name": name}), ALIASES: looked_up})
+
+    said = capsys.readouterr().out
+    assert warning in said if warning else said == ""
+
+
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeMusicBrainz]:
     with serving_musicbrainz(monkeypatch) as fake:
