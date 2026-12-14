@@ -48,6 +48,40 @@
      "name": "Santana"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "blues rock",
+    "count": 8
+   },
+   {
+    "name": "hard rock",
+    "count": 1
+   },
+   {
+    "name": "jazz",
+    "count": 1
+   },
+   {
+    "name": "latin",
+    "count": 2
+   },
+   {
+    "name": "latin pop",
+    "count": 1
+   },
+   {
+    "name": "latin rock",
+    "count": 7
+   },
+   {
+    "name": "pop rock",
+    "count": 1
+   },
+   {
+    "name": "rock",
+    "count": 9
+   }
   ]
  },
  "release-events": [
@@ -764,6 +798,19 @@
          "name": "Maná"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "chorus master",
+        "target-type": "artist",
+        "direction": "backward",
+        "attributes": [],
+        "target-credit": "",
+        "artist": {
+         "id": "f9b259f3-6e87-4319-ab86-daf5f66669f5",
+         "name": "José Quintana"
+        }
+       }
       ]
      }
     },
@@ -1014,5 +1061,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

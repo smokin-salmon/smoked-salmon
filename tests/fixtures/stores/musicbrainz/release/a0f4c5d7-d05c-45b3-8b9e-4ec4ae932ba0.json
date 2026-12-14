@@ -347,6 +347,28 @@
      "name": "Dave Grusin"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "folk pop",
+    "count": 1
+   },
+   {
+    "name": "folk rock",
+    "count": 3
+   },
+   {
+    "name": "lounge",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 1
+   },
+   {
+    "name": "rock",
+    "count": 5
+   }
   ]
  },
  "release-events": [
@@ -812,5 +834,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

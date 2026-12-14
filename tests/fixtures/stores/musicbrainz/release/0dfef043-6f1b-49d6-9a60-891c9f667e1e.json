@@ -29,6 +29,28 @@
      "name": "Earl Sweatshirt"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "abstract hip hop",
+    "count": 1
+   },
+   {
+    "name": "boom bap",
+    "count": 1
+   },
+   {
+    "name": "hardcore hip hop",
+    "count": 1
+   },
+   {
+    "name": "hip hop",
+    "count": 3
+   },
+   {
+    "name": "west coast hip hop",
+    "count": 1
+   }
   ]
  },
  "release-events": [
@@ -1618,5 +1640,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

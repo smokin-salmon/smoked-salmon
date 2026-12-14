@@ -66,7 +66,8 @@
      "name": "Calvin Harris"
     }
    }
-  ]
+  ],
+  "genres": []
  },
  "release-events": [
   {
@@ -1839,5 +1840,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

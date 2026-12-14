@@ -291,6 +291,20 @@
      "name": "Louis Armstrong"
     }
    }
+  ],
+  "genres": [
+   {
+    "name": "jazz",
+    "count": 8
+   },
+   {
+    "name": "smooth jazz",
+    "count": 2
+   },
+   {
+    "name": "vocal jazz",
+    "count": 2
+   }
   ]
  },
  "release-events": [
@@ -833,5 +847,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

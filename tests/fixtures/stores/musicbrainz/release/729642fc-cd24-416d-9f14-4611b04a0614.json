@@ -2084,7 +2084,8 @@
      "name": "Various Artists"
     }
    }
-  ]
+  ],
+  "genres": []
  },
  "release-events": [
   {
@@ -3492,5 +3493,6 @@
     }
    ]
   }
- ]
+ ],
+ "genres": []
 }

@@ -33,6 +33,7 @@ INCLUDES = (
     "artist-credits",
     "artist-rels",
     "recording-level-rels",
+    "genres",
 )
 RETRY_WAIT = 2.0  # Seconds before the retry, unless a 503 names a wait of its own
 MAX_RETRY_AFTER = 5.0  # A 503 asking for a longer wait is not retried
