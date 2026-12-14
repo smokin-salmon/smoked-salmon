@@ -8,8 +8,8 @@ from salmon.sources.base import PAGE_TIMEOUT, BaseScraper
 
 # Other stores, whose links can have the form of Bandcamp's ("https://open.spotify.com/album/..."): Bandcamp's
 # pattern takes any host, for artists' own domains, but not theirs or their subdomains', with or without the root's
-# dot ("open.spotify.com."). The scraped stores are here for their links their own patterns leave out (a Beatport
-# track).
+# dot ("open.spotify.com."), and with or without a "userinfo@" before the host. The scraped stores are here for their
+# links their own patterns leave out (a Beatport track).
 OTHER_STORE_DOMAINS = (
     "spotify.com",
     "apple.com",
@@ -20,7 +20,8 @@ OTHER_STORE_DOMAINS = (
     "qobuz.com",
     "tidal.com",
 )
-_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/]*\.)?(?:{'|'.join(map(re.escape, OTHER_STORE_DOMAINS))})\.?(?::\d+)?/))"
+_STORES = "|".join(map(re.escape, OTHER_STORE_DOMAINS))
+_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/]*@)?(?:[^/@]*\.)?(?:{_STORES})\.?(?::\d+)?/))"
 
 
 class BandcampBase(BaseScraper):

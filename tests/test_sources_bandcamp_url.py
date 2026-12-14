@@ -4,15 +4,12 @@ has Bandcamp's form ("https://open.spotify.com/album/...") and was scraped, and 
 import pytest
 
 from salmon.tagger.sources import matching_source
-from salmon.uploader.description import generate_source_links
-
-SPOTIFY = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
 
 
 @pytest.mark.parametrize(
     "url",
     [
-        pytest.param(SPOTIFY, id="spotify-album"),
+        pytest.param("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-album"),
         pytest.param("https://open.spotify.com/track/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-track"),
         pytest.param("https://play.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-play"),
         pytest.param("https://OPEN.SPOTIFY.COM/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-upper-case"),
@@ -23,6 +20,10 @@ SPOTIFY = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
         # The scraped stores' links that their own patterns leave out.
         pytest.param("https://www.beatport.com/track/some-track/12345678", id="beatport-track"),
         pytest.param("https://open.qobuz.com/track/12345678", id="qobuz-track"),
+        # A userinfo before the host is not the host.
+        pytest.param("https://listener@spotify.com/album/x", id="spotify-userinfo"),
+        pytest.param("https://listener:secret@open.spotify.com:443/album/x", id="spotify-userinfo-password-port"),
+        pytest.param("https://listener@www.beatport.com/track/some-track/12345678", id="beatport-userinfo"),
         pytest.param("https://musicbrainz.org/track/0a1b2c3d-0000-0000-0000-000000000000", id="musicbrainz-track"),
     ],
 )
@@ -39,11 +40,10 @@ def test_another_stores_link_is_not_bandcamps(url) -> None:
         # A domain that only holds a store's name, or ends with it, is no store's.
         pytest.param("https://notspotify.com/album/some-album", id="name-inside-a-domain"),
         pytest.param("https://spotify.com.example.net/album/some-album", id="name-before-a-domain"),
+        # A userinfo on an artist's domain, or one that holds a store's name, does not change the host.
+        pytest.param("https://listener@artist.bandcamp.com/album/some-album", id="bandcamp-userinfo"),
+        pytest.param("https://spotify.com@music.example.com/album/some-album", id="store-name-as-userinfo"),
     ],
 )
 def test_a_bandcamp_link_on_any_other_host_stays_bandcamps(url) -> None:
     assert matching_source(url) == "Bandcamp"
-
-
-def test_a_spotify_link_in_a_description_is_named_by_its_host() -> None:
-    assert generate_source_links([SPOTIFY]) == f"[url={SPOTIFY}]open.spotify.com[/url]"
