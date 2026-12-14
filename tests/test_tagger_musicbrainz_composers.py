@@ -52,6 +52,17 @@ def test_with_no_primary_english_alias_the_longest_english_one_is_the_name() -> 
     assert composer_name(TCHAIKOVSKY, aliases) == ("Peter Ilyich Tchaikovsky", "the longest English alias")
 
 
+@pytest.mark.parametrize(
+    "retired",
+    [{"ended": True}, {"ended": True, "end": "1996"}, {"end-date": "1996"}],
+    ids=["lookup-undated", "lookup-dated", "search-dated"],
+)
+def test_a_retired_english_alias_is_passed_over_for_a_current_one(retired: dict) -> None:
+    aliases = [{**_alias("Peter Ilyich Tchaikovsky", "en"), **retired}, _alias("Peter Tchaikovsky", "en")]
+
+    assert composer_name(TCHAIKOVSKY, aliases)[0] == "Peter Tchaikovsky"
+
+
 def test_with_no_english_alias_a_latin_own_name_is_kept() -> None:
     assert composer_name({"id": "x", "name": "Béla Bartók"}, [_alias("バルトーク・ベーラ", "ja", primary=True)]) == (
         "Béla Bartók",

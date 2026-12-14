@@ -146,7 +146,11 @@ def composer_name(artist: dict[str, Any], aliases: list[dict[str, Any]]) -> tupl
     if primary:
         return primary[0]["name"], "the primary English alias"
     if english:
-        names = [a for a in english if a.get("type") == "Artist name" and not a.get("ended")] or english
+        # An artist search's aliases (`fetch_artist_aliases`) say an alias is retired with `end-date` alone, never
+        # `ended`, so one retired with no date cannot be told from a current one there.
+        names = [
+            a for a in english if a.get("type") == "Artist name" and not (a.get("ended") or a.get("end-date"))
+        ] or english
         return max((alias["name"] for alias in names), key=len), "the longest English alias"
     if _is_latin(artist["name"]):
         return artist["name"], "the artist's own name, in Latin letters"
