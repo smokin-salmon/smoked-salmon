@@ -14,6 +14,8 @@ from salmon.tagger.sources import matching_source
         pytest.param("https://play.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-play"),
         pytest.param("https://OPEN.SPOTIFY.COM/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-upper-case"),
         pytest.param("https://spotify.com:443/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-port"),
+        # An empty port is a valid port.
+        pytest.param("https://open.spotify.com:/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-empty-port"),
         # A host may end with the root's dot, and is the same host.
         pytest.param("https://open.spotify.com./album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-root-dot"),
         pytest.param("https://open.spotify.com.:443/album/4aawyAB9vmqN3uQ7FjRGTy", id="spotify-root-dot-port"),
