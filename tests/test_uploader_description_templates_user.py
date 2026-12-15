@@ -148,8 +148,11 @@ def _try_templates() -> None:
 
 
 def test_a_template_fixed_after_it_failed_is_tried_again(templates, monkeypatch) -> None:
-    # The fix is in a template the failing one imports, which itself is unchanged: it is read again all the same.
-    templates("torrent_description.bbcode.j2", '{% from "mine.j2" import name %}{{ name(spectrals[0]) }}')
+    # The fix is two imports down: the template and the one it imports are unchanged, and hold what they imported.
+    templates("torrent_description.bbcode.j2", '{% from "helper.j2" import shown %}{{ shown(spectrals[0]) }}')
+    templates(
+        "helper.j2", '{% from "mine.j2" import name %}{% macro shown(spectral) %}{{ name(spectral) }}{% endmacro %}'
+    )
     partial_template = templates("mine.j2", "{% macro name(spectral) %}{{ spectral.nmae }}{% endmacro %}")
     asked: list[str] = []
 
@@ -159,7 +162,7 @@ def test_a_template_fixed_after_it_failed_is_tried_again(templates, monkeypatch)
         # Rewritten within the same second, the file would look unchanged to the template's cache.
         later = partial_template.stat().st_mtime + 2
         os.utime(partial_template, (later, later))
-        return True
+        return len(asked) == 1  # Once: a fix that goes unseen fails the test, rather than asking forever.
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 

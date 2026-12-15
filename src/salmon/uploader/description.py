@@ -37,6 +37,7 @@ from salmon.uploader.description_templates import (
     GROUP_TEMPLATE,
     TORRENT_TEMPLATE,
     DescriptionTemplateError,
+    read_templates_again,
     render,
 )
 
@@ -420,8 +421,8 @@ async def try_user_templates(
     anything is uploaded: a misspelt variable shows only when a template renders, and this way it stops the run before
     any image is on a host (ADR 0011). salmon's own templates are tested, and are not tried.
 
-    On a failure the user may fix the template and try again: a template, and those it imports or includes, is read
-    again when its file changed.
+    On a failure the user may fix the template and try again: every template is then read anew, also one an unchanged
+    template imports.
 
     Raises:
         DescriptionTemplateError: A template failed, and the user does not try again, or the run answers with
@@ -442,3 +443,4 @@ async def try_user_templates(
                 labels=("Try it again", "Stop the upload"),
             ):
                 raise
+            read_templates_again()

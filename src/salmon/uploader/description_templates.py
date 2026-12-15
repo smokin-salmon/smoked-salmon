@@ -57,6 +57,15 @@ def _environment(templates_dir: str) -> "Environment":
     return environment
 
 
+def read_templates_again() -> None:
+    """Forget every template read so far, so that the next render reads each file anew.
+
+    jinja2 reads again a template whose file changed when it is loaded, but not what an unchanged template imported:
+    a fix two imports down would go unseen until the run ends.
+    """
+    _environment.cache_clear()
+
+
 def _where(error: Exception) -> str:
     """The template file and line an error was raised at, as "file:line: "; "" when no template's frame is known."""
     from jinja2 import TemplateSyntaxError
