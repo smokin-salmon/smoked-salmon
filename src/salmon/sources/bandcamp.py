@@ -5,23 +5,49 @@ from bs4 import BeautifulSoup
 
 from salmon.sources import bandcamp_challenge
 from salmon.sources.base import PAGE_TIMEOUT, BaseScraper
+from salmon.sources.hosts import link_host, on_domain
+from salmon.sources.link_only import LINK_ONLY_SOURCES
 
 # Other stores, whose links can have the form of Bandcamp's ("https://open.spotify.com/album/..."): Bandcamp's
-# pattern takes any host, for artists' own domains, but not theirs or their subdomains', with or without the root's
-# dot ("open.spotify.com."), and with or without a "userinfo@" before the host. The scraped stores are here for their
-# links their own patterns leave out (a Beatport track).
+# pattern takes any host, for artists' own domains, but not one on these, as link_host reads a link's host.
 OTHER_STORE_DOMAINS = (
-    "spotify.com",
-    "apple.com",
-    "beatport.com",
-    "deezer.com",
-    "discogs.com",
-    "musicbrainz.org",
-    "qobuz.com",
-    "tidal.com",
+    *LINK_ONLY_SOURCES.values(),
+    # The scraped stores, for their links their own patterns leave out (a Beatport track).
+    on_domain(r"apple\.com"),
+    on_domain(r"beatport\.com"),
+    on_domain(r"deezer\.com"),
+    on_domain(r"discogs\.com"),
+    on_domain(r"musicbrainz\.org"),
+    on_domain(r"qobuz\.com"),
+    on_domain(r"(?:tidal|wimpmusic)\.com"),
+    # Stores salmon neither reads nor names a link by.
+    on_domain(r"napster\.com"),
+    on_domain(r"music\.yandex\.(?:ru|com|by|kz|uz)"),
 )
-_STORES = "|".join(map(re.escape, OTHER_STORE_DOMAINS))
-_NOT_ANOTHER_STORE = rf"(?!(?i:(?:[^/?#]*@)?(?:[^/@?#]*\.)?(?:{_STORES})\.?(?::\d*)?[/?#]))"
+
+
+class _BandcampLink:
+    """Bandcamp's link pattern: re.Pattern's match and search, on any host but another store's.
+
+    Which host a link goes to takes urlsplit and IDNA, which a regex cannot apply (#1260).
+    """
+
+    _form = re.compile(r"^https?://([^/]+)/(album|track)/([^/]+)/?")
+
+    def match(self, string: str) -> re.Match[str] | None:
+        return _on_bandcamps_host(self._form.match(string), string)
+
+    def search(self, string: str) -> re.Match[str] | None:
+        # The form starts at "^": what it finds is the link from its start, whose host link_host reads.
+        return _on_bandcamps_host(self._form.search(string), string)
+
+
+def _on_bandcamps_host(match: re.Match[str] | None, url: str) -> re.Match[str] | None:
+    """The match, unless its link goes to another store's host (OTHER_STORE_DOMAINS) or to one no one can reach."""
+    host = link_host(url)
+    if match is None or host is None or any(domain.fullmatch(host) for domain in OTHER_STORE_DOMAINS):
+        return None
+    return match
 
 
 class BandcampBase(BaseScraper):
@@ -29,7 +55,7 @@ class BandcampBase(BaseScraper):
     proxy_service = "bandcamp"
     is_json_api = False
     search_url = "https://bandcamp.com/search/"
-    regex = re.compile(rf"^https?://{_NOT_ANOTHER_STORE}([^/]+)/(album|track)/([^/]+)/?")
+    regex = _BandcampLink()
     release_format = "https://{rls_url}/{type}/{rls_id}"
 
     @classmethod

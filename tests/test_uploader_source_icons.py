@@ -34,6 +34,10 @@ def test_every_store_a_link_is_named_by_has_an_icon() -> None:
         (SPOTIFY, "Spotify"),
         ("https://OPEN.SPOTIFY.COM/track/4aawyAB9vmqN3uQ7FjRGTy", "Spotify"),
         ("https://spotify.link/AbCdE", "Spotify"),
+        # A host is read as a browser reads it: full-width letters, the root's dot and a userinfo change no host.
+        ("https://open.\uff53\uff50\uff4f\uff54\uff49\uff46\uff59.com/album/x", "Spotify"),
+        ("https://soundcloud.com./artist/sets/some-album", "SoundCloud"),
+        ("https://listener@music.youtube.com/playlist?list=OLAK5uy_abc", "YouTube Music"),
         ("https://music.youtube.com/playlist?list=OLAK5uy_abc", "YouTube Music"),
         # The stores salmon reads metadata from keep their names.
         ("https://www.deezer.com/album/322064097", "Deezer"),
@@ -54,6 +58,8 @@ def test_a_stores_link_is_named_by_its_store(url, name) -> None:
         "https://spotify.com.example.net/albums/x",
         "https://music.amazon.com.example.net/albums/x",
         "https://example.net/?u=https://soundcloud.com/a/b",
+        # A lookalike letter makes another domain.
+        "https://spot\u0131fy.com/albums/x",
     ],
 )
 def test_a_link_to_another_site_or_a_lookalike_is_no_stores(url) -> None:
