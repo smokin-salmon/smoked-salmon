@@ -170,7 +170,7 @@ def _up(monkeypatch, capsys, dirs, answers: Answers, *, yyy: bool, tagged: bool 
 
 
 def _bandcamp_url(store: Store) -> str:
-    # A URL no other source claims goes to the Bandcamp scraper, as https://open.spotify.com/album/x does.
+    # A URL of Bandcamp's form that no other source claims (any host but another store's) goes to the Bandcamp scraper.
     return store.url("/album/x")
 
 
