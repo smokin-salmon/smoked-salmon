@@ -193,6 +193,49 @@
          "name": "The Herbaliser"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c413123a-d02c-4fe0-93c1-9871204ffe26",
+         "title": "A Mother (For Your Mind)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "f212e5fe-bccf-4a86-89a3-47987b8281c6",
+            "name": "Jonny Cuba"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "5ad1f25b-3936-4bbf-ad5a-9d0c94443948",
+            "name": "Ollie Teeba"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "cd7d58ae-70d2-4991-9b80-56966b99430b",
+            "name": "Jake Wherry"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -225,6 +268,29 @@
          "name": "Small World"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "564effdf-885a-41d7-9f70-3d0153acf812",
+         "title": "Livin' Free",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4d00adb9-bf6b-4dc0-a06b-f1a8ed27c59c",
+            "name": "Paul Hunter"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -255,6 +321,29 @@
         "artist": {
          "id": "aeacd604-aebf-454b-92be-4fe4007d7a95",
          "name": "Tango"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "49bdf926-bc6d-4ad6-bfc1-fe2cf3798044",
+         "title": "Spellbound",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "64709774-a3bc-4dcd-bbae-6eba1b953cc6",
+            "name": "Jamie Giltrap"
+           }
+          }
+         ]
         }
        }
       ]
@@ -298,6 +387,39 @@
          "id": "7c29ac1c-e903-4839-b737-dc438e15cd41",
          "name": "The Lab Rats",
          "aliases": []
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9ba3d065-1787-42e4-959a-6e5fdb473965",
+         "title": "Give My Soul",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9b942af0-bf4e-422c-b559-ff8f69f668c1",
+            "name": "Ian Allen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Sean Smith",
+           "artist": {
+            "id": "a4c4fb65-999c-4bdb-83ad-2b57e2f7b195",
+            "name": "Seamus Smith"
+           }
+          }
+         ]
         }
        }
       ]
@@ -411,6 +533,39 @@
          "name": "Flytronix"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c8900e90-d541-3783-8eee-ed37663b2c35",
+         "title": "In Too Deep",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7b0bad16-de74-40e8-8b94-c434c7aff5b1",
+            "name": "Danny Demierre"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "f3da52cb-31ae-4c9d-8e3c-6cb0f1d5c494",
+            "name": "Jay Hurren"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -517,6 +672,39 @@
          "name": "Hardfloor"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7befac90-7085-494a-a92c-93c39cf0ab02",
+         "title": "Dubdope",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d473e74-1f32-4f84-b636-db3c7ca920e0",
+            "name": "Oliver Bondzio"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ffbf8501-2216-45c9-8933-9de809e06aee",
+            "name": "Ramon Zenker"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -568,6 +756,39 @@
          "name": "Thievery Corporation"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca68ee81-017b-4745-afe1-2443b9e08acb",
+         "title": "Shaolin Satellite",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "0cd190b9-7a4d-4701-9d31-0005cf6408ba",
+            "name": "Rob Garza"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "28ea287e-6e83-473f-b404-936bbfbb88f6",
+            "name": "Eric Hilton"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -597,6 +818,49 @@
         "artist": {
          "id": "6b49dc39-cb6f-465f-980b-bc17a271da34",
          "name": "Kruder & Dorfmeister"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "11720566-584b-4f36-aff5-8c22494653b6",
+         "title": "High Noon",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "809a85c1-66e0-40f2-ad68-80169b7e23e5",
+            "name": "Richard Dorfmeister"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e66aa90f-20ad-4636-9b81-8e92825a9696",
+            "name": "Harald Gebel"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4aff705f-0661-4f8e-9257-efc912f1ab05",
+            "name": "Peter Kruder"
+           }
+          }
+         ]
         }
        }
       ]
@@ -629,6 +893,49 @@
         "artist": {
          "id": "ad0811ea-e213-451d-b22f-fa1a7f9e0226",
          "name": "Beanfield"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca113944-b3a9-4da5-ba30-bcaaf38ac430",
+         "title": "Keep on Believing",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "41e41a20-0964-41fb-9d0a-bb2c99b8dc90",
+            "name": "Boris Geiger"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e7bd8cc4-54a9-40a4-aa29-978502ba877b",
+            "name": "Jan Krause"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "71f5ddd9-a6f6-4b05-ac74-a04c2956897c",
+            "name": "Michael Reinboth"
+           }
+          }
+         ]
         }
        }
       ]
@@ -705,6 +1012,29 @@
          "name": "Shantel"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "78e8f0a3-963c-47d5-bc46-9ac417b6f504",
+         "title": "Bass and Several Cars",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "888599a6-0730-46db-a557-c8d278a148ea",
+            "name": "Stefan Hantel"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -735,6 +1065,39 @@
         "artist": {
          "id": "e200ef60-9626-49ed-b761-864acef70d2a",
          "name": "Karma"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4fda316d-1130-4b72-93cd-03aa51011ea9",
+         "title": "Look Up Dere",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "7a41fa01-b145-4481-8295-bfbf1cbbcfc8",
+            "name": "Tom Dams"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "35fdebf4-ed89-49ec-a871-015943595724",
+            "name": "Lars Dorsch"
+           }
+          }
+         ]
         }
        }
       ]

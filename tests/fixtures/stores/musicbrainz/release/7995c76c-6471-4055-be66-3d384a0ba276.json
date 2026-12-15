@@ -141,6 +141,69 @@
          "name": "Queens of the Stone Age"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "40bf128a-7234-4478-889f-a0d24671b5c1",
+         "title": "It’s Only Love",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -170,6 +233,69 @@
         "artist": {
          "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
          "name": "Queens of the Stone Age"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "09a46f4f-cb58-49fc-a059-833d40981913",
+         "title": "Insignificant Other",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -203,6 +329,69 @@
          "name": "Queens of the Stone Age"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "27be5e3a-d41d-4169-bad3-ee72a567d751",
+         "title": "Where the Goth Girls At?",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -232,6 +421,69 @@
         "artist": {
          "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
          "name": "Queens of the Stone Age"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "dd233e48-7cc8-4030-846d-069cef9ab552",
+         "title": "Mono",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -265,6 +517,69 @@
          "name": "Queens of the Stone Age"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d013f9ab-3cbe-476f-abbc-3d8299d343ae",
+         "title": "From the Cliff",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -294,6 +609,69 @@
         "artist": {
          "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
          "name": "Queens of the Stone Age"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "328194ad-c253-4353-8bcf-fd32826d3319",
+         "title": "Sunday",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -327,6 +705,69 @@
          "name": "Queens of the Stone Age"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8f3413d3-89a0-4a50-b94a-99a6a8c50ad3",
+         "title": "Easy Street",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -358,6 +799,69 @@
          "name": "Queens of the Stone Age"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3d99f505-5cef-4ffa-9312-b739d5758ea2",
+         "title": "Phantom Limb",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -387,6 +891,69 @@
         "artist": {
          "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
          "name": "Queens of the Stone Age"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cbe94b86-a0e3-4188-961d-247c3599a193",
+         "title": "Run Away From the Mob",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "69f9e848-6547-48de-9c7c-7ee26860ee1a",
+            "name": "Dean Fertita"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Joshua Homme",
+           "artist": {
+            "id": "dbecd515-aac9-4e7b-808e-bca22809c316",
+            "name": "Josh Homme"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c86e7166-b894-4f90-b713-974ab2e1c2ce",
+            "name": "Troy Van Leeuwen"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6c594a7f-dcf0-4574-a411-17d538382e02",
+            "name": "Michael Shuman"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "eeb1d415-4dbc-4038-8b09-4faf8c3c24ba",
+            "name": "Jon Theodore"
+           }
+          }
+         ]
         }
        }
       ]

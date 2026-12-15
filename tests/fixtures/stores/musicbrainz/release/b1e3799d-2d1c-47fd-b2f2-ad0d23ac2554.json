@@ -147,6 +147,59 @@
          "name": "Sigur Rós"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6004b66f-3b3c-47eb-a4e6-6999330636e2",
+         "title": "Intro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -176,6 +229,59 @@
         "artist": {
          "id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
          "name": "Sigur Rós"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "49bc8ad0-6a63-3d7c-afc8-ad0233107df4",
+         "title": "Svefn-g-englar",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -209,6 +315,59 @@
          "name": "Sigur Rós"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "78259808-6e0e-3670-9ce2-786735b3cfa9",
+         "title": "Starálfur",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -238,6 +397,59 @@
         "artist": {
          "id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
          "name": "Sigur Rós"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "58cfb93a-2cd1-34b2-840d-b15aa37efff6",
+         "title": "Flugufrelsarinn",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -271,6 +483,59 @@
          "name": "Sigur Rós"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8d65c0ee-438c-483a-985e-38be0cba9ee6",
+         "title": "Ný batterí",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -300,6 +565,59 @@
         "artist": {
          "id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
          "name": "Sigur Rós"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5b88da0e-0aff-3f8d-aee3-b88b316b63d3",
+         "title": "Hjartað hamast (bamm bamm bamm)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -333,6 +651,59 @@
          "name": "Sigur Rós"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7190f5c8-591e-45c7-a934-b416e40f2089",
+         "title": "Viðrar vel til loftárása",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -362,6 +733,59 @@
         "artist": {
          "id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
          "name": "Sigur Rós"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6d97ef3a-1e8b-4056-8d6c-4dbd20b5c6a4",
+         "title": "Olsen Olsen",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -395,6 +819,59 @@
          "name": "Sigur Rós"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6e1b4381-5149-3fde-a136-8409eba07107",
+         "title": "Ágætis byrjun",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -424,6 +901,59 @@
         "artist": {
          "id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
          "name": "Sigur Rós"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bad72ac2-a9c4-4c0a-a05f-34e8baf6e554",
+         "title": "Avalon",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "03d4e964-8657-4ad8-9d54-097a4a4efd41",
+            "name": "Ágúst Ævar Gunnarsson"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4f47248b-4b19-4cf2-af58-0cdaf22221c9",
+            "name": "Georg Hólm"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af00f655-402f-4d80-bb83-de525cde7a8d",
+            "name": "Jónsi"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "14503d80-d0e0-4ff5-b791-8b4b0686b744",
+            "name": "Kjartan Sveinsson"
+           }
+          }
+         ]
         }
        }
       ]

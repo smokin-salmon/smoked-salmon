@@ -21,7 +21,7 @@ release = ["Emerson String Quartet (main)", "Béla Bartók (composer)"]
 tracks = 23
 
 [today.musicbrainz]
-release = ["Emerson String Quartet (main)", "David Finckel (main)", "Eugene Drucker (main)", "Lawrence Dutton (main)", "Philip Setzer (main)"]
+release = ["Emerson String Quartet (main)", "Béla Bartók (composer)", "David Finckel (main)", "Eugene Drucker (main)", "Lawrence Dutton (main)", "Philip Setzer (main)"]
 tracks = 23
 
 [today.discogs]

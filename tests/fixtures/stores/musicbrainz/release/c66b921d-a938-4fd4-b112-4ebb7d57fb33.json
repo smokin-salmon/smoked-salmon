@@ -167,6 +167,27 @@
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "db72f600-2b2f-3a56-b465-1c7a0987fc8a",
+         "title": "Never Let Me Down Again",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -211,6 +232,27 @@
          "id": "093b79fc-d913-4580-8403-c2430f7a18ee",
          "name": "François K"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4d1fd5e0-dea6-316c-afd8-843668826145",
+         "title": "Policy of Truth",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -241,6 +283,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "56d6aca6-ed3c-30a4-a0c9-e2d2c07006c6",
+         "title": "Shout",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6ef12fc1-40f4-41ea-ac52-f487840255bd",
+            "name": "Vince Clarke"
+           }
+          }
+         ]
         }
        }
       ]
@@ -297,6 +362,27 @@
          "id": "662423f1-c9c9-4bf3-9297-ef15d663504d",
          "name": "Stéphane Briat"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "620bf099-9eec-3b23-827b-7757e484cde1",
+         "title": "Home",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -351,6 +437,27 @@
         "artist": {
          "id": "5abdec70-4e68-4eab-ad17-3448f280960d",
          "name": "Daniel Miller"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c103bdc7-c92e-38f4-8432-dffd793d109f",
+         "title": "Strangelove",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -407,6 +514,27 @@
          "id": "dcb2955e-ff59-4ff2-a608-cbb90ee3ac38",
          "name": "Meat Beat Manifesto"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f98ce58b-7532-3955-95de-7d2ee61b1fef",
+         "title": "Rush",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -462,6 +590,27 @@
          "id": "5e074654-aad2-4944-bce6-3aa1d16bb2d2",
          "name": "Renegade Soundwave"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1d04c68e-33ca-31f3-a4f4-1e62d61faee4",
+         "title": "I Feel You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -505,6 +654,27 @@
         "artist": {
          "id": "ba2f4f3b-0293-4bc8-bb94-2f73b5207343",
          "name": "Underworld"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2602da34-911c-31c9-a23f-f1ea39217d68",
+         "title": "Barrel of a Gun",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -550,6 +720,27 @@
          "id": "8e5e440c-cd14-47f0-a562-14a3796c50da",
          "name": "The Beatmasters"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "84f986f6-9145-3d62-80d5-5e729652ca52",
+         "title": "(Get Your Kicks on) Route 66",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "715b2348-45c3-4826-a6f8-55080a1b3fe5",
+            "name": "Bobby Troup"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -593,6 +784,27 @@
         "artist": {
          "id": "d9c25451-bec6-4273-abe2-15ce0f0e0621",
          "name": "DJ Muggs"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f172bf48-e15d-3f94-9dc5-14029979e46c",
+         "title": "Freelove",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -660,6 +872,27 @@
          "id": "d374cb30-3f7f-4b8b-ad8c-201d73faef17",
          "name": "Doug Hart"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ece4c817-cd77-3c0e-88fb-a0bf0d6def9d",
+         "title": "I Feel Loved",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -715,6 +948,27 @@
          "id": "5abdec70-4e68-4eab-ad17-3448f280960d",
          "name": "Daniel Miller"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a29b9f18-fd4f-3a71-a303-6b5ba649ceeb",
+         "title": "Just Can’t Get Enough",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6ef12fc1-40f4-41ea-ac52-f487840255bd",
+            "name": "Vince Clarke"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -765,6 +1019,27 @@
          "id": "093b79fc-d913-4580-8403-c2430f7a18ee",
          "name": "François K"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "39197673-056f-3812-bf50-056a99265485",
+         "title": "Personal Jesus",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -809,6 +1084,27 @@
          "id": "daa695cd-32df-4b9f-969b-1dd52f6fb2bd",
          "name": "Jon Marsh"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "311aea2a-5085-313d-973c-2fe938f16779",
+         "title": "World in My Eyes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -839,6 +1135,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7ffd79d1-86d3-3811-9de6-d961bb3a7868",
+         "title": "Get the Balance Right",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -884,6 +1203,27 @@
          "id": "1b75cdb6-4d61-4ff5-b699-28075b867b4c",
          "name": "Alan Moulder"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "452134e8-cc8d-39c9-80d2-9cf5e1ce5709",
+         "title": "Everything Counts",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -914,6 +1254,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca9e484d-1a3e-3f52-b1a5-8f9c202f9391",
+         "title": "Breathing in Fumes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1032,6 +1395,27 @@
          "id": "efa2c11a-1a35-4b60-bc1b-66d37de88511",
          "name": "DJ Shadow"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bf6e0688-bec1-349a-8d66-cc6c6d28eaf6",
+         "title": "Painkiller",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1075,6 +1459,27 @@
         "artist": {
          "id": "6b49dc39-cb6f-465f-980b-bc17a271da34",
          "name": "Kruder & Dorfmeister"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4047e2df-c196-3a95-8313-964c25853721",
+         "title": "Useless",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1131,6 +1536,27 @@
          "id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
          "name": "Portishead"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f3256dac-2586-3424-b5f4-3e14d22ab645",
+         "title": "In Your Room",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1174,6 +1600,27 @@
         "artist": {
          "id": "0d7fffb1-c282-4995-96a9-f6f2ea3c86e0",
          "name": "Dave Clarke"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e87a8cd6-20c3-30e8-87f2-0cfead0c0368",
+         "title": "Dream On",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1219,6 +1666,27 @@
          "id": "734fa82c-864e-468b-bee4-944cb4b1952b",
          "name": "Speedy J"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9e4a0663-e554-3040-9003-fc2f6d21a420",
+         "title": "It’s No Good",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1262,6 +1730,27 @@
         "artist": {
          "id": "cbfcdb48-c199-45af-80da-100d4e53253e",
          "name": "Adrian Sherwood"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "dd04536c-6611-3fbd-aaac-11f5ca86f621",
+         "title": "Master and Servant",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1318,6 +1807,27 @@
          "id": "71348eeb-0c15-4718-b0ca-5775f78ad5f8",
          "name": "Timo Maas"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2ba22996-f8fa-3c9c-8913-7707225ea704",
+         "title": "Enjoy the Silence",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1368,6 +1878,27 @@
          "id": "f1461e6c-c008-414b-bad0-bce88f71724e",
          "name": "Flood"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ca8f2f46-b249-37cb-8f62-647bd2257487",
+         "title": "A Question of Lust",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1398,6 +1929,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7f720edf-8e09-3718-bf34-b0357160dd60",
+         "title": "Walking in My Shoes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1443,6 +1997,27 @@
          "id": "cbfcdb48-c199-45af-80da-100d4e53253e",
          "name": "Adrian Sherwood"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c5ebbbd0-269a-360f-a8b3-56bf441ac8f7",
+         "title": "People Are People",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1473,6 +2048,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "311aea2a-5085-313d-973c-2fe938f16779",
+         "title": "World in My Eyes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1506,6 +2104,29 @@
          "name": "Depeche Mode"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ece4c817-cd77-3c0e-88fb-a0bf0d6def9d",
+         "title": "I Feel Loved",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1537,6 +2158,29 @@
          "name": "Depeche Mode"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9e4a0663-e554-3040-9003-fc2f6d21a420",
+         "title": "It’s No Good",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1566,6 +2210,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "aff03e95-723c-3f33-9c18-ad8f11842018",
+         "title": "Photographic",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6ef12fc1-40f4-41ea-ac52-f487840255bd",
+            "name": "Vince Clarke"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1611,6 +2278,27 @@
          "id": "29f6333a-b4c8-4416-8fdf-598bcef1122a",
          "name": "Ulrich Schnauss"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6dd289f2-69f8-3049-8109-e5bf0f13195e",
+         "title": "Little 15",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1655,6 +2343,27 @@
          "id": "70d9f231-bf60-49eb-924c-026fee8b88fb",
          "name": "Headcleanr"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "dc1a7daa-675f-3df5-854b-53484c7e154a",
+         "title": "Nothing",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1687,6 +2396,29 @@
          "name": "Depeche Mode"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9564cfde-d134-3b4b-8dfe-4f42bbaa8255",
+         "title": "Lie to Me",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -1716,6 +2448,29 @@
         "artist": {
          "id": "8538e728-ca0b-4321-b7e5-cff6565dd4c0",
          "name": "Depeche Mode"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "12ee93c5-e0bb-38ea-a7b2-1f2505caa74c",
+         "title": "Clean",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1761,6 +2516,27 @@
          "id": "7b885d42-3c41-4f43-9944-a5855ec5155e",
          "name": "Goldfrapp"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3a3ae6e0-3a6c-335f-8268-5ccc67a41cce",
+         "title": "Halo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1804,6 +2580,27 @@
         "artist": {
          "id": "c262b6bf-be56-4b26-bceb-42d7a27342f3",
          "name": "Mike Shinoda"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2ba22996-f8fa-3c9c-8913-7707225ea704",
+         "title": "Enjoy the Silence",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e08ac443-f1d2-4666-abd1-fa5859592981",
+            "name": "Martin L. Gore"
+           }
+          }
+         ]
         }
        }
       ]

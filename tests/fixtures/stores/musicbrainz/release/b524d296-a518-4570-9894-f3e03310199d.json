@@ -140,6 +140,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "41c94a08-a551-3c86-bb17-d9a52e3a618b",
+         "title": "Bohemian Rhapsody",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -169,6 +192,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "32f309f2-d322-3194-807c-1b78f979ff66",
+         "title": "Another One Bites the Dust",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a0b77a10-ecff-4b84-b1f3-008391038d67",
+            "name": "John Deacon"
+           }
+          }
+         ]
         }
        }
       ]
@@ -202,6 +248,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5349ec56-331d-367b-9453-017834bccdb7",
+         "title": "Killer Queen",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -231,6 +300,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1ca8512c-2208-3e92-8b0b-9dc44eb25b62",
+         "title": "Fat Bottomed Girls",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -264,6 +356,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4f785939-c9cd-3e93-bb58-1ea9ec683ad4",
+         "title": "Bicycle Race",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -293,6 +408,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2b563c5e-3eed-3405-949d-065c58191284",
+         "title": "You’re My Best Friend",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a0b77a10-ecff-4b84-b1f3-008391038d67",
+            "name": "John Deacon"
+           }
+          }
+         ]
         }
        }
       ]
@@ -326,6 +464,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8f217f03-fd55-366c-b80e-66424027dc29",
+         "title": "Don’t Stop Me Now",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -355,6 +516,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5d933a63-77f0-3584-9303-55ed00a18611",
+         "title": "Save Me",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -388,6 +572,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "dad1c2a9-3d32-319f-bfc8-4783b8731be0",
+         "title": "Crazy Little Thing Called Love",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -417,6 +624,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cd3796d9-146f-3489-874e-5a4e3c838dc8",
+         "title": "Somebody to Love",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
         }
        }
       ]
@@ -450,6 +680,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8b2d2f47-9e7b-3bc6-b7d1-41dfb39eddcc",
+         "title": "Now I’m Here",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -479,6 +732,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "72d11fe4-938c-3d4b-a89d-6bac224b343b",
+         "title": "Good Old‐Fashioned Lover Boy",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
         }
        }
       ]
@@ -512,6 +788,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d58f9350-bfd0-36ec-ab84-50dc05ec8d00",
+         "title": "Play the Game",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -541,6 +840,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f4abab3a-8501-3646-bc3b-5782b9c3839f",
+         "title": "Flash",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -574,6 +896,50 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "82563d10-9cf9-3c72-8dc0-7c17e6a4a348",
+         "title": "Seven Seas of Rhye…",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c30ce69d-4bc9-4c59-a305-5e0025642014",
+         "title": "I Do Like to Be Beside the Seaside",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6418ae2c-a369-49f4-be90-dbabfe3ced08",
+            "name": "John A. Glover-Kind"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -605,6 +971,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3623f3af-2b21-37ff-8b5a-825b815c6f4f",
+         "title": "We Will Rock You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Brian May",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -634,6 +1023,39 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0b3da969-5466-3cef-8cbb-bfc882ba9fcf",
+         "title": "We Are the Champions",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
         }
        }
       ]

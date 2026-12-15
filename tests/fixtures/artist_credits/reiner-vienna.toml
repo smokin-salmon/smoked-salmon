@@ -29,7 +29,7 @@ tracks = 10
 credits = ["1.1: Fritz Reiner (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.2: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.3: Fritz Reiner (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.4: Fritz Reiner (main), Fritz Reiner (conductor), Carl Maria von Weber (composer)", "1.5: Fritz Reiner (main), Fritz Reiner (conductor), Josef Strauss (composer)", "1.6: Fritz Reiner (main), Fritz Reiner (conductor), Richard Strauss (composer)", "1.7: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.8: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.9: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)", "1.10: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer)"]
 
 [today.musicbrainz]
-release = ["Chicago Symphony Orchestra (main)", "Fritz Reiner (conductor)"]
+release = ["Chicago Symphony Orchestra (main)", "Fritz Reiner (conductor)", "Johann Strauss II (composer)", "Carl Maria von Weber (composer)", "Josef Strauss (composer)", "Richard Strauss (composer)"]
 tracks = 30
 
 [today.discogs]

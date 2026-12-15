@@ -20,7 +20,7 @@ release = ["Ludovico Einaudi (main)", "Ludovico Einaudi (composer)"]
 tracks = 14
 
 [today.musicbrainz]
-release = ["Ludovico Einaudi (main)"]
+release = ["Ludovico Einaudi (main)", "Ludovico Einaudi (composer)"]
 tracks = 14
 
 [today.discogs]

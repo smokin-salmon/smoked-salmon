@@ -160,6 +160,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cb6c5931-436c-38c5-9d24-044f37d1fe35",
+         "title": "Death on Two Legs (Dedicated To…)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -189,6 +212,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d3e78cd6-b4bb-334f-b5c3-5d196c8347ba",
+         "title": "Lazing on a Sunday Afternoon",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
         }
        }
       ]
@@ -222,6 +268,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f48c69a0-cf14-3546-8829-f3bc31b0ac39",
+         "title": "I’m in Love With My Car",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "558302b1-07ae-4be1-9edb-2a2b1f036313",
+            "name": "Roger Taylor"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -251,6 +320,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2b563c5e-3eed-3405-949d-065c58191284",
+         "title": "You’re My Best Friend",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a0b77a10-ecff-4b84-b1f3-008391038d67",
+            "name": "John Deacon"
+           }
+          }
+         ]
         }
        }
       ]
@@ -284,6 +376,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9565dd89-a814-39e6-8d74-0d48431f4f83",
+         "title": "’39",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -313,6 +428,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1c4819eb-d462-31ca-9cc9-16dd36db24c9",
+         "title": "Sweet Lady",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -346,6 +484,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f5a287c5-0cce-3551-9736-17875cb0f5a8",
+         "title": "Seaside Rendezvous",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -375,6 +536,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8c048d25-5f2b-3cfc-ad7e-bcb0287df128",
+         "title": "The Prophet’s Song",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -408,6 +592,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f7c9f75a-5456-35ff-b89f-8d5f470a2f13",
+         "title": "Love of My Life",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -437,6 +644,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a71a4c7c-8b60-33c5-851a-09da590b87b2",
+         "title": "Good Company",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+            "name": "Brian May"
+           }
+          }
+         ]
         }
        }
       ]
@@ -470,6 +700,29 @@
          "name": "Queen"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "41c94a08-a551-3c86-bb17-d9a52e3a618b",
+         "title": "Bohemian Rhapsody",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "022589ac-7177-460d-a178-9976cf70e29f",
+            "name": "Freddie Mercury"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -499,6 +752,29 @@
         "artist": {
          "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
          "name": "Queen"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3555f7d7-e4df-4086-b925-801e65bacda9",
+         "title": "God Save the Queen",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "125ec42a-7229-4250-afc5-e057484327fe",
+            "name": "[unknown]"
+           }
+          }
+         ]
         }
        }
       ]

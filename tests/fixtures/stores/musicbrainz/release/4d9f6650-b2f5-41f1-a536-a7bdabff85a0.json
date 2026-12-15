@@ -643,6 +643,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "577ff828-99dd-3753-b046-e33feac220c5",
+         "title": "Morgenblätter, op. 279",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -705,6 +726,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17c5bf4e-cf3a-3c9a-b127-5b62662a991e",
+         "title": "Kaiser‐Walzer, op. 437",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -769,6 +811,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6763c20d-f2df-3347-8a0e-7abad42a5a56",
+         "title": "An der schönen blauen Donau, op. 314",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -831,6 +894,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "38d1c948-7d82-3c91-8df1-5068f67816f9",
+         "title": "Aufforderung zum Tanz, op. 65",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c2d17829-1424-435b-9386-c77d3a920abe",
+            "name": "Carl Maria von Weber"
+           }
+          }
+         ]
         }
        }
       ]
@@ -942,6 +1026,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17540bfe-0c6a-36c8-9af3-af407b264285",
+         "title": "Dorfschwalben aus Österreich, op. 164",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9942ef92-91a2-46f7-aff4-32389df33c9e",
+            "name": "Josef Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1004,6 +1109,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0d8729c5-ce6a-45dd-a389-ff60424b46f0",
+         "title": "Der Rosenkavalier, op. 59: Waltzes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4cb43d82-824e-4034-b03d-1a98f36f6e16",
+            "name": "Richard Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1090,6 +1216,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "54fe325f-e04a-3849-bc0d-867b110724cf",
+         "title": "Wiener Blut, op. 354",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1152,6 +1299,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2eb55386-e1b9-37d0-97fc-769b50fd2066",
+         "title": "Rosen aus dem Süden, op. 388",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1238,6 +1406,48 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1323,6 +1533,48 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1392,6 +1644,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "577ff828-99dd-3753-b046-e33feac220c5",
+         "title": "Morgenblätter, op. 279",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1454,6 +1727,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17c5bf4e-cf3a-3c9a-b127-5b62662a991e",
+         "title": "Kaiser‐Walzer, op. 437",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1518,6 +1812,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6763c20d-f2df-3347-8a0e-7abad42a5a56",
+         "title": "An der schönen blauen Donau, op. 314",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1580,6 +1895,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "38d1c948-7d82-3c91-8df1-5068f67816f9",
+         "title": "Aufforderung zum Tanz, op. 65",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c2d17829-1424-435b-9386-c77d3a920abe",
+            "name": "Carl Maria von Weber"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1644,6 +1980,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17540bfe-0c6a-36c8-9af3-af407b264285",
+         "title": "Dorfschwalben aus Österreich, op. 164",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9942ef92-91a2-46f7-aff4-32389df33c9e",
+            "name": "Josef Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1706,6 +2063,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0d8729c5-ce6a-45dd-a389-ff60424b46f0",
+         "title": "Der Rosenkavalier, op. 59: Waltzes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4cb43d82-824e-4034-b03d-1a98f36f6e16",
+            "name": "Richard Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1792,6 +2170,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "54fe325f-e04a-3849-bc0d-867b110724cf",
+         "title": "Wiener Blut, op. 354",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1854,6 +2253,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2eb55386-e1b9-37d0-97fc-769b50fd2066",
+         "title": "Rosen aus dem Süden, op. 388",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1940,6 +2360,48 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2025,6 +2487,48 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2094,6 +2598,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "577ff828-99dd-3753-b046-e33feac220c5",
+         "title": "Morgenblätter, op. 279",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2156,6 +2681,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17c5bf4e-cf3a-3c9a-b127-5b62662a991e",
+         "title": "Kaiser‐Walzer, op. 437",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2220,6 +2766,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6763c20d-f2df-3347-8a0e-7abad42a5a56",
+         "title": "An der schönen blauen Donau, op. 314",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2282,6 +2849,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "38d1c948-7d82-3c91-8df1-5068f67816f9",
+         "title": "Aufforderung zum Tanz, op. 65",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c2d17829-1424-435b-9386-c77d3a920abe",
+            "name": "Carl Maria von Weber"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2346,6 +2934,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17540bfe-0c6a-36c8-9af3-af407b264285",
+         "title": "Dorfschwalben aus Österreich, op. 164",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9942ef92-91a2-46f7-aff4-32389df33c9e",
+            "name": "Josef Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2408,6 +3017,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0d8729c5-ce6a-45dd-a389-ff60424b46f0",
+         "title": "Der Rosenkavalier, op. 59: Waltzes",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4cb43d82-824e-4034-b03d-1a98f36f6e16",
+            "name": "Richard Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2494,6 +3124,27 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "54fe325f-e04a-3849-bc0d-867b110724cf",
+         "title": "Wiener Blut, op. 354",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2556,6 +3207,27 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2eb55386-e1b9-37d0-97fc-769b50fd2066",
+         "title": "Rosen aus dem Süden, op. 388",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2642,6 +3314,48 @@
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5a498219-a200-3402-93ca-1ea4b9d83a60",
+         "title": "Schatz-Walzer, op. 418",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2726,6 +3440,48 @@
         "artist": {
          "id": "509c772e-1164-4457-8d09-0553cfa77d64",
          "name": "Chicago Symphony Orchestra"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85be26e9-6dec-3d34-96e5-87ba458133da",
+         "title": "Unter Donner und Blitz, op. 324",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "8255db36-4902-4cf6-8612-0f2b4288bc9a",
+            "name": "Johann Strauss"
+           }
+          }
+         ]
         }
        }
       ]

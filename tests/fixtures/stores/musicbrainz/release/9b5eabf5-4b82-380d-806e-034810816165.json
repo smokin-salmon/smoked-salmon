@@ -405,6 +405,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f5e4a599-273f-3da0-8367-08ce07da8649",
+         "title": "West Side Story: Prologue",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -476,6 +497,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "cbd2f4e8-936d-3c01-b80d-5bcda70ad0a0",
+         "title": "West Side Story: Jet Song",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -519,6 +561,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "723f12a3-4dc5-3381-b435-f28e2e9c6645",
+         "title": "West Side Story: Something’s Coming",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -564,6 +627,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2da476c4-7ecd-3a6f-a404-ee655c3dbf50",
+         "title": "West Side Story: The Dance at the Gym: Blues",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -607,6 +691,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "044caaf7-5b09-35e6-a43e-3e8d300467c7",
+         "title": "West Side Story: The Dance at the Gym: Promenade",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -652,6 +757,37 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bd4ad37f-25cd-3782-b411-126070e46ee4",
+         "title": "West Side Story: The Dance at the Gym: Mambo",
+         "relations": [
+          {
+           "type": "arranger",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e9be35a1-d43c-4ab3-b31e-c256d420d3a0",
+            "name": "Michael Sweeney"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -695,6 +831,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1e8bb66e-cbb2-390a-9133-e4904cd47797",
+         "title": "West Side Story: The Dance at the Gym: Cha-Cha",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -740,6 +897,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4a3ee97e-918e-3e74-bd62-8ce7663bd85d",
+         "title": "West Side Story: The Dance at the Gym: Meeting Scene",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -783,6 +961,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ec7c7e2a-e89f-31d2-a749-7cf679cff8ba",
+         "title": "West Side Story: The Dance at the Gym: Jump",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -836,6 +1035,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "aa8b1e50-d265-301a-8bd9-3336ac4f779c",
+         "title": "West Side Story: Maria",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -887,6 +1107,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8fa2bb75-a61f-3858-bc52-8e3c24a07166",
+         "title": "West Side Story: Tonight",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1031,6 +1272,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d43e25a9-6b30-3955-9e35-ed798c5f9533",
+         "title": "West Side Story: America",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1074,6 +1336,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "de0e0f39-ad63-3de0-bb87-11e21e2a24e9",
+         "title": "West Side Story: Cool",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1126,6 +1409,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "27501680-36a5-3cae-8486-a40b4813c34d",
+         "title": "West Side Story: One Hand, One Heart",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1212,6 +1516,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1bec0c5a-d50e-3ac4-b4dd-022d03bf8839",
+         "title": "West Side Story: Tonight Quintet",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1255,6 +1580,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6192ecd9-e493-3f83-965c-e6528a56a327",
+         "title": "West Side Story: The Rumble",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1342,6 +1688,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e73f259c-c7ac-34bf-9b83-8cd3ac8ad115",
+         "title": "West Side Story: I Feel Pretty",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1394,6 +1761,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "27bc98ce-bf54-4101-af13-2631fb19a56a",
+         "title": "West Side Story: Ballet Sequence: Intro to Ballet",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1438,6 +1826,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "fe3a0fe0-1768-36db-8a12-379931e3e9e7",
+         "title": "West Side Story: Ballet Sequence: Transition to Scherzo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1481,6 +1890,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1e593c35-0458-3a0f-b65f-8adcac9554f1",
+         "title": "West Side Story: Ballet Sequence: Scherzo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1534,6 +1964,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "16e6fba9-2670-4b2d-9ee7-c4d9710a0bbb",
+         "title": "West Side Story: Ballet Sequence: Somewhere",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1577,6 +2028,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "73b3ac42-4109-3ef7-958c-cc057f0728d7",
+         "title": "West Side Story: Ballet Sequence: Procession and Nightmare",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1656,6 +2128,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "de1e2f6c-7572-3678-9a90-c892b9560737",
+         "title": "West Side Story: Gee, Officer Krupke!",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1707,6 +2200,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4c907e3c-e5c9-3761-ab3e-1397bb75207f",
+         "title": "West Side Story: A Boy Like That",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1760,6 +2274,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a06beff4-b3b2-3578-9c6b-91214f5b080f",
+         "title": "West Side Story: I Have a Love",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1803,6 +2338,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b87e9c5c-80b6-38b8-beb3-e521c12590b5",
+         "title": "West Side Story: Taunting Scene",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1856,6 +2412,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "33c06d78-f541-3a97-a48a-6770f5348364",
+         "title": "West Side Story: Finale",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1907,6 +2484,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "92deab40-b275-334d-9370-568ae699d19a",
+         "title": "Symphonic Suite from On the Waterfront: I. Andante (with dignity) - Presto barbaro",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1960,6 +2558,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "70d42151-6ba6-3434-bbbc-6e92be752a69",
+         "title": "Symphonic Suite from On the Waterfront: II. Adagio - Allegro molto agitato - Alla breve (Poco più mosso) - Presto come prima",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2011,6 +2630,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bfff0d2b-eff8-3f79-b959-7454e80c6f11",
+         "title": "Symphonic Suite from On the Waterfront: III. Andante largamente - More flowing - Still more flowing - Poco meno mosso - Lento",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2064,6 +2704,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "05e6faa8-f769-3eff-9d70-776d31a6cae0",
+         "title": "Symphonic Suite from On the Waterfront: IV. Moving forward, with warmth - Largamente - A tempo - Calmato - Andante come prima - Sempre avanti, with intensity - Ancora più mosso",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2116,6 +2777,27 @@
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c0a4b73a-81f7-3688-a0ab-21fdddac1e9d",
+         "title": "Symphonic Suite from On the Waterfront: V. Allegro non troppo, molto marcato - Poco più sostenuto - Moving forward - Meno mosso",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2167,6 +2849,27 @@
         "artist": {
          "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
          "name": "Leonard Bernstein"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bd03bef8-56ae-3fa7-8bbe-d3e9a506e15b",
+         "title": "Symphonic Suite from On the Waterfront: VI. A tempo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa39bc82-9b27-4bbb-9425-d719a72e09ac",
+            "name": "Leonard Bernstein"
+           }
+          }
+         ]
         }
        }
       ]

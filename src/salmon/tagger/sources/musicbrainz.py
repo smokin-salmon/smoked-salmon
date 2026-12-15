@@ -9,7 +9,14 @@ from salmon.errors import ScrapeError
 from salmon.sources import MusicBrainzBase, is_placeholder_catno
 from salmon.sources.musicbrainz import NotFoundError
 from salmon.tagger.sources.base import MetadataMixin, add_track
-from salmon.tagger.sources.musicbrainz_credits import release_is_classical, track_credits
+from salmon.tagger.sources.musicbrainz_credits import (
+    composer_names,
+    composer_renames,
+    composer_warnings,
+    release_is_classical,
+    track_credits,
+    unaliased_composers,
+)
 
 RELEASE_TYPES = {
     "Album": "Album",
@@ -27,6 +34,9 @@ RELEASE_TYPES = {
 
 # The key fetch_data keeps the release's front cover under, fetched there so the synchronous parse asks nothing.
 FRONT_COVER = "salmon-front-cover"
+# The key fetch_data keeps the aliases of a classical release's composers under, looked up there for the same reason:
+# MusicBrainz sends aliases on an artist's credits only, and the work relations carry none.
+ALIASES = "salmon-composer-aliases"
 
 
 # The secondary types MusicBrainz's XML serializer gave in place of Album, the first the group has in this order.
@@ -59,10 +69,19 @@ class Scraper(MusicBrainzBase, MetadataMixin):
         release_answer = self.last_answer
         try:
             release[FRONT_COVER] = await self.front_cover(release)
+            release[ALIASES] = await self.composer_aliases(release)
         finally:
             # A later error is the release's, not the Cover Art Archive's (#980).
             self.last_answer = release_answer
         return release
+
+    async def composer_aliases(self, release: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+        """The aliases of the composers a classical release's works name that the release gives none for, from a
+        bounded lookup (`fetch_artist_aliases`); none, and no request, for a release that is not classical."""
+        if not release_is_classical(release):
+            return {}
+        ids = unaliased_composers(release)
+        return await self.fetch_artist_aliases(ids) if ids else {}
 
     async def front_cover(self, release: dict[str, Any]) -> str | None:
         """The release's approved front image in the Cover Art Archive; None, and no request, if it has none."""
@@ -152,11 +171,18 @@ class Scraper(MusicBrainzBase, MetadataMixin):
     async def parse_tracks(self, soup):
         tracks = defaultdict(dict)
         classical = release_is_classical(soup)
+        looked_up = soup.get(ALIASES) or {}
+        named = composer_names(soup, looked_up) if classical else {}
+        renames = composer_renames(soup, named) if classical else {}
+        for warning in composer_warnings(soup, named, looked_up) if classical else []:
+            click.secho(warning, fg="yellow")
         for disc in soup["media"]:
             # MusicBrainz leaves out the tracks of a disc with data tracks only.
             for track in disc.get("tracks", []):
                 try:
-                    artists, variations = track_credits(track["recording"], classical=classical)
+                    artists, variations = track_credits(
+                        track["recording"], classical=classical, named=named, renames=renames
+                    )
                     new_track = self.generate_track(
                         trackno=track["number"],
                         discno=disc["position"],

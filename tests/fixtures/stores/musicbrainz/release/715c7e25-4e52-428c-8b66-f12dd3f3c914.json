@@ -108,6 +108,39 @@
          "name": "Rush"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2d8a8fae-7fbf-311d-92f2-e4ae4fc5c52d",
+         "title": "Tom Sawyer",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -137,6 +170,39 @@
         "artist": {
          "id": "534ee493-bfac-4575-a44a-0ae41e2c3fe4",
          "name": "Rush"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d15f51d2-dd26-3469-a00b-9021f02d1b2a",
+         "title": "Red Barchetta",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -170,6 +236,39 @@
          "name": "Rush"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6db8c6e6-e3a3-3a38-a772-f486998a5f40",
+         "title": "YYZ",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "df098be2-7aa9-4fc2-9587-ad00a12d4b63",
+            "name": "Neil Peart"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -199,6 +298,39 @@
         "artist": {
          "id": "534ee493-bfac-4575-a44a-0ae41e2c3fe4",
          "name": "Rush"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5f0f10cc-5372-3564-8736-c698b9db3d27",
+         "title": "Limelight",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
         }
        }
       ]
@@ -232,6 +364,39 @@
          "name": "Rush"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "46d63e2c-e470-3f71-afb0-d1f94420a758",
+         "title": "The Camera Eye",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -263,6 +428,39 @@
          "name": "Rush"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f5597ece-22ee-32c0-b34c-2c31aba7c625",
+         "title": "Witch Hunt",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -292,6 +490,39 @@
         "artist": {
          "id": "534ee493-bfac-4575-a44a-0ae41e2c3fe4",
          "name": "Rush"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9de554bc-5ab9-3339-bf9b-d5e0939e2a31",
+         "title": "Vital Signs",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "283fb96d-1f5c-4b74-9bea-3e4504f07fa3",
+            "name": "Geddy Lee"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "3ccd2160-2d09-4835-8782-0aa68faa278e",
+            "name": "Alex Lifeson"
+           }
+          }
+         ]
         }
        }
       ]

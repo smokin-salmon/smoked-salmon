@@ -372,6 +372,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "45070fb7-4da1-3d8d-b8ed-a9b3a093dacd",
+         "title": "Can’t We Be Friends?",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "af7c5bcb-a1bf-4c38-a55a-ac00fda4d9f0",
+            "name": "Kay Swift"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -417,6 +440,29 @@
         "artist": {
          "id": "eea8a864-fcda-4602-9569-38ab446decd6",
          "name": "Louis Armstrong"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60d06793-2e00-342f-a674-27d6861395a7",
+         "title": "Isn’t This a Lovely Day?",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "5e645519-a175-4fe0-9a9b-eb9dc9f506b5",
+            "name": "Irving Berlin"
+           }
+          }
+         ]
         }
        }
       ]
@@ -466,6 +512,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a7700f6b-137d-3de3-9126-90198d1b8ee7",
+         "title": "Moonlight in Vermont",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "537f3239-eb5a-4898-8fc9-b512a5fde428",
+            "name": "Karl Suessdorf"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -511,6 +580,29 @@
         "artist": {
          "id": "eea8a864-fcda-4602-9569-38ab446decd6",
          "name": "Louis Armstrong"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a2f9419b-b3a4-382a-8d1b-db86822c3256",
+         "title": "They Can’t Take That Away From Me",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "65744963-191a-44ef-a3c7-b693a808a158",
+            "name": "George Gershwin"
+           }
+          }
+         ]
         }
        }
       ]
@@ -560,6 +652,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e782a030-4530-4d83-8e67-409095ed6a18",
+         "title": "Under a Blanket of Blue",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "499cf3b9-59fa-48ea-a7f4-bd916c4588a8",
+            "name": "Jerry Livingston"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -605,6 +720,29 @@
         "artist": {
          "id": "eea8a864-fcda-4602-9569-38ab446decd6",
          "name": "Louis Armstrong"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bd937925-7381-37e7-8308-b4b21205b478",
+         "title": "Tenderly",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "W. Gross",
+           "artist": {
+            "id": "a88b4657-2c3b-4d0f-b95f-be361b3d02e0",
+            "name": "Walter Gross"
+           }
+          }
+         ]
         }
        }
       ]
@@ -654,6 +792,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f2d4ab2e-9ea6-338f-8343-f0c557d4cb6b",
+         "title": "A Foggy Day (in London Town)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "65744963-191a-44ef-a3c7-b693a808a158",
+            "name": "George Gershwin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -699,6 +860,29 @@
         "artist": {
          "id": "eea8a864-fcda-4602-9569-38ab446decd6",
          "name": "Louis Armstrong"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "45063ef2-f51d-37af-b404-c23854c4ad51",
+         "title": "Stars Fell on Alabama",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "Frank S. Perkins",
+           "artist": {
+            "id": "427808fe-b95c-4749-9051-b7fa76e20640",
+            "name": "Frank Perkins"
+           }
+          }
+         ]
         }
        }
       ]
@@ -748,6 +932,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3cd26f40-68a1-343f-8cd8-066a43293b21",
+         "title": "Cheek to Cheek",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "5e645519-a175-4fe0-9a9b-eb9dc9f506b5",
+            "name": "Irving Berlin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -795,6 +1002,29 @@
          "name": "Louis Armstrong"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7d58c995-4c13-3e6f-a57d-6a617688d4e1",
+         "title": "The Nearness of You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "75f6fe4b-8a7a-4f3c-9232-e6a00ac37491",
+            "name": "Hoagy Carmichael"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -840,6 +1070,29 @@
         "artist": {
          "id": "eea8a864-fcda-4602-9569-38ab446decd6",
          "name": "Louis Armstrong"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2adc274e-85ba-3620-91b8-4d4f5066e485",
+         "title": "April in Paris",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "794e6b10-e8e2-4fb1-9013-6a07564b5394",
+            "name": "Vernon Duke"
+           }
+          }
+         ]
         }
        }
       ]

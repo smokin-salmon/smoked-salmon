@@ -383,6 +383,29 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f4e8acf2-e621-3f47-a1fd-b610a5c9a437",
+         "title": "To Know Him Is to Love Him",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "e7b587f7-e678-47c1-81dd-e7bb7855b0f9",
+            "name": "Phil Spector"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -446,6 +469,29 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "af2a938c-a122-4cca-a20f-3925be15f4ed",
+         "title": "Hobo’s Meditation",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "394492c0-cecf-40a8-b676-0e5706317fab",
+            "name": "Jimmie Rodgers"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -507,6 +553,29 @@
         "artist": {
          "id": "35ef61ca-43db-4772-ba27-0489e9ebcb69",
          "name": "Emmylou Harris"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "df55b74c-6366-4a2c-b9c3-e7da92aaa526",
+         "title": "Wildflowers",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "1d543e07-d0d2-4834-a8db-d65c50c2a856",
+            "name": "Dolly Parton"
+           }
+          }
+         ]
         }
        }
       ]
@@ -584,6 +653,27 @@
          "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
          "name": "David Campbell"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4ae62fbc-4808-3906-9f04-924cb3047808",
+         "title": "Telling Me Lies",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "dfacc307-ad22-4674-8131-6af0125c5dcf",
+            "name": "Betsy Cook"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -648,6 +738,29 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6c0141d9-7ef9-431f-8bc7-6cca9bc2be7d",
+         "title": "My Dear Companion",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ea81bd75-b65f-4d93-aaf4-33f3c0c3ea14",
+            "name": "Jean Ritchie"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -709,6 +822,29 @@
         "artist": {
          "id": "35ef61ca-43db-4772-ba27-0489e9ebcb69",
          "name": "Emmylou Harris"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e46db9de-30fc-3a24-9bc4-f0410a7ced28",
+         "title": "Those Memories of You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ce097ce7-09c9-4f20-8c55-ba1ebdf5afc0",
+            "name": "Alan O’Bryant"
+           }
+          }
+         ]
         }
        }
       ]
@@ -786,6 +922,27 @@
          "id": "c4fe833e-0f24-42ad-ae2b-b9d088c282b4",
          "name": "David Campbell"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "fd446168-d971-48b3-8917-c177244214d8",
+         "title": "I’ve Had Enough",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c9cf1ce8-7c45-446f-a497-c70d1207af74",
+            "name": "Kate McGarrigle"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -850,6 +1007,29 @@
          "name": "Emmylou Harris"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "890d7ec9-0769-4185-97cf-ef4e6c6cefa9",
+         "title": "Rosewood Casket",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9be7f096-97ec-4615-8957-8d40b5dcbc41",
+            "name": "[traditional]"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -911,6 +1091,39 @@
         "artist": {
          "id": "35ef61ca-43db-4772-ba27-0489e9ebcb69",
          "name": "Emmylou Harris"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4d0dacc1-246e-3c69-81a0-36e9f504f8ce",
+         "title": "Farther Along",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fec29d30-e886-40a6-9575-6741bb6c2905",
+            "name": "J.R. Baxter"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "2700a072-fd34-4a40-b069-698c8c7c4c64",
+            "name": "W.B. Stevens"
+           }
+          }
+         ]
         }
        }
       ]

@@ -1,6 +1,7 @@
+import itertools
 import re
 import threading
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager, nullcontext
 from time import monotonic
 from typing import Any
@@ -18,6 +19,8 @@ from salmon.release_notification import get_version
 from .base import BaseScraper
 
 MAX_REQUESTS = 2  # One retry, and only for a failure that may pass
+ALIAS_SEARCH_IDS = 25  # Artist ids to an alias search (MusicBrainz's search takes a Lucene query)
+MAX_ALIAS_SEARCHES = 2  # A release's composers cost at most this many searches, whatever their number
 MAX_REDIRECTS = 5  # The Cover Art Archive sends its image list on to archive.org in two
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
@@ -33,6 +36,8 @@ INCLUDES = (
     "artist-credits",
     "artist-rels",
     "recording-level-rels",
+    "work-rels",
+    "work-level-rels",
     "genres",
 )
 RETRY_WAIT = 2.0  # Seconds before the retry, unless a 503 names a wait of its own
@@ -139,6 +144,24 @@ class MusicBrainzBase(BaseScraper):
         return await self._request_json(
             self.api_url + url, {**(params or {}), "fmt": "json"}, headers=headers, limited=True
         )
+
+    async def fetch_artist_aliases(self, ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
+        """The aliases of artists, by MusicBrainz id: an artist search over their ids, ALIAS_SEARCH_IDS to a search and
+        at most MAX_ALIAS_SEARCHES searches (each with `get_json`'s one retry), so no release costs more than that.
+        Ids past the cap are left out, and so is every id after a failed search: the answer is whatever was found,
+        and an answer that is not what MusicBrainz sends finds nothing, never an error."""
+        found: dict[str, list[dict[str, Any]]] = {}
+        for chunk in itertools.batched(ids[: ALIAS_SEARCH_IDS * MAX_ALIAS_SEARCHES], ALIAS_SEARCH_IDS, strict=False):
+            query = {"query": f"arid:({' OR '.join(chunk)})", "limit": str(len(chunk))}
+            try:
+                answer = await self.get_json("/artist", query)
+            except ScrapeError:
+                break
+            artists = answer.get("artists")
+            for artist in artists if isinstance(artists, list) else []:
+                if isinstance(artist, dict) and isinstance(artist.get("id"), str) and artist["id"]:
+                    found[artist["id"]] = artist.get("aliases") or []
+        return found
 
     async def fetch_cover_art(self, mbid: str) -> dict:
         """The Cover Art Archive's image list for a release. Another host than MusicBrainz's: not rate-limited.

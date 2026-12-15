@@ -754,6 +754,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7c137169-766d-463f-9426-fce198dfd531",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 1, no. 5 in G minor: Allegro - Vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -816,6 +837,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "97fc5453-ab51-46af-98e6-f92738cf2255",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 2, no. 6 in D major: Vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
         }
        }
       ]
@@ -880,6 +922,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c27814e8-cc98-479f-a081-bfe2cd95d8b8",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 2, no. 7 in F major: Allegretto - Vivo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -942,6 +1005,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "92db3956-3520-43ba-a245-6c5d121c5873",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 3, no. 12 in D minor: Presto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1006,6 +1090,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ba03c303-dcb2-4c30-a6c3-d7689d8a167f",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 3, no. 13 in D major: Andantino grazioso - Vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1068,6 +1173,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "3e3565ea-bc7f-4d1d-b528-90e09afb5b22",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 4, no. 19 in B minor: Allegretto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1132,6 +1258,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60639b3a-c43f-46ec-848a-f311a99b2f57",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 4, no. 21 in E minor: Vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1194,6 +1341,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b4fb7274-f8d2-407c-a182-dca65ea56a19",
+         "title": "Hungarian Dances for orchestra, WoO 1, Book 1, no. 1 in G minor: Allegro molto",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "c70d12a2-24fe-4f83-a6e6-57d84f8efb51",
+            "name": "Johannes Brahms"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1258,6 +1426,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "782fc932-3c6b-4dea-b47d-93494bb3c680",
+         "title": "Slavonic Dances, op. 46, B. 83: No. 1 in C major (Furiant)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1320,6 +1509,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6070154d-2c7a-459d-b775-3709f3af7b84",
+         "title": "Slavonic Dances, op. 46, B. 83: No. 3 in A-flat major (Polka)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1384,6 +1594,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "507c4de9-596c-4554-87a9-1263ce89a030",
+         "title": "Slavonic Dances, op. 46, B. 83: No. 8 in G minor (Furiant)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1447,6 +1678,27 @@
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e1f8f2bb-acad-33a9-9a5c-8c393638ae00",
+         "title": "Slavonic Dances, op. 72: No. 2 in E minor: Allegretto grazioso",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1509,6 +1761,27 @@
         "artist": {
          "id": "d770374d-05e9-4ed3-a068-3fbd4e6e4dd6",
          "name": "Wiener Philharmoniker"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5e6c1083-6dbc-3246-b995-3ad8862a04d8",
+         "title": "Slavonic Dances, op. 72: No. 1 in B major: Molto vivace",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "819eaeb2-8dd8-48a5-ad07-0bcd137985ef",
+            "name": "Antonín Dvořák"
+           }
+          }
+         ]
         }
        }
       ]

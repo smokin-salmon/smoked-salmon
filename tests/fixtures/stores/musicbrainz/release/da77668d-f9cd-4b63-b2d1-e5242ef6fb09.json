@@ -879,6 +879,48 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "048a0467-54f2-4f45-9478-45fb73c3f134",
+         "title": "La bohème: Atto I, no. 1. “Questo Mar Rosso” … “Nei cieli bigi\" (Marcello, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "36b057ce-5695-4117-ab19-b6bb029486ab",
+         "title": "La bohème: Atto I. “Già dell’Apocalisse appariscono i segni” (Colline, Rodolfo, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1065,6 +1107,27 @@
         "artist": {
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e4570775-a768-4342-bfe6-7b1eb1a57a58",
+         "title": "La bohème: Atto I, no. 2. “Pensier profondo!” (Colline, Marcello, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1273,6 +1336,27 @@
         "artist": {
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4d2731a4-628a-47e6-a447-87f318065a3b",
+         "title": "La bohème: Atto I. “Abbasso, abbasso l'autor!” … “Legna! ─ Sigari! ─ Bordò!” (Rodolfo, Marcello, Colline, Schaunard)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1504,6 +1588,69 @@
          "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
          "name": "Michel Sénéchal"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b9b6346a-15b1-4a13-96a4-ea39c6c4a601",
+         "title": "La bohème: Atto I, no. 3. “Si può?” – “Chi è là?” (Benoît, Marcello, Schaunard, Colline, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e3ab24e8-8566-43f9-8878-c18fa133270b",
+         "title": "La bohème: Atto I, no. 4. “Al Quartiere Latino ci attende Momus” (Schaunard, Marcello, Rodolfo, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "85bfda42-455d-4e84-a497-9eb02db370d2",
+         "title": "La bohème: Atto I. “Timido in gioventù” (Benoit, Marcello, Schaunard, Colline, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -1711,6 +1858,48 @@
         "artist": {
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e0f78f18-b74b-4be0-b0c2-01c5946db623",
+         "title": "La bohème: Atto I. “Io resto per terminar l’articolo” (Rodolfo, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e8198525-1926-45ea-8be5-73d15ba9a5dc",
+         "title": "La bohème: Atto I, no. 5. “Non sono in vena. Chi è là?” (Rodolfo, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -1920,6 +2109,27 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e8198525-1926-45ea-8be5-73d15ba9a5dc",
+         "title": "La bohème: Atto I, no. 5. “Non sono in vena. Chi è là?” (Rodolfo, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2086,6 +2296,48 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f72a36ec-53f6-47d5-926d-d70c56a622f3",
+         "title": "La bohème: Atto I. “Si sente meglio?” (Rodolfo, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2fb87d5d-7d21-4966-8ac6-48a7b7bc8223",
+         "title": "La bohème: Atto I. “Oh! Sventata, sventata!” (Mimi, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2169,6 +2421,27 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "390aa69b-c31c-3c3b-8ad2-9af73f148ac6",
+         "title": "La bohème: Atto I, no. 6. “Che gelida manina!” (Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2330,6 +2603,48 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "73d134a7-b174-3ccb-8870-d68ac050cbec",
+         "title": "La bohème: Atto I, no. 7. “Sì. Mi chiamano Mimì” (Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "bf139207-b587-3841-a72d-cefb2e0eca4b",
+         "title": "La bohème: Atto I, no. 8. “Ehi! Rodolfo” (Schaunard, Colline, Marcello, Mimi)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -2447,6 +2762,27 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "370fca79-6c30-3aff-b80f-a79a014a8cee",
+         "title": "La bohème: Atto I, no. 9. “O soave fanciulla” (Rodolfo, Marcello, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2676,6 +3012,48 @@
         "artist": {
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4cb7c653-c897-4c33-a086-d123c557a65f",
+         "title": "La bohème: Atto II. no. 10. “Aranci, datteri! Caldi i marroni!” (Venditori [Coro], Schaunard, Colline, Rodolfo, Mimi, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "caecf9b3-d5c7-4517-80b5-3d332890feca",
+         "title": "La bohème: Atto II. “Falso questo Re!” (Schaunard, Colline, Rodolfo, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -2928,6 +3306,48 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0d0ea8f7-6f76-4921-96e1-1d751029bfcf",
+         "title": "La bohème: Atto II. no. 11. “Chi guardi?” – “Odio il profano volgo al par d'Orazio” (Rodolfo, Colline, Mimì, Schaunard, Marcello, coro, Parpignol)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "758b4793-9775-48f1-81d5-1297cae56c6e",
+         "title": "La bohème: Atto II. “Questa è Mimì” (Rodolfo, Marcello, Schaunard, Colline, Parpignol, Coro)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -3156,6 +3576,48 @@
         "artist": {
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "0f80bb6f-1638-442b-adaf-f2087a1cce84",
+         "title": "La bohème: Atto II. “Viva Parpignol! Parpignol! Parpignol!” (fanciulli, fanciulle) … “Signorina Mimì” (Marcello, Mimì, Schaunard, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b63ae515-b1e5-47cf-b3c5-f2925b9b60ee",
+         "title": "La bohème: Atto II. no. 12. “Beviam!… Ch’io beva del tossico!” (Mimì, Rodolfo, Marcello, Schaunard, Colline, Coro, Alcindoro, Musetta)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -3428,6 +3890,48 @@
          "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
          "name": "Michel Sénéchal"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5b781ca0-c8ef-43ed-8ca5-a64af94309a9",
+         "title": "La bohème: Atto II. “Oh!” – “Essa!” – “Musetta!” (Rodolfo, Schaunard, Colline, Marcello, Coro, Alcindoro, Musetta, Mimi)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "04c988df-4fb3-42c6-94d6-6f0d99151b00",
+         "title": "La bohème: Atto II. “Domandatelo a me” (Marcello, Musetta, Alcindoro, Colline, Schaunard, Coro, Rodolfo, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -3699,6 +4203,69 @@
          "id": "4942c2fb-a786-469a-b07a-a12c8ca105a4",
          "name": "Michel Sénéchal"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "133943c1-d213-3136-a82b-a9a1daaebfb5",
+         "title": "La bohème: Atto II. no. 13. “Quando me’n vo soletta” (Musetta, Marcello, Alcindoro, Mimi, Schaunard, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "87aefae6-2946-4352-938f-f8568aad7141",
+         "title": "La bohème: Atto II. “Ahi!” - “Che c’è?” – “Qual dolore, qual bruciore!” (Musetta, Alcindoro)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "27717b60-5670-41bf-b8d7-3d90b3bf7ea0",
+         "title": "La bohème: Atto II. “Gioventù mia, tu non sei morta” (Marcello, Musetta, Alcindoro, Schaunard, Colline, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -3949,6 +4516,48 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f6dfe4d4-025c-4c00-8f14-6b5dc510a1e8",
+         "title": "La bohème: Atto II. no. 14. “Chi l’ha richiesto?” (Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "e0c296ea-30ef-4a05-abcd-fa3318f3787e",
+         "title": "La bohème: Atto II. “Caro!” – “Fuori il danaro!” (Rodolfo, Colline, Schaunard, Coro, Marcello, Musetta)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -4122,6 +4731,48 @@
          "id": "f2cae0d2-8b23-4586-9c47-3fac7877e581",
          "name": "Schöneberger Sängerknaben"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "f14be0a5-26e9-4bff-ac07-538b1607967f",
+         "title": "La bohème: Atto III. no. 15. “Ohè là, le guardie! Aprite!” (Spazzini [Coro], un doganiere)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4a8414a8-4557-4582-b1fa-008a6d1655d2",
+         "title": "La bohème: Atto III. “Chi nel ber trovò il piacer” (Musetta, coro)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -4273,6 +4924,27 @@
          "id": "6854b4b5-415a-424c-9c3b-1c7ef34fb207",
          "name": "Hans-Dietrich Pohl"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "7b8f801b-ec9b-42b1-b8f0-f2bbc69a5bcb",
+         "title": "La bohème: Atto III. “Sa dirmi, scusi, qual’è l’osteria” (Mimì, Sergente, Doganiere, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -4401,6 +5073,48 @@
         "artist": {
          "id": "28742ef4-d86e-4fd6-b5b4-3b4917c73613",
          "name": "Rolando Panerai"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "fc689075-c915-4f10-9daf-ffe36b0cc873",
+         "title": "La bohème: Atto III. no. 16. “Mimì! Speravo di trovarti qui” (Marcello, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6cd2b236-d32e-4c1a-971e-6ff90cadc67c",
+         "title": "La bohème: Atto III. “O buon Marcello, aiuto!” (Mimì, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -4552,6 +5266,27 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6b547ffe-1a89-333c-b292-599a42dc67af",
+         "title": "La bohème: Atto III. no. 17. “Marcello, finalmente” (Rodolfo, Marcello, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -4680,6 +5415,48 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4174cd1c-d36d-4d05-aef3-a6a3d2f1f39c",
+         "title": "La bohème: Atto III. “Mimì è una civetta” (Rodolfo, Marcello, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "03a22602-9efa-4928-a340-aaeac96517ba",
+         "title": "La bohème: Atto III. “Ebbene no, non lo son” (Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -4831,6 +5608,27 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4fc5a14b-cca2-44be-adc2-907787485219",
+         "title": "La bohème: Atto III. “Mimì è tanto malata!” (Rodolfo, Marcello, Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -4938,6 +5736,27 @@
         "artist": {
          "id": "be81ad1d-b280-40e9-8097-2c999420ed0b",
          "name": "Mirella Freni"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "79abf0aa-223f-3df6-96b8-a1d714cdc2a3",
+         "title": "La bohème: Atto III. no. 18. “Donde lieta uscì” (Mimì)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -5086,6 +5905,69 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8264e05e-55f2-3fbd-bb0d-dd3e72714aa5",
+         "title": "La bohème: Atto III. no. 19. “Dunque è proprio finita” … “Sempre tua, per la vita” (Mimì, Rodolfo, Marcello, Musetta)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a4338d12-081e-48d6-9fdd-dea1a1b18790",
+         "title": "La bohème: Atto III. “Addio dolce svegliare alla mattina!” (Mimì, Rodolfo, Musetta, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9dc893c7-b545-49a1-9b98-f250bc951015",
+         "title": "La bohème: Atto III. “Che facevi, che dicevi” (Marcello, Musetta, Mimì, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -5214,6 +6096,27 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6db71b9c-63ba-4b07-814c-5473a13e8cf6",
+         "title": "La bohème: Atto IV. no. 20. “In un coupé?” (Marcello, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -5386,6 +6289,48 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "17622a51-6426-4240-9e54-e1d5a5adb7bc",
+         "title": "La bohème: Atto IV. no. 21. “O Mimì, tu più non torni” (Rodolfo, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1e060497-bd7c-4b3e-8776-4b6cbc64cb95",
+         "title": "La bohème: Atto IV. no. 22. “Che ora sia?” – “Eccoci – Ebben?” (Rodolfo, Marcello, Schaunard, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -5556,6 +6501,48 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "a8b9f6f1-757c-46ea-8733-0c692c1f7440",
+         "title": "La bohème: Atto IV. (Quadrille, Duel) “La danza con musica vocale!” (Schaunard, Colline, Marcello, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "330f27fa-7723-47d1-a740-714cd1de535a",
+         "title": "La bohème: Atto IV. “Vezzosa damigella!” (Rodolfo, Marcello)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -5770,6 +6757,27 @@
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1363c8b8-60f9-450a-86e6-629e4c067cd1",
+         "title": "La bohème: Atto IV. no. 23. “C’è Mimì che mi segue” (Musetta, Rodolfo, Schaunard, Mimi, Marcello, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -5899,6 +6907,48 @@
          "id": "6b66d1eb-8fa3-466e-8612-7b8658d6c30a",
          "name": "Gianni Maffeo"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "03b4f9c8-74cf-4bdf-960a-ee4f7e2fdc29",
+         "title": "La bohème: Atto IV. no. 24. “Vecchia zimarra, senti” (Colline, Schaunard)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d2c0bdf8-f963-4a0b-bc21-6257328db633",
+         "title": "La bohème: Atto IV. \"Schaunard, ognuno per diversa via\" (Colline, Schaunard)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -6027,6 +7077,27 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "020c7b0b-3476-4945-a118-274df6022828",
+         "title": "La bohème: Atto IV. no. 25. “Sono andati? Fingevo di dormire” (Mimì, Rodolfo)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]
@@ -6240,6 +7311,69 @@
         "artist": {
          "id": "705076ef-a0c5-472f-bebd-3e72174fcaf4",
          "name": "Luciano Pavarotti"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c78c80b5-8785-4a4a-85b3-146cf0b82820",
+         "title": "La bohème: Atto IV. no. 26. “O Dio! Mimì! … Che avvien?” (Rodolfo, Schaunard, Mimì, Musetta, Marcello, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "5088e505-439c-425b-8d66-cc640c9feb52",
+         "title": "La bohème: Atto IV. “Che ha detto il medico?” (Rodolfo, Marcello, Musetta, Schaunard, Colline)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "96fc8497-12b6-41d3-bcb2-428aad9d9996",
+         "title": "La bohème: Atto IV. “Dorme? … Riposa” (Musetta, Rodolfo, Marcello, Mimi)",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "a693df4a-8762-4a45-b7fd-6695b558385e",
+            "name": "Giacomo Puccini"
+           }
+          }
+         ]
         }
        }
       ]

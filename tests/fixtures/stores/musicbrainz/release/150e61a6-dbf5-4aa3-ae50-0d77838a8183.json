@@ -150,6 +150,50 @@
          "name": "Bill Evans Trio"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8ab097b6-0129-46bc-ac04-17431367605f",
+         "title": "Gloria’s Step",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "97cc902a-2850-4db8-8218-186f3b5a1ea5",
+            "name": "Scott LaFaro"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8ab097b6-0129-46bc-ac04-17431367605f",
+         "title": "Gloria’s Step",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "97cc902a-2850-4db8-8218-186f3b5a1ea5",
+            "name": "Scott LaFaro"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -179,6 +223,29 @@
         "artist": {
          "id": "d0630a08-3b40-4cb4-9f48-7d525262c1f6",
          "name": "Bill Evans Trio"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "8ab097b6-0129-46bc-ac04-17431367605f",
+         "title": "Gloria’s Step",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "97cc902a-2850-4db8-8218-186f3b5a1ea5",
+            "name": "Scott LaFaro"
+           }
+          }
+         ]
         }
        }
       ]
@@ -220,6 +287,29 @@
          "name": "Scott LaFaro"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "9b1feb10-1ca2-37e9-965b-dd03d5e2cb2e",
+         "title": "My Man’s Gone Now",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "65744963-191a-44ef-a3c7-b693a808a158",
+            "name": "George Gershwin"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -249,6 +339,29 @@
         "artist": {
          "id": "d0630a08-3b40-4cb4-9f48-7d525262c1f6",
          "name": "Bill Evans Trio"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "d73f8e96-325d-3211-89ba-b3ebd3df6199",
+         "title": "Solar",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+            "name": "Miles Davis"
+           }
+          }
+         ]
         }
        }
       ]
@@ -290,6 +403,50 @@
          "name": "Scott LaFaro"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "802b3db2-83b8-3d46-9d2a-5e30ffbc68bb",
+         "title": "Alice in Wonderland",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "19cd620e-3fcf-4081-b5f4-e8714dc021fd",
+            "name": "Sammy Fain"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "802b3db2-83b8-3d46-9d2a-5e30ffbc68bb",
+         "title": "Alice in Wonderland",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "19cd620e-3fcf-4081-b5f4-e8714dc021fd",
+            "name": "Sammy Fain"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -319,6 +476,29 @@
         "artist": {
          "id": "d0630a08-3b40-4cb4-9f48-7d525262c1f6",
          "name": "Bill Evans Trio"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "802b3db2-83b8-3d46-9d2a-5e30ffbc68bb",
+         "title": "Alice in Wonderland",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "19cd620e-3fcf-4081-b5f4-e8714dc021fd",
+            "name": "Sammy Fain"
+           }
+          }
+         ]
         }
        }
       ]
@@ -352,6 +532,29 @@
          "name": "Bill Evans Trio"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c9a51eb1-c80a-33e9-b015-370654cda985",
+         "title": "All of You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4a94a6cb-e70a-418b-bb53-a37897b950ce",
+            "name": "Cole Porter"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -381,6 +584,29 @@
         "artist": {
          "id": "d0630a08-3b40-4cb4-9f48-7d525262c1f6",
          "name": "Bill Evans Trio"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "c9a51eb1-c80a-33e9-b015-370654cda985",
+         "title": "All of You",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4a94a6cb-e70a-418b-bb53-a37897b950ce",
+            "name": "Cole Porter"
+           }
+          }
+         ]
         }
        }
       ]
@@ -414,6 +640,29 @@
          "name": "Bill Evans Trio"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "285e7f63-9aab-4c2b-85ba-5d7cf95d7c9d",
+         "title": "Jade Visions",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "97cc902a-2850-4db8-8218-186f3b5a1ea5",
+            "name": "Scott LaFaro"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -443,6 +692,29 @@
         "artist": {
          "id": "d0630a08-3b40-4cb4-9f48-7d525262c1f6",
          "name": "Bill Evans Trio"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "285e7f63-9aab-4c2b-85ba-5d7cf95d7c9d",
+         "title": "Jade Visions",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "97cc902a-2850-4db8-8218-186f3b5a1ea5",
+            "name": "Scott LaFaro"
+           }
+          }
+         ]
         }
        }
       ]

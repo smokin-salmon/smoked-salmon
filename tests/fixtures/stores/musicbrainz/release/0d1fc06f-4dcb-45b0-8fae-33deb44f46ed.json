@@ -454,6 +454,49 @@
          "name": "Led Zeppelin"
         }
        }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2f5a6c59-d6b4-3bb7-9134-0fee120e3209",
+         "title": "Moby Dick",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "9c2b375c-ce68-44a8-90ac-e06b177f43f9",
+            "name": "John Bonham"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "4490113a-3880-4f5b-a39b-105bfceaed04",
+            "name": "John Paul Jones"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "519774a4-3b18-4042-b8c0-927845a616c9",
+            "name": "Jimmy Page"
+           }
+          }
+         ]
+        }
+       }
       ]
      }
     },
@@ -483,6 +526,49 @@
         "artist": {
          "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
          "name": "Led Zeppelin"
+        }
+       }
+      ],
+      "relations": [
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "60631848-81df-3413-9262-826f319aea70",
+         "title": "Bring It On Home",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "ff4c8d42-4871-4778-885b-d41b01245133",
+            "name": "Willie Dixon"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "519774a4-3b18-4042-b8c0-927845a616c9",
+            "name": "Jimmy Page"
+           }
+          },
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "bd53f9a7-8be9-46b0-bf7d-1deea3cb57bc",
+            "name": "Robert Plant"
+           }
+          }
+         ]
         }
        }
       ]

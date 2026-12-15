@@ -128,6 +128,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "afbb49cb-a9fc-4eb3-9e6d-e9517529af3e",
+         "title": "Melodia africana I",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -173,6 +194,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6bbc8a56-19e5-453f-91fe-978df9f25791",
+         "title": "I due fiumi",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -220,6 +262,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "db1e4138-9782-4542-92e9-29a889bfc2ac",
+         "title": "In un'altra vita",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -265,6 +328,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "6ca52e4a-844e-435f-8ecd-5689a5e4460b",
+         "title": "Melodia africana II",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -312,6 +396,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "72dd6849-e974-4df2-bb24-94acb77e59ab",
+         "title": "Stella del mattino",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -357,6 +462,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "961d782a-4029-4241-baa7-7cd0ca16b8e8",
+         "title": "I giorni",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -404,6 +530,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "2816efb4-0672-4e7c-b497-83fd876ff719",
+         "title": "Samba",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -449,6 +596,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "ba60519c-8193-46e9-9f85-d2d0a2a43ffa",
+         "title": "Melodia africana III",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -509,6 +677,27 @@
          "id": "fdc068fa-936f-4486-bd4e-866c17635091",
          "name": "Alessandro Simonetto"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "99cee433-8a2c-40b0-b53e-f142c09b6f65",
+         "title": "La nascita delle cose segrete",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -554,6 +743,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "4092eebc-62f4-4549-97ba-2ec386ef04f8",
+         "title": "Quel che resta",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -601,6 +811,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "50e5d003-604f-4c79-a37d-c7dacb27d118",
+         "title": "Inizio",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -646,6 +877,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "b6dc4f4e-023b-4879-9e0a-b8a904c38574",
+         "title": "Limbo",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
@@ -693,6 +945,27 @@
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
         }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "1d0125e1-6b1c-432f-912e-8b2e0d4f0419",
+         "title": "Bella notte",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
+        }
        }
       ]
      }
@@ -738,6 +1011,27 @@
         "artist": {
          "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
          "name": "Ludovico Einaudi"
+        }
+       },
+       {
+        "type": "performance",
+        "target-type": "work",
+        "direction": "forward",
+        "work": {
+         "id": "76d33779-7891-4951-a424-0136326e5f6b",
+         "title": "Canzone africana IV",
+         "relations": [
+          {
+           "type": "composer",
+           "direction": "backward",
+           "attributes": [],
+           "target-credit": "",
+           "artist": {
+            "id": "fa34b363-79df-434f-a5b8-be4e6898543f",
+            "name": "Ludovico Einaudi"
+           }
+          }
+         ]
         }
        }
       ]
