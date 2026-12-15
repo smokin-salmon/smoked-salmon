@@ -11,7 +11,6 @@ from functools import partial
 from pathlib import Path
 
 import anyio
-import asyncclick as click
 import pytest
 from helpers.conversion_descriptions import conversion_description, more_info
 from helpers.uploader_dry_run import METADATA, _album, _run_up, _track
@@ -109,6 +108,26 @@ def test_a_template_that_does_not_compile_is_named_with_its_line(templates) -> N
         check_templates()
 
 
+@pytest.mark.parametrize(
+    ("name", "macros"),
+    [("links.bbcode.j2", "{% macro link(to, options) %}{% endmacro %}"), ("spectrals.bbcode.j2", "")],
+)
+def test_a_copy_that_drops_a_macro_salmon_uses_stops_the_run(templates, name, macros) -> None:
+    # spectral_images is called after the upload, where no trial reaches it.
+    templates(name, macros)
+
+    with pytest.raises(DescriptionTemplateError, match=f"{name} has no macro "):
+        check_templates()
+
+
+def test_a_template_that_is_not_text_is_named(templates) -> None:
+    template = templates("group_description.bbcode.j2", "")
+    template.write_bytes(b"\xff\xfe Tracklist")
+
+    with pytest.raises(DescriptionTemplateError, match=f"could not read {template}"):
+        check_templates()
+
+
 def test_a_misspelt_variable_is_named_with_its_line(templates) -> None:
     template = templates("group_description.bbcode.j2", "Tracklist\n{{ relase.title }}\n")
 
@@ -129,26 +148,29 @@ def _try_templates() -> None:
 
 
 def test_a_template_fixed_after_it_failed_is_tried_again(templates, monkeypatch) -> None:
-    template = templates("torrent_description.bbcode.j2", "{{ spectrals[0].nmae }}")
+    # The fix is in a template the failing one imports, which itself is unchanged: it is read again all the same.
+    templates("torrent_description.bbcode.j2", '{% from "mine.j2" import name %}{{ name(spectrals[0]) }}')
+    partial_template = templates("mine.j2", "{% macro name(spectral) %}{{ spectral.nmae }}{% endmacro %}")
     asked: list[str] = []
 
     async def confirm(question: str, **_kw) -> bool:
         asked.append(question)
-        template.write_text("{{ spectrals[0].name }}")
+        partial_template.write_text("{% macro name(spectral) %}{{ spectral.name }}{% endmacro %}")
         # Rewritten within the same second, the file would look unchanged to the template's cache.
-        later = template.stat().st_mtime + 2
-        os.utime(template, (later, later))
+        later = partial_template.stat().st_mtime + 2
+        os.utime(partial_template, (later, later))
         return True
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 
     _try_templates()
 
-    assert asked == ["Fix the template, then try it again?"]
+    assert len(asked) == 1 and "try it again" in asked[0]
 
 
 @pytest.mark.parametrize("defaults", [True, False], ids=["-yyy", "no"])
 def test_a_template_that_fails_stops_the_upload(templates, monkeypatch, defaults) -> None:
+    # With its error, as a user's script's failure stops it: a salmon web job fails with what went wrong.
     templates("group_description.bbcode.j2", "{{ nope }}")
     asked: list[str] = []
 
@@ -158,9 +180,27 @@ def test_a_template_that_fails_stops_the_upload(templates, monkeypatch, defaults
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 
-    with interaction.assuming_defaults(defaults), pytest.raises(click.Abort):
+    with interaction.assuming_defaults(defaults), pytest.raises(DescriptionTemplateError, match="'nope' is undefined"):
         _try_templates()
     assert len(asked) == (0 if defaults else 1)
+
+
+@pytest.mark.parametrize(
+    "branch",
+    [
+        "spectrals",
+        "lossy_comment",
+        'conversion and conversion.kind == "transcode" and conversion.with_source',
+        'conversion and conversion.kind == "transcode" and not conversion.with_source',
+        'conversion and conversion.kind == "downconversion" and conversion.with_source',
+        'conversion and conversion.kind == "downconversion" and not conversion.with_source',
+    ],
+)
+def test_the_trial_reaches_each_form_of_the_torrent_description(templates, branch) -> None:
+    templates("torrent_description.bbcode.j2", f"{{% if {branch} %}}{{{{ nope }}}}{{% endif %}}")
+
+    with interaction.assuming_defaults(), pytest.raises(DescriptionTemplateError, match="'nope' is undefined"):
+        _try_templates()
 
 
 def test_salmons_templates_are_not_tried(monkeypatch) -> None:

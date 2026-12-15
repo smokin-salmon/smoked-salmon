@@ -25,6 +25,8 @@ LINKS_TEMPLATE = "links.bbcode.j2"
 SPECTRALS_TEMPLATE = "spectrals.bbcode.j2"
 # The templates a file of the user's may replace, by its name.
 BUILT_IN = (GROUP_TEMPLATE, TORRENT_TEMPLATE, LINKS_TEMPLATE, SPECTRALS_TEMPLATE)
+# The macros salmon's templates import, and salmon calls (spectral_images, after an upload): a user's copy keeps them.
+MACROS = {LINKS_TEMPLATE: ("link", "source_links"), SPECTRALS_TEMPLATE: ("spectral_images",)}
 
 
 class DescriptionTemplateError(UploadError):
@@ -67,14 +69,19 @@ def _where(error: Exception) -> str:
 
 
 @contextmanager
-def _reported() -> Iterator[None]:
-    """Raise a template's error as DescriptionTemplateError, naming the template and line."""
+def _reported(template: str) -> Iterator[None]:
+    """Raise a template's error as DescriptionTemplateError, naming the template and line, or the template salmon was
+    reading (by its name, as salmon looks it up) when no line is known."""
     from jinja2 import TemplateError
 
     try:
         yield
+    except DescriptionTemplateError:
+        raise
     except TemplateError as e:
         raise DescriptionTemplateError(f"Description template error: {_where(e)}{e.message or e}") from e
+    except (OSError, UnicodeDecodeError) as e:  # A file that can't be read, or isn't text.
+        raise DescriptionTemplateError(f"Description template error: could not read {template}: {e}") from e
     except Exception as e:  # A filter given what it can't take, say: the template's fault all the same.
         where = _where(e)
         if not where:
@@ -83,11 +90,13 @@ def _reported() -> Iterator[None]:
 
 
 def check_templates() -> None:
-    """Check that the user's templates, if upload.description.templates_dir is set, are there and compile, before a
-    run reads or sends anything. A misspelt variable shows only when a template renders: see description.try_render.
+    """Check that the user's templates, if upload.description.templates_dir is set, are there and compile, and that a
+    copy of links.bbcode.j2 or spectrals.bbcode.j2 keeps its macros, before a run reads or sends anything. A misspelt
+    variable shows only when a template renders: see description.try_user_templates.
 
     Raises:
-        DescriptionTemplateError: The folder is not there, or a template in it does not compile, naming its line.
+        DescriptionTemplateError: The folder can't be read, or a template in it does not compile, naming its line,
+            or lacks a macro salmon uses.
     """
     templates_dir = _templates_dir()
     if not templates_dir:
@@ -95,11 +104,18 @@ def check_templates() -> None:
     if not os.path.isdir(templates_dir):
         raise DescriptionTemplateError(f"upload.description.templates_dir: {templates_dir} is not a folder.")
     environment = _environment(templates_dir)
-    # Every template of the folder, the user's partials too: one is read only when another includes it.
-    names = sorted(name for name in os.listdir(templates_dir) if name.endswith(".j2"))
-    with _reported():
-        for name in names:
+    try:
+        # Every template of the folder, the user's partials too: one is read only when another includes it.
+        names = sorted(name for name in os.listdir(templates_dir) if name.endswith(".j2"))
+    except OSError as e:
+        raise DescriptionTemplateError(f"upload.description.templates_dir: could not list {templates_dir}: {e}") from e
+    for name in names:
+        with _reported(os.path.join(templates_dir, name)):
             environment.get_template(name)
+    for template, macros in MACROS.items():
+        if template in names:
+            for macro in macros:
+                _macro_of(template, macro)
 
 
 def render(template: str, context: Any) -> str:
@@ -109,14 +125,31 @@ def render(template: str, context: Any) -> str:
         DescriptionTemplateError: The template failed, naming its line.
     """
     variables = {field.name: getattr(context, field.name) for field in fields(context)}
-    with _reported():
+    with _reported(template):
         return _environment(_templates_dir()).get_template(template).render(variables)
+
+
+def _macro_of(template: str, name: str) -> Any:
+    """A macro of one of the templates, to call from Python.
+
+    Raises:
+        DescriptionTemplateError: The template failed, or has no such macro (a user's copy that dropped it).
+    """
+    with _reported(template):
+        macro = getattr(_environment(_templates_dir()).get_template(template).module, name, None)
+    if macro is None:
+        raise DescriptionTemplateError(
+            f"Description template error: {template} has no macro {name}, which salmon uses: keep it, with its "
+            "arguments, in your copy (docs/description-templates.md)."
+        )
+    return macro
 
 
 def _macro(template: str, name: str, *arguments: Any) -> str:
     """What a macro of one of the templates writes, called from Python."""
-    with _reported():
-        return getattr(_environment(_templates_dir()).get_template(template).module, name)(*arguments)
+    macro = _macro_of(template, name)
+    with _reported(template):
+        return macro(*arguments)
 
 
 def render_links(links: Any, options: Any) -> str:

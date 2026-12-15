@@ -25,6 +25,7 @@ from salmon.uploader.description_context import (
     GroupDescription,
     TracklistLine,
     described_links,
+    downconversion,
     format_tracklist_artists,
     release_of,
     salmon_info,
@@ -387,12 +388,18 @@ def _trial_descriptions(
     track_data: dict[str, Any], metadata: dict[str, Any], hybrid: bool, source_url: str | None
 ) -> None:
     """Render the group description, and the torrent description in each of its forms (spectrals and lossy notes, a
-    conversion with its source or without), from the reviewed release; what they write is thrown away."""
+    transcode or a downconversion, with its source or without), from the reviewed release; what they write is thrown
+    away."""
     generate_description(track_data, metadata)
     # One spectral per track, with both images, so that the template's spectrals are written as in an upload.
     spectral_ids = dict(enumerate(track_data, 1))
     spectral_urls = {number: [_TRIAL_IMAGE, _TRIAL_IMAGE] for number in spectral_ids}
-    for conversion in (None, transcode(None, "V0", with_source=False), transcode(None, "V0", with_source=True)):
+    conversions = [
+        None,
+        *(transcode(None, "V0", with_source=with_source) for with_source in (False, True)),
+        *(downconversion(None, 44100, 16, with_source=with_source) for with_source in (False, True)),
+    ]
+    for conversion in conversions:
         generate_t_description(
             metadata,
             track_data,
@@ -413,19 +420,25 @@ async def try_user_templates(
     anything is uploaded: a misspelt variable shows only when a template renders, and this way it stops the run before
     any image is on a host (ADR 0011). salmon's own templates are tested, and are not tried.
 
-    On a failure the user may fix the template and try again; templates are read again when they change.
+    On a failure the user may fix the template and try again: a template, and those it imports or includes, is read
+    again when its file changed.
 
     Raises:
-        click.Abort: A template failed, and the user does not try again, or the run answers with defaults (-yyy).
+        DescriptionTemplateError: A template failed, and the user does not try again, or the run answers with
+            defaults (-yyy), as a user's script's failure does (user_scripts._run). A salmon web job fails with it.
     """
     if not cfg.upload.description.templates_dir:
         return
     while True:
         try:
             return _trial_descriptions(track_data, metadata, hybrid, source_url)
-        except DescriptionTemplateError as e:
-            click.secho(f"\n{e}", fg="red", bold=True)
-            if await interaction.assume_defaults() or not await interaction.confirm(
-                "Fix the template, then try it again?", default=True
+        except DescriptionTemplateError as failure:
+            if await interaction.assume_defaults():
+                raise
+            click.secho(f"\n{failure}", fg="red", bold=True)
+            if not await interaction.confirm(
+                click.style("Fix the template, then try it again? (No: stop the upload)", fg="magenta"),
+                default=True,
+                labels=("Try it again", "Stop the upload"),
             ):
-                raise click.Abort from e
+                raise

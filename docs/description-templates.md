@@ -24,10 +24,10 @@ templates, in BBCode. You can replace any of them with your own. Why it works th
 | `links.bbcode.j2` | The links: macros `link(to, options)` and `source_links(links, options)` |
 | `spectrals.bbcode.j2` | The spectrals: macro `spectral_images(spectrals)` |
 
-`links.bbcode.j2` and `spectrals.bbcode.j2` hold macros that the other templates import. salmon also calls them on
-their own: `source_links` for the links of each description, and `spectral_images` when it adds spectrals to a
-torrent's description after the upload and in a lossy master report. A replacement must keep these macros with
-these names and arguments.
+`links.bbcode.j2` and `spectrals.bbcode.j2` hold only macros, which salmon's other templates import. salmon also
+calls `spectral_images` on its own, when it adds spectrals to a torrent's description after the upload and in a
+lossy master report. A replacement must keep these macros with these names and arguments: a run stops as it starts
+when a copy lacks one.
 
 Other `.j2` files in the folder are yours to `include` or `import` by name, from your templates or from a copy of
 salmon's. A name that salmon's templates use means your file when your folder has one, salmon's otherwise.
@@ -42,11 +42,17 @@ salmon's. A name that salmon's templates use means your file when your folder ha
 ## When a template fails
 
 - `salmon up`, `salmon cross-upload` and `salmon descgen` compile every template in the folder when they start. A
-  template that doesn't compile stops the run before anything is read or sent, naming the file and line.
+  template that doesn't compile, can't be read, or drops a macro salmon uses stops the run before anything is read
+  or sent, naming the file and line.
 - A misspelt variable shows only when a template renders. `salmon up` renders the descriptions with the release you
-  reviewed, before any image or torrent is uploaded. It tries the torrent description with spectrals, lossy notes
-  and a conversion, so that each part of salmon's own template is written. If one fails, salmon names the file and
-  line, and asks whether to try again: fix the file and answer yes. With `-yyy`, it stops instead.
+  reviewed, before any image or torrent is uploaded. It tries the torrent description with spectrals, lossy notes,
+  and a transcode's and a downconversion's notes, each with its source torrent and without, so that each part of
+  salmon's own template is written. If one fails, salmon names the file and line, and asks whether to try again:
+  fix the file (or one it imports) and answer yes. With `-yyy`, or when you answer no, the upload stops with the
+  error.
+- A part your template writes only in a case the trial doesn't make (a hybrid release, say, or a test of your own)
+  is first rendered for real, and a mistake there stops the upload then, maybe after its images are uploaded.
+  `salmon cross-upload` makes no trial: it has no review.
 - Every variable is defined, even when it holds nothing (`none`, `false` or an empty list). A name that is not one
   stops the template rather than writing nothing. Test for a value with `{% if release.label %}`, not for the name.
 
@@ -67,7 +73,10 @@ Templates are written with these Jinja settings:
 - Nothing is escaped: BBCode is not HTML, and a `&` or `<` in a title is written as it is.
 - Templates run in Jinja's [sandbox](https://jinja.palletsprojects.com/en/stable/sandbox/). They can read the
   variables below and call Jinja's own filters and tests, but cannot reach salmon's internals, the config (apart
-  from `options`), your files, or the network.
+  from `options`), or the network.
+- `include` and `import` read files by name from your folder and salmon's templates. salmon does not check where
+  a symlink in your folder points, so it reads whatever file a link there leads to: keep in the folder only what
+  you trust, as you would the config itself.
 
 Filters salmon adds:
 
