@@ -22,7 +22,7 @@ A simple tool to take the work out of uploading on Gazelle-based trackers. It ge
   - Retags and renames files to standard formats (based on metadata).
   - Checks file integrity and sanitizes if needed.  
 - **Request Filling** – Scans for matching requests on trackers.
-- **Description generation** – Edition description generation (tracklist, sources, available streaming platforms, encoding details...).
+- **Description generation** – Edition description generation (tracklist, sources, available streaming platforms, encoding details...). Its layout is yours to change with [description templates](docs/description-templates.md).
 - **Down-convert and Transcode** – Can downconvert 24-bit flac files to 16-bit, and transcode to mp3.
 - **Multi-Format Upload** – Automatically transcodes and uploads multiple formats (FLAC 16-bit, MP3, etc.) in a single workflow.
 - **DSD** – Reads, tags, renames and checks DSD albums (`.dsf` and `.dff`), and makes their spectrals from their audio decoded to PCM. `salmon up` uploads them as they are, as DSD64 to DSD512, to RED only: OPS takes no DSD, and DIC is not known to, so salmon refuses DSD for them, `cross-upload` included. A DSD album gets no transcodes.

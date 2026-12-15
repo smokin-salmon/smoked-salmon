@@ -4,6 +4,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+import asyncclick as click
+
 from salmon import cfg, interaction
 from salmon.common import re_split
 from salmon.common.numbers import tag_number, unreadable_number
@@ -28,8 +30,14 @@ from salmon.uploader.description_context import (
     salmon_info,
     source_name,
     torrent_description,
+    transcode,
 )
-from salmon.uploader.description_templates import GROUP_TEMPLATE, TORRENT_TEMPLATE, render
+from salmon.uploader.description_templates import (
+    GROUP_TEMPLATE,
+    TORRENT_TEMPLATE,
+    DescriptionTemplateError,
+    render,
+)
 
 __all__ = ["format_tracklist_artists", "source_name"]
 
@@ -368,3 +376,56 @@ def upload_footer() -> str:
     """The line every torrent description salmon writes ends with."""
     salmon = salmon_info()
     return f"[hr]Uploaded with [url={salmon.url}][b]smoked-salmon[/b] v{salmon.version}[/url]"
+
+
+# What the trial render of a user's templates gives where the run knows nothing yet: it writes no description.
+_TRIAL_IMAGE = "https://example.invalid/spectral.png"
+_TRIAL_LOSSY_COMMENT = "Lossy notes"
+
+
+def _trial_descriptions(
+    track_data: dict[str, Any], metadata: dict[str, Any], hybrid: bool, source_url: str | None
+) -> None:
+    """Render the group description, and the torrent description in each of its forms (spectrals and lossy notes, a
+    conversion with its source or without), from the reviewed release; what they write is thrown away."""
+    generate_description(track_data, metadata)
+    # One spectral per track, with both images, so that the template's spectrals are written as in an upload.
+    spectral_ids = dict(enumerate(track_data, 1))
+    spectral_urls = {number: [_TRIAL_IMAGE, _TRIAL_IMAGE] for number in spectral_ids}
+    for conversion in (None, transcode(None, "V0", with_source=False), transcode(None, "V0", with_source=True)):
+        generate_t_description(
+            metadata,
+            track_data,
+            hybrid,
+            metadata.get("urls") or [],
+            spectral_urls,
+            spectral_ids,
+            _TRIAL_LOSSY_COMMENT,
+            source_url,
+            conversion,
+        )
+
+
+async def try_user_templates(
+    track_data: dict[str, Any], metadata: dict[str, Any], hybrid: bool, source_url: str | None
+) -> None:
+    """Render the descriptions once with the reviewed release, if upload.description.templates_dir is set, before
+    anything is uploaded: a misspelt variable shows only when a template renders, and this way it stops the run before
+    any image is on a host (ADR 0011). salmon's own templates are tested, and are not tried.
+
+    On a failure the user may fix the template and try again; templates are read again when they change.
+
+    Raises:
+        click.Abort: A template failed, and the user does not try again, or the run answers with defaults (-yyy).
+    """
+    if not cfg.upload.description.templates_dir:
+        return
+    while True:
+        try:
+            return _trial_descriptions(track_data, metadata, hybrid, source_url)
+        except DescriptionTemplateError as e:
+            click.secho(f"\n{e}", fg="red", bold=True)
+            if await interaction.assume_defaults() or not await interaction.confirm(
+                "Fix the template, then try it again?", default=True
+            ):
+                raise click.Abort from e

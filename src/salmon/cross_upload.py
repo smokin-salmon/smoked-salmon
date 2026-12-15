@@ -77,6 +77,7 @@ from salmon.uploader.conversion_choice import (
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import red_api_for_covers
 from salmon.uploader.description import generate_description
+from salmon.uploader.description_templates import check_templates
 from salmon.uploader.dupe_checker import (
     NO_DUPE_SEARCH,
     _confirm_group_id,
@@ -371,10 +372,12 @@ async def run_cross_upload(options: CrossUploadOptions, *, claim_folder: FolderC
 
     Raises:
         click.UsageError: An INPUT is none of a SOURCE torrent ID, URL or .torrent file. Nothing is sent.
-        UploadError: The user's script for the conversions can't be run. Nothing is sent.
+        UploadError: The user's script for the conversions can't be run, or a description template of theirs
+            (upload.description.templates_dir) doesn't compile. Nothing is sent.
         Stopped: The run stopped, having said why.
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
+    check_templates()
     if options.asks_for_conversions():
         check_programs("pre_torrent")
     source_site = salmon.trackers.get_class(options.source)()

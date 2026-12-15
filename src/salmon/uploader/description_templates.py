@@ -1,11 +1,18 @@
-"""Writes a description from its template, in salmon/data/templates. What it says is decided before, in
-description_context and description; the template only lays it out, in BBCode."""
+"""Writes a description from its template: the user's, in upload.description.templates_dir, or salmon's own, in
+salmon/data/templates (ADR 0011). What it says is decided before, in description_context and description; the template
+only lays it out, in BBCode."""
 
+import os
+import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import fields
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from salmon import cfg
+from salmon.errors import UploadError
 from salmon.uploader.description_context import clock, format_tracklist_artists, khz
 
 if TYPE_CHECKING:
@@ -16,17 +23,29 @@ GROUP_TEMPLATE = "group_description.bbcode.j2"
 TORRENT_TEMPLATE = "torrent_description.bbcode.j2"
 LINKS_TEMPLATE = "links.bbcode.j2"
 SPECTRALS_TEMPLATE = "spectrals.bbcode.j2"
+# The templates a file of the user's may replace, by its name.
+BUILT_IN = (GROUP_TEMPLATE, TORRENT_TEMPLATE, LINKS_TEMPLATE, SPECTRALS_TEMPLATE)
+
+
+class DescriptionTemplateError(UploadError):
+    """A template could not be read, compiled or rendered. The message names its file and line where it can."""
+
+
+def _templates_dir() -> str:
+    return cfg.upload.description.templates_dir
 
 
 @cache
-def _environment() -> "Environment":
+def _environment(templates_dir: str) -> "Environment":
     # Imported here, not on import: jinja2 is slow to import, and `salmon --help` loads none of it
     # (tests/test_cli_startup.py).
     from jinja2 import FileSystemLoader, StrictUndefined
     from jinja2.sandbox import SandboxedEnvironment
 
+    # The user's folder first: a file in it named like a built-in replaces it, also where another template imports it.
+    search_path = [templates_dir, TEMPLATES] if templates_dir else [TEMPLATES]
     environment = SandboxedEnvironment(
-        loader=FileSystemLoader(TEMPLATES),
+        loader=FileSystemLoader(search_path),
         autoescape=False,  # BBCode, not HTML: a "&" or "<" in a title is written as it is.
         undefined=StrictUndefined,  # A misspelt name stops the template, rather than writing nothing.
         trim_blocks=True,
@@ -36,22 +55,75 @@ def _environment() -> "Environment":
     return environment
 
 
+def _where(error: Exception) -> str:
+    """The template file and line an error was raised at, as "file:line: "; "" when no template's frame is known."""
+    from jinja2 import TemplateSyntaxError
+
+    if isinstance(error, TemplateSyntaxError) and error.filename:
+        return f"{error.filename}:{error.lineno}: "
+    # jinja2 rewrites the traceback of an error a template raised so that its frames are the templates' own lines.
+    frames = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename.endswith(".j2")]
+    return f"{frames[-1].filename}:{frames[-1].lineno}: " if frames else ""
+
+
+@contextmanager
+def _reported() -> Iterator[None]:
+    """Raise a template's error as DescriptionTemplateError, naming the template and line."""
+    from jinja2 import TemplateError
+
+    try:
+        yield
+    except TemplateError as e:
+        raise DescriptionTemplateError(f"Description template error: {_where(e)}{e.message or e}") from e
+    except Exception as e:  # A filter given what it can't take, say: the template's fault all the same.
+        where = _where(e)
+        if not where:
+            raise
+        raise DescriptionTemplateError(f"Description template error: {where}{type(e).__name__}: {e}") from e
+
+
+def check_templates() -> None:
+    """Check that the user's templates, if upload.description.templates_dir is set, are there and compile, before a
+    run reads or sends anything. A misspelt variable shows only when a template renders: see description.try_render.
+
+    Raises:
+        DescriptionTemplateError: The folder is not there, or a template in it does not compile, naming its line.
+    """
+    templates_dir = _templates_dir()
+    if not templates_dir:
+        return
+    if not os.path.isdir(templates_dir):
+        raise DescriptionTemplateError(f"upload.description.templates_dir: {templates_dir} is not a folder.")
+    environment = _environment(templates_dir)
+    # Every template of the folder, the user's partials too: one is read only when another includes it.
+    names = sorted(name for name in os.listdir(templates_dir) if name.endswith(".j2"))
+    with _reported():
+        for name in names:
+            environment.get_template(name)
+
+
 def render(template: str, context: Any) -> str:
-    """What the template writes from context, a description_context dataclass, each of its fields a variable."""
+    """What the template writes from context, a description_context dataclass, each of its fields a variable.
+
+    Raises:
+        DescriptionTemplateError: The template failed, naming its line.
+    """
     variables = {field.name: getattr(context, field.name) for field in fields(context)}
-    return _environment().get_template(template).render(variables)
+    with _reported():
+        return _environment(_templates_dir()).get_template(template).render(variables)
 
 
-def _macro(template: str, name: str) -> Any:
-    """A macro of one of the templates, to call from Python."""
-    return getattr(_environment().get_template(template).module, name)
+def _macro(template: str, name: str, *arguments: Any) -> str:
+    """What a macro of one of the templates writes, called from Python."""
+    with _reported():
+        return getattr(_environment(_templates_dir()).get_template(template).module, name)(*arguments)
 
 
 def render_links(links: Any, options: Any) -> str:
     """The links as the descriptions list them (links.bbcode.j2's source_links)."""
-    return _macro(LINKS_TEMPLATE, "source_links")(links, options)
+    return _macro(LINKS_TEMPLATE, "source_links", links, options)
 
 
 def render_spectrals(spectrals: Any) -> str:
     """The spectrals as the torrent description writes them (spectrals.bbcode.j2's spectral_images)."""
-    return _macro(SPECTRALS_TEMPLATE, "spectral_images")(spectrals)
+    return _macro(SPECTRALS_TEMPLATE, "spectral_images", spectrals)

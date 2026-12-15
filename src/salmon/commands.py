@@ -40,6 +40,7 @@ from salmon.tagger.sources.base import artists_from_tracks
 from salmon.trackers.connection import check_trackers
 from salmon.uploader.description import album_credit_names, listed_titles, tracklist_description
 from salmon.uploader.description_context import Credit, TracklistLine
+from salmon.uploader.description_templates import check_templates
 from salmon.uploader.seedbox import config_args, seedbox_secrets
 from salmon.uploader.spectrals import (
     check_spectrals,
@@ -183,6 +184,7 @@ async def descgen(urls: tuple[str, ...]) -> None:
         for refusal in refusals:
             click.secho(refusal, fg="red")
         raise click.exceptions.Exit(1)
+    check_templates()
 
     description = await build_description(urls)
     click.secho("\nDescription:\n", fg="yellow", bold=True)

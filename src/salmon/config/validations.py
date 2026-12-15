@@ -420,6 +420,18 @@ class UploadDescription(BaseStruct):
     icons_in_descriptions: bool = True
     artist_tags_in_tracklist: bool = False
     lma_comment_in_t_desc: bool = False
+    # A folder of the user's description templates (ADR 0011): one named like a built-in replaces it. "" for none.
+    templates_dir: str = ""
+
+    def __post_init__(self):
+        # Whether the folder is there, and its templates compile, is checked when a run that writes a description
+        # starts (description_templates.check_templates), not here: a missing one must not stop other commands.
+        if self.templates_dir:
+            self.templates_dir = os.path.expanduser(self.templates_dir)
+            if not os.path.isabs(self.templates_dir):
+                raise ValueError(
+                    f"upload.description.templates_dir: give {self.templates_dir!r} as a full path (or ~/...)"
+                )
 
 
 class UploadSpectralsViewer(BaseStruct):
