@@ -280,18 +280,20 @@ def split_type_marker(title: object, bare: bool = True) -> TypeMarker:
     return TypeMarker(text[: match.start()], "Single" if match["type"].lower() == "single" else "EP", reason)
 
 
-def make_searchstrs(artists, album, normalize=False) -> list[str]:
+def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[str]:
     """Generate search strings from artists and album name.
 
     Args:
         artists: List of (artist_name, importance) tuples.
         album: Album name.
         normalize: Whether to normalize accents.
+        album_artist: The files' ALBUMARTIST tag, when they carry one: the release is
+            searched under it instead of its track artists.
 
     Returns:
         List of search strings.
     """
-    main_artists = [a for a, i in artists if i == "main"]
+    main_artists = [album_artist] if album_artist and album_artist.strip() else [a for a, i in artists if i == "main"]
     album = album or ""
     # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
     album = split_type_marker(album).title

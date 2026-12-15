@@ -1,0 +1,62 @@
+"""The metadata search uses the files' ALBUMARTIST when they carry one."""
+
+from functools import partial
+from types import SimpleNamespace
+from typing import Any
+
+import anyio
+
+from salmon.tagger import metadata as metadata_mod
+
+
+def _searchstrs_sent(monkeypatch, tags: dict[str, Any], rls_data: dict[str, Any], **kwargs: Any) -> list[str]:
+    sent: dict[str, Any] = {}
+
+    async def search(searchstrs: list[str], **search_kwargs: Any) -> dict[str, Any]:
+        sent["searchstrs"] = searchstrs
+        return {}
+
+    async def pick(*_args: Any) -> tuple[dict[str, Any], None]:
+        return {}, None
+
+    monkeypatch.setattr(metadata_mod, "run_metasearch", search)
+    monkeypatch.setattr(metadata_mod, "pick_metadata", pick)
+    anyio.run(partial(metadata_mod.get_metadata, "/nowhere", tags, rls_data, **kwargs))
+    return sent["searchstrs"]
+
+
+ARTISTS = [
+    ("Black Virus", "main"),
+    ("EMBER SIDHU", "main"),
+    ("Gill Machhrai", "main"),
+    ("Rony Ajnali", "main"),
+    ("Tanishq Kaur", "main"),
+]
+
+
+def test_album_artist_is_searched_with_the_album(monkeypatch) -> None:
+    tags = {
+        "01.flac": SimpleNamespace(
+            albumartist="EMBER SIDHU",
+            artist=["Black Virus", "EMBER SIDHU", "Gill Machhrai", "Rony Ajnali", "Tanishq Kaur"],
+            album="Bellicose",
+            date="2023",
+        )
+    }
+    rls_data = {"artists": ARTISTS, "title": "Bellicose"}
+
+    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["ember sidhu bellicose"]
+
+
+def test_without_album_artist_the_track_artists_are_searched_as_before(monkeypatch) -> None:
+    tags = {"01.flac": SimpleNamespace(albumartist=None, artist=["Artist A", "Artist B"], album="Album", date=None)}
+    rls_data = {"artists": [("Artist A", "main"), ("Artist B", "main")], "title": "Album"}
+
+    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["artist a album", "artist b album"]
+
+
+def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
+    tags = {"01.flac": SimpleNamespace(albumartist="EMBER SIDHU", artist=["EMBER SIDHU"], album="Bellicose")}
+    rls_data = {"artists": [], "title": "Bellicose"}
+
+    assert _searchstrs_sent(monkeypatch, tags, rls_data, overwrite=True) == ["bellicose"]
