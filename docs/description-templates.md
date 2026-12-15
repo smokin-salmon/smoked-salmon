@@ -43,9 +43,9 @@ templates use means your file when your folder has one, salmon's otherwise.
 ## When a template fails
 
 - `salmon up`, `salmon cross-upload` and `salmon descgen` compile every template in the folder and its subfolders
-  when they start. A template that doesn't compile, can't be read, or drops or changes a macro salmon uses stops the
-  run before anything is read or sent, naming the file and line. A retry after a failed trial (below) checks them
-  all again.
+  (a linked one too, once) when they start. A template that doesn't compile, can't be read, or drops or changes a
+  macro salmon uses stops the run before anything is read or sent, naming the file and line. A retry after a failed
+  trial (below) checks them all again.
 - A misspelt variable shows only when a template renders. `salmon up` renders the descriptions with the release you
   reviewed, before any image or torrent is uploaded. It tries the torrent description with spectrals, lossy notes,
   and a transcode's and a downconversion's notes, each with its source torrent and without, so that each part of

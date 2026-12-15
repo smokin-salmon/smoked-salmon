@@ -131,6 +131,9 @@ def _template_names(templates_dir: str) -> list[str]:
     """Every template of the folder and its subfolders, the user's partials too (one is read only when another
     includes it), by the name a template gives it: its path in the folder, with "/".
 
+    A linked subfolder is walked too, as the loader follows the link, once: a folder reached again (a link to one
+    above it, say) is not walked again.
+
     Raises:
         DescriptionTemplateError: A folder can't be listed.
     """
@@ -138,13 +141,26 @@ def _template_names(templates_dir: str) -> list[str]:
     def unreadable(error: OSError) -> None:
         raise DescriptionTemplateError(f"upload.description.templates_dir: could not list {error.filename}: {error}")
 
-    names = [
-        os.path.relpath(os.path.join(folder, name), templates_dir).replace(os.sep, "/")
-        for folder, _folders, files in os.walk(templates_dir, onerror=unreadable)
-        for name in files
-        if name.endswith(".j2")
-    ]
+    names: list[str] = []
+    walked = {os.path.realpath(templates_dir)}
+    for folder, folders, files in os.walk(templates_dir, onerror=unreadable, followlinks=True):
+        # Pruned in place, so that os.walk goes into each real folder once.
+        folders[:] = [name for name in folders if _first_visit(os.path.join(folder, name), walked)]
+        names += [
+            os.path.relpath(os.path.join(folder, name), templates_dir).replace(os.sep, "/")
+            for name in files
+            if name.endswith(".j2")
+        ]
     return sorted(names)
+
+
+def _first_visit(folder: str, walked: set[str]) -> bool:
+    """Whether folder, by its real path, is not in walked yet; it is added."""
+    real = os.path.realpath(folder)
+    if real in walked:
+        return False
+    walked.add(real)
+    return True
 
 
 def render(template: str, context: Any) -> str:
@@ -165,11 +181,15 @@ def _macro_of(template: str, name: str, arguments: tuple[str, ...] = ()) -> Any:
         DescriptionTemplateError: The template failed, or has no such macro, or one that takes fewer arguments (a
             user's copy that dropped or changed it).
     """
+    from jinja2.runtime import Macro
+
     with _reported(template):
         macro = getattr(_environment(_templates_dir()).get_template(template).module, name, None)
     keep = f"keep it, taking ({', '.join(arguments)}), in your copy (docs/description-templates.md)."
     if macro is None:
         raise DescriptionTemplateError(f"Description template error: {template} has no macro {name}: {keep}")
+    if not isinstance(macro, Macro):  # A {% set %} of that name, say.
+        raise DescriptionTemplateError(f"Description template error: {template}'s {name} is not a macro: {keep}")
     if len(macro.arguments) < len(arguments) and not macro.catch_varargs:
         raise DescriptionTemplateError(
             f"Description template error: {template}'s macro {name} takes {len(macro.arguments)} argument(s), and "

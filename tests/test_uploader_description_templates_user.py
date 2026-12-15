@@ -6,6 +6,7 @@ The upload runs against the local fake tracker of helpers.uploader_dry_run and a
 
 import copy
 import os
+import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -115,6 +116,7 @@ def test_a_template_that_does_not_compile_is_named_with_its_line(templates) -> N
         ("links.bbcode.j2", "{% macro link(to, options) %}{% endmacro %}", "has no macro source_links"),
         ("spectrals.bbcode.j2", "", "has no macro spectral_images"),
         ("spectrals.bbcode.j2", "{% macro spectral_images() %}{% endmacro %}", "takes 0 argument"),
+        ("spectrals.bbcode.j2", '{% set spectral_images = "mine" %}', "spectral_images is not a macro"),
     ],
 )
 def test_a_copy_that_drops_or_changes_a_macro_salmon_uses_stops_the_run(templates, name, macros, refusal) -> None:
@@ -131,6 +133,20 @@ def test_spectrals_added_after_an_upload_name_a_macro_that_takes_fewer_arguments
 
     with pytest.raises(DescriptionTemplateError, match="spectral_images takes 0 argument"):
         make_spectral_bbcode({1: "01 - one.flac"}, {1: ["https://images.test/1.png"]})
+
+
+def test_a_linked_subfolder_is_checked_once(templates, tmp_path) -> None:
+    # The loader follows a link: the check does too, and a link back up the folder is not walked again and again.
+    heading = templates("heading.j2", "My tracklist")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "broken.j2").write_text("{% if %}")
+    (heading.parent / "linked").symlink_to(shared, target_is_directory=True)
+    (heading.parent / "linked" / "back").symlink_to(heading.parent, target_is_directory=True)
+
+    # Named by the one way in: walked again through "back", it would be found first as linked/back/linked/broken.j2.
+    with pytest.raises(DescriptionTemplateError, match=re.escape(f"{heading.parent}/linked/broken.j2:1: ")):
+        check_templates()
 
 
 def test_a_partial_in_a_subfolder_is_checked_and_included(templates) -> None:
