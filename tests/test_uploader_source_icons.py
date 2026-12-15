@@ -60,7 +60,8 @@ def test_a_stores_link_is_named_by_its_store(url, name) -> None:
         "https://example.net/?u=https://soundcloud.com/a/b",
         # A lookalike letter makes another domain.
         "https://spot\u0131fy.com/albums/x",
-        # A browser ends the host at a backslash, where urlsplit reads on to the "@": neither host is the link's.
+        # A browser ends the host at a backslash (open.spotify.com, then soundcloud.com), where urlsplit reads on to
+        # the host after the "@": a link the two read differently is named by no store.
         "https://open.spotify.com\\@soundcloud.com/a/b",
         "https://soundcloud.com\\@open.spotify.com/a/b",
     ],
