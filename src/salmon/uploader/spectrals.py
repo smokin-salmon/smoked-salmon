@@ -45,6 +45,8 @@ from salmon.errors import (
 from salmon.images import upload_spectrals as upload_spectral_imgs
 from salmon.images.files import NotAnImage, check_image
 from salmon.uploader import record, terminal_images
+from salmon.uploader.description_context import spectrals_of
+from salmon.uploader.description_templates import render_spectrals
 from salmon.uploader.dsd_pcm import run_sox_on_dsd
 from salmon.web import create_app_async, spectrals
 
@@ -1690,17 +1692,9 @@ def _add_spectral_links_to_lossy_comment(comment, source_url, spectral_urls, spe
 
 
 def make_spectral_bbcode(spectral_ids, spectral_urls):
-    "Generates the bbcode for spectrals in descriptions and reports."
-    if not spectral_urls:
-        return ""
-    bbcode = "[hide=Spectrals]"
-    for spec_id, urls in spectral_urls.items():
-        filename = re.sub(r"[\[\]]", "_", spectral_ids[spec_id])
-        bbcode += f"[b]{filename} Full[/b]\n[img={urls[0]}]\n"
-        # A track given by URL (--spectral-url) may have its Full image only.
-        bbcode += f"[hide=Zoomed][img={urls[1]}][/hide]\n\n" if len(urls) > 1 else "\n"
-    bbcode += "[/hide]\n"
-    return bbcode
+    """The spectrals' BBCode for the lossy-master report and for spectrals added to a description after the upload:
+    the torrent description's own (spectrals.bbcode.j2), so the two can't drift apart."""
+    return render_spectrals(spectrals_of(spectral_ids, spectral_urls))
 
 
 async def _go_on_after_failed_spectrals(

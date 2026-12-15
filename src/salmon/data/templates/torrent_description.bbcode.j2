@@ -2,6 +2,7 @@
     came from, the release's links and how a conversion was made. Its variables are
     description_context.TorrentDescription's fields. -#}
 {% from "links.bbcode.j2" import link, source_links %}
+{% from "spectrals.bbcode.j2" import spectral_images %}
 {% macro conversion_note(conversion) %}
 [b]Source:[/b] {{ conversion.source }}
 [b]Transcode process:[/b] [code]{{ conversion.commands|join("\n") }}[/code]
@@ -13,20 +14,7 @@ Encode Specifics: {{ conversion.bit_depth }} bit {{ conversion.sample_rates|map(
 {% endif %}
 {{ conversion_note(conversion) }}
 {%- else %}
-{% if spectrals %}
-[hide=Spectrals]
-{%- for spectral in spectrals %}
-[b]{{ spectral.name }} Full[/b]
-[img={{ spectral.full }}]
-{% if spectral.zoomed %}
-[hide=Zoomed][img={{ spectral.zoomed }}][/hide]
-
-{% else %}
-
-{% endif %}
-{% endfor %}
-[/hide]
-{% endif %}
+{{ spectral_images(spectrals) -}}
 {% if encode is not none %}
 {% if encode.bit_depth %}
 {% set prefix = "[img]" ~ encode_icon ~ "[/img]" if options.icons_in_descriptions else "Encode Specifics:" %}

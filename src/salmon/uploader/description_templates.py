@@ -15,6 +15,7 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "data" / "templates"
 GROUP_TEMPLATE = "group_description.bbcode.j2"
 TORRENT_TEMPLATE = "torrent_description.bbcode.j2"
 LINKS_TEMPLATE = "links.bbcode.j2"
+SPECTRALS_TEMPLATE = "spectrals.bbcode.j2"
 
 
 @cache
@@ -41,6 +42,16 @@ def render(template: str, context: Any) -> str:
     return _environment().get_template(template).render(variables)
 
 
+def _macro(template: str, name: str) -> Any:
+    """A macro of one of the templates, to call from Python."""
+    return getattr(_environment().get_template(template).module, name)
+
+
 def render_links(links: Any, options: Any) -> str:
     """The links as the descriptions list them (links.bbcode.j2's source_links)."""
-    return _environment().get_template(LINKS_TEMPLATE).module.source_links(links, options)  # type: ignore[attr-defined]
+    return _macro(LINKS_TEMPLATE, "source_links")(links, options)
+
+
+def render_spectrals(spectrals: Any) -> str:
+    """The spectrals as the torrent description writes them (spectrals.bbcode.j2's spectral_images)."""
+    return _macro(SPECTRALS_TEMPLATE, "spectral_images")(spectrals)
