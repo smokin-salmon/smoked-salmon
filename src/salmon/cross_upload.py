@@ -1402,8 +1402,8 @@ def _print_plan(
         click.echo(f"   at most {gets} GET and {posts} POST to {target.site_string}, {source_line}")
     if cfg.upload.torrent_name_normalization not in ("", "none"):
         click.secho(
-            "torrent_name_normalization is not applied: each new torrent names the files as they are on disk, so it "
-            "seeds from them.",
+            "torrent_name_normalization is not applied to the cross-uploaded torrent: it names the files as they are "
+            "on disk, so it seeds from them. The conversions made with it are normalized as usual.",
             fg="yellow",
         )
 

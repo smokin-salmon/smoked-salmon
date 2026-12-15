@@ -316,6 +316,12 @@
 # "NFC" / "NFD" (""/"none": as on disk): the form of the file names your client seeds; rclone keeps names
 # as they are unless extra_args has --local-unicode-normalization (or RCLONE_LOCAL_UNICODE_NORMALIZATION is
 # set), so this must match the copied files.
+# An accented letter ("é") is one character in NFC, a letter and an accent mark in NFD. Set this when salmon
+# runs on macOS and the client on Linux (a NAS or Docker container, the album on a share mounted on the Mac):
+# macOS can read a share's names as NFD, while the client looks the files up byte for byte, finds none whose
+# name has an accent and stalls at 0%. "NFC" is the usual form there, for files unzipped on Linux too.
+# A cross-upload's own torrent ignores it (it names the files as they are on disk; with "NFC" or "NFD" set,
+# salmon prints a notice), but the conversions made with it are normalized as usual.
 # torrent_name_normalization = ""
 
 # salmon up adds the group year's decade ("1990s") to the tags, unless they would then pass the 200 bytes
