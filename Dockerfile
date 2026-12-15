@@ -1,6 +1,6 @@
 # Every image this file pulls is pinned by tag and digest (the multi-arch index digest), so a build
 # is reproducible and each update arrives as a Dependabot PR (docker ecosystem) instead of silently.
-FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 # ===========================================
 # Stage 1: Builder - Install dependencies and build the project
