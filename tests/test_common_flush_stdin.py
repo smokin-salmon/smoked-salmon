@@ -27,7 +27,8 @@ def terminal(monkeypatch):
 
 
 def _pending(fd: int) -> bytes:
-    """What can be read from `fd` now, without waiting."""
+    """What can be read from `fd`: it reads until nothing more arrives for 0.2 seconds, so it waits that long at the
+    end, and the whole 0.2 seconds when there is nothing at all."""
     data = b""
     while select.select([fd], [], [], 0.2)[0]:
         chunk = os.read(fd, 1024)
@@ -45,7 +46,8 @@ def test_output_the_terminal_has_not_read_yet_still_reaches_it(terminal) -> None
 
     flush_stdin()
 
-    assert _pending(master) == b"\x1b[?1049l"
+    received = _pending(master)
+    assert received == b"\x1b[?1049l"
 
 
 def test_keys_typed_ahead_are_thrown_away(terminal) -> None:
