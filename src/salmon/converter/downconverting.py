@@ -18,7 +18,6 @@ from salmon.converter.conversions import (
     changed_sources,
     changed_tracks,
     conversion_of,
-    described_source,
     missing_files,
     record_conversion,
     recorded_files,
@@ -26,7 +25,6 @@ from salmon.converter.conversions import (
     source_of,
 )
 from salmon.errors import InvalidSampleRate, UploadError
-from salmon.release_notification import get_version
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.foldername import (
     FLAC_WORD_RE,
@@ -474,37 +472,9 @@ async def convert_folder(
     return final_rate or sample_rate, new_path
 
 
-def conversion_note(url: str | None, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
-    """The source and the sox commands of a conversion, without the specifics line or the footer. See described_source
-    for a url of None."""
-    if not sample_rate:
-        return ""
+def sox_commands(sample_rate: int | Sequence[int], bit_depth: BitDepth = 16) -> list[str]:
+    """The sox command line a conversion to sample_rate ran, one per rate a mixed-family folder kept, as a
+    description gives them."""
     rates = [sample_rate] if isinstance(sample_rate, int) else list(sample_rate)
     depth_args = " ".join(SOX_DEPTH_ARGS[bit_depth])
-    sox_cmds = "\n".join(f"sox input.flac {depth_args} output.flac rate -v -L {rate} dither" for rate in rates)
-    return f"[b]Source:[/b] {described_source(url)}\n[b]Transcode process:[/b] [code]{sox_cmds}[/code]\n"
-
-
-def generate_conversion_description(
-    url: str | None, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16
-) -> str:
-    """Generate a BBCode description for the conversion process.
-
-    Args:
-        url: Source URL for attribution; None for the uploader's own FLAC (see described_source).
-        sample_rate: The sample rate used in conversion; several when a mixed-family folder kept each track's family.
-        bit_depth: Target bit depth (16 or 24).
-
-    Returns:
-        Formatted description string.
-    """
-    if not sample_rate:
-        return ""
-    rates = [sample_rate] if isinstance(sample_rate, int) else list(sample_rate)
-    specifics = " / ".join(f"{rate / 1000:.01f}" for rate in rates)
-    return (
-        f"Encode Specifics: {bit_depth} bit {specifics} kHz\n"
-        f"{conversion_note(url, sample_rate, bit_depth)}"
-        f"[hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon]"
-        f"[b]smoked-salmon[/b] v{get_version()}[/url]"
-    )
+    return [f"sox input.flac {depth_args} output.flac rate -v -L {rate} dither" for rate in rates]

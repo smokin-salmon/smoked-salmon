@@ -14,6 +14,7 @@ from typing import Any
 
 import anyio
 import pytest
+from helpers.conversion_descriptions import conversion_description
 from helpers.uploader_dry_run import GROUP_ID, RENAMED
 from mutagen.flac import FLAC
 from test_uploader_dry_run import (
@@ -24,9 +25,8 @@ from test_uploader_reviewed_edition import WEB_FLAC, GroupTracker, _up
 
 from salmon import interaction
 from salmon.common.file_list import file_list
-from salmon.converter.downconverting import generate_conversion_description
-from salmon.converter.transcoding import generate_transcode_description
 from salmon.uploader import conversion_upload
+from salmon.uploader.description_context import downconversion, transcode
 from salmon.uploader.same_rip import given_audio_files, rip_differences
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
@@ -154,19 +154,25 @@ HELD = "https://tracker.test/torrents.php?torrentid=11"
 
 @pytest.mark.parametrize("bitrate", ["V0", "320"])
 def test_a_transcode_of_the_uploaders_own_flac_cites_no_torrent(bitrate: str) -> None:
-    description = generate_transcode_description(None, bitrate)  # type: ignore[arg-type]
+    def described(url: str | None) -> str:
+        return conversion_description(transcode(url, bitrate, with_source=True))  # type: ignore[arg-type]
+
+    description = described(None)
 
     assert description.startswith(OWN_SOURCE)
     assert "torrents.php" not in description
-    assert generate_transcode_description(HELD, bitrate).startswith(f"[b]Source:[/b] {HELD}\n")  # type: ignore[arg-type]
+    assert described(HELD).startswith(f"[b]Source:[/b] {HELD}\n")
 
 
 def test_a_16_bit_flac_of_the_uploaders_own_24_bit_flac_cites_no_torrent() -> None:
-    description = generate_conversion_description(None, 44100, 16)
+    def described(url: str | None) -> str:
+        return conversion_description(downconversion(url, 44100, 16, with_source=True))
+
+    description = described(None)
 
     assert OWN_SOURCE in description
     assert "torrents.php" not in description
-    assert f"[b]Source:[/b] {HELD}\n" in generate_conversion_description(HELD, 44100, 16)
+    assert f"[b]Source:[/b] {HELD}\n" in described(HELD)
 
 
 # `m` at the group question: a tracker whose edition holds the FLAC gets only the missing transcodes, made from our
@@ -419,4 +425,4 @@ def test_a_transcodes_lossy_comment_names_its_source(monkeypatch, tmp_path, base
     assert kwargs["override_lossy_comment"].startswith(f"Transcode of {source}\n[hide=")
     # No original torrent is named when there is none on the site.
     assert ("of original torrent" in kwargs["override_lossy_comment"]) is (base_url is not None)
-    assert kwargs["override_description"].startswith(f"[b]Source:[/b] {source}\n")
+    assert kwargs["conversion"].source == source and kwargs["conversion"].with_source

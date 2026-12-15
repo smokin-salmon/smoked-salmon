@@ -1,0 +1,24 @@
+{#- The group description: the tracklist, who remixed every track, its total length, the comment and the release's
+    links. Its variables are description_context.GroupDescription's fields. -#}
+{% from "links.bbcode.j2" import source_links %}
+{% macro length(seconds) %}{% if seconds is not none %} [i]({{ seconds|clock }})[/i]{% endif %}{% endmacro %}
+[b][size=4]Tracklist[/size][/b]
+{% for track in tracks %}
+[b]{{ track.number }}.[/b] {{ track.artist ~ " - " if track.artist is not none else "" }}{{ track.title }}{{ length(track.seconds) }}
+{% endfor %}
+{% if remixed_by %}
+
+All tracks remixed by {{ remixed_by|artist_names }}.
+{% endif %}
+{% if total_seconds is not none %}
+
+[b]Total length: [/b]{{ total_seconds|clock }}
+{% endif %}
+{% if comment %}
+
+{{ comment }}
+{% endif %}
+{% if urls %}
+
+[b]More info:[/b] {{ source_links(links, options) }}
+{%- endif %}

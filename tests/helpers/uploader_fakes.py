@@ -34,8 +34,6 @@ CALLED_FROM = {
     "execute_downconversion_tasks": (tracker_run,),
     "convert_folder": (conversion_upload,),
     "downconversion_format": (conversion_upload,),
-    "generate_conversion_description": (conversion_upload,),
-    "generate_transcode_description": (conversion_upload,),
     "transcode_folder": (conversion_upload,),
     "check_existing_group": (salmon.uploader, metadata_review),
     "download_cover_if_nonexistent": (metadata_review, cover_upload, user_scripts),

@@ -178,7 +178,9 @@ def _run_up(
             "check_tags": _returning_async({}),
             "rename_files": _rename_files,
             "check_folder_structure": _returning_async(),
-            "concat_track_data": _returning({"01. one.flac": {"sample rate": 44100}}),
+            "concat_track_data": _returning(
+                {"01. one.flac": {"sample rate": 44100, "precision": 16, "duration": 60, "bit rate": 1_000_000}}
+            ),
             "resolve_cover_url": _returning_async((True, None)),
             "print_torrents": _returning_async({}),
             "recheck_edition": _same_group,

@@ -8,8 +8,8 @@ import asyncclick as click
 import salmon.trackers
 from salmon import cfg, dryrun
 from salmon.converter.conversions import conversion_of, described_source, recorded_files
-from salmon.converter.downconverting import convert_folder, generate_conversion_description
-from salmon.converter.transcoding import generate_transcode_description, transcode_folder
+from salmon.converter.downconverting import convert_folder
+from salmon.converter.transcoding import transcode_folder
 from salmon.cross_upload_files import SourceFiles, foreign_refusal
 from salmon.errors import UploadError
 from salmon.placement import PlacedFolders, PlacementError, ensure_directory
@@ -17,6 +17,8 @@ from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
+from salmon.uploader.description import generate_t_description
+from salmon.uploader.description_context import downconversion, transcode
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
@@ -136,6 +138,10 @@ async def _placed_conversion(
         return None
 
 
+def _say_description(description: str) -> None:
+    click.secho(f"  Generated description: {description[:100]}...", fg="blue")
+
+
 def _holds_foreign_files(task: dict[str, Any], folder: str, placed: PlacedFolders, files: SourceFiles | None) -> bool:
     """Say so and give True when the conversion cannot go up for the source torrent (#1232; see foreign_refusal)."""
     if files is None:
@@ -249,9 +255,20 @@ async def execute_downconversion_tasks(
             conversion_metadata = metadata.copy()
             conversion_metadata["format"], conversion_metadata["encoding"] = downconversion_format(task)
 
-            # Generate description for conversion
-            description = generate_conversion_description(base_url, sample_rate, task["target_bitdepth"])
-            click.secho(f"  Generated description: {description[:100]}...", fg="blue")
+            conversion = downconversion(base_url, sample_rate, task["target_bitdepth"], with_source=True)
+            _say_description(
+                generate_t_description(
+                    conversion_metadata,
+                    conversion_track_data,
+                    hybrid,
+                    conversion_metadata.get("urls") or [],
+                    spectral_urls,
+                    spectral_ids,
+                    lossy_comment,
+                    source_url,
+                    conversion,
+                )
+            )
             folder = await _placed_conversion(
                 placed,
                 base_path,
@@ -282,7 +299,7 @@ async def execute_downconversion_tasks(
                 source_url,
                 seedbox_uploader,
                 source=source,
-                override_description=description,
+                conversion=conversion,
                 override_lossy_comment=override_lossy_comment,
                 torrent_notes=torrent_notes,
             )
@@ -319,9 +336,20 @@ async def execute_downconversion_tasks(
             transcode_metadata["format"], transcode_metadata["encoding"] = downconversion_format(task)
             transcode_metadata["encoding_vbr"] = {"320": False, "V0": True}[task["encoding"]]
 
-            # Generate description for transcode
-            description = generate_transcode_description(base_url, task["encoding"])
-            click.secho(f"  Generated description: {description[:100]}...", fg="blue")
+            conversion = transcode(base_url, task["encoding"], with_source=True)
+            _say_description(
+                generate_t_description(
+                    transcode_metadata,
+                    track_data,
+                    hybrid,
+                    transcode_metadata.get("urls") or [],
+                    spectral_urls,
+                    spectral_ids,
+                    lossy_comment,
+                    source_url,
+                    conversion,
+                )
+            )
             folder = await _placed_conversion(
                 placed,
                 base_path,
@@ -352,7 +380,7 @@ async def execute_downconversion_tasks(
                 source_url,
                 seedbox_uploader,
                 source=source,
-                override_description=description,
+                conversion=conversion,
                 override_lossy_comment=override_lossy_comment,
                 torrent_notes=torrent_notes,
             )

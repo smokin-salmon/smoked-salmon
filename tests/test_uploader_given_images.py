@@ -25,6 +25,7 @@ import salmon.uploader
 from salmon import cfg
 from salmon.images import host_of_url
 from salmon.uploader import cover_upload, upload_checks
+from salmon.uploader.description import generate_t_description
 from salmon.uploader.given_images import parse_spectral_urls, url_refusal
 from salmon.uploader.spectrals import SpectralUploads, make_spectral_bbcode
 
@@ -382,6 +383,30 @@ def test_spectrals_bbcode_takes_a_track_with_its_full_image_only() -> None:
     bbcode = make_spectral_bbcode({1: "01 - one.flac"}, {1: [FULL_1]})
 
     assert bbcode == f"[hide=Spectrals][b]01 - one.flac Full[/b]\n[img={FULL_1}]\n\n[/hide]\n"
+
+
+def test_the_reports_write_the_spectrals_as_the_torrent_description_does() -> None:
+    ids = {1: "01 - one [live].flac", 2: "02 - two.flac"}
+    urls = {1: [FULL_1, ZOOM_1], 2: [FULL_2]}
+
+    description = generate_t_description(
+        metadata={"date": None},
+        track_data={"01 - one [live].flac": {"duration": 60, "bit rate": 0, "precision": 16, "sample rate": 44100}},
+        hybrid=False,
+        metadata_urls=[],
+        spectral_urls=urls,
+        spectral_ids=ids,
+        lossy_comment=None,
+        source_url=None,
+    )
+
+    bbcode = make_spectral_bbcode(ids, urls)
+    assert bbcode == (
+        f"[hide=Spectrals][b]01 - one _live_.flac Full[/b]\n[img={FULL_1}]\n[hide=Zoomed][img={ZOOM_1}][/hide]\n\n"
+        f"[b]02 - two.flac Full[/b]\n[img={FULL_2}]\n\n[/hide]\n"
+    )
+    assert description.startswith(bbcode)
+    assert make_spectral_bbcode(ids, {}) == ""
 
 
 def test_a_cover_url_is_not_needed_for_an_existing_group(monkeypatch) -> None:

@@ -535,7 +535,10 @@ def converted(monkeypatch, dirs) -> SimpleNamespace:
 
 
 def _convert_for(found: SimpleNamespace, task: dict[str, Any], *codes: str) -> None:
-    tracks = {track.name: {"precision": 24, "sample rate": 44100} for track in found.album.glob("*.flac")}
+    tracks = {
+        track.name: {"precision": 24, "sample rate": 44100, "duration": 60, "bit rate": 2_000_000}
+        for track in found.album.glob("*.flac")
+    }
     for code in codes:
         site: Any = SimpleNamespace(site_code=code, site_string=code)
         anyio.run(

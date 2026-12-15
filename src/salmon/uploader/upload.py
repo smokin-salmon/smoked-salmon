@@ -20,6 +20,7 @@ from salmon.errors import RateLimitedError, TLSCertificateError, UploadRefusedEr
 from salmon.trackers.base import RetryableError
 from salmon.uploader import record
 from salmon.uploader.description import generate_description, generate_t_description, with_notes
+from salmon.uploader.description_context import Conversion
 from salmon.uploader.seedbox import UploadManager, warn_unmatched_normalization
 from salmon.uploader.spectrals import report_lossy_master
 
@@ -41,8 +42,7 @@ async def prepare_and_upload(
     lossy_comment: str | None,
     request_id: int | str | None,
     source_url: str | None = None,
-    override_description: str | None = None,
-    conversion_note: str | None = None,
+    conversion: Conversion | None = None,
     torrent_notes: str | None = None,
 ) -> tuple[int, int, str, Torrent]:
     """Compile data and upload torrent to tracker.
@@ -61,8 +61,7 @@ async def prepare_and_upload(
         lossy_comment: Lossy approval comment.
         request_id: Request ID to fill.
         source_url: Source URL.
-        override_description: Override torrent description.
-        conversion_note: How the folder was converted, added to the generated description.
+        conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
 
     Returns:
@@ -86,8 +85,7 @@ async def prepare_and_upload(
             lossy_comment,
             request_id,
             source_url=source_url,
-            override_description=override_description,
-            conversion_note=conversion_note,
+            conversion=conversion,
             torrent_notes=torrent_notes,
         )
     else:
@@ -103,8 +101,7 @@ async def prepare_and_upload(
             lossy_comment,
             request_id,
             source_url=source_url,
-            override_description=override_description,
-            conversion_note=conversion_note,
+            conversion=conversion,
             torrent_notes=torrent_notes,
         )
     await gazelle_site.ensure_authenticated()
@@ -194,8 +191,7 @@ def compile_data_new_group(
     lossy_comment: str | None,
     request_id: int | str | None = None,
     source_url: str | None = None,
-    override_description: str | None = None,
-    conversion_note: str | None = None,
+    conversion: Conversion | None = None,
     torrent_notes: str | None = None,
 ) -> dict[str, Any]:
     """Compile data for a new torrent group upload.
@@ -212,8 +208,7 @@ def compile_data_new_group(
         lossy_comment: Lossy approval comment.
         request_id: Request ID to fill.
         source_url: Source URL.
-        override_description: Override torrent description.
-        conversion_note: How the folder was converted, added to the generated description.
+        conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
 
     Returns:
@@ -247,9 +242,7 @@ def compile_data_new_group(
         "image": cover_url,
         "album_desc": generate_description(track_data, metadata),
         "release_desc": with_notes(
-            override_description
-            if override_description
-            else generate_t_description(
+            generate_t_description(
                 metadata,
                 track_data,
                 hybrid,
@@ -258,7 +251,7 @@ def compile_data_new_group(
                 spectral_ids,
                 lossy_comment,
                 source_url,
-                conversion_note,
+                conversion,
             ),
             torrent_notes,
         ),
@@ -278,8 +271,7 @@ def compile_data_existing_group(
     lossy_comment: str | None,
     request_id: int | str | None,
     source_url: str | None = None,
-    override_description: str | None = None,
-    conversion_note: str | None = None,
+    conversion: Conversion | None = None,
     torrent_notes: str | None = None,
 ) -> dict[str, Any]:
     """Compile data for upload to an existing group.
@@ -296,8 +288,7 @@ def compile_data_existing_group(
         lossy_comment: Lossy approval comment.
         request_id: Request ID to fill.
         source_url: Source URL.
-        override_description: Override torrent description.
-        conversion_note: How the folder was converted, added to the generated description.
+        conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
 
     Returns:
@@ -321,9 +312,7 @@ def compile_data_existing_group(
         "media": metadata["source"],
         **tracker_fields,
         "release_desc": with_notes(
-            override_description
-            if override_description
-            else generate_t_description(
+            generate_t_description(
                 metadata,
                 track_data,
                 hybrid,
@@ -332,7 +321,7 @@ def compile_data_existing_group(
                 spectral_ids,
                 lossy_comment,
                 source_url,
-                conversion_note,
+                conversion,
             ),
             torrent_notes,
         ),
@@ -514,9 +503,8 @@ async def upload_and_report(
     source_url: str | None,
     seedbox_uploader: UploadManager,
     source: str | None = None,
-    override_description: str | None = None,
     override_lossy_comment: str | None = None,
-    conversion_note: str | None = None,
+    conversion: Conversion | None = None,
     torrent_notes: str | None = None,
 ) -> tuple[int, int, str, Any, str]:
     """Upload torrent and report lossy master if needed.
@@ -537,9 +525,8 @@ async def upload_and_report(
         source_url: Source URL.
         seedbox_uploader: Seedbox upload manager.
         source: Media source.
-        override_description: Override torrent description.
         override_lossy_comment: Override lossy comment.
-        conversion_note: How the folder was converted, added to the generated description.
+        conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
 
     Returns:
@@ -561,8 +548,7 @@ async def upload_and_report(
         "lossy_comment": lossy_comment,
         "request_id": request_id,
         "source_url": source_url,
-        **({"override_description": override_description} if override_description else {}),
-        **({"conversion_note": conversion_note} if conversion_note else {}),
+        **({"conversion": conversion} if conversion else {}),
         **({"torrent_notes": torrent_notes} if torrent_notes else {}),
     }
 

@@ -1,0 +1,12 @@
+{#- The links the group and torrent descriptions write. A store's link shows its icon and name, another site's its
+    host. Each macro is given the descriptions' `options`. -#}
+{% macro link(to, options) -%}
+{% if to.icon and options.icons_in_descriptions %}[pad=0|3][url={{ to.url }}][img]{{ to.icon }}[/img] {{ to.name }}[/url][/pad]{% else %}[url={{ to.url }}]{{ to.name }}[/url]{% endif %}
+{%- endmacro %}
+
+{#- The stores' links, then the other sites', each "|"-separated, but the stores' only " "-separated with icons. -#}
+{% macro source_links(links, options) -%}
+{% set stores = links|selectattr("icon")|list %}
+{% for to in stores %}{{ "" if loop.first else (" " if options.icons_in_descriptions else " | ") }}{{ link(to, options) }}{% endfor %}
+{% for to in links|rejectattr("icon") %}{{ " | " if stores or not loop.first else "" }}{{ link(to, options) }}{% endfor %}
+{%- endmacro %}

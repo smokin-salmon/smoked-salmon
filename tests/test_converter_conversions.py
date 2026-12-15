@@ -3,6 +3,7 @@
 import errno
 import json
 import os
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ from types import SimpleNamespace
 import anyio
 import pytest
 from asyncclick.testing import CliRunner
+from helpers.conversion_descriptions import conversion_description
 from helpers.uploader_downconversion import (
     SOURCE_NAMES,
     _write_flac,
@@ -31,7 +33,8 @@ from salmon.converter import transcoding as tc
 from salmon.errors import UploadError
 from salmon.tagger import foldername
 from salmon.uploader import tracker_run
-from salmon.uploader.description import generate_t_description
+from salmon.uploader.description import upload_footer
+from salmon.uploader.description_context import downconversion, transcode
 
 DOWNCONVERT = {"source": "/x/src", "kind": "downconvert", "bit_depth": 16, "sample_rate": 44100}
 
@@ -401,47 +404,59 @@ def test_transcode_of_nothing_records_nothing(tmp_path, monkeypatch) -> None:
     assert conversions.conversion_of(str(out)) is None
 
 
-def test_conversion_note_is_the_in_run_description_without_specifics_and_footer() -> None:
+def test_a_folder_found_converted_is_described_as_the_in_run_conversion_and_one_without_a_record_not_at_all() -> None:
     url = "https://redacted.sh/torrents.php?id=2855221"
-    transcode = {"source": "/x", "kind": "transcode", "bitrate": "V0"}
-    footer = "[hr]Uploaded with"
+    record = {"source": "/x", "kind": "transcode", "bitrate": "V0"}
 
-    note = tracker_run.converted_from_note(DOWNCONVERT, url)
-    assert note is not None and note in dc.generate_conversion_description(url, 44100, 16)
-    assert footer not in note and "Encode Specifics" not in note
-    transcode_from_note = tracker_run.converted_from_note(transcode, url)
-    assert transcode_from_note == tc.transcode_note(url, "V0")
-    assert tc.generate_transcode_description(url, "V0").startswith(tc.transcode_note(url, "V0") + footer)
-    no_note = tracker_run.converted_from_note(None, url)
-    assert no_note is None
+    in_run = downconversion(url, 44100, 16, with_source=True)
+    assert in_run is not None
+    assert tracker_run.converted_from(DOWNCONVERT, url) == replace(in_run, with_source=False)
+    in_run = transcode(url, "V0", with_source=True)
+    assert tracker_run.converted_from(record, url) == replace(in_run, with_source=False)
+    assert tracker_run.converted_from(None, url) is None
+
+
+def test_an_in_run_conversion_is_described_by_its_source_and_command_alone() -> None:
+    url = "https://redacted.sh/torrents.php?id=2855221"
+    footer = upload_footer()
+
+    v0 = conversion_description(transcode(url, "V0", with_source=True))
+    assert v0 == (
+        f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]flac -Vdsc -- input.flac | lame -S -V 0 --vbr-new "
+        f"--ignore-tag-errors - output.mp3[/code]\n{footer}"
+    )
+    sixteen = conversion_description(downconversion(url, 44100, 16, with_source=True))
+    assert sixteen == (
+        f"Encode Specifics: 16 bit 44.1 kHz\n[b]Source:[/b] {url}\n[b]Transcode process:[/b] "
+        f"[code]sox input.flac -R -G -b 16 output.flac rate -v -L 44100 dither[/code]\n{footer}"
+    )
 
 
 def test_the_conversion_note_goes_before_the_footer_and_changes_nothing_else() -> None:
-    args = {
-        "metadata": {"date": "2025-07-25", "urls": []},
-        "track_data": {"01. One.flac": {"duration": 60, "bit rate": 0, "precision": 16, "sample rate": 44100}},
-        "hybrid": False,
-        "metadata_urls": [],
-        "spectral_urls": None,
-        "spectral_ids": None,
-        "lossy_comment": None,
-        "source_url": None,
-    }
-    plain = generate_t_description(**args)
-    note = tc.transcode_note("https://tracker.test/torrents.php?id=1", "V0")
+    url = "https://tracker.test/torrents.php?id=1"
+    plain = conversion_description(None)
+    note = (
+        f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] "
+        f"[code]flac -Vdsc -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]\n"
+    )
 
-    assert generate_t_description(**args, conversion_note=None) == plain
-    with_note = generate_t_description(**args, conversion_note=note)
+    with_note = conversion_description(transcode(url, "V0", with_source=False))
     assert with_note == plain.replace("[hr]Uploaded", note + "[hr]Uploaded")
     assert with_note.count("Uploaded with") == 1
 
 
 def test_a_mixed_family_description_lists_one_sox_command_per_rate() -> None:
-    description = dc.generate_conversion_description("https://redacted.sh/torrents.php?id=1", [44100, 48000], 16)
+    url = "https://redacted.sh/torrents.php?id=1"
+    rates = [44100, 48000]
+    description = conversion_description(downconversion(url, rates, 16, with_source=True))
 
     assert "16 bit 44.1 / 48.0 kHz" in description
     assert description.count("sox input.flac") == 2
     assert "rate -v -L 44100 dither\nsox" in description and "rate -v -L 48000 dither" in description
+
+
+def test_a_downconversion_with_no_rate_is_described_as_no_conversion() -> None:
+    assert downconversion("https://redacted.sh/torrents.php?id=1", None, 16, with_source=True) is None
 
 
 def test_carry_conversion_follows_a_moved_folder(tmp_path) -> None:

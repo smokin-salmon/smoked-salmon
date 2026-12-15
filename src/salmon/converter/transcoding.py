@@ -24,7 +24,6 @@ from salmon.converter.conversions import (
     changed_sources,
     changed_tracks,
     conversion_of,
-    described_source,
     missing_files,
     record_conversion,
     recorded_files,
@@ -33,7 +32,6 @@ from salmon.converter.conversions import (
 )
 from salmon.errors import UploadError
 from salmon.placement import data_directory_refusal, overlap
-from salmon.release_notification import get_version
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.cover import MAX_PICTURES_AND_PADDING
 from salmon.tagger.foldername import (
@@ -697,28 +695,7 @@ def _how_record_differs(record: dict[str, Any], path: str, bitrate: Bitrate, sou
     return None
 
 
-def transcode_note(url: str | None, bitrate: Bitrate) -> str:
-    """The source and the lame command of a transcode, without the footer. See described_source for a url of None."""
+def lame_command_line(bitrate: Bitrate) -> str:
+    """The command line a transcode to bitrate ran, as a description gives it."""
     lame_command = " ".join(LAME_COMMAND_MAP[bitrate])
-    return (
-        f"[b]Source:[/b] {described_source(url)}\n"
-        f"[b]Transcode process:[/b] "
-        f"[code]flac -Vdsc -- input.flac | lame -S {lame_command} --ignore-tag-errors - output.mp3[/code]\n"
-    )
-
-
-def generate_transcode_description(url: str | None, bitrate: Bitrate) -> str:
-    """Generate a BBCode description for a transcoded upload.
-
-    Args:
-        url: URL of the source torrent; None for the uploader's own FLAC (see described_source).
-        bitrate: Target MP3 bitrate label ("V0" or "320").
-
-    Returns:
-        BBCode formatted description string.
-    """
-    return (
-        f"{transcode_note(url, bitrate)}"
-        f"[hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon]"
-        f"[b]smoked-salmon[/b] v{get_version()}[/url]"
-    )
+    return f"flac -Vdsc -- input.flac | lame -S {lame_command} --ignore-tag-errors - output.mp3"

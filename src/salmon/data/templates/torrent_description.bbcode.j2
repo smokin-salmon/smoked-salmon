@@ -1,0 +1,57 @@
+{#- The torrent description: the spectrals, the encode, the release date, the files, the lossy notes, where the files
+    came from, the release's links and how a conversion was made. Its variables are
+    description_context.TorrentDescription's fields. -#}
+{% from "links.bbcode.j2" import link, source_links %}
+{% from "spectrals.bbcode.j2" import spectral_images %}
+{% macro conversion_note(conversion) %}
+[b]Source:[/b] {{ conversion.source }}
+[b]Transcode process:[/b] [code]{{ conversion.commands|join("\n") }}[/code]
+{% endmacro %}
+{% if conversion and conversion.with_source %}
+{#- A conversion uploaded after the torrent it was made from: that one's description says the rest. -#}
+{% if conversion.kind == "downconversion" %}
+Encode Specifics: {{ conversion.bit_depth }} bit {{ conversion.sample_rates|map("khz")|join(" / ") }} kHz
+{% endif %}
+{{ conversion_note(conversion) }}
+{%- else %}
+{{ spectral_images(spectrals) -}}
+{% if encode is not none %}
+{% if encode.bit_depth %}
+{% set prefix = "[img]" ~ encode_icon ~ "[/img]" if options.icons_in_descriptions else "Encode Specifics:" %}
+{% if encode.dsd %}
+{{ prefix }} [b]{{ encode.dsd }} [color=#2E86C1]{{ "%g"|format(encode.sample_rate / 1000000) }}[/color] MHz[/b]
+{% else %}
+{{ prefix }} [b]{{ encode.bit_depth }} bit [color=#2E86C1]{{ encode.sample_rate|khz }}[/color] kHz[/b]
+{% endif %}
+{% else %}
+Encode Specifics: {{ encode.sample_rate|khz }} kHz
+{% endif %}
+{% endif %}
+{% if release.date %}
+Released on [b]{{ release.date }}[/b]
+{% endif %}
+{% if options.include_tracklist_in_t_desc or hybrid %}
+{% for track in tracks %}
+{{ track.name }} [i]({{ track.seconds|clock }})[/i]
+{%- if options.bitrates_in_t_desc %} [{{ "%.1f"|format(track.audio.bitrate / 1000) }}kbps]{% endif %}
+{%- if hybrid %} [{{ track.audio.bit_depth ~ " bit / " if track.audio.bit_depth is not none else "" }}{{ track.audio.sample_rate / 1000 }} kHz]{% endif %}
+
+{% endfor %}
+
+{% endif %}
+{% if lossy_comment and options.lma_comment_in_t_desc %}
+[u]Lossy Notes:[/u]
+{{ lossy_comment }}
+
+{% endif %}
+{% if source %}
+[b]Source:[/b] {{ link(source, options) }}
+{% endif %}
+{% if links %}
+[b]More info:[/b] {{ source_links(links, options) }}
+{% endif %}
+{% if conversion %}
+{{ conversion_note(conversion) }}
+{%- endif %}
+{% endif %}
+[hr]Uploaded with [url={{ salmon.url }}][b]smoked-salmon[/b] v{{ salmon.version }}[/url]

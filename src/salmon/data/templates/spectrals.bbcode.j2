@@ -1,0 +1,18 @@
+{#- The spectrals' BBCode: the torrent description writes it, and so do the lossy-master report and the spectrals added
+    to a description after the upload (uploader.spectrals.make_spectral_bbcode). Nothing without spectrals. -#}
+{% macro spectral_images(spectrals) -%}
+{% if spectrals %}
+[hide=Spectrals]
+{%- for spectral in spectrals %}
+[b]{{ spectral.name }} Full[/b]
+[img={{ spectral.full }}]
+{% if spectral.zoomed %}
+[hide=Zoomed][img={{ spectral.zoomed }}][/hide]
+
+{% else %}
+
+{% endif %}
+{% endfor %}
+[/hide]
+{% endif %}
+{%- endmacro %}
