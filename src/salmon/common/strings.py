@@ -304,7 +304,11 @@ def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[
     # various_artist_threshold, which is about how a credit is written and can be set to anything. "Various" stays a
     # substring test, not names_no_artist: a wider search mostly costs noise, a narrower one can miss a group listed
     # under Various Artists.
-    if len(main_artists) > 3 or (main_artists and any("Various" in a for a in main_artists)) or len(main_artists) == 0:
+    if (
+        len(main_artists) > 3
+        or (main_artists and any("various" in a.lower() for a in main_artists))
+        or len(main_artists) == 0
+    ):
         search = re_strip(album, filter_nonscrape=False)
     elif len(main_artists) == 1:
         search = re_strip(main_artists[0], album, filter_nonscrape=False)

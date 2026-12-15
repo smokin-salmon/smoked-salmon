@@ -45,18 +45,39 @@ def test_album_artist_is_searched_with_the_album(monkeypatch) -> None:
     }
     rls_data = {"artists": ARTISTS, "title": "Bellicose"}
 
-    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["ember sidhu bellicose"]
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == ["ember sidhu bellicose"]
 
 
 def test_without_album_artist_the_track_artists_are_searched_as_before(monkeypatch) -> None:
     tags = {"01.flac": SimpleNamespace(albumartist=None, artist=["Artist A", "Artist B"], album="Album", date=None)}
     rls_data = {"artists": [("Artist A", "main"), ("Artist B", "main")], "title": "Album"}
 
-    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["artist a album", "artist b album"]
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == ["artist a album", "artist b album"]
 
 
 def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
     tags = {"01.flac": SimpleNamespace(albumartist="EMBER SIDHU", artist=["EMBER SIDHU"], album="Bellicose")}
     rls_data = {"artists": [], "title": "Bellicose"}
 
-    assert _searchstrs_sent(monkeypatch, tags, rls_data, overwrite=True) == ["bellicose"]
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data, overwrite=True)
+
+    assert searchstrs == ["bellicose"]
+
+
+def test_lowercase_various_album_artist_searches_by_album_only(monkeypatch) -> None:
+    tags = {
+        "01.flac": SimpleNamespace(
+            albumartist="various artists",
+            artist=["Black Virus", "EMBER SIDHU", "Gill Machhrai", "Rony Ajnali", "Tanishq Kaur"],
+            album="Bellicose",
+        )
+    }
+    rls_data = {"artists": ARTISTS, "title": "Bellicose"}
+
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == ["bellicose"]
