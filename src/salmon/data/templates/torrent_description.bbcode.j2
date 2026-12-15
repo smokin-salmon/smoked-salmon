@@ -1,6 +1,7 @@
 {#- The torrent description: the spectrals, the encode, the release date, the files, the lossy notes, where the files
     came from, the release's links and how a conversion was made. Its variables are
-    description_context.TorrentDescription's fields. -#}
+    description_context.TorrentDescription's fields. salmon adds the "Uploaded with smoked-salmon" line after it
+    (description.upload_footer), and the user's notes before it. -#}
 {% from "links.bbcode.j2" import link, source_links %}
 {% from "spectrals.bbcode.j2" import spectral_images %}
 {% macro conversion_note(conversion) %}
@@ -54,4 +55,3 @@ Released on [b]{{ release.date }}[/b]
 {{ conversion_note(conversion) }}
 {%- endif %}
 {% endif %}
-[hr]Uploaded with [url={{ salmon.url }}][b]smoked-salmon[/b] v{{ salmon.version }}[/url]

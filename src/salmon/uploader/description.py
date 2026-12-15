@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any
 
 from salmon import cfg, interaction
 from salmon.common import re_split
@@ -21,6 +21,7 @@ from salmon.uploader.description_context import (
     Conversion,
     Credit,
     GroupDescription,
+    TracklistLine,
     described_links,
     format_tracklist_artists,
     release_of,
@@ -28,7 +29,7 @@ from salmon.uploader.description_context import (
     source_name,
     torrent_description,
 )
-from salmon.uploader.description_templates import GROUP_TEMPLATE, TORRENT_TEMPLATE, render, render_links
+from salmon.uploader.description_templates import GROUP_TEMPLATE, TORRENT_TEMPLATE, render
 
 __all__ = ["format_tracklist_artists", "source_name"]
 
@@ -223,16 +224,6 @@ def _listed_number(tags: Any, field: str) -> str:
     return str(getattr(tags, field) or "") if number is None else f"{number:02d}"
 
 
-class TracklistLine(NamedTuple):
-    """One line of a group description's tracklist, as ``tracklist_description`` writes it."""
-
-    number: str  # "01", or "01-03" when the release has several discs
-    title: str
-    artist: str | None  # None: the line leaves the artist out (#895)
-    seconds: int | None  # None: the source gave no length
-    credits: tuple[Credit, ...] = ()  # Everyone the track credits, as (name, role), whatever the line shows of them.
-
-
 def tracklist_description(
     lines: Sequence[TracklistLine],
     comment: str | None,
@@ -341,12 +332,13 @@ def generate_t_description(
         conversion: How the folder was made from another torrent's FLAC, if it was.
 
     Returns:
-        BBCode description string.
+        BBCode description string, ending with upload_footer.
     """
     description = torrent_description(
         metadata, track_data, hybrid, metadata_urls, spectral_urls, spectral_ids, lossy_comment, source_url, conversion
     )
-    return render(TORRENT_TEMPLATE, description)
+    # The footer is not the template's: every torrent description ends with it, whatever template wrote the rest.
+    return render(TORRENT_TEMPLATE, description) + upload_footer()
 
 
 def with_notes(description: str, notes: str | None) -> str:
@@ -376,16 +368,3 @@ def upload_footer() -> str:
     """The line every torrent description salmon writes ends with."""
     salmon = salmon_info()
     return f"[hr]Uploaded with [url={salmon.url}][b]smoked-salmon[/b] v{salmon.version}[/url]"
-
-
-def generate_source_links(metadata_urls: list[str], source_url: str | None = None) -> str:
-    """Generate BBCode links for metadata sources.
-
-    Args:
-        metadata_urls: List of metadata source URLs.
-        source_url: Optional source URL to exclude.
-
-    Returns:
-        BBCode formatted links string.
-    """
-    return render_links(described_links(metadata_urls, source_url), cfg.upload.description)

@@ -3,9 +3,10 @@ from typing import TYPE_CHECKING, Any, cast
 
 import anyio
 import pytest
+from helpers.conversion_descriptions import more_info
 
 from salmon import cfg
-from salmon.uploader.description import generate_description, generate_source_links, generate_t_description
+from salmon.uploader.description import generate_description, generate_t_description
 from salmon.uploader.upload import collect_logfiles, compile_data_new_group
 
 if TYPE_CHECKING:
@@ -176,7 +177,7 @@ def test_compile_data_new_group_drops_arranger_for_dic(monkeypatch, capsys) -> N
     assert "DICMusic has no Arranger role: not crediting Some Arranger" in captured.out
 
 
-def test_generate_source_links_excludes_source_url() -> None:
+def test_more_info_leaves_out_the_source_url() -> None:
     source_url = "https://gammenterprises.bandcamp.com/album/cry-fi-dem"
     metadata_urls = [
         source_url,
@@ -184,7 +185,7 @@ def test_generate_source_links_excludes_source_url() -> None:
         "https://wordandsound.net/release/160089-GAMM194-Riddim-Research-Lab-vs-Lay-Far--Ant-To-Be-Cry-Fi-Dem",
     ]
 
-    links = generate_source_links(metadata_urls, source_url)
+    links = more_info(metadata_urls, source_url)
 
     assert "Bandcamp" not in links
     assert "juno.co.uk" in links

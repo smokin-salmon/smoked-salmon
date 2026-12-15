@@ -4,13 +4,13 @@ The run goes against the local fake tracker of helpers.uploader_dry_run and a fa
 """
 
 import pytest
+from helpers.conversion_descriptions import more_info
 from helpers.uploader_dry_run import _album, _run_up
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see pytestmark)
 )
 
 from salmon import cfg
-from salmon.uploader.description import generate_source_links
 
 # Covers and spectrals go to the fake image host.
 pytestmark = pytest.mark.usefixtures("image_uploads")
@@ -21,9 +21,7 @@ NOT_A_STORE = "https://www.juno.co.uk/products/some-record/1094887-01/?ref=y"
 
 
 def test_more_info_lists_each_store_link_once_without_its_tracking() -> None:
-    links = generate_source_links(
-        [f"{DEEZER}?utm_source=newsletter", f"{BANDCAMP}?from=fanpub#tracks", DEEZER, NOT_A_STORE]
-    )
+    links = more_info([f"{DEEZER}?utm_source=newsletter", f"{BANDCAMP}?from=fanpub#tracks", DEEZER, NOT_A_STORE])
 
     assert links.count(f"[url={DEEZER}]") == 1
     assert f"[url={BANDCAMP}]" in links

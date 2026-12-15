@@ -2,12 +2,13 @@
 to (sources.link_only); a link to any other site, by its host."""
 
 import pytest
+from helpers.conversion_descriptions import more_info
 
 from salmon import cfg
 from salmon.sources import SOURCE_ICONS
 from salmon.sources.link_only import LINK_ONLY_SOURCES
 from salmon.tagger.sources import METASOURCES
-from salmon.uploader.description import generate_source_links, generate_t_description, source_name
+from salmon.uploader.description import generate_t_description, source_name
 
 SPOTIFY = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
 HDTRACKS = "https://www.hdtracks.com/#/album/0123456789"
@@ -60,7 +61,7 @@ def test_a_link_to_another_site_or_a_lookalike_is_no_stores(url) -> None:
 
 
 def test_more_info_shows_a_link_only_stores_icon_and_name() -> None:
-    assert generate_source_links([SPOTIFY, HDTRACKS]) == (
+    assert more_info([SPOTIFY, HDTRACKS]) == (
         f"[pad=0|3][url={SPOTIFY}][img]{SOURCE_ICONS['Spotify']}[/img] Spotify[/url][/pad] "
         f"[pad=0|3][url={HDTRACKS}][img]{SOURCE_ICONS['HDtracks']}[/img] HDtracks[/url][/pad]"
     )
