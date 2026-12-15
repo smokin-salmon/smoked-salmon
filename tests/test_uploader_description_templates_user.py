@@ -40,6 +40,7 @@ def templates(tmp_path, monkeypatch) -> Write:
 
     def write(name: str, text: str) -> Path:
         path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         return path
 
@@ -109,14 +110,36 @@ def test_a_template_that_does_not_compile_is_named_with_its_line(templates) -> N
 
 
 @pytest.mark.parametrize(
-    ("name", "macros"),
-    [("links.bbcode.j2", "{% macro link(to, options) %}{% endmacro %}"), ("spectrals.bbcode.j2", "")],
+    ("name", "macros", "refusal"),
+    [
+        ("links.bbcode.j2", "{% macro link(to, options) %}{% endmacro %}", "has no macro source_links"),
+        ("spectrals.bbcode.j2", "", "has no macro spectral_images"),
+        ("spectrals.bbcode.j2", "{% macro spectral_images() %}{% endmacro %}", "takes 0 argument"),
+    ],
 )
-def test_a_copy_that_drops_a_macro_salmon_uses_stops_the_run(templates, name, macros) -> None:
+def test_a_copy_that_drops_or_changes_a_macro_salmon_uses_stops_the_run(templates, name, macros, refusal) -> None:
     # spectral_images is called after the upload, where no trial reaches it.
     templates(name, macros)
 
-    with pytest.raises(DescriptionTemplateError, match=f"{name} has no macro "):
+    with pytest.raises(DescriptionTemplateError, match=f"{name}.* {refusal}"):
+        check_templates()
+
+
+def test_spectrals_added_after_an_upload_name_a_macro_that_takes_fewer_arguments(templates) -> None:
+    # As it is called, too: the file may have changed since the run started.
+    templates("spectrals.bbcode.j2", "{% macro spectral_images() %}{% endmacro %}")
+
+    with pytest.raises(DescriptionTemplateError, match="spectral_images takes 0 argument"):
+        make_spectral_bbcode({1: "01 - one.flac"}, {1: ["https://images.test/1.png"]})
+
+
+def test_a_partial_in_a_subfolder_is_checked_and_included(templates) -> None:
+    templates("partials/heading.j2", "My tracklist")
+    templates("group_description.bbcode.j2", '{% include "partials/heading.j2" %}')
+    assert tracklist_description(LINES, None, []) == "My tracklist"
+
+    broken = templates("partials/deeper/broken.j2", "{% if %}")
+    with pytest.raises(DescriptionTemplateError, match=f"{broken}:1: "):
         check_templates()
 
 
@@ -169,6 +192,24 @@ def test_a_template_fixed_after_it_failed_is_tried_again(templates, monkeypatch)
     _try_templates()
 
     assert len(asked) == 1 and "try it again" in asked[0]
+
+
+def test_a_retry_checks_the_folder_again(templates, monkeypatch) -> None:
+    # The fix mends the torrent template, and breaks the spectrals macro, which no trial render calls.
+    template = templates("torrent_description.bbcode.j2", "{{ nope }}")
+    asked: list[str] = []
+
+    async def confirm(question: str, **_kw) -> bool:
+        asked.append(question)
+        template.write_text("Mine")
+        templates("spectrals.bbcode.j2", "")
+        return len(asked) == 1
+
+    monkeypatch.setattr(interaction, "confirm", confirm)
+
+    with pytest.raises(DescriptionTemplateError, match="has no macro spectral_images"):
+        _try_templates()
+    assert len(asked) == 2
 
 
 @pytest.mark.parametrize("defaults", [True, False], ids=["-yyy", "no"])

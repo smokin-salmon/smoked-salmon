@@ -25,8 +25,12 @@ LINKS_TEMPLATE = "links.bbcode.j2"
 SPECTRALS_TEMPLATE = "spectrals.bbcode.j2"
 # The templates a file of the user's may replace, by its name.
 BUILT_IN = (GROUP_TEMPLATE, TORRENT_TEMPLATE, LINKS_TEMPLATE, SPECTRALS_TEMPLATE)
-# The macros salmon's templates import, and salmon calls (spectral_images, after an upload): a user's copy keeps them.
-MACROS = {LINKS_TEMPLATE: ("link", "source_links"), SPECTRALS_TEMPLATE: ("spectral_images",)}
+# The macros salmon's templates import, and salmon calls (spectral_images, after an upload), with the arguments they
+# are given: a user's copy keeps them, taking at least as many.
+MACROS = {
+    LINKS_TEMPLATE: {"link": ("to", "options"), "source_links": ("links", "options")},
+    SPECTRALS_TEMPLATE: {"spectral_images": ("spectrals",)},
+}
 
 
 class DescriptionTemplateError(UploadError):
@@ -113,18 +117,34 @@ def check_templates() -> None:
     if not os.path.isdir(templates_dir):
         raise DescriptionTemplateError(f"upload.description.templates_dir: {templates_dir} is not a folder.")
     environment = _environment(templates_dir)
-    try:
-        # Every template of the folder, the user's partials too: one is read only when another includes it.
-        names = sorted(name for name in os.listdir(templates_dir) if name.endswith(".j2"))
-    except OSError as e:
-        raise DescriptionTemplateError(f"upload.description.templates_dir: could not list {templates_dir}: {e}") from e
+    names = _template_names(templates_dir)
     for name in names:
         with _reported(os.path.join(templates_dir, name)):
             environment.get_template(name)
     for template, macros in MACROS.items():
         if template in names:
-            for macro in macros:
-                _macro_of(template, macro)
+            for macro, arguments in macros.items():
+                _macro_of(template, macro, arguments)
+
+
+def _template_names(templates_dir: str) -> list[str]:
+    """Every template of the folder and its subfolders, the user's partials too (one is read only when another
+    includes it), by the name a template gives it: its path in the folder, with "/".
+
+    Raises:
+        DescriptionTemplateError: A folder can't be listed.
+    """
+
+    def unreadable(error: OSError) -> None:
+        raise DescriptionTemplateError(f"upload.description.templates_dir: could not list {error.filename}: {error}")
+
+    names = [
+        os.path.relpath(os.path.join(folder, name), templates_dir).replace(os.sep, "/")
+        for folder, _folders, files in os.walk(templates_dir, onerror=unreadable)
+        for name in files
+        if name.endswith(".j2")
+    ]
+    return sorted(names)
 
 
 def render(template: str, context: Any) -> str:
@@ -138,25 +158,30 @@ def render(template: str, context: Any) -> str:
         return _environment(_templates_dir()).get_template(template).render(variables)
 
 
-def _macro_of(template: str, name: str) -> Any:
-    """A macro of one of the templates, to call from Python.
+def _macro_of(template: str, name: str, arguments: tuple[str, ...] = ()) -> Any:
+    """A macro of one of the templates, to call from Python with these arguments, as they are named in salmon's.
 
     Raises:
-        DescriptionTemplateError: The template failed, or has no such macro (a user's copy that dropped it).
+        DescriptionTemplateError: The template failed, or has no such macro, or one that takes fewer arguments (a
+            user's copy that dropped or changed it).
     """
     with _reported(template):
         macro = getattr(_environment(_templates_dir()).get_template(template).module, name, None)
+    keep = f"keep it, taking ({', '.join(arguments)}), in your copy (docs/description-templates.md)."
     if macro is None:
+        raise DescriptionTemplateError(f"Description template error: {template} has no macro {name}: {keep}")
+    if len(macro.arguments) < len(arguments) and not macro.catch_varargs:
         raise DescriptionTemplateError(
-            f"Description template error: {template} has no macro {name}, which salmon uses: keep it, with its "
-            "arguments, in your copy (docs/description-templates.md)."
+            f"Description template error: {template}'s macro {name} takes {len(macro.arguments)} argument(s), and "
+            f"salmon gives {len(arguments)}: {keep}"
         )
     return macro
 
 
 def _macro(template: str, name: str, *arguments: Any) -> str:
-    """What a macro of one of the templates writes, called from Python."""
-    macro = _macro_of(template, name)
+    """What a macro of one of the templates writes, called from Python. Its arguments are checked before the call (a
+    copy that takes fewer would raise a bare TypeError, maybe after the upload, for spectral_images)."""
+    macro = _macro_of(template, name, MACROS[template][name])
     with _reported(template):
         return macro(*arguments)
 

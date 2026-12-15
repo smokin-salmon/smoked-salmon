@@ -37,6 +37,7 @@ from salmon.uploader.description_templates import (
     GROUP_TEMPLATE,
     TORRENT_TEMPLATE,
     DescriptionTemplateError,
+    check_templates,
     read_templates_again,
     render,
 )
@@ -432,6 +433,8 @@ async def try_user_templates(
         return
     while True:
         try:
+            # Checked again on a retry: a fix may break a template the trial doesn't render (a partial, a macro).
+            check_templates()
             return _trial_descriptions(track_data, metadata, hybrid, source_url)
         except DescriptionTemplateError as failure:
             if await interaction.assume_defaults():

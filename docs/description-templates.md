@@ -26,11 +26,12 @@ templates, in BBCode. You can replace any of them with your own. Why it works th
 
 `links.bbcode.j2` and `spectrals.bbcode.j2` hold only macros, which salmon's other templates import. salmon also
 calls `spectral_images` on its own, when it adds spectrals to a torrent's description after the upload and in a
-lossy master report. A replacement must keep these macros with these names and arguments: a run stops as it starts
-when a copy lacks one.
+lossy master report. A replacement must keep these macros with these names, taking at least the arguments in the
+table: a run stops as it starts when a copy lacks one, or takes fewer.
 
-Other `.j2` files in the folder are yours to `include` or `import` by name, from your templates or from a copy of
-salmon's. A name that salmon's templates use means your file when your folder has one, salmon's otherwise.
+Other `.j2` files in the folder and its subfolders are yours to `include` or `import` by their path in the folder
+(`"heading.j2"`, `"partials/heading.j2"`), from your templates or from a copy of salmon's. A name that salmon's
+templates use means your file when your folder has one, salmon's otherwise.
 
 ## What salmon adds
 
@@ -41,9 +42,10 @@ salmon's. A name that salmon's templates use means your file when your folder ha
 
 ## When a template fails
 
-- `salmon up`, `salmon cross-upload` and `salmon descgen` compile every template in the folder when they start. A
-  template that doesn't compile, can't be read, or drops a macro salmon uses stops the run before anything is read
-  or sent, naming the file and line.
+- `salmon up`, `salmon cross-upload` and `salmon descgen` compile every template in the folder and its subfolders
+  when they start. A template that doesn't compile, can't be read, or drops or changes a macro salmon uses stops the
+  run before anything is read or sent, naming the file and line. A retry after a failed trial (below) checks them
+  all again.
 - A misspelt variable shows only when a template renders. `salmon up` renders the descriptions with the release you
   reviewed, before any image or torrent is uploaded. It tries the torrent description with spectrals, lossy notes,
   and a transcode's and a downconversion's notes, each with its source torrent and without, so that each part of

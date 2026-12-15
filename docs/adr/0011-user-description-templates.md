@@ -38,8 +38,9 @@ Two ways to point salmon at the templates were weighed:
    whatever wrote the rest. The notes the user writes during an upload (#1076) go above the template's output. Neither
    is a variable.
 4. A template that fails is caught as early as salmon can render it, and never replaced without a word:
-   - When `up`, `cross-upload` or `descgen` starts, before any request, every `.j2` file in the folder is compiled,
-     and a copy of `links.bbcode.j2` or `spectrals.bbcode.j2` must keep its macros. A failure stops the run.
+   - When `up`, `cross-upload` or `descgen` starts, before any request, every `.j2` file in the folder and its
+     subfolders is compiled, and a copy of `links.bbcode.j2` or `spectrals.bbcode.j2` must keep its macros, taking
+     at least the arguments salmon gives. A failure stops the run. A retry after a failed trial checks them again.
    - After the review, before any image is uploaded, `up` renders both descriptions with the reviewed release. It
      uses placeholder spectrals, a lossy note, and a transcode's and a downconversion's notes, with their source and
      without, so that each branch of salmon's own torrent template is written. A failure there stops `up` before
