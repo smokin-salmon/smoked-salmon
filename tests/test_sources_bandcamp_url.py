@@ -41,6 +41,8 @@ from salmon.tagger.sources import matching_source
         pytest.param("https://music.yandex.com/album/123456/track/7890", id="yandex-music-track"),
         # A host no one can reach is no artist's site.
         pytest.param("https://open..spotify.com/album/x", id="empty-label"),
+        # A browser ends the host at a backslash, where urlsplit reads on to the "@": the two read different hosts.
+        pytest.param("https://open.spotify.com\\@music.example.com/album/x", id="backslash-before-userinfo"),
     ],
 )
 def test_another_stores_link_is_not_bandcamps(url) -> None:
