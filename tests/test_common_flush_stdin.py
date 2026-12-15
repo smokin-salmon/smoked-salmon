@@ -38,16 +38,32 @@ def _pending(fd: int) -> bytes:
     return data
 
 
+def _write_without_blocking(fd: int, data: bytes) -> None:
+    """Write all of `data` to `fd`, or skip the test where the pty holds less than that unread."""
+    os.set_blocking(fd, False)
+    try:
+        while data:
+            data = data[os.write(fd, data) :]
+    except BlockingIOError:
+        pytest.skip("this pty holds less unread output than the test needs")
+    finally:
+        os.set_blocking(fd, True)
+
+
 def test_output_the_terminal_has_not_read_yet_still_reaches_it(terminal) -> None:
     # The terminal spectrals viewer leaves the alternate screen just before the lossy-master question flushes, while
     # the terminal is still busy drawing its images: that output must not be thrown away with the keys.
     master, slave = terminal
-    os.write(slave, b"\x1b[?1049l")
+    # What the terminal is behind on, as it is with the images. On Linux, this fills what the terminal's side of the
+    # pty holds, so the exit sequence stays in the buffer an output flush empties. Without it, the kernel may move the
+    # sequence on before the flush, and the test would miss the bug now and then.
+    behind = b"x" * 8192
+    _write_without_blocking(slave, behind + b"\x1b[?1049l")
 
     flush_stdin()
 
     received = _pending(master)
-    assert received == b"\x1b[?1049l"
+    assert received == behind + b"\x1b[?1049l"
 
 
 def test_keys_typed_ahead_are_thrown_away(terminal) -> None:
