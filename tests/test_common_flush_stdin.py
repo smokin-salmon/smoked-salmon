@@ -56,8 +56,10 @@ def test_output_the_terminal_has_not_read_yet_still_reaches_it(terminal) -> None
     master, slave = terminal
     # What the terminal is behind on, as it is with the images. On Linux, this fills what the terminal's side of the
     # pty holds, so the exit sequence stays in the buffer an output flush empties. Without it, the kernel may move the
-    # sequence on before the flush, and the test would miss the bug now and then.
-    behind = b"x" * 8192
+    # sequence on before the flush, and the test would miss the bug now and then. macOS and the BSDs keep everything
+    # the terminal has not read in the queue an output flush empties, and hold too little to take this much, so they
+    # need nothing in front of it.
+    behind = b"x" * 8192 if sys.platform.startswith("linux") else b""
     _write_without_blocking(slave, behind + b"\x1b[?1049l")
 
     flush_stdin()
