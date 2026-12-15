@@ -7,7 +7,7 @@ Unlike Picard, a file without an artist tag gives no artist, rather than a vote 
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 import msgspec
@@ -44,15 +44,23 @@ def _tag(file: Any, name: str) -> str:
     return _text(getattr(file, name, None))
 
 
-def _artist(files: list[Any]) -> str | None:
+def _most_common_artist(names: Iterable[str]) -> str | None:
     spellings: dict[str, Counter[str]] = {}
-    for file in files:
-        if name := _tag(file, "albumartist") or _tag(file, "artist"):
-            spellings.setdefault(_token(name), Counter())[name] += 1
+    for name in names:
+        spellings.setdefault(_token(name), Counter())[name] += 1
     if not spellings:
         return None
     group = max(spellings.values(), key=lambda counts: counts.total())
     return group.most_common(1)[0][0]
+
+
+def _artist(files: list[Any]) -> str | None:
+    return _most_common_artist(name for file in files if (name := _tag(file, "albumartist") or _tag(file, "artist")))
+
+
+def album_artist(tags: Mapping[str, Any]) -> str | None:
+    """The files' ALBUMARTIST tag, the most common spelling; None when no file carries one."""
+    return _most_common_artist(name for file in tags.values() if (name := _tag(file, "albumartist")))
 
 
 def _album(files: list[Any]) -> str | None:

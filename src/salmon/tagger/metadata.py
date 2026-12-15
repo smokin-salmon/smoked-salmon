@@ -15,7 +15,7 @@ from salmon.common import handle_scrape_errors, make_searchstrs, re_strip
 from salmon.common.strings import artist_keys, comparable, names_no_artist, numeric_id, split_type_marker
 from salmon.search import SEARCHSOURCES, listing_order, run_metasearch, searched_sources, store_heading
 from salmon.search.base import IdentData
-from salmon.search.hints import search_hints
+from salmon.search.hints import album_artist, search_hints
 from salmon.sources.deezer import DeezerBase, album_upc
 from salmon.tagger.combine import combine_metadatas
 from salmon.tagger.sources import METASOURCES, without_tracking
@@ -67,7 +67,11 @@ async def get_metadata(
         if scraped is not None:
             metadata, source_url = scraped
             return await _finish_metadata(metadata, path), source_url
-    searchstrs = make_searchstrs(rls_data["artists"], rls_data["title"])
+    searchstrs = make_searchstrs(
+        rls_data["artists"],
+        rls_data["title"],
+        album_artist=None if overwrite else album_artist(tags),
+    )
     click.secho(f"Searching for '{searchstrs}' releases...")
     artists_list = [a for a, _ in rls_data["artists"]]
     album_title = rls_data["title"]
