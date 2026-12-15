@@ -1,0 +1,58 @@
+"""flush_stdin throws away the keys typed ahead of a question, and nothing salmon wrote to the terminal."""
+
+import os
+import select
+import sys
+
+import pytest
+
+from salmon.common import flush_stdin
+
+pytestmark = pytest.mark.skipif(os.name != "posix", reason="a pty and termios are POSIX only")
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """A pty with salmon's stdin on it: yields the terminal's end (master) and salmon's (slave)."""
+    import pty
+
+    master, slave = pty.openpty()
+    with os.fdopen(slave, "r", closefd=False) as stdin:
+        monkeypatch.setattr(sys, "stdin", stdin)
+        try:
+            yield master, slave
+        finally:
+            os.close(master)
+            os.close(slave)
+
+
+def _pending(fd: int) -> bytes:
+    """What can be read from `fd` now, without waiting."""
+    data = b""
+    while select.select([fd], [], [], 0.2)[0]:
+        chunk = os.read(fd, 1024)
+        if not chunk:
+            break
+        data += chunk
+    return data
+
+
+def test_output_the_terminal_has_not_read_yet_still_reaches_it(terminal) -> None:
+    # The terminal spectrals viewer leaves the alternate screen just before the lossy-master question flushes, while
+    # the terminal is still busy drawing its images: that output must not be thrown away with the keys.
+    master, slave = terminal
+    os.write(slave, b"\x1b[?1049l")
+
+    flush_stdin()
+
+    assert _pending(master) == b"\x1b[?1049l"
+
+
+def test_keys_typed_ahead_are_thrown_away(terminal) -> None:
+    master, slave = terminal
+    os.write(master, b"y\n")
+    assert select.select([slave], [], [], 1)[0]
+
+    flush_stdin()
+
+    assert not select.select([slave], [], [], 0.2)[0]

@@ -150,10 +150,16 @@ def clipboard_copy(text: str) -> None:
 
 
 def flush_stdin():
-    try:
-        from termios import TCIOFLUSH, tcflush
+    """Throw away the keys typed ahead of the next question.
 
-        tcflush(sys.stdin, TCIOFLUSH)
+    Only the input: stdin is the terminal stdout writes to, and TCIOFLUSH would also drop what salmon wrote that the
+    terminal has not read yet, such as the spectrals viewer leaving the alternate screen while the terminal is still
+    drawing its images.
+    """
+    try:
+        from termios import TCIFLUSH, tcflush
+
+        tcflush(sys.stdin, TCIFLUSH)
     except Exception:
         try:
             import msvcrt
