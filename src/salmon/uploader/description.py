@@ -2,7 +2,9 @@
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any
+
+import asyncclick as click
 
 from salmon import cfg, interaction
 from salmon.common import re_split
@@ -21,14 +23,24 @@ from salmon.uploader.description_context import (
     Conversion,
     Credit,
     GroupDescription,
+    TracklistLine,
     described_links,
+    downconversion,
     format_tracklist_artists,
     release_of,
     salmon_info,
     source_name,
     torrent_description,
+    transcode,
 )
-from salmon.uploader.description_templates import GROUP_TEMPLATE, TORRENT_TEMPLATE, render, render_links
+from salmon.uploader.description_templates import (
+    GROUP_TEMPLATE,
+    TORRENT_TEMPLATE,
+    DescriptionTemplateError,
+    check_templates,
+    read_templates_again,
+    render,
+)
 
 __all__ = ["format_tracklist_artists", "source_name"]
 
@@ -223,16 +235,6 @@ def _listed_number(tags: Any, field: str) -> str:
     return str(getattr(tags, field) or "") if number is None else f"{number:02d}"
 
 
-class TracklistLine(NamedTuple):
-    """One line of a group description's tracklist, as ``tracklist_description`` writes it."""
-
-    number: str  # "01", or "01-03" when the release has several discs
-    title: str
-    artist: str | None  # None: the line leaves the artist out (#895)
-    seconds: int | None  # None: the source gave no length
-    credits: tuple[Credit, ...] = ()  # Everyone the track credits, as (name, role), whatever the line shows of them.
-
-
 def tracklist_description(
     lines: Sequence[TracklistLine],
     comment: str | None,
@@ -341,12 +343,13 @@ def generate_t_description(
         conversion: How the folder was made from another torrent's FLAC, if it was.
 
     Returns:
-        BBCode description string.
+        BBCode description string, ending with upload_footer.
     """
     description = torrent_description(
         metadata, track_data, hybrid, metadata_urls, spectral_urls, spectral_ids, lossy_comment, source_url, conversion
     )
-    return render(TORRENT_TEMPLATE, description)
+    # The footer is not the template's: every torrent description ends with it, whatever template wrote the rest.
+    return render(TORRENT_TEMPLATE, description) + upload_footer()
 
 
 def with_notes(description: str, notes: str | None) -> str:
@@ -378,14 +381,69 @@ def upload_footer() -> str:
     return f"[hr]Uploaded with [url={salmon.url}][b]smoked-salmon[/b] v{salmon.version}[/url]"
 
 
-def generate_source_links(metadata_urls: list[str], source_url: str | None = None) -> str:
-    """Generate BBCode links for metadata sources.
+# What the trial render of a user's templates gives where the run knows nothing yet: it writes no description.
+_TRIAL_IMAGE = "https://example.invalid/spectral.png"
+_TRIAL_LOSSY_COMMENT = "Lossy notes"
 
-    Args:
-        metadata_urls: List of metadata source URLs.
-        source_url: Optional source URL to exclude.
 
-    Returns:
-        BBCode formatted links string.
+def _trial_descriptions(
+    track_data: dict[str, Any], metadata: dict[str, Any], hybrid: bool, source_url: str | None
+) -> None:
+    """Render the group description, and the torrent description in each of its forms (spectrals and lossy notes, a
+    transcode or a downconversion, with its source or without), from the reviewed release; what they write is thrown
+    away."""
+    generate_description(track_data, metadata)
+    # One spectral per track, with both images, so that the template's spectrals are written as in an upload.
+    spectral_ids = dict(enumerate(track_data, 1))
+    spectral_urls = {number: [_TRIAL_IMAGE, _TRIAL_IMAGE] for number in spectral_ids}
+    conversions = [
+        None,
+        *(transcode(None, "V0", with_source=with_source) for with_source in (False, True)),
+        *(downconversion(None, 44100, 16, with_source=with_source) for with_source in (False, True)),
+    ]
+    for conversion in conversions:
+        generate_t_description(
+            metadata,
+            track_data,
+            hybrid,
+            metadata.get("urls") or [],
+            spectral_urls,
+            spectral_ids,
+            _TRIAL_LOSSY_COMMENT,
+            source_url,
+            conversion,
+        )
+
+
+async def try_user_templates(
+    track_data: dict[str, Any], metadata: dict[str, Any], hybrid: bool, source_url: str | None
+) -> None:
+    """Render the descriptions once with the reviewed release, if upload.description.templates_dir is set, before
+    anything is uploaded: a misspelt variable shows only when a template renders, and this way it stops the run before
+    any image is on a host (ADR 0011). salmon's own templates are tested, and are not tried.
+
+    On a failure the user may fix the template and try again: every template is then read anew, also one an unchanged
+    template imports.
+
+    Raises:
+        DescriptionTemplateError: A template failed, and the user does not try again, or the run answers with
+            defaults (-yyy), as a user's script's failure does (user_scripts._run). A salmon web job fails with it.
     """
-    return render_links(described_links(metadata_urls, source_url), cfg.upload.description)
+    if not cfg.upload.description.templates_dir:
+        return
+    while True:
+        try:
+            # Checked again on a retry: a fix may break a template the trial doesn't render (a partial, a macro).
+            check_templates()
+            return _trial_descriptions(track_data, metadata, hybrid, source_url)
+        except DescriptionTemplateError as failure:
+            if await interaction.assume_defaults():
+                raise
+            click.secho(f"\n{failure}", fg="red", bold=True)
+            if not await interaction.confirm(
+                click.style("Fix the template, then try it again? (No: stop the upload)", fg="magenta"),
+                default=True,
+                labels=("Try it again", "Stop the upload"),
+            ):
+                raise
+            read_templates_again()

@@ -50,7 +50,8 @@ from salmon.uploader.conversion_choice import (
     validate_conversions,
 )
 from salmon.uploader.conversion_upload import _max_path_length_for_run
-from salmon.uploader.description import ask_torrent_notes
+from salmon.uploader.description import ask_torrent_notes, try_user_templates
+from salmon.uploader.description_templates import check_templates
 from salmon.uploader.dupe_checker import (
     NO_DUPE_SEARCH,
     check_existing_group,
@@ -470,10 +471,12 @@ async def run_up(options: UpOptions) -> None:
     A dry run and -yyy are the caller's, set around the call (``dryrun.mode``, ``interaction.assuming_defaults``).
 
     Raises:
-        UploadError: One of the user's scripts can't be run; nothing was read or sent.
+        UploadError: One of the user's scripts can't be run, or a description template of theirs doesn't compile;
+            nothing was read or sent.
         DryRunRefused: A step that sends something ran in a dry run, maybe in an exception group.
     """
     path = options.path
+    check_templates()
     if not options.scene:
         check_programs("pre_upload", "pre_torrent")
     if dryrun.active():
@@ -958,6 +961,7 @@ async def _upload_staged(  # noqa: C901
             searchstrs = generate_dupe_check_searchstrs(metadata["artists"], metadata["title"], metadata["catno"])
             our_title = metadata["title"]
             track_data = concat_track_data(tags, audio_info)
+            await try_user_templates(track_data, metadata, hybrid, source_url)
             if flac_group is not None:
                 # Matched on the reviewed metadata, so an edited year or edition title moves the pick.
                 cited = await source_flac_to_cite(flac_group, metadata, given_files, gazelle_site.base_url)

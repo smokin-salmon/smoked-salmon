@@ -10,16 +10,17 @@ from copy import deepcopy
 import anyio
 import pytest
 from asyncclick.testing import CliRunner
+from helpers.conversion_descriptions import more_info
 from helpers.tagger_combine import stating, stores_stating
 from helpers.tagger_metadata_corrections import _scraped
 
 import salmon.commands
+import salmon.uploader.description
 from salmon import cfg
 from salmon.commands import build_description, descgen
 from salmon.tagger.sources import METASOURCES
 from salmon.tagger.sources.beatport import Scraper as BeatportScraper
 from salmon.tagger.sources.discogs import Scraper as DiscogsScraper
-from salmon.uploader.description import generate_source_links
 
 METADATA = {
     "artists": [],
@@ -144,6 +145,19 @@ def _description(monkeypatch, metadata: dict, guests_in_track_title: bool) -> st
 
 
 HEADING = "[b][size=4]Tracklist[/size][/b]\n"
+
+
+def test_the_template_gets_the_release_and_each_tracks_credits(monkeypatch) -> None:
+    # As in salmon up, so a user's template reads release.* and track.credits in descgen too.
+    given = []
+    monkeypatch.setattr(salmon.uploader.description, "render", lambda _template, context: given.append(context) or "")
+    release = _release([([MURPHY, SIMPSON], "Song 1")], rls_type="EP")
+
+    _description(monkeypatch, release, guests_in_track_title=False)
+
+    (context,) = given
+    assert context.release.release_type == "EP"
+    assert [(credit.name, credit.role) for credit in context.tracks[0].credits] == [MURPHY, SIMPSON]
 
 
 def test_as_before_descgen_does_not_wrap_artists_in_tags(monkeypatch) -> None:
@@ -332,7 +346,7 @@ def test_the_comment_and_links_come_after_the_total(monkeypatch) -> None:
 
     assert description == (
         f"{HEADING}[b]01.[/b] Song 1 [i](3:20)[/i]\n[b]02.[/b] Song 2 [i](1:05)[/i]\n"
-        f"\n[b]Total length: [/b]4:25\n\nA note\n\n[b]More info:[/b] {generate_source_links([url])}"
+        f"\n[b]Total length: [/b]4:25\n\nA note\n\n[b]More info:[/b] {more_info([url])}"
     )
 
 
@@ -429,7 +443,7 @@ def test_as_before_the_comment_and_links_close_the_description(monkeypatch) -> N
 
     description = _description(monkeypatch, release, guests_in_track_title=False)
 
-    assert description.endswith(f"[b]01.[/b] Song 1\n\nA note\n\n[b]More info:[/b] {generate_source_links([url])}")
+    assert description.endswith(f"[b]01.[/b] Song 1\n\nA note\n\n[b]More info:[/b] {more_info([url])}")
 
 
 DEEZER_URL = "https://www.deezer.com/album/123"

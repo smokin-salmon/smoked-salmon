@@ -38,12 +38,9 @@ from salmon.tagger.retagger import append_guests_to_track_titles, create_artist_
 from salmon.tagger.sources import METASOURCES, run_metadata
 from salmon.tagger.sources.base import artists_from_tracks
 from salmon.trackers.connection import check_trackers
-from salmon.uploader.description import (
-    TracklistLine,
-    album_credit_names,
-    listed_titles,
-    tracklist_description,
-)
+from salmon.uploader.description import album_credit_names, listed_titles, tracklist_description
+from salmon.uploader.description_context import Credit, TracklistLine
+from salmon.uploader.description_templates import check_templates
 from salmon.uploader.seedbox import config_args, seedbox_secrets
 from salmon.uploader.spectrals import (
     check_spectrals,
@@ -160,7 +157,7 @@ async def build_description(urls: Sequence[str]) -> str:
         metadata.get("rls_type"),
     )
     lines: list[TracklistLine] = []
-    for (dnum, tnum, track), bare in zip(numbered, titles, strict=True):
+    for (dnum, tnum, track), (credits, _title), bare in zip(numbered, tracks, titles, strict=True):
         number = padded_number(str(tnum))
         if multi_disc:
             number = f"{padded_number(str(dnum))}-{number}"
@@ -169,8 +166,9 @@ async def build_description(urls: Sequence[str]) -> str:
         else:
             title, artist = bare, None
         # Most stores give no length, and a store's 0 is no length either.
-        lines.append(TracklistLine(number, title, artist, track.get("duration") or None))
-    return tracklist_description(lines, metadata["comment"], metadata["urls"], remixers)
+        credited = tuple(Credit(name, role) for name, role in credits)
+        lines.append(TracklistLine(number, title, artist, track.get("duration") or None, credited))
+    return tracklist_description(lines, metadata["comment"], metadata["urls"], remixers, metadata)
 
 
 @commandgroup.command()
@@ -186,6 +184,7 @@ async def descgen(urls: tuple[str, ...]) -> None:
         for refusal in refusals:
             click.secho(refusal, fg="red")
         raise click.exceptions.Exit(1)
+    check_templates()
 
     description = await build_description(urls)
     click.secho("\nDescription:\n", fg="yellow", bold=True)

@@ -68,6 +68,7 @@ the test run never reads a developer's config.
 | `src/salmon/webui/`, `webui/` | `salmon web` (ADR 0004): the aiohttp server and its jobs (`jobs.py`, each in a thread of its own), the browser's side of `salmon.interaction`, and the Svelte front end, whose build is committed in `src/salmon/webui/static/` |
 | `docs/adr/` | Decision records: read before re-proposing something they rule out |
 | `docs/ci-and-releases.md` | CI, the Docker image and how a release is cut |
+| `docs/description-templates.md` | The variables users' description templates get (ADR 0011). A field added to `uploader/description_context.py` goes there too (`tests/test_rule_template_reference.py`) |
 
 ## Tracker safety rules
 

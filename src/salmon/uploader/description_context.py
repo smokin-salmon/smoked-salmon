@@ -5,7 +5,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from salmon import cfg
 from salmon.common.dsd import track_dsd_encoding
@@ -250,12 +250,22 @@ def salmon_info() -> Salmon:
     return Salmon(get_version(), SALMON_URL)
 
 
+class TracklistLine(NamedTuple):
+    """One line of a group description's tracklist, decided (description.generate_description)."""
+
+    number: str  # "01", or "01-03" when the release has several discs
+    title: str
+    artist: str | None  # None: the line leaves the artist out (#895)
+    seconds: int | None  # None: the source gave no length
+    credits: tuple[Credit, ...] = ()  # Everyone the track credits, as (name, role), whatever the line shows of them.
+
+
 @dataclass(frozen=True)
 class GroupDescription:
-    """What a group description says. tracks are the tracklist's lines (description.TracklistLine), decided."""
+    """What a group description says. tracks are the tracklist's lines, decided."""
 
     release: Release
-    tracks: Sequence[Any]
+    tracks: Sequence[TracklistLine]
     remixed_by: tuple[str, ...]  # Who remixed every track, said once (#971); empty when not every track is.
     total_seconds: int | None  # The total length: only for more than one track, and when every one has a length.
     comment: str | None

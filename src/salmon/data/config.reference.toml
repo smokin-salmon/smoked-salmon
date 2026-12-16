@@ -410,6 +410,12 @@
 # Wrap artist names in [artist][/artist] BBCode in the group description's tracklist.
 # artist_tags_in_tracklist = false
 
+# A folder of your own description templates (Jinja2), as a full path or ~/... (/config/templates in Docker).
+# A file in it named like one of salmon's replaces it: group_description.bbcode.j2, torrent_description.bbcode.j2,
+# links.bbcode.j2 or spectrals.bbcode.j2. Copy the one you want to change from salmon/data/templates and edit it.
+# The variables, filters and rules are in docs/description-templates.md. "" uses salmon's own.
+# templates_dir = ""
+
 [upload.spectrals_viewer]
 # the spectrals viewer salmon upload opens in the browser
 # host = "0.0.0.0"

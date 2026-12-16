@@ -5,9 +5,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from helpers.conversion_descriptions import more_info
 
 from salmon import cfg
-from salmon.uploader.description import generate_description, generate_source_links
+from salmon.uploader.description import generate_description
 
 HEADING = "[b][size=4]Tracklist[/size][/b]\n"
 
@@ -112,5 +113,5 @@ def test_as_before_the_comment_and_links_follow_the_total() -> None:
 
     assert generate_description(files, {"comment": "A note", "urls": [url]}) == (
         f"{HEADING}[b]01.[/b] Artist - Song [i](1:00)[/i]\n[b]02.[/b] Artist - Song [i](1:00)[/i]\n"
-        f"\n[b]Total length: [/b]2:00\n\nA note\n\n[b]More info:[/b] {generate_source_links([url])}"
+        f"\n[b]Total length: [/b]2:00\n\nA note\n\n[b]More info:[/b] {more_info([url])}"
     )
