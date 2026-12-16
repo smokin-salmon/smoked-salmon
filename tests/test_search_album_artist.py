@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import anyio
+import pytest
 
 from salmon.tagger import metadata as metadata_mod
 
@@ -59,25 +60,45 @@ def test_without_album_artist_the_track_artists_are_searched_as_before(monkeypat
     assert searchstrs == ["artist a album", "artist b album"]
 
 
+@pytest.mark.parametrize("artist_count", [2, 3])
+def test_two_or_three_artists_keep_one_search_per_artist_when_album_artist_matches(
+    monkeypatch, artist_count: int
+) -> None:
+    names = ["Artist A", "Artist B", "Artist C"][:artist_count]
+    tags = {"01.flac": SimpleNamespace(albumartist="Artist A", artist=names, album="Album")}
+    rls_data = {"artists": [(name, "main") for name in names], "title": "Album"}
+
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == [f"{name.lower()} album" for name in names]
+
+
+@pytest.mark.parametrize(
+    "album_artist",
+    [
+        "Artist A & Artist B",
+        ["Artist A", "Artist B"],
+        "Artist A feat. Artist B",
+        "Label Name",
+        "Various Artists",
+    ],
+)
+def test_album_artist_must_be_a_single_main_artist_for_four_or_more_artists(monkeypatch, album_artist) -> None:
+    tags = {"01.flac": SimpleNamespace(albumartist=album_artist, artist=["Artist A"], album="Album")}
+    rls_data = {
+        "artists": [("Artist A", "main"), ("Artist B", "main"), ("Artist C", "main"), ("Artist D", "main")],
+        "title": "Album",
+    }
+
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == ["album"]
+
+
 def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
     tags = {"01.flac": SimpleNamespace(albumartist="EMBER SIDHU", artist=["EMBER SIDHU"], album="Bellicose")}
     rls_data = {"artists": [], "title": "Bellicose"}
 
     searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data, overwrite=True)
-
-    assert searchstrs == ["bellicose"]
-
-
-def test_lowercase_various_album_artist_searches_by_album_only(monkeypatch) -> None:
-    tags = {
-        "01.flac": SimpleNamespace(
-            albumartist="various artists",
-            artist=["Black Virus", "EMBER SIDHU", "Gill Machhrai", "Rony Ajnali", "Tanishq Kaur"],
-            album="Bellicose",
-        )
-    }
-    rls_data = {"artists": ARTISTS, "title": "Bellicose"}
-
-    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
 
     assert searchstrs == ["bellicose"]
