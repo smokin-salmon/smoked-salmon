@@ -287,13 +287,18 @@ def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[
         artists: List of (artist_name, importance) tuples.
         album: Album name.
         normalize: Whether to normalize accents.
-        album_artist: The files' ALBUMARTIST tag, when they carry one: the release is
-            searched under it instead of its track artists.
+        album_artist: The files' ALBUMARTIST tag, when they carry one. For a release with more
+            than three main artists, a single-name album artist matching one of them replaces
+            the album-only search.
 
     Returns:
         List of search strings.
     """
-    main_artists = [album_artist] if album_artist and album_artist.strip() else [a for a, i in artists if i == "main"]
+    main_artists = [a for a, i in artists if i == "main"]
+    if len(main_artists) > 3 and isinstance(album_artist, str):
+        name = album_artist.strip()
+        if name and comparable(name) in {comparable(main) for main in main_artists}:
+            main_artists = [name]
     album = album or ""
     # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
     album = split_type_marker(album).title

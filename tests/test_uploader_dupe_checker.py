@@ -520,6 +520,7 @@ def test_as_before_the_search_leaves_out_an_edition_and_a_store_marker_together(
         (["A", "B", "C", "D"], ["hits"]),
         ([], ["hits"]),
         (["Various Artists"], ["hits"]),
+        (["various artists"], ["hits"]),
         (["Various Cruelties"], ["hits"]),
         (["Various Cruelties", "Air"], ["hits"]),
         (["Air", "Various Cruelties"], ["hits"]),
