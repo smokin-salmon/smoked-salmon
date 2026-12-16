@@ -95,6 +95,20 @@ def test_album_artist_must_be_a_single_main_artist_for_four_or_more_artists(monk
     assert searchstrs == ["album"]
 
 
+def test_joined_album_artist_does_not_match_single_main_artist_with_same_letters(monkeypatch) -> None:
+    rls_data = {
+        "artists": [("Ann Lee", "main"), ("Artist B", "main"), ("Artist C", "main"), ("Artist D", "main")],
+        "title": "Album",
+    }
+
+    for album_artist in (["Ann", "Lee"], "Ann; Lee"):
+        tags = {"01.flac": SimpleNamespace(albumartist=album_artist, artist=["Ann Lee"], album="Album")}
+        assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["album"]
+
+    tags = {"01.flac": SimpleNamespace(albumartist="Ann Lee", artist=["Ann Lee"], album="Album")}
+    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["ann lee album"]
+
+
 def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
     tags = {"01.flac": SimpleNamespace(albumartist="EMBER SIDHU", artist=["EMBER SIDHU"], album="Bellicose")}
     rls_data = {"artists": [], "title": "Bellicose"}
