@@ -297,7 +297,7 @@ def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[
     main_artists = [a for a, i in artists if i == "main"]
     if len(main_artists) > 3 and isinstance(album_artist, str):
         name = album_artist.strip()
-        if name and comparable(name) in {comparable(main) for main in main_artists}:
+        if name and ";" not in name and comparable(name) in {comparable(main) for main in main_artists}:
             main_artists = [name]
     album = album or ""
     # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
