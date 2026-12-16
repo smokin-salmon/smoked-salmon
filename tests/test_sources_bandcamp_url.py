@@ -1,9 +1,12 @@
 """Bandcamp's link pattern takes any host, for artists' own domains, but never another store's: a Spotify album link
 has Bandcamp's form ("https://open.spotify.com/album/...") and was scraped, and described, as Bandcamp."""
 
+from urllib.parse import urlsplit
+
 import pytest
 
 from salmon.sources import BandcampBase
+from salmon.sources.link_only import LINK_ONLY_SOURCES
 from salmon.tagger.sources import matching_source
 
 
@@ -73,17 +76,38 @@ def test_a_bandcamp_link_on_any_other_host_stays_bandcamps(url) -> None:
     assert matching_source(url) == "Bandcamp"
 
 
+# A host of each store salmon only links to (LINK_ONLY_SOURCES), each of whose domains Bandcamp's pattern leaves out.
+LINK_ONLY_HOSTS = {
+    "Amazon Music": "music.amazon.co.uk",
+    "EVEN": "www.even.biz",
+    "HDtracks": "www.hdtracks.com",
+    "HDTT": "www.highdeftapetransfers.ca",
+    "SoundCloud": "soundcloud.com",
+    "Spotify": "open.spotify.com",
+    "YouTube Music": "music.youtube.com",
+}
+
+
+def test_each_link_only_store_has_a_host_below() -> None:
+    assert LINK_ONLY_HOSTS.keys() == LINK_ONLY_SOURCES.keys(), "Add a host of the new store to LINK_ONLY_HOSTS."
+
+
 @pytest.mark.parametrize(
     "url",
     [
         pytest.param("https://listen.tidal.com/album/12345678", id="tidal-listen"),
+        # Tidal's old name, whose links salmon still reads.
+        pytest.param("https://listen.wimpmusic.com/album/12345678", id="wimp-music"),
         pytest.param(
             "https://\uff4f\uff50\uff45\uff4e.\uff53\uff50\uff4f\uff54\uff49\uff46\uff59.com/album/x", id="full-width"
         ),
-        pytest.param("https://music.amazon.co.uk/albums/B0ABCDEFGH/track/x", id="link-only-store"),
+        *(pytest.param(f"https://{host}/album/x", id=name) for name, host in LINK_ONLY_HOSTS.items()),
     ],
 )
 def test_bandcamps_pattern_neither_matches_nor_finds_another_stores_link(url) -> None:
+    # The link has Bandcamp's form, so only its host can make the pattern leave it out: on an artist's domain, it is
+    # Bandcamp's.
+    assert BandcampBase.regex.match(urlsplit(url)._replace(netloc="music.example.com").geturl()) is not None
     # Callers use the pattern as a compiled one: matching_source and the merge match, an album's identity searches.
     assert BandcampBase.regex.match(url) is None
     assert BandcampBase.regex.search(url) is None
