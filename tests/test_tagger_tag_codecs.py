@@ -71,6 +71,7 @@ def test_a_flac_reads_as_its_comments_with_pictures_fixed(tmp_path) -> None:
     assert tags is not None and tags.format == "FLAC"
     assert tags.editable == (("Title", "A"), ("ARTIST", "B"), ("ARTIST", "C"), ("LYRICS", "x\r\ny"))
     assert [label for label, _ in tags.fixed] == ["METADATA_BLOCK_PICTURE", "picture"]
+    assert tags.locked == {"METADATA_BLOCK_PICTURE"}
     assert all(len(summary) < 100 and "QQQ" not in summary for _, summary in tags.fixed)
     assert tags.fixed[1][1] == "front cover, image/jpeg, 600x600, 3 KB"
 
@@ -115,6 +116,7 @@ def test_a_tag_the_form_cannot_write_faithfully_is_fixed_whole(tmp_path) -> None
 
     assert flac_tags is not None and flac_tags.editable == ()
     assert [label for label, _ in flac_tags.fixed] == ["NOTE", "NOTE", "#ODD"]
+    assert flac_tags.locked == {"NOTE", "#ODD"}
     assert mp3_tags is not None and mp3_tags.editable == ()
     assert sorted(label for label, _ in mp3_tags.fixed) == ["COMM:a:b:eng", "TXXX:a=b", "TXXX:trailing "]
 

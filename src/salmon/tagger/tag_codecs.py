@@ -80,6 +80,8 @@ class FileTags:
     editable: Editable
     # What it shows but never writes: (label, summary).
     fixed: tuple[tuple[str, str], ...]
+    # The normal keys of its fixed tags: a value typed under one would replace what the form can't show.
+    locked: frozenset[str] = frozenset()
 
 
 def normal_key(format: Format, key: str) -> str:
@@ -108,16 +110,19 @@ def _picture_type(number: int) -> str:
     return _PICTURE_TYPES.get(int(number), f"picture type {int(number)}")
 
 
-def _split_fixed(format: Format, lines: list[tuple[str, str, str | None]]) -> tuple[Editable, list[tuple[str, str]]]:
-    """(key, value, why fixed or None) lines into the editable and the fixed, a key with one fixed value fixed whole."""
-    fixed_keys = {normal_key(format, key) for key, _, summary in lines if summary is not None}
-    editable = tuple((key, value) for key, value, _ in lines if normal_key(format, key) not in fixed_keys)
+def _split_fixed(
+    format: Format, lines: list[tuple[str, str, str | None]]
+) -> tuple[Editable, list[tuple[str, str]], frozenset[str]]:
+    """(key, value, why fixed or None) lines into the editable, the fixed and the fixed keys, a key with one fixed value
+    fixed whole."""
+    locked = frozenset(normal_key(format, key) for key, _, summary in lines if summary is not None)
+    editable = tuple((key, value) for key, value, _ in lines if normal_key(format, key) not in locked)
     fixed = [
         (key, summary if summary is not None else quoted(value))
         for key, value, summary in lines
-        if normal_key(format, key) in fixed_keys
+        if normal_key(format, key) in locked
     ]
-    return editable, fixed
+    return editable, fixed, locked
 
 
 def _flac_tags(mut: flac.FLAC) -> FileTags:
@@ -129,11 +134,11 @@ def _flac_tags(mut: flac.FLAC) -> FileTags:
             lines.append((key, value, quoted(value)))
         else:
             lines.append((key, value, None))
-    editable, fixed = _split_fixed("FLAC", lines)
+    editable, fixed, locked = _split_fixed("FLAC", lines)
     for picture in mut.pictures:
         size = f"{picture.width}x{picture.height}, " if picture.width and picture.height else ""
         fixed.append(("picture", f"{_picture_type(picture.type)}, {picture.mime}, {size}{_kb(len(picture.data))}"))
-    return FileTags("FLAC", editable, tuple(fixed))
+    return FileTags("FLAC", editable, tuple(fixed), locked)
 
 
 # A frame is classified by its class, never narrowed with isinstance: mutagen declares a frame's fields at runtime, so
@@ -182,8 +187,8 @@ def _id3_tags(mut: Any) -> FileTags:
         for value in _id3_values(frame):
             unwritable = key_problem(key) or not _writable_value(value)
             lines.append((key, value, quoted(value) if unwritable else None))
-    editable, fixed = _split_fixed("ID3", lines)
-    return FileTags("ID3", editable, tuple(fixed))
+    editable, fixed, locked = _split_fixed("ID3", lines)
+    return FileTags("ID3", editable, tuple(fixed), locked)
 
 
 def read_file_tags(path: str) -> FileTags | None:
