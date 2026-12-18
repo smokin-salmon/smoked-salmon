@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 import xmlrpc.client
 from collections.abc import Mapping
 from urllib.parse import unquote, urlparse
@@ -81,6 +82,10 @@ def _qbittorrent_add_succeeded(result: object) -> bool:
     return result == "Ok."
 
 
+# A Basic challenge anywhere in the header: a proxy may list Digest or Bearer before it.
+_BASIC_CHALLENGE = re.compile(r"(?:^|[\s,])basic(?:[\s,]|$)", re.IGNORECASE)
+
+
 class _ProxyAskedForLogin:
     """A requests response hook noting a 401 with `WWW-Authenticate: Basic`: a proxy's ask, not qBittorrent's.
 
@@ -92,7 +97,7 @@ class _ProxyAskedForLogin:
         self.asked = False
 
     def __call__(self, response, *_args, **_kwargs):
-        if response.status_code == 401 and response.headers.get("WWW-Authenticate", "").lower().startswith("basic"):
+        if response.status_code == 401 and _BASIC_CHALLENGE.search(response.headers.get("WWW-Authenticate", "")):
             self.asked = True
         return response
 
@@ -108,7 +113,12 @@ class QBittorrentClient(TorrentClient):
             if self.proxy_credentials:
                 requests_args["auth"] = self.proxy_credentials
             qbt_client = qbittorrentapi.Client(
-                host=url, username=self.username, password=self.password, REQUESTS_ARGS=requests_args
+                host=url,
+                username=self.username,
+                password=self.password,
+                REQUESTS_ARGS=requests_args,
+                # An https URL stays https: a failed probe must not retry over http with the proxy's login.
+                FORCE_SCHEME_FROM_HOST=True,
             )
             qbt_client.auth_log_in()
 
@@ -315,7 +325,8 @@ class RuTorrentClient(TorrentClient):
         try:
             url = str(self.url) if self.url else ""
             # The proxy's login wins; else the URL's own, which ruTorrent's web server usually asks for.
-            auth = self.proxy_credentials or ((self.username, self.password or "") if self.username else None)
+            url_login = (self.username or "", self.password or "") if self.username or self.password else None
+            auth = self.proxy_credentials or url_login
             rt_client = xmlrpc.client.Server(url, transport=_rutorrent_transport(url, auth))
             version = rt_client.system.client_version()
             click.secho(f"Successfully connected to ruTorrent, version: {version}", fg="green")

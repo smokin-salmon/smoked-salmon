@@ -203,3 +203,35 @@ def test_a_proxy_refusing_the_configured_proxy_auth_says_so(proxy, messages) -> 
     assert client.client is None
     assert "refused torrent_client_proxy_auth" in joined
     assert "INCORRECT QBIT LOGIN CREDENTIALS" not in joined
+
+
+def test_a_basic_challenge_listed_after_another_is_still_a_proxys_ask() -> None:
+    hook = tc._ProxyAskedForLogin()
+
+    class Response:
+        status_code = 401
+        headers = {"WWW-Authenticate": 'Digest realm="a", Basic realm="b"'}
+
+    hook(Response())
+    assert hook.asked is True
+
+
+def test_rutorrent_sends_a_url_password_with_an_empty_user(proxy, messages) -> None:
+    TorrentClientGenerator.parse_libtc_url(RUTORRENT.format(login=":proxy%3Apass@", host=proxy.host))
+
+    # The fake wants another login and refuses, but what arrived is the URL's password with an empty user.
+    assert proxy.authorizations == [_basic("", "proxy:pass")]
+
+
+def test_qbittorrent_never_falls_back_from_https_to_http(monkeypatch, messages) -> None:
+    seen: dict = {}
+
+    class FakeQbt:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+            raise tc.qbittorrentapi.APIConnectionError("down")
+
+    monkeypatch.setattr(tc.qbittorrentapi, "Client", FakeQbt)
+    TorrentClientGenerator.parse_libtc_url("qbittorrent+https://q:p@h.example/qbittorrent", "u:p")
+
+    assert seen["FORCE_SCHEME_FROM_HOST"] is True
