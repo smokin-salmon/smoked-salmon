@@ -286,13 +286,16 @@ def upload_form_warnings(files: dict[str, FileTags], edited: dict[str, Editable]
             same = sorted(after) == expected if field == "genre" else after == expected
             if after != before and not same:
                 parted.append((new_key or old_key or field.upper(), after))
-        if not parted:
-            continue
-        key, after = parted[0]
-        now = f"removed from {_files(len(parted))}" if not after else f"'{'; '.join(after)}' in {_files(len(parted))}"
+        # One line per value the files now hold, in the order the files give them.
+        by_value: dict[tuple[str, ...], tuple[str, int]] = {}
+        for key, after in parted:
+            first, count = by_value.get(tuple(after), (key, 0))
+            by_value[tuple(after)] = (first, count + 1)
         upload = f"'{'; '.join(expected)}'" if expected else "empty"
-        warnings.append(
-            f"{key} is now {now}; the upload's {name} is still {upload}. "
-            "To change both, answer No at the upload question and edit the metadata."
-        )
+        for after, (key, count) in by_value.items():
+            now = f"removed from {_files(count)}" if not after else f"'{'; '.join(after)}' in {_files(count)}"
+            warnings.append(
+                f"{key} is now {now}; the upload's {name} is still {upload}. "
+                "To change both, answer No at the upload question and edit the metadata."
+            )
     return warnings

@@ -35,9 +35,11 @@ def _mode(monkeypatch, mode: str) -> None:
 
 
 def _run(folder: Path, asks: Recorder, metadata: dict[str, Any] | None = None) -> bool:
+    """Whether the step wrote anything."""
+
     async def run() -> bool:
         with interaction.using(asks):
-            return await offer_tag_edit(str(folder), metadata=metadata)
+            return await offer_tag_edit(str(folder), metadata=metadata) is not None
 
     return anyio.run(run)
 
@@ -150,7 +152,7 @@ def test_nothing_is_asked_or_opened_when_the_run_takes_defaults(monkeypatch, tmp
 
     async def run() -> bool:
         with interaction.using(asks), interaction.assuming_defaults(how == "assuming_defaults"):
-            return await offer_tag_edit(str(folder))
+            return await offer_tag_edit(str(folder)) is not None
 
     assert anyio.run(run) is False
     assert asks.edits == [] and asks.confirms == []

@@ -7,6 +7,7 @@ tags change are written. Never under -yyy, never for a folder that may hold a li
 """
 
 import os
+from dataclasses import dataclass
 from typing import Any
 
 import asyncclick as click
@@ -17,7 +18,7 @@ from salmon.common import get_audio_files
 from salmon.sheet import Sheet, SheetError, parse_sheet, reopened
 from salmon.tagger.mutation import abort_partial
 from salmon.tagger.retagger import collect_album_data
-from salmon.tagger.tag_codecs import Editable, FileTags, read_file_tags, write_file_tags
+from salmon.tagger.tag_codecs import Editable, FileTags, grouped, read_file_tags, write_file_tags
 from salmon.tagger.tag_sheet import (
     ALL_FILES,
     album_sheet,
@@ -31,6 +32,22 @@ from salmon.tagger.tag_sheet import (
 _ASK_LABELS = ("Edit the tags", "Leave them")
 _WRITE_LABELS = ("Write them", "Back to the editor")
 _NOT_OFFERED = "Not offering to edit the tags"
+_ARTIST = {"FLAC": "ARTIST", "ID3": "TPE1"}
+
+
+@dataclass(frozen=True)
+class WrittenEdit:
+    """What an edit wrote: `artist_changed`, the files (as get_audio_files names them) whose ARTIST it changed."""
+
+    artist_changed: frozenset[str]
+
+
+def keep_retag_artists(tracks_by_file: dict[str, Any] | None, edit: WrittenEdit) -> dict[str, Any] | None:
+    """tag_files' tracks without the files whose ARTIST the edit changed: rename_files then names those by their
+    edited ARTIST, never by the various artists word the retag's track would give them."""
+    if tracks_by_file is None:
+        return None
+    return {name: track for name, track in tracks_by_file.items() if name not in edit.artist_changed}
 
 
 def _album_files(path: str) -> dict[str, FileTags] | None:
@@ -122,25 +139,34 @@ def _write(path: str, files: dict[str, FileTags], edited: dict[str, Editable]) -
     click.secho(f"Wrote the tags of {len(done)} file{'' if len(done) == 1 else 's'}.", fg="green")
 
 
-async def offer_tag_edit(path: str, *, metadata: dict[str, Any] | None = None) -> bool:
-    """Offer every file's tags for editing, as `edit_file_tags` says, and write the edited ones. True if it wrote any.
+def _artist_changed(files: dict[str, FileTags], edited: dict[str, Editable]) -> frozenset[str]:
+    return frozenset(
+        name
+        for name in changed_files(files, edited)
+        if grouped(files[name].format, files[name].editable).get(_ARTIST[files[name].format])
+        != grouped(files[name].format, edited[name]).get(_ARTIST[files[name].format])
+    )
+
+
+async def offer_tag_edit(path: str, *, metadata: dict[str, Any] | None = None) -> WrittenEdit | None:
+    """Offer every file's tags for editing, as `edit_file_tags` says, and write the edited ones. None if it wrote none.
 
     `metadata` is the reviewed metadata, in salmon up: an edit that parts the files from the upload form, which is built
     from it, is then named.
     """
     if cfg.upload.edit_file_tags == "never" or await interaction.assume_defaults():
-        return False
+        return None
     if cfg.directory.protects(path):
         click.secho(f"Not editing the tags of {path}: it may hold an album in library_dirs.", fg="red")
-        return False
+        return None
     files = _album_files(path)
     if files is None or not await _wants_edit(files):
-        return False
+        return None
     edited = await _edited_tags(files)
     if edited is None:
-        return False
+        return None
     _write(path, files, edited)
     if metadata is not None:
         for warning in upload_form_warnings(files, edited, collect_album_data(metadata)):
             click.secho(warning, fg="yellow")
-    return True
+    return WrittenEdit(_artist_changed(files, edited))

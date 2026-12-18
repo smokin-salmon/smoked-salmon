@@ -1,3 +1,41 @@
+<script module lang="ts">
+  export interface Row {
+    id: number
+    // Its place in the sheet's block, or null for a line added here.
+    keep: number | null
+    key: string
+    value: string
+    kind: 'edit' | 'fixed' | 'label'
+    struck: boolean
+    // A value with a line break or a long one is edited in a box of several lines.
+    multi: boolean
+    // Its line breaks were all CRLF: shown as LF, as a browser's text box holds no CR, and sent back as CRLF.
+    crlf: boolean
+    // It holds a CR the box would drop: kept or removed here, edited in the Text tab or the terminal.
+    locked: boolean
+  }
+
+  export interface Card {
+    block: number
+    heading: string
+    rows: Row[]
+    open: boolean
+  }
+
+  interface Draft {
+    sheet: string
+    tab: 'grid' | 'text'
+    cards: Card[]
+    text: string
+  }
+
+  // The drafts of the last answer sent. The panel drops this component when the answer is taken and draws a new one
+  // for the question asked again, so they are kept here, out of its life.
+  let draft: Draft | null = null
+  // Unique across those components: a draft's rows keep their ids.
+  let nextId = 0
+</script>
+
 <script lang="ts">
   import { tick } from 'svelte'
   import type { EditedBlock, EditedLine, Question, Sheet } from './jobs.svelte'
@@ -15,36 +53,11 @@
     send,
   }: { q: Question; sheet: Sheet; sending: boolean; send: (value: string | null | EditedBlock[]) => void } = $props()
 
-  interface Row {
-    id: number
-    // Its place in the sheet's block, or null for a line added here.
-    keep: number | null
-    key: string
-    value: string
-    kind: 'edit' | 'fixed' | 'label'
-    struck: boolean
-    // A value with a line break or a long one is edited in a box of several lines.
-    multi: boolean
-    // Its line breaks were all CRLF: shown as LF, as a browser's text box holds no CR, and sent back as CRLF.
-    crlf: boolean
-    // It holds a CR the box would drop: kept or removed here, edited in the Text tab or the terminal.
-    locked: boolean
-  }
-
-  interface Card {
-    block: number
-    heading: string
-    rows: Row[]
-    open: boolean
-  }
-
   const LONG = 80
   let tab = $state<'grid' | 'text'>('grid')
   let cards = $state<Card[]>([])
   let text = $state('')
   let lastQuestionId = ''
-  let lastSheet = ''
-  let nextId = 0
 
   function fresh(): Card[] {
     return sheet.blocks.map((block, index) => ({
@@ -69,17 +82,20 @@
   }
 
   // Each question starts from the sheet as sent. A save the tag step refuses comes back as a new sheet holding the
-  // user's edits; one the server refuses comes back as the same sheet, and the drafts are kept.
+  // user's edits; one the server refuses comes back as the same sheet, with an error, and the drafts sent come back.
   $effect(() => {
     if (q.id === lastQuestionId) return
     lastQuestionId = q.id
-    const shown = JSON.stringify(sheet)
-    const again = q.error !== null && q.error !== undefined && shown === lastSheet
-    lastSheet = shown
+    const again = q.error ? draft : null
+    if (again && again.sheet === JSON.stringify(sheet)) {
+      cards = again.cards
+      text = again.text
+      tab = again.tab
+    } else {
+      cards = fresh()
+      text = q.initial ?? ''
+    }
     if (q.text_tab === false) tab = 'grid'
-    if (again) return
-    cards = fresh()
-    text = q.initial ?? ''
   })
 
   const common = $derived(cards.find((card) => card.heading === sheet.common) ?? null)
@@ -148,6 +164,7 @@
 
   function save() {
     if (sending) return
+    draft = { sheet: JSON.stringify(sheet), tab, cards: $state.snapshot(cards), text }
     send(tab === 'text' ? text : edited())
   }
 

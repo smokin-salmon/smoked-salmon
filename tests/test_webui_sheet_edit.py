@@ -116,6 +116,38 @@ def test_a_hidden_value_is_fixed_and_the_text_tab_is_not_offered() -> None:
     assert edited == "[01.flac]\nTITLE=One s3cret\nARTIST=B\n"
 
 
+def test_a_secret_the_text_writes_escaped_still_withholds_the_text() -> None:
+    """The text doubles a backslash: the filter, which knows the secret as it is, would miss it there."""
+    secret = "left\\right"
+    sheet = Sheet(blocks=(SheetBlock("01.flac", (SheetLine("COMMENT", secret), SheetLine("TITLE", "One"))),))
+    assert secret not in sheet.text()
+    browser = Browser([None], hidden=[secret])
+
+    _edit(browser, sheet)
+
+    [question] = browser.questions
+    assert question["text_tab"] is False and question["initial"] == ""
+    assert question["sheet"]["blocks"][0]["lines"][0]["kind"] == "fixed"
+
+
+def test_a_secret_learned_between_two_questions_is_hidden_in_the_second() -> None:
+    class Learning(Browser):
+        async def ask(self, question: dict[str, Any]) -> Any:
+            answer = await super().ask(question)
+            self.hidden.append("One")
+            return answer
+
+    # A block the sheet doesn't have: refused, and asked again.
+    browser = Learning([[EditedBlock(9, [])], None])
+
+    edited = _edit(browser)
+
+    first, second = browser.questions
+    assert first["text_tab"] is True and second["text_tab"] is False
+    assert second["sheet"]["blocks"][1]["lines"][0]["kind"] == "fixed"
+    assert edited is None
+
+
 def _refused(answer: list[EditedBlock]) -> tuple[str | None, list[dict[str, Any]]]:
     browser = Browser([answer, None])
     return _edit(browser), browser.questions

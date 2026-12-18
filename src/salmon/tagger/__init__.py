@@ -29,7 +29,7 @@ from salmon.tagger.pre_data import construct_rls_data
 from salmon.tagger.retagger import rename_files, tag_files
 from salmon.tagger.review import review_metadata, suggest_release_type
 from salmon.tagger.sources import NOT_SHOWN, run_metadata
-from salmon.tagger.tag_review import offer_tag_edit
+from salmon.tagger.tag_review import keep_retag_artists, offer_tag_edit
 from salmon.tagger.tags import check_tags, gather_tags, standardize_tags
 
 
@@ -201,8 +201,9 @@ async def run_tag(options: TagOptions) -> str:
         await download_cover_if_nonexistent(path, metadata["cover"])
         tags = await check_tags(path)
         # Before the renames, which read the files' tags: an edited title renames its file.
-        if await offer_tag_edit(path):
+        if (edit := await offer_tag_edit(path)) is not None:
             tags = gather_tags(path)
+            tracks_by_file = keep_retag_artists(tracks_by_file, edit)
         path = await rename_folder(
             path,
             metadata,

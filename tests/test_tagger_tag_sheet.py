@@ -281,3 +281,8 @@ def test_the_upload_form_warning_names_an_edit_that_parts_the_files_from_the_upl
     # ALBUM removed from one file: named as removed.
     [removed] = warned({"01.flac": (("LABEL", "Kept"),), "02.flac": files["02.flac"].editable})
     assert "ALBUM" in removed and "removed" in removed and "1 file" in removed
+    # ALBUM edited to two values: a line for each, each counting its own files.
+    first, second = warned(
+        {"01.flac": (("ALBUM", "A"), ("LABEL", "Kept")), "02.flac": (("ALBUM", "B"), ("LABEL", "Kept"))}
+    )
+    assert "'A' in 1 file" in first and "'B' in 1 file" in second

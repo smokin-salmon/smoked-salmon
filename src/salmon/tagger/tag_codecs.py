@@ -315,16 +315,35 @@ def key_error(format: Format, key: str) -> str | None:
     return _id3_key_error(key)
 
 
+def _url_error(key: str, values: list[str]) -> str | None:
+    if len(set(values)) < len(values):
+        return f"{key} holds each URL once"
+    if "" in values:
+        return f"{key} can't be empty: delete the line to remove the tag"
+    for value in values:
+        try:
+            value.encode("latin-1")
+        except UnicodeEncodeError:
+            # ID3 keeps a URL in Latin-1: mutagen would fail on saving the file.
+            return f"{key} holds a character a URL frame can't, outside Latin-1: '{quoted(value)}'"
+    return None
+
+
 def value_error(format: Format, key: str, values: list[str]) -> str | None:
-    """Why the format can't hold these values of `key`, if it can't."""
+    """Why the format can't hold these values of `key`, if it can't: the file would not give them back as they are."""
+    if any(not _writable_value(value) for value in values):
+        return f"{key} holds a control character, which salmon doesn't write"
     if format != "ID3":
         return None
     frame_id = key.partition(":")[0]
     frame_class = id3.Frames.get(frame_id)
     if frame_id in ("USLT", "WXXX") and len(values) > 1:
         return f"{key} holds one value"
-    if frame_class is not None and issubclass(frame_class, id3.UrlFrame) and len(set(values)) < len(values):
-        return f"{key} holds each URL once"
+    if frame_class is not None and issubclass(frame_class, id3.UrlFrame):
+        return _url_error(key, values)
+    # mutagen drops an empty value of a text frame, or the frame: USLT holds one text, kept as it is.
+    if frame_id != "USLT" and "" in values:
+        return f"{key} can't be empty in an MP3: delete the line to remove the tag"
     if frame_class is not None and issubclass(frame_class, id3.TimeStampTextFrame):
         wrong = next((value for value in values if not _TIMESTAMP.fullmatch(value)), None)
         if wrong is not None:

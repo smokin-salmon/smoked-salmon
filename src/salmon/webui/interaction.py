@@ -23,7 +23,7 @@ the user's files.
 import inspect
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, Protocol
 
 import asyncclick as click
@@ -97,6 +97,16 @@ def _shown_sheet(sheet: Sheet, hidden: set[tuple[int, int]]) -> dict[str, Any]:
     if hidden:
         shown["notes"] = [_HIDDEN_NOTE, *shown["notes"]]
     return shown
+
+
+def _strings(sheet: Sheet) -> Iterator[str]:
+    """Every string of the sheet: its notes, its headings, and each line's key and value."""
+    yield from sheet.notes
+    for block in sheet.blocks:
+        yield block.heading
+        for line in block.lines:
+            yield line.key
+            yield line.value
 
 
 def _block_lines(block: SheetBlock, lines: list[EditedLine]) -> tuple[tuple[SheetLine, ...], str | None]:
@@ -381,18 +391,26 @@ class WebInteraction:
                 return answer
             error = "Send the edited text, or nothing to leave it unchanged."
 
-    async def _edit_sheet(self, text: str, extension: str, sheet: Sheet) -> str | None:
+    def _shown(self, text: str, sheet: Sheet) -> tuple[dict[str, Any], bool]:
+        """The sheet as this question sends it, and whether it offers the text.
+
+        Worked out for each question: the filter learns secrets as a job runs (an authkey, a passkey).
+        """
         hidden = {
             (b, i)
             for b, block in enumerate(sheet.blocks)
             for i, line in enumerate(block.lines)
             if line.kind == "edit" and (self._asker.redacts(line.key) or self._asker.redacts(line.value))
         }
-        # The text box would carry the filter's mask back into the user's files.
-        text_tab = not self._asker.redacts(text)
-        shown = _shown_sheet(sheet, hidden)
+        # The text box would carry the filter's mask back into the user's files. The text writes a value escaped (a
+        # backslash doubled), which the filter may not know: every string of the sheet is checked as it is too.
+        text_tab = not self._asker.redacts(text) and not any(self._asker.redacts(part) for part in _strings(sheet))
+        return _shown_sheet(sheet, hidden), text_tab
+
+    async def _edit_sheet(self, text: str, extension: str, sheet: Sheet) -> str | None:
         error: str | None = None
         while True:
+            shown, text_tab = self._shown(text, sheet)
             answer = await self._asker.ask(
                 {
                     "kind": "edit",

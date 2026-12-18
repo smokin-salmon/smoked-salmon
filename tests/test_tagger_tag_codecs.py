@@ -290,6 +290,32 @@ def test_values_an_id3_frame_cannot_hold(key: str, values: list[str]) -> None:
 @pytest.mark.parametrize(
     ("key", "values"),
     [
+        # mutagen saves a URL frame in Latin-1, and fails on any other character.
+        ("WOAR", ["https://x.test/\u6c34"]),
+        ("WXXX:shop", ["https://x.test/\u6c34"]),
+        ("WOAR", [""]),
+        # mutagen drops an empty value of a text frame, or the whole frame.
+        ("TXXX:MOOD", [""]),
+        ("TPE1", ["", "b"]),
+        ("COMM::eng", [""]),
+        # A NUL cuts a USLT short on saving.
+        ("USLT::eng", ["a\x00b"]),
+    ],
+)
+def test_values_an_mp3_would_not_give_back(key: str, values: list[str]) -> None:
+    assert value_error("ID3", key, values) is not None
+
+
+def test_a_control_character_is_refused_in_a_flac_too() -> None:
+    assert value_error("FLAC", "TITLE", ["a\x00b"]) is not None
+    assert value_error("FLAC", "TITLE", [""]) is None
+    assert value_error("ID3", "USLT::eng", [""]) is None
+    assert value_error("ID3", "WOAR", ["https://x.test/\u00e9"]) is None
+
+
+@pytest.mark.parametrize(
+    ("key", "values"),
+    [
         ("TDRC", ["2021"]),
         ("TDRC", ["2021-05-14T10:30"]),
         ("TDRC", ["2021-05-14 10:30:05"]),
