@@ -16,6 +16,7 @@ from salmon import cfg, interaction
 from salmon.common import get_audio_files
 from salmon.sheet import Sheet, SheetError, parse_sheet, reopened
 from salmon.tagger.mutation import abort_partial
+from salmon.tagger.retagger import collect_album_data
 from salmon.tagger.tag_codecs import Editable, FileTags, read_file_tags, write_file_tags
 from salmon.tagger.tag_sheet import (
     ALL_FILES,
@@ -121,10 +122,11 @@ def _write(path: str, files: dict[str, FileTags], edited: dict[str, Editable]) -
     click.secho(f"Wrote the tags of {len(done)} file{'' if len(done) == 1 else 's'}.", fg="green")
 
 
-async def offer_tag_edit(path: str, *, album: dict[str, Any] | None = None) -> bool:
+async def offer_tag_edit(path: str, *, metadata: dict[str, Any] | None = None) -> bool:
     """Offer every file's tags for editing, as `edit_file_tags` says, and write the edited ones. True if it wrote any.
 
-    `album` is collect_album_data's, in salmon up: an edit that parts the files from the upload form is then named.
+    `metadata` is the reviewed metadata, in salmon up: an edit that parts the files from the upload form, which is built
+    from it, is then named.
     """
     if cfg.upload.edit_file_tags == "never" or await interaction.assume_defaults():
         return False
@@ -138,6 +140,7 @@ async def offer_tag_edit(path: str, *, album: dict[str, Any] | None = None) -> b
     if edited is None:
         return False
     _write(path, files, edited)
-    for warning in upload_form_warnings(files, edited, album) if album is not None else []:
-        click.secho(warning, fg="yellow")
+    if metadata is not None:
+        for warning in upload_form_warnings(files, edited, collect_album_data(metadata)):
+            click.secho(warning, fg="yellow")
     return True

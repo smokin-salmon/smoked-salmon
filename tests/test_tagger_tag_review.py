@@ -2,7 +2,6 @@
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ import pytest
 from helpers.album_files import write_flac, write_mp3
 from helpers.dsd import write_dsf
 from helpers.tagger_multi_value_tags import _write_m4a
+from helpers.tagger_tag_review import Recorder
 from mutagen import id3
 from mutagen.flac import FLAC
 from mutagen.mp3 import MP3
@@ -20,56 +20,8 @@ from mutagen.mp3 import MP3
 from salmon import cfg, interaction
 from salmon.config.validations import Upload
 from salmon.errors import UploadError
-from salmon.sheet import Sheet
 from salmon.tagger import tag_review
 from salmon.tagger.tag_review import offer_tag_edit
-
-Answer = str | None | Callable[[str], str | None]
-
-
-@dataclass
-class Edit:
-    text: str
-    sheet: Sheet | None
-
-
-@dataclass
-class Asked:
-    text: str
-    default: bool | None
-    labels: tuple[str, str] | None
-
-
-@dataclass
-class Recorder:
-    """Answers the step's edits and confirms from scripts, and keeps what it was asked."""
-
-    answers: list[Answer] = field(default_factory=list)
-    yes: list[bool] = field(default_factory=list)
-    edits: list[Edit] = field(default_factory=list)
-    confirms: list[Asked] = field(default_factory=list)
-
-    async def prompt(self, text: str, **_kwargs: Any) -> Any:
-        raise AssertionError(f"Not asked by the step: {text}")
-
-    async def confirm(
-        self, text: str, *, default: bool | None = False, abort: bool = False, labels: tuple[str, str] | None = None
-    ) -> bool:
-        self.confirms.append(Asked(text, default, labels))
-        return self.yes.pop(0)
-
-    async def edit(
-        self, text: str, *, editor: str | None = None, extension: str = ".txt", sheet: Sheet | None = None
-    ) -> str | None:
-        self.edits.append(Edit(text, sheet))
-        answer = self.answers.pop(0)
-        return answer(text) if callable(answer) else answer
-
-    async def show_spectrals(self, spectrals_path: str, all_spectral_ids: dict[int, str]) -> None:
-        raise AssertionError("Not asked by the step.")
-
-    async def assume_defaults(self) -> bool:
-        return interaction.run_assumes_defaults()
 
 
 @pytest.fixture(autouse=True)
@@ -82,10 +34,10 @@ def _mode(monkeypatch, mode: str) -> None:
     monkeypatch.setattr(cfg.upload, "edit_file_tags", mode)
 
 
-def _run(folder: Path, asks: Recorder, album: dict[str, Any] | None = None) -> bool:
+def _run(folder: Path, asks: Recorder, metadata: dict[str, Any] | None = None) -> bool:
     async def run() -> bool:
         with interaction.using(asks):
-            return await offer_tag_edit(str(folder), album=album)
+            return await offer_tag_edit(str(folder), metadata=metadata)
 
     return anyio.run(run)
 
@@ -355,12 +307,24 @@ def test_a_write_that_fails_part_way_stops_the_run(monkeypatch, tmp_path, capsys
     assert "Already changed: 01.flac." in out and "May be partially changed: 02.flac." in out
 
 
-def test_the_upload_form_warning_is_printed_when_the_album_is_given(monkeypatch, tmp_path, capsys) -> None:
+def test_the_upload_form_warning_is_printed_when_the_metadata_is_given(monkeypatch, tmp_path, capsys) -> None:
     _mode(monkeypatch, "always")
     folder = _flac_album(tmp_path)
     asks = Recorder(answers=[lambda text: text.replace("ALBUM=Night Ferry", "ALBUM=Night Ferry Live")], yes=[True])
 
-    assert _run(folder, asks, {"album": "Night Ferry"}) is True
+    metadata = {
+        "title": "Night Ferry",
+        "edition_title": None,
+        "genres": [],
+        "group_year": None,
+        "label": None,
+        "catno": None,
+        "artists": [("Harbour", "main")],
+        "upc": None,
+        "comment": None,
+    }
+
+    assert _run(folder, asks, metadata) is True
 
     assert "ALBUM is now 'Night Ferry Live' in 3 files; the upload's title is still 'Night Ferry'" in (
         capsys.readouterr().out

@@ -3,6 +3,7 @@
 import hashlib
 import os
 import struct
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,8 @@ import salmon.tagger.foldername
 import salmon.trackers
 import salmon.uploader
 from helpers.uploader_fakes import stub_uploader
-from salmon import cfg
+from salmon import cfg, interaction
+from salmon.interaction import Interaction
 from salmon.trackers.base import TagRules
 
 RENAMED = "Artist - Album (2020) [WEB FLAC]"
@@ -235,10 +237,13 @@ def _metadata() -> dict[str, Any]:
     }
 
 
-def _run_tag(monkeypatch, album: Path, args: tuple[str, ...] = (), **real: Any) -> Any:
+def _run_tag(
+    monkeypatch, album: Path, args: tuple[str, ...] = (), *, asks: Interaction | None = None, **real: Any
+) -> Any:
     """Run `salmon tag ALBUM` with the real staging, tag standardizing and folder rename, remove_source_dir on.
 
     `args` are more of the command's options. `real` gives a step its function back, by name, in place of the fake.
+    `asks` answers the run's questions, yes_all off; without it, yes_all answers them.
     """
     metadata = {**_metadata(), "cover": None}
     for name, fake in {
@@ -257,10 +262,11 @@ def _run_tag(monkeypatch, album: Path, args: tuple[str, ...] = (), **real: Any) 
         monkeypatch.setattr(salmon.tagger, name, fake)
     monkeypatch.setattr(salmon.tagger.foldername, "generate_folder_name", _returning(RENAMED))
     monkeypatch.setattr(cfg.upload.formatting, "remove_source_dir", True)
-    monkeypatch.setattr(cfg.upload, "yes_all", True)
+    monkeypatch.setattr(cfg.upload, "yes_all", asks is None)
 
     async def run():
-        return await CliRunner().invoke(salmon.tagger.tag, [str(album), "-s", "WEB", "-n", *args])
+        with interaction.using(asks) if asks is not None else nullcontext():
+            return await CliRunner().invoke(salmon.tagger.tag, [str(album), "-s", "WEB", "-n", *args])
 
     return anyio.run(run)
 

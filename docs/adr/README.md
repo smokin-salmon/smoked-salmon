@@ -22,6 +22,7 @@ than a good PR description.
 | [0008](0008-web-tracker-credentials.md) | salmon web edits tracker credentials in config.toml, through one route; each job reads them when it starts | Accepted |
 | [0009](0009-same-tracker-cross-upload.md) | cross-upload with the same tracker twice uploads only the missing conversions, into the source's group and edition | Accepted |
 | [0010](0010-user-scripts.md) | An upload runs the user's scripts at two points: one before any check, which may change anything, and one before the first torrent, which may not touch the audio | Accepted |
+| [0011](0011-every-file-tag-before-the-torrent.md) | An optional last look at every file tag before the torrent, after the retag, as one text form in the editor and as cards in salmon web; refused saves go back to the editor, edits to the upload form's tags are warned | Accepted |
 | [0011](0011-user-description-templates.md) | Users replace the description templates from a folder of their own, rendered in a sandbox; salmon keeps the footer; a template that doesn't compile stops the run before any request, and `up` renders them once before anything is uploaded | Accepted |
 
 ## Template
