@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from urllib.parse import unquote
 
 import anyio
 import anyio.abc
@@ -81,9 +82,21 @@ def _resolve_shell_path(remote_folder: str, extra_args: list[str]) -> str:
     return override
 
 
+def _proxy_auth_secrets(seedbox: Seedbox) -> list[str]:
+    """The password of torrent_client_proxy_auth, as written and percent-decoded."""
+    password = seedbox.torrent_client_proxy_auth.partition(":")[2]
+    return [secret for secret in (password, unquote(password)) if secret]
+
+
+def _client_key(seedbox: Seedbox) -> tuple[str, str]:
+    """What a seedbox's torrent client is cached under: two seedboxes share one only with the same login to reach it."""
+    return seedbox.torrent_client, seedbox.torrent_client_proxy_auth
+
+
 def seedbox_secrets(seedbox: Seedbox) -> list[str]:
     """The secrets a seedbox's rclone remote, extra_args and torrent client URL carry, to mask wherever echoed."""
     secrets = [*secret_values(seedbox.extra_args, seedbox.url), *url_secrets(seedbox.torrent_client)]
+    secrets += _proxy_auth_secrets(seedbox)
     raw = _path_override(seedbox.extra_args)
     if raw:
         override = raw.removeprefix("@")
@@ -304,7 +317,7 @@ class UploadManager:
     def __init__(self, *, cross_upload: bool = False) -> None:
         # A cross-upload's torrents get each seedbox's cross_upload_label, when it has one.
         self._cross_upload = cross_upload
-        self._client_cache: dict[str, TorrentClient] = {}
+        self._client_cache: dict[tuple[str, str], TorrentClient] = {}
         # Each task: (seedbox, local_path, task_type, folder). `folder` is the release folder the
         # task belongs to: itself for a "folder" task, and the folder its torrent was built from
         # for a "seed" task. It lets a failed copy skip only the seeds for its own folder, not
@@ -325,9 +338,9 @@ class UploadManager:
         for seedbox in _enabled_seedboxes():
             secrets = seedbox_secrets(seedbox)
             try:
-                if seedbox.torrent_client not in self._client_cache:
-                    self._client_cache[seedbox.torrent_client] = TorrentClientGenerator.parse_libtc_url(
-                        seedbox.torrent_client
+                if _client_key(seedbox) not in self._client_cache:
+                    self._client_cache[_client_key(seedbox)] = TorrentClientGenerator.parse_libtc_url(
+                        seedbox.torrent_client, seedbox.torrent_client_proxy_auth
                     )
                 click.secho(
                     redact_secrets(f"Configured {seedbox.type} uploader to {seedbox.url}", secrets), fg="yellow"
@@ -348,7 +361,7 @@ class UploadManager:
         Returns:
             The cached TorrentClient instance.
         """
-        return self._client_cache[seedbox.torrent_client]
+        return self._client_cache[_client_key(seedbox)]
 
     def add_upload_task(
         self,
@@ -389,7 +402,7 @@ class UploadManager:
                 continue
             if seedbox.trackers and (site_code or "").upper() not in seedbox.trackers:
                 continue
-            if seedbox.torrent_client not in self._client_cache:
+            if _client_key(seedbox) not in self._client_cache:
                 record.note_seedbox_failure(
                     _seedbox_display_name(seedbox, seedbox_secrets(seedbox)),
                     "client not set up",
@@ -530,7 +543,7 @@ class UploadManager:
             if not any(o.ok and o.task_type == "seed" and o.local_path == torrent for o in outcomes):
                 return f"{os.path.basename(torrent)} seeds on no seedbox"
         for seedbox in _enabled_seedboxes():
-            if seedbox.torrent_client not in self._client_cache:
+            if _client_key(seedbox) not in self._client_cache:
                 return f"{_seedbox_display_name(seedbox, seedbox_secrets(seedbox))} was not configured"
         return None
 

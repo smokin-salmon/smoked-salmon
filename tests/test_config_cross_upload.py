@@ -74,7 +74,9 @@ def _seed_labels(monkeypatch, tmp_path, box: Seedbox, *, cross_upload: bool) -> 
             return True
 
     monkeypatch.setattr(seedbox.cfg, "seedbox", [box])
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: Client()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": Client())
+    )
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
     release = tmp_path / "Artist - Album (2020) [WEB FLAC]"
     release.mkdir()

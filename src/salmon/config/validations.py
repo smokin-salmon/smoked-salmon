@@ -326,6 +326,8 @@ class Seedbox(BaseStruct):
     flac_only: bool = False  # if true, only upload FLAC files
     extra_args: list[str] = msgspec.field(default_factory=list)  # pass these arguments to rclone
     torrent_client: str = ""
+    # "user:pass" of a proxy in front of the torrent client, sent as HTTP basic auth. Empty: none.
+    torrent_client_proxy_auth: str = ""
     label: str = ""  # Label to apply to torrents in download client
     # The label for torrents salmon cross-upload queues here. Unset: label.
     cross_upload_label: str | None = None
@@ -338,6 +340,8 @@ class Seedbox(BaseStruct):
             raise ValueError("Invalid seedbox type specified")
         if self.remove_local_after_copy and self.type != "rclone":
             raise ValueError(f"seedbox '{self.name}': remove_local_after_copy only applies to rclone seedboxes")
+        if self.torrent_client_proxy_auth and ":" not in self.torrent_client_proxy_auth:
+            raise ValueError(f"seedbox '{self.name}': torrent_client_proxy_auth must be \"user:pass\"")
         self.trackers = [t.upper() for t in self.trackers]
         unknown = sorted(set(self.trackers) - {"RED", "OPS", "DIC"})
         if unknown:
