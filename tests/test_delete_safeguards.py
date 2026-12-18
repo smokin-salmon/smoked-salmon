@@ -152,6 +152,9 @@ class _NoQuestions:
     def show_spectrals(self, folder: str, files: list[str]) -> None:
         raise AssertionError("Not a question for this test")
 
+    def redacts(self, text: str) -> bool:
+        return False
+
 
 def test_a_web_job_is_not_asked_again(tmp_path: Path) -> None:
     folder = _folder(tmp_path)

@@ -11,6 +11,13 @@ A ``prompt`` with ``options`` (ADR 0006) is sent with its description and what i
 answers with a ``Picked``, which is checked against the description and turned into the line a terminal user would
 have typed: that line is what the call site's parser reads. Any other text is refused, except an empty answer,
 which takes the default as before.
+
+An ``edit`` with a ``Sheet`` (ADR 0006 as amended by #1259) is sent with the sheet as plain JSON. The browser answers
+the text, as before, or the edited blocks (``EditedBlock``), a line left as it was sent by its place in the block: the
+server takes it from its own copy, so it comes back byte for byte whatever the browser or the secret filter did to
+it. The blocks are written out as the text the call site parses. A line whose key or value the secret filter masks
+is sent as fixed, and the text itself is not offered when the filter masks any of it: its mask would go back into
+the user's files.
 """
 
 import inspect
@@ -25,7 +32,7 @@ import msgspec
 from salmon import interaction
 from salmon.common.strings import numeric_id
 from salmon.interaction import Options
-from salmon.sheet import Sheet
+from salmon.sheet import Sheet, SheetBlock, SheetLine, key_problem
 
 # An http:// or https:// URL, in one piece: the only link a card shows, and the only text a typed question takes
 # besides an ID.
@@ -43,6 +50,10 @@ class Asker(Protocol):
         """Serve these images of `folder` to the browser, as this job's spectrals."""
         ...
 
+    def redacts(self, text: str) -> bool:
+        """Whether salmon web's secret filter changes `text` on its way to the browser."""
+        ...
+
 
 class NoAnswerError(click.Abort):
     """A question went unanswered for too long: the job stops."""
@@ -54,6 +65,83 @@ class Picked(msgspec.Struct, forbid_unknown_fields=True):
     picks: list[str] = []
     texts: list[str] = []
     mark: str | None = None
+
+
+class EditedLine(msgspec.Struct, forbid_unknown_fields=True):
+    """A line of an edited block: `keep`, the place of a line of the sheet's block left as it was, or a key and a
+    value."""
+
+    keep: int | None = None
+    key: str | None = None
+    value: str | None = None
+
+
+class EditedBlock(msgspec.Struct, forbid_unknown_fields=True):
+    """A block of the sheet as the browser sends it back: its place in the sheet (the heading is the server's), then
+    its lines in order. A line left out is removed."""
+
+    block: int
+    lines: list[EditedLine] = []
+
+
+_SHEET_TEXT = "Edit the lines, then save them."
+_HIDDEN_NOTE = "Some values are hidden by salmon web's secret filter: edit them in the terminal."
+
+
+def _shown_sheet(sheet: Sheet, hidden: set[tuple[int, int]]) -> dict[str, Any]:
+    """The sheet as plain JSON, a line the secret filter masks made fixed, and a note saying so first."""
+    # Through JSON, which makes the tuples lists.
+    shown = msgspec.json.decode(msgspec.json.encode(sheet))
+    for block, line in hidden:
+        shown["blocks"][block]["lines"][line]["kind"] = "fixed"
+    if hidden:
+        shown["notes"] = [_HIDDEN_NOTE, *shown["notes"]]
+    return shown
+
+
+def _block_lines(block: SheetBlock, lines: list[EditedLine]) -> tuple[tuple[SheetLine, ...], str | None]:
+    """A block's lines as the browser sent them back, or the error to ask again with."""
+    kept: set[int] = set()
+    out: list[SheetLine] = []
+    for line in lines:
+        if (line.keep is None) == (line.key is None and line.value is None):
+            return (), "a line is either kept or given a key and a value"
+        if line.keep is not None:
+            if not 0 <= line.keep < len(block.lines):
+                return (), f"line {line.keep} is not one of the block's"
+            if line.keep in kept:
+                return (), f"line {line.keep} is kept twice"
+            kept.add(line.keep)
+            out.append(block.lines[line.keep])
+            continue
+        if line.key is None:
+            return (), "a line with a value has no key"
+        if problem := key_problem(line.key):
+            return (), f"{line.key!r}: {problem}"
+        if line.value is None:
+            return (), f"{line.key} has no value"
+        out.append(SheetLine(line.key, line.value))
+    return tuple(out), None
+
+
+def _sheet_text(sheet: Sheet, answer: list[EditedBlock]) -> tuple[str, str | None]:
+    """The text the edited blocks give, written as the terminal's editor would have saved it, or the error."""
+    by_index: dict[int, tuple[SheetLine, ...]] = {}
+    for edited in answer:
+        if not 0 <= edited.block < len(sheet.blocks):
+            return "", f"block {edited.block} is not one of the sheet's"
+        heading = sheet.blocks[edited.block].heading
+        if edited.block in by_index:
+            return "", f"[{heading}] is sent twice"
+        lines, error = _block_lines(sheet.blocks[edited.block], edited.lines)
+        if error is not None:
+            return "", f"in [{heading}], {error}"
+        by_index[edited.block] = lines
+    missing = next((block.heading for i, block in enumerate(sheet.blocks) if i not in by_index), None)
+    if missing is not None:
+        return "", f"send every block: [{missing}] is missing"
+    blocks = tuple(SheetBlock(block.heading, by_index[i]) for i, block in enumerate(sheet.blocks))
+    return Sheet(sheet.notes, blocks).text(), None
 
 
 def _shown_options(options: Options) -> dict[str, Any]:
@@ -275,6 +363,8 @@ class WebInteraction:
     async def edit(
         self, text: str, *, editor: str | None = None, extension: str = ".txt", sheet: Sheet | None = None
     ) -> str | None:
+        if sheet is not None:
+            return await self._edit_sheet(text, extension, sheet)
         error: str | None = None
         while True:
             answer = await self._asker.ask(
@@ -290,6 +380,42 @@ class WebInteraction:
             if answer is None or isinstance(answer, str):
                 return answer
             error = "Send the edited text, or nothing to leave it unchanged."
+
+    async def _edit_sheet(self, text: str, extension: str, sheet: Sheet) -> str | None:
+        hidden = {
+            (b, i)
+            for b, block in enumerate(sheet.blocks)
+            for i, line in enumerate(block.lines)
+            if line.kind == "edit" and (self._asker.redacts(line.key) or self._asker.redacts(line.value))
+        }
+        # The text box would carry the filter's mask back into the user's files.
+        text_tab = not self._asker.redacts(text)
+        shown = _shown_sheet(sheet, hidden)
+        error: str | None = None
+        while True:
+            answer = await self._asker.ask(
+                {
+                    "kind": "edit",
+                    "text": _SHEET_TEXT,
+                    "initial": text if text_tab else "",
+                    "extension": extension,
+                    "error": error,
+                    "sheet": shown,
+                    "text_tab": text_tab,
+                }
+            )
+            if answer is None or (isinstance(answer, str) and text_tab):
+                return answer
+            if isinstance(answer, str):
+                error = "Error: this text holds a value salmon web hides: send the edited cards."
+            elif isinstance(answer, list) and all(isinstance(block, EditedBlock) for block in answer):
+                edited, refused = _sheet_text(sheet, answer)
+                if refused is None:
+                    return edited
+                error = f"Error: {refused}."
+            else:
+                error = "Error: send the edited text or cards, or nothing to leave them unchanged."
+            click.echo(error)
 
     async def show_spectrals(self, spectrals_path: str, all_spectral_ids: dict[int, str]) -> None:
         files = sorted(
