@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
-- **Links:** #1259, amends [0006](0006-typed-questions.md) section 2
+- **Links:** #1259, #1281, amends [0006](0006-typed-questions.md) section 2
 
 ## Context
 
