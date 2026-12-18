@@ -25,6 +25,10 @@
     struck: boolean
     // A value with a line break or a long one is edited in a box of several lines.
     multi: boolean
+    // Its line breaks were all CRLF: shown as LF, as a browser's text box holds no CR, and sent back as CRLF.
+    crlf: boolean
+    // It holds a CR the box would drop: kept or removed here, edited in the Text tab or the terminal.
+    locked: boolean
   }
 
   interface Card {
@@ -47,15 +51,20 @@
       block: index,
       heading: block.heading,
       open: true,
-      rows: block.lines.map((line, at) => ({
-        id: nextId++,
-        keep: at,
-        key: line.key,
-        value: line.value,
-        kind: line.kind,
-        struck: false,
-        multi: line.value.includes('\n') || line.value.includes('\r') || line.value.length > LONG,
-      })),
+      rows: block.lines.map((line, at) => {
+        const crlf = line.value.includes('\r\n') && !/[\r\n]/.test(line.value.replaceAll('\r\n', ''))
+        return {
+          id: nextId++,
+          keep: at,
+          key: line.key,
+          value: crlf ? line.value.replaceAll('\r\n', '\n') : line.value,
+          kind: line.kind,
+          struck: false,
+          multi: /[\r\n]/.test(line.value) || line.value.length > LONG,
+          crlf,
+          locked: !crlf && line.value.includes('\r'),
+        }
+      }),
     }))
   }
 
@@ -80,9 +89,14 @@
     return row.keep === null ? null : sheet.blocks[card.block].lines[row.keep]
   }
 
+  /** The value as it is sent: CRLF line breaks put back. */
+  function sent(row: Row): string {
+    return row.crlf ? row.value.replaceAll('\n', '\r\n') : row.value
+  }
+
   function changed(card: Card, row: Row): boolean {
     const was = original(card, row)
-    return was === null ? row.key !== '' || row.value !== '' : was.key !== row.key || was.value !== row.value
+    return was === null ? row.key !== '' || row.value !== '' : was.key !== row.key || was.value !== sent(row)
   }
 
   function blank(row: Row): boolean {
@@ -127,7 +141,7 @@
       lines: card.rows
         .filter((row) => !row.struck && !blank(row))
         .map((row): EditedLine =>
-          row.keep !== null && !changed(card, row) ? { keep: row.keep } : { key: row.key, value: row.value },
+          row.keep !== null && !changed(card, row) ? { keep: row.keep } : { key: row.key, value: sent(row) },
         ),
     }))
   }
@@ -148,7 +162,17 @@
 
   async function addTag(card: Card) {
     const id = nextId++
-    card.rows.push({ id, keep: null, key: '', value: '', kind: 'edit', struck: false, multi: false })
+    card.rows.push({
+      id,
+      keep: null,
+      key: '',
+      value: '',
+      kind: 'edit',
+      struck: false,
+      multi: false,
+      crlf: false,
+      locked: false,
+    })
     card.open = true
     await tick()
     document.getElementById(`sheet-key-${id}`)?.focus()
@@ -232,8 +256,11 @@
           {:else}
             <div class="line" class:struck={row.struck} class:changed={!row.struck && changed(card, row)}>
               <input id={`sheet-key-${row.id}`} type="text" class="mono key" bind:value={row.key}
-                disabled={row.struck} aria-label="Tag" placeholder="TAG" />
-              {#if row.multi}
+                disabled={row.struck} readonly={row.locked} aria-label="Tag" placeholder="TAG" />
+              {#if row.locked}
+                <span class="mono value locked" title="Holds carriage returns a browser's text box would drop: edit it in the Text tab or the terminal"
+                  >{row.value.replaceAll('\r', '\\r')}</span>
+              {:else if row.multi}
                 <textarea class="mono value" bind:value={row.value} disabled={row.struck} aria-label={`${row.key} value`}
                   rows={Math.min(12, row.value.split('\n').length + 1)}></textarea>
               {:else}
@@ -319,6 +346,11 @@
     color: var(--text-dim);
   }
   .line.fixed .value {
+    overflow-wrap: anywhere;
+  }
+  .value.locked {
+    color: var(--text-dim);
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .partial {

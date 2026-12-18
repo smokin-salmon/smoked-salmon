@@ -11,6 +11,7 @@ from mutagen.dsf import DSF
 from mutagen.flac import FLAC, Picture, VCFLACDict
 from mutagen.mp3 import MP3
 
+from salmon.sheet import parse_sheet
 from salmon.tagger.tag_codecs import (
     FileTags,
     Format,
@@ -24,6 +25,7 @@ from salmon.tagger.tag_codecs import (
     value_error,
     write_file_tags,
 )
+from salmon.tagger.tag_sheet import album_sheet
 
 
 def _picture() -> Picture:
@@ -119,6 +121,32 @@ def test_a_tag_the_form_cannot_write_faithfully_is_fixed_whole(tmp_path) -> None
     assert flac_tags.locked == {"NOTE", "#ODD"}
     assert mp3_tags is not None and mp3_tags.editable == ()
     assert sorted(label for label, _ in mp3_tags.fixed) == ["COMM:a:b:eng", "TXXX:a=b", "TXXX:trailing "]
+
+
+def test_a_fixed_line_names_its_tag_on_one_line_without_a_colon_and_space(tmp_path) -> None:
+    """A PRIV frame's mutagen key holds its binary data, an APIC's its description: neither may break the sheet."""
+    mp3 = write_mp3(
+        tmp_path / "a.mp3",
+        id3.TIT2(encoding=3, text=["One"]),
+        id3.PRIV(owner="WM/MediaClassPrimaryID", data=b"\n\r\x00\xbc: z"),
+        id3.APIC(encoding=3, mime="image/jpeg", type=3, desc="Cover: front", data=b"j" * 100),
+    )
+    path = write_flac(tmp_path / "a.flac")
+    tagged = FLAC(path)
+    tagged["A: B"] = "bell\x07"
+    tagged.save()
+
+    mp3_tags = read_file_tags(str(mp3))
+    flac_tags = read_file_tags(str(path))
+
+    assert mp3_tags is not None and sorted(label for label, _ in mp3_tags.fixed) == [
+        "APIC:Cover:front",
+        "PRIV:WM/MediaClassPrimaryID",
+    ]
+    assert flac_tags is not None and [label for label, _ in flac_tags.fixed] == ["A:B"]
+    for tags in (mp3_tags, flac_tags):
+        sheet = album_sheet({"01": tags})
+        assert parse_sheet(sheet.text()).sheet == sheet
 
 
 def _after(fmt: Format, before: FileTags) -> tuple[tuple[str, str], ...]:
@@ -224,6 +252,8 @@ def test_an_m4a_is_not_read(tmp_path) -> None:
         ("ID3", "COMM:a:b:eng"),
         ("ID3", "WXXX"),
         ("ID3", "WOAR:https://a.test"),
+        # ID3v2.3 frames: mutagen reads them as v2.4 ones, so one written would be gone on the next read.
+        *[("ID3", frame) for frame in ("TYER", "TDAT", "TIME", "TRDA", "TORY", "IPLS", "TSIZ")],
     ],
 )
 def test_a_key_the_format_cannot_hold(fmt: Format, key: str) -> None:
@@ -258,9 +288,17 @@ def test_values_an_id3_frame_cannot_hold(key: str, values: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "values"), [("TDRC", ["2021"]), ("TDRC", ["2021-05-14T10:30"]), ("WOAR", ["u", "v"]), ("TIT2", ["a", "a"])]
+    ("key", "values"),
+    [
+        ("TDRC", ["2021"]),
+        ("TDRC", ["2021-05-14T10:30"]),
+        ("TDRC", ["2021-05-14 10:30:05"]),
+        ("WOAR", ["u", "v"]),
+        ("TIT2", ["a", "a"]),
+    ],
 )
 def test_values_an_id3_frame_holds(key: str, values: list[str]) -> None:
+    # TDRC with a time after a space is what mutagen reads; it writes it back as it is.
     assert value_error("ID3", key, values) is None
     assert value_error("FLAC", key, values) is None
 
@@ -280,7 +318,7 @@ def test_salmons_keys_rank_in_its_print_order() -> None:
         ("FLAC", "CATALOGNUMBER", "catno"),
         ("FLAC", "TITLE", None),
         ("ID3", "TPE2", "albumartist"),
-        ("ID3", "TYER", "date"),
+        ("ID3", "TDRC", "date"),
         ("ID3", "COMM::eng", "comment"),
         ("ID3", "COMM:iTunNORM:eng", None),
     ],

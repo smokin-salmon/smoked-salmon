@@ -177,6 +177,29 @@ def test_an_id3_value_the_frame_cannot_hold_is_refused() -> None:
     assert refused.value.line == text.split("\n").index("TDRC=May 2021") + 1
 
 
+def test_a_tag_left_as_the_file_holds_it_is_never_refused() -> None:
+    """Only a changed tag is checked: mutagen reads TDRC with a space, and a file may hold a comment in no language."""
+    files = {
+        "01.mp3": FileTags(
+            "ID3", (("TIT2", "One"), ("TDRC", "2021-05-14 12:30"), ("COMM::123", "x"), ("TXXX:MOOD", "calm")), ()
+        )
+    }
+    text = album_sheet(files).text().replace("TXXX:MOOD=calm", "TXXX:MOOD=quiet")
+
+    edited = read_sheet(parse_sheet(text), files)
+
+    assert dict(edited["01.mp3"])["TXXX:MOOD"] == "quiet"
+
+
+def test_a_changed_tag_is_still_checked() -> None:
+    files = {"01.mp3": FileTags("ID3", (("TIT2", "One"), ("COMM::123", "x")), ())}
+    text = album_sheet(files).text().replace("COMM::123=x", "COMM::123=y")
+    with pytest.raises(SheetError) as refused:
+        read_sheet(parse_sheet(text), files)
+    assert refused.value.line == text.split("\n").index("COMM::123=y") + 1
+    assert "COMM::123" in refused.value.message
+
+
 def test_composer_is_required_on_a_classical_release_only() -> None:
     def removing_composer(genre: str) -> None:
         files = {"01.flac": _flac(("TITLE", "One"), ("GENRE", genre), ("COMPOSER", "Bach"))}

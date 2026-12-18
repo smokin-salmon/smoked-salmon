@@ -134,8 +134,8 @@ def _fixed_by_label(tags: FileTags) -> dict[str, list[str]]:
 _Line = tuple[str, str, int, str]
 
 
-def _edit_lines(parsed: ParsedSheet, fmt: Format, files: dict[str, FileTags]) -> dict[str, list[_Line]]:
-    """The edit lines of each block, by heading, after checking the headings and the keys."""
+def _edit_lines(parsed: ParsedSheet, files: dict[str, FileTags]) -> dict[str, list[_Line]]:
+    """The edit lines of each block, by heading, after checking the headings."""
     sheet = parsed.sheet
     by_heading: dict[str, list[_Line]] = {}
     for block, header, numbers in zip(sheet.blocks, parsed.header_lines, parsed.line_numbers, strict=True):
@@ -143,11 +143,8 @@ def _edit_lines(parsed: ParsedSheet, fmt: Format, files: dict[str, FileTags]) ->
             raise SheetError(f"[{block.heading}] names no file of the album", line=header, heading=block.heading)
         lines = by_heading[block.heading] = []
         for line, number in zip(block.lines, numbers, strict=True):
-            if line.kind != "edit":
-                continue
-            if why := key_error(fmt, line.key):
-                raise SheetError(f"{line.key}: {why}", line=number, heading=block.heading)
-            lines.append((line.key, line.value, number, block.heading))
+            if line.kind == "edit":
+                lines.append((line.key, line.value, number, block.heading))
     for name in files:
         if name not in by_heading:
             raise SheetError("this file has no block: give it one, even with no line under it", heading=name)
@@ -155,16 +152,24 @@ def _edit_lines(parsed: ParsedSheet, fmt: Format, files: dict[str, FileTags]) ->
 
 
 def _check_file(fmt: Format, name: str, tags: FileTags, lines: list[_Line], header: int) -> None:
-    """Refuse a file's edited lines that its format can't hold, or that take a required tag away."""
+    """Refuse a file's edited lines that its format can't hold, or that take a required tag away.
+
+    Only the keys whose values the edit changes are checked: the others are not written, and a value as the file holds
+    it (a timestamp mutagen reads, a comment in an odd language) is kept whatever these checks would say of it.
+    """
     for key, _, number, heading in lines:
         if normal_key(fmt, key) in tags.locked:
             raise SheetError(f"{key} is read-only in {name}: it can't be edited here", line=number, heading=heading)
-    for key, (spelled, values) in _keys(fmt, tuple((line[0], line[1]) for line in lines)).items():
-        if why := value_error(fmt, spelled, values):
-            number, heading = next((line[2], line[3]) for line in reversed(lines) if normal_key(fmt, line[0]) == key)
-            raise SheetError(why, line=number, heading=heading)
     before = grouped(fmt, tags.editable)
     after = grouped(fmt, ((line[0], line[1]) for line in lines))
+    for key, (spelled, values) in _keys(fmt, tuple((line[0], line[1]) for line in lines)).items():
+        if before.get(key) == after[key]:
+            continue
+        number, heading = next((line[2], line[3]) for line in reversed(lines) if normal_key(fmt, line[0]) == key)
+        if why := key_error(fmt, spelled):
+            raise SheetError(f"{spelled}: {why}", line=number, heading=heading)
+        if why := value_error(fmt, spelled, values):
+            raise SheetError(why, line=number, heading=heading)
     classical = _classical(before.get(_GENRE[fmt], []))
     for key in required_keys(fmt, classical=classical):
         if any(value.strip() for value in before.get(key, [])) and not any(v.strip() for v in after.get(key, [])):
@@ -184,7 +189,7 @@ def read_sheet(parsed: ParsedSheet, files: dict[str, FileTags]) -> dict[str, Edi
     Raises SheetError, naming the line or the block, for a sheet that can't be written as it is.
     """
     fmt = next(iter(files.values())).format if files else "FLAC"
-    by_heading = _edit_lines(parsed, fmt, files)
+    by_heading = _edit_lines(parsed, files)
     headers = dict(zip((block.heading for block in parsed.sheet.blocks), parsed.header_lines, strict=True))
     edited: dict[str, Editable] = {}
     for name, tags in files.items():

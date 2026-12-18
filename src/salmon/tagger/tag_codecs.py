@@ -29,10 +29,16 @@ Editable = tuple[tuple[str, str], ...]
 # Vorbis comments that hold a picture: never edited as text.
 _PICTURE_COMMENTS = frozenset({"METADATA_BLOCK_PICTURE", "COVERART"})
 # What an ID3 timestamp frame takes (mutagen drops anything else when it saves).
-_TIMESTAMP = re.compile(r"\d{4}(-\d\d(-\d\d(T\d\d(:\d\d(:\d\d)?)?)?)?)?")
+# mutagen reads a time after a space and writes one given after a T or a space.
+_TIMESTAMP = re.compile(r"\d{4}(-\d\d(-\d\d([T ]\d\d(:\d\d(:\d\d)?)?)?)?)?")
+# The ID3v2.3 frames mutagen turns into v2.4 ones when it reads a file: one written would be gone on the next read.
+_V23_ONLY = {"TYER": "TDRC", "TDAT": "TDRC", "TIME": "TDRC", "TRDA": "TDRC", "TORY": "TDOR", "IPLS": "TIPL"}
+_V23_ONLY_NO_V24 = frozenset({"TSIZ"})
 # The picture types a file usually holds (ID3 and FLAC number them alike).
 _PICTURE_TYPES = {0: "other picture", 1: "file icon", 3: "front cover", 4: "back cover", 5: "leaflet", 6: "media"}
 _LANGUAGE = re.compile(r"[A-Za-z]{3}")
+# The longest key a fixed line shows.
+_LABEL = 60
 # The names the ID3 legend gives; any other frame is named by its mutagen docstring.
 _FRAME_NAMES = {
     "TIT2": "title",
@@ -40,7 +46,6 @@ _FRAME_NAMES = {
     "TPE2": "album artist",
     "TALB": "album",
     "TDRC": "date",
-    "TYER": "year",
     "TCON": "genre",
     "TCOM": "composer",
     "TPE3": "conductor",
@@ -67,7 +72,7 @@ _UPLOAD_FORM = {
         "GENRE": "genre",
         "COMMENT": "comment",
     },
-    "ID3": {"TALB": "album", "TPE2": "albumartist", "TDRC": "date", "TYER": "date", "TPUB": "label", "TCON": "genre"},
+    "ID3": {"TALB": "album", "TPE2": "albumartist", "TDRC": "date", "TPUB": "label", "TCON": "genre"},
 }
 
 
@@ -110,6 +115,12 @@ def _picture_type(number: int) -> str:
     return _PICTURE_TYPES.get(int(number), f"picture type {int(number)}")
 
 
+def _fixed_label(key: str) -> str:
+    """A key as a fixed line shows it: on one line, with no ": " (the sheet splits a fixed line there) and short."""
+    shown = "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in key).replace(": ", ":")
+    return shown if len(shown) <= _LABEL else f"{shown[: _LABEL - 3]}..."
+
+
 def _split_fixed(
     format: Format, lines: list[tuple[str, str, str | None]]
 ) -> tuple[Editable, list[tuple[str, str]], frozenset[str]]:
@@ -118,7 +129,7 @@ def _split_fixed(
     locked = frozenset(normal_key(format, key) for key, _, summary in lines if summary is not None)
     editable = tuple((key, value) for key, value, _ in lines if normal_key(format, key) not in locked)
     fixed = [
-        (key, summary if summary is not None else quoted(value))
+        (_fixed_label(key), summary if summary is not None else quoted(value))
         for key, value, summary in lines
         if normal_key(format, key) in locked
     ]
@@ -182,7 +193,9 @@ def _id3_tags(mut: Any) -> FileTags:
     for frame in (mut.tags or {}).values():
         key = _id3_form_key(frame)
         if key is None:
-            lines.append((frame.HashKey, "", _id3_summary(frame)))
+            # A PRIV frame's HashKey holds its binary data: its owner names it.
+            label = f"PRIV:{frame.owner}" if frame.FrameID == "PRIV" else frame.HashKey
+            lines.append((label, "", _id3_summary(frame)))
             continue
         for value in _id3_values(frame):
             unwritable = key_problem(key) or not _writable_value(value)
@@ -275,6 +288,10 @@ def _id3_key_error(key: str) -> str | None:
     frame_class = id3.Frames.get(frame_id)
     if frame_class is None:
         return f"{frame_id} is not an ID3 frame"
+    if (v24 := _V23_ONLY.get(frame_id)) is not None:
+        return f"{frame_id} is an ID3v2.3 frame, which salmon reads as {v24}: write {v24}"
+    if frame_id in _V23_ONLY_NO_V24:
+        return f"{frame_id} is an ID3v2.3 frame that ID3v2.4 dropped"
     if frame_id in ("TXXX", "WXXX"):
         return None if colon else f"{frame_id} takes a name: {frame_id}:<name>"
     if frame_id in ("COMM", "USLT"):
