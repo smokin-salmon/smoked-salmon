@@ -1,4 +1,108 @@
-current = "0.25.0"
+current = "0.26.0"
+
+[[changelog]]
+version = "0.26.0"
+date = "2026-12-18"
+notes = """
+
+This release is about making salmon fit your setup. You can write your own description templates, run your own scripts on the album during an upload, and give each tracker its own download folder. RED and OPS now work with an API key alone, without the session cookie. Before a CD rip goes into an existing group, salmon compares its log with the group's logs and warns of a likely dupe or trump. `cross-upload` can upload a torrent's missing conversions to the tracker it is on. A retag lets you choose which tags it changes, and writes an `ALBUMARTISTS` tag. Discogs, MusicBrainz and Apple Music now give their own credits, so fewer releases come out with the wrong main artists.
+
+## ⚠️ Behaviour changes
+
+- **A CD FLAC with a rip log is compared with the group's logs before it goes up** to RED or OPS. salmon fetches the logs of the group's CD FLACs with your track count and names each torrent within the tracker's reporting thresholds, as a likely dupe or a likely trump. When one is, it asks "Upload anyway?" (default yes; not asked with `-yyy`). A CD FLAC of the group with no log is named too, without a request. To turn it off, set `compare_rip_logs = false` under `[upload]`. Thanks @cy1der for the request
+- **A retag writes an `ALBUMARTISTS` tag** in FLAC and MP3 files (and MP3s made from them), with one value per main artist of the album, so library servers such as Navidrome list the album under each artist. `ALBUMARTIST` is unchanged. On a various artists album nothing is written, and an `ALBUMARTISTS` already there is removed; to write every main artist there too, set `album_artists_when_various = true` under `[upload.formatting]`. M4A files get no `ALBUMARTISTS`.
+- **Uploading only transcodes that cite the edition's FLAC** (`m` at the group question, or `--skip-flac-upload`) now checks that your files are that torrent's: the same audio files, by name and size. When they differ, salmon shows the differences and asks whether they are the same rip (default no). On no, and always with `-yyy`, the transcodes are described as made from your own FLAC instead of citing the torrent. To cite it anyway, answer yes.
+
+## ✨ New Features & Improvements
+
+- **Your own description templates.** Set `templates_dir` under `[upload.description]` (for example `~/.config/smoked-salmon/templates`, or `/config/templates` in Docker). A file there named like one of salmon's templates (`group_description.bbcode.j2`, `torrent_description.bbcode.j2`, `links.bbcode.j2`, `spectrals.bbcode.j2`) replaces it; copy salmon's and edit it. Every value a description shows is a variable, listed in [docs/description-templates.md](https://github.com/smokin-salmon/smoked-salmon/blob/master/docs/description-templates.md). salmon's upload footer is always added. Without the setting, descriptions are exactly as before. Thanks @cy1der
+- **Your own scripts during an upload.** Under `[upload.scripts]`, `pre_upload` runs a program on the album folder before salmon reads anything, and `pre_torrent` runs one after the "upload the torrent?" question, before anything goes up (it may change any file but the audio). Each is a list, the program then its arguments, and salmon adds the folder's path. A failed script asks whether to run it again. On a library album they run on salmon's copy. See the comments in `config.reference.toml`. Thanks @cy1der for the request
+- **A download folder per tracker.** Set `download_directory` under `[tracker.red]`, `[tracker.ops]` and so on. `salmon up -t RED,OPS` puts the album in RED's folder, then hardlinks or copies it into OPS's just before the OPS upload; a conversion is encoded once and placed the same way. Thanks @SomeCrab163
+- **RED and OPS work with an API key alone.** `session` can be left out of their tracker table. The steps that need the cookie then send nothing and print what to do by hand: the lossy approval report prints its link and text, and spectrals for the description print the BBCode to paste. `salmon checkconf -t` says "Session cookie: not set". DIC still needs its cookie.
+- **`salmon cross-upload ID RED RED --conversions V0,320`** (the same tracker twice) uploads only a FLAC torrent's missing conversions, into its own group and edition, without looking the release up again. It needs a conversion option (`--conversions`, `--transcode`, `--downconvert` or `--all`). Also in salmon web. Thanks @rpgdev for the question
+- **`salmon cross-upload` no longer refuses a folder with files the source torrent doesn't list,** such as an `origin.yaml`. The new torrent holds exactly the source torrent's files, and the others are left out of it and its conversions, never moved or deleted. The plan names them.
+- **Choose which tags a retag changes.** "Would you like to auto-tag the files with the updated metadata?" gains `[s]elect`, which lists the tags the retag would change and lets you keep any of them as the files have them. Later passes in the same upload remember the choice.
+- **Better credits from stores.**
+  - Discogs: the artists and roles a track credits are now taken as Discogs states them, and three more kinds of remix credit are read. Thanks @statelycurmudgeon
+  - MusicBrainz: its relations credit conductors, chorus masters and remixers, and on a classical release its works credit the composers, named in the Latin alphabet. Thanks @rodbegbie
+- **Seven more stores have a name and icon** on a description's Source line and in More info: Amazon Music, EVEN, HDtracks, HDTT, SoundCloud, Spotify and YouTube Music. Apple Music, Beatport and Deezer have their current icons. Thanks @cy1der
+
+## 🐛 Bug Fixes
+
+- **Apple Music gives each artist separately:** "A & B" is two artists, while Simon & Garfunkel stays one. Thanks @SubhrajyotiSen
+- **Discogs' "Special Guest" credits the artists after it as guests,** not main artists. Thanks @eapiova
+- **Spotify and other store links are no longer taken for Bandcamp links,** in descriptions or at the metadata prompt. Thanks @cy1der
+- **Renaming files works on volumes that give each name of a file its own inode number,** such as sshfs, mergerfs and CIFS/SMB shares. salmon used to stop with "The file changed during its rename", or refuse a case-only rename. Thanks @PlusMinus0 and @saveondisc for the reports
+- **A retag no longer removes an album tag you had,** such as your own `LABEL`, when a later pass drops it from the metadata. salmon only removes the tags it wrote.
+- **"Would you like to upload the torrent?" is asked on the files as they will go up:** the embedded pictures are fixed first, so the "exceed RED's 1 MiB limit" warning shows before you answer. The torrent notes question comes before it too. Thanks @SomeCrab163
+- **An API key without the Requests scope no longer fails the upload.** salmon says why and skips the request search. Thanks @eapiova
+- **Terminal spectrals no longer stay on screen** after the viewer closes (seen in Ghostty with Kitty graphics). Thanks @cy1der
+- **salmon web's Search page:** the Tracks box is styled like the other fields.
+
+## 🔒 Tracker & Security Improvements
+
+- **The rip log comparison only reads, and is capped per group:** against groups of up to 30 CD FLACs it sent at most 4 requests per tracker. A torrent whose logs would go past the cap is listed as not compared.
+- **RED and OPS no longer need the session cookie stored** when you use an API key, and nothing that needs the cookie is sent without it.
+- **The check before citing the edition's FLAC sends no request:** it reads the file list from the group salmon already fetched.
+
+## What's Changed
+* Pin the version in the config warning-period tests, which failed once 0.25.0 refused the old keys by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1217
+* Judge The Graduate's and Settle's release main, with names right as main on their own tracks by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1218
+* Add a download_directory per tracker (#1056) by @SomeCrab163 in https://github.com/smokin-salmon/smoked-salmon/pull/1215
+* Carry each store's claims to the merge in one `claims` key by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1219
+* Judge a store's scrape used alone track by track in the casebook by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1220
+* Casebook: the composer who performs and the soloist who directs, and two judge fixes by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1222
+* Casebook: say what is open as open, and fix six cases' prose by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1223
+* Ask the upload question after the embedded pictures are fixed by @SomeCrab163 in https://github.com/smokin-salmon/smoked-salmon/pull/1224
+* Upload a torrent's missing conversions to its own tracker with cross-upload ID TRACKER TRACKER by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1229
+* Rename a file on a volume that gives each name its own inode (#1226) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1227
+* Bump the minor-and-patch group with 5 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1237
+* Update uv-build requirement from <0.14.0,>=0.13.9 to >=0.13.10,<0.14.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1238
+* Make the session cookie optional for RED and OPS with an API key by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1233
+* Run the user's scripts on the album during an upload by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1239
+* Bump astral-sh/uv from 0.13.10 to 0.13.12 in the minor-and-patch group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1235
+* Bump the minor-and-patch group in /webui with 4 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1236
+* Style the Tracks box on salmon web's Search page by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1241
+* Ask before citing the edition's FLAC when your files are not its own by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1242
+* Write an ALBUMARTISTS tag with one value per album artist by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1243
+* Follow up #1243: ALBUMARTISTS preview, printout and a release with no main artist by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1246
+* Leave files the source torrent doesn't list out of a cross-upload by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1245
+* Read Apple Music artists from the API  by @SubhrajyotiSen in https://github.com/smokin-salmon/smoked-salmon/pull/1150
+* Choose which tags a retag changes (#1240) by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1247
+* Record only the album tags a retag changed by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1250
+* Compare a CD FLAC's rip log with the group's before uploading by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1249
+* Discogs states its credits, and reads three qualified remix credits by @statelycurmudgeon in https://github.com/smokin-salmon/smoked-salmon/pull/1230
+* Rename a file's case on a CIFS share giving each name its own inode by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1251
+* Bump python from `e48f59c` to `168d3a5` by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1256
+* Bump the minor-and-patch group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1258
+* Update uv-build requirement from <0.14.0,>=0.13.10 to >=0.13.12,<0.14.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1253
+* Bump the minor-and-patch group with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1252
+* Update msgspec[toml] requirement from >=0.22.0 to >=0.23.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1254
+* Add source icons for seven new sources and refresh the icons of three by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1261
+* MusicBrainz states its credits, and its relations decide a track's roles (#1136) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1248
+* Bump the minor-and-patch group in /webui with 4 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1257
+* Stop reading Spotify and other store links as Bandcamp links by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1260
+* Skip the rename tests that need two cases where the volume ignores case by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1265
+* Bump astral-sh/uv from 0.13.12 to 0.13.14 in the minor-and-patch group across 1 directory by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1255
+* Fix terminal spectrals that stay on screen after the viewer closes by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1267
+* MusicBrainz credits composers on classical releases (#1136) by @rodbegbie in https://github.com/smokin-salmon/smoked-salmon/pull/1266
+* Explain torrent_name_normalization for macOS with a client on Linux by @redusys in https://github.com/smokin-salmon/smoked-salmon/pull/1264
+* Write descriptions from built-in templates, given what they say as data by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1263
+* Let users replace the description templates from a folder of their own by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1271
+* Update uv-build requirement from <0.14.0,>=0.13.12 to >=0.13.14,<0.14.0 by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1274
+* Bump the minor-and-patch group with 4 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1273
+* Decide which links are other stores' from their host, not a regex by @cy1der in https://github.com/smokin-salmon/smoked-salmon/pull/1269
+* Read a Discogs "Special Guest" join as making the artists after it guests by @eapiova in https://github.com/smokin-salmon/smoked-salmon/pull/1277
+* Skip the request search when the API key lacks the Requests scope by @eapiova in https://github.com/smokin-salmon/smoked-salmon/pull/1278
+* Bump ruff from 0.17.6 to 0.17.7 in the dev-tools group by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1272
+* Bump the minor-and-patch group in /webui with 2 updates by @dependabot[bot] in https://github.com/smokin-salmon/smoked-salmon/pull/1275
+
+## New Contributors
+* @eapiova made their first contribution in https://github.com/smokin-salmon/smoked-salmon/pull/1277
+
+**Full Changelog**: https://github.com/smokin-salmon/smoked-salmon/compare/0.25.0...0.26.0
+
+"""
 
 [[changelog]]
 version = "0.25.0"
