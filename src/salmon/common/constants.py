@@ -44,8 +44,9 @@ _BRACKETS = rf"[\(\[\{{](?:{_NO_BRACKET}|[\(\[\{{]{_NO_BRACKET}*[\)\]\}}])*[\)\]
 # that start with a bracket, are read as before, up to the first closing bracket.
 _GUESTS = rf"{_NO_BRACKET}+(?:{_BRACKETS}|[\(\[\{{][^\)\]\}}]*)?|[^\)\]\}}]+"
 RE_FEAT = re.compile(rf" [\(\[\{{]?(?:f(?:ea)?t(?:uring)?\.?|with\.) ({_GUESTS})[\)\]\}}]?", flags=re.IGNORECASE)
-# A join phrase between credited artists that makes those after it guests: " feat. ", " ft. ", " featuring ".
-RE_FEAT_JOIN = re.compile(r"(?:feat|featuring|ft)\.?", flags=re.IGNORECASE)
+# A join phrase between credited artists that makes those after it guests: " feat. ", " ft. ", " featuring ", and
+# Discogs' " Special Guest " (optionally after "With"/"And": "With Special Guest"), which only ever introduces guests.
+RE_FEAT_JOIN = re.compile(r"(?:feat|featuring|ft)\.?|(?:(?:with|and|&) )?special guests?", flags=re.IGNORECASE)
 # Only a whole (…) or […] ending the title's line, after its text, is a useless version: a word of the title stays.
 RE_USELESS_VERSION = re.compile(
     r"(?<=\S)[ \t]*(?:(?P<paren>\()|\[)[ \t]*(?P<version>"
