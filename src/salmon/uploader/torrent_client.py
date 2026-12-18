@@ -83,6 +83,7 @@ def _qbittorrent_add_succeeded(result: object) -> bool:
 
 
 # A Basic challenge anywhere in the header: a proxy may list Digest or Bearer before it.
+_QUOTED_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 _BASIC_CHALLENGE = re.compile(r"(?:^|[\s,])basic(?:[\s,]|$)", re.IGNORECASE)
 
 
@@ -97,7 +98,9 @@ class _ProxyAskedForLogin:
         self.asked = False
 
     def __call__(self, response, *_args, **_kwargs):
-        if response.status_code == 401 and _BASIC_CHALLENGE.search(response.headers.get("WWW-Authenticate", "")):
+        if response.status_code == 401 and _BASIC_CHALLENGE.search(
+            _QUOTED_STRING.sub('""', response.headers.get("WWW-Authenticate", ""))
+        ):
             self.asked = True
         return response
 

@@ -235,3 +235,14 @@ def test_qbittorrent_never_falls_back_from_https_to_http(monkeypatch, messages) 
     TorrentClientGenerator.parse_libtc_url("qbittorrent+https://q:p@h.example/qbittorrent", "u:p")
 
     assert seen["FORCE_SCHEME_FROM_HOST"] is True
+
+
+def test_the_word_basic_inside_a_quoted_parameter_is_not_a_basic_challenge() -> None:
+    hook = tc._ProxyAskedForLogin()
+
+    class Response:
+        status_code = 401
+        headers = {"WWW-Authenticate": 'Digest realm="a basic realm", nonce="n"'}
+
+    hook(Response())
+    assert hook.asked is False
