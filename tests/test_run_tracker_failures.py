@@ -118,6 +118,26 @@ def test_request_search_failing_on_a_later_tracker(monkeypatch, capsys, dirs) ->
     assert (code, _upload_posts(tracker)) == (3, 1), out
 
 
+class ScopeLess(FakeTracker):
+    """Answers the request search as a Gazelle site answers an API key made without the Requests scope."""
+
+    async def _handle(self, request: web.Request) -> web.StreamResponse:
+        if request.query.get("action") == "requests":
+            return web.json_response({"status": "failure", "error": "bad api scope"}, status=403)
+        return await super()._handle(request)
+
+
+def test_request_search_the_key_may_not_make_is_skipped(monkeypatch, capsys, dirs) -> None:  # noqa: F811
+    tracker = ScopeLess()
+
+    code, out = _up(monkeypatch, capsys, dirs, tracker)
+
+    assert TRACEBACK not in out, out
+    assert "Not searching RED's requests: your API key lacks the Requests scope" in out, out
+    assert "Upload to RED failed" not in out, out
+    assert (code, _upload_posts(tracker)) == (0, 1), out
+
+
 # A failure at the certificate: the same hint wherever it ends a tracker's turn
 
 
