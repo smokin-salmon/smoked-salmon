@@ -25,6 +25,7 @@ import msgspec
 from salmon import interaction
 from salmon.common.strings import numeric_id
 from salmon.interaction import Options
+from salmon.sheet import Sheet
 
 # An http:// or https:// URL, in one piece: the only link a card shows, and the only text a typed question takes
 # besides an ID.
@@ -271,7 +272,9 @@ class WebInteraction:
             raise click.Abort()
         return value
 
-    async def edit(self, text: str, *, editor: str | None = None, extension: str = ".txt") -> str | None:
+    async def edit(
+        self, text: str, *, editor: str | None = None, extension: str = ".txt", sheet: Sheet | None = None
+    ) -> str | None:
         error: str | None = None
         while True:
             answer = await self._asker.ask(

@@ -3,6 +3,7 @@
 The runs go against the local fake tracker of helpers.uploader_dry_run and a fake image host, never a real one.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from test_uploader_dry_run import (
 import salmon.common
 import salmon.trackers
 from salmon import cfg, interaction
+from salmon.sheet import Sheet, SheetBlock, SheetLine
 from salmon.tagger import foldername
 from salmon.uploader import spectrals
 
@@ -154,6 +156,39 @@ def test_the_terminal_implementation_hands_each_argument_to_asyncclick(monkeypat
         ("confirm", ("Sure?",), {"default": True, "abort": True}),
         ("edit", ("text",), {"editor": "vim", "extension": ".json"}),
     ]
+
+
+def test_the_terminal_opens_the_text_and_ignores_the_sheet(monkeypatch) -> None:
+    calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def edit(*args: Any, **kwargs: Any) -> str:
+        calls.append((args, kwargs))
+        return "edited"
+
+    monkeypatch.setattr(click, "edit", edit)
+    sheet = Sheet(blocks=(SheetBlock("a", (SheetLine("K", "v"),)),))
+
+    assert anyio.run(partial(interaction.edit, sheet.text(), sheet=sheet)) == "edited"
+    assert calls == [((sheet.text(),), {"editor": None, "extension": ".txt"})]
+
+
+def test_edit_hands_the_sheet_to_the_implementation() -> None:
+    received: list[Sheet | None] = []
+
+    class Drawing(Scripted):
+        async def edit(self, text: str, **kwargs: Any) -> str | None:
+            received.append(kwargs["sheet"])
+            return text
+
+    sheet = Sheet(blocks=(SheetBlock("a"),))
+
+    async def ask() -> None:
+        with interaction.using(Drawing([])):
+            await interaction.edit(sheet.text(), sheet=sheet)
+            await interaction.edit("plain")
+
+    anyio.run(ask)
+    assert received == [sheet, None]
 
 
 def test_the_terminal_viewer_waits_for_enter_through_the_terminal(monkeypatch) -> None:
