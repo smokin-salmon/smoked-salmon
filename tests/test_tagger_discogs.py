@@ -922,6 +922,28 @@ def test_discogs_feat_join_spellings() -> None:
         assert parse_artists([], track) == [("Lead", "main"), ("Guest", "guest")], join
 
 
+def test_discogs_special_guest_join_makes_following_artists_guests() -> None:
+    # Discogs release 3896607: "Parco Della Musica Jazz Orchestra Special Guest Irene Grandi, Simona Bencini".
+    release_artists = [
+        artist("Parco Della Musica Jazz Orchestra", "Special Guest"),
+        artist("Irene Grandi", ","),
+        artist("Simona Bencini"),
+    ]
+
+    assert parse_artists(release_artists, {}) == [
+        ("Parco Della Musica Jazz Orchestra", "main"),
+        ("Irene Grandi", "guest"),
+        ("Simona Bencini", "guest"),
+    ]
+
+
+def test_discogs_special_guest_join_spellings() -> None:
+    for join in ("Special Guest", "special guest", "Special Guests", "With Special Guest", "And Special Guest"):
+        track = {"artists": [artist("Lead", join), artist("Guest")]}
+
+        assert parse_artists([], track) == [("Lead", "main"), ("Guest", "guest")], join
+
+
 def test_discogs_feat_join_applies_to_release_artists_without_track_artists() -> None:
     release_artists = [artist("Lead", "Feat."), artist("Guest")]
 
