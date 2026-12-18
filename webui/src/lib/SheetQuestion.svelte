@@ -29,9 +29,10 @@
     text: string
   }
 
-  // The drafts of the last answer sent. The panel drops this component when the answer is taken and draws a new one
-  // for the question asked again, so they are kept here, out of its life.
-  let draft: Draft | null = null
+  // The drafts of each job's last answer sent, by job: two jobs may show the same sheet. The panel drops this
+  // component when the answer is taken and draws a new one for the question asked again, so they are kept here, out
+  // of its life.
+  const drafts = new Map<string, Draft>()
   // Unique across those components: a draft's rows keep their ids.
   let nextId = 0
 </script>
@@ -47,11 +48,18 @@
    * copy; it checks the rest, and asks again with an error if it cannot write it.
    */
   let {
+    jobId,
     q,
     sheet,
     sending,
     send,
-  }: { q: Question; sheet: Sheet; sending: boolean; send: (value: string | null | EditedBlock[]) => void } = $props()
+  }: {
+    jobId: string
+    q: Question
+    sheet: Sheet
+    sending: boolean
+    send: (value: string | null | EditedBlock[]) => void
+  } = $props()
 
   const LONG = 80
   let tab = $state<'grid' | 'text'>('grid')
@@ -86,7 +94,8 @@
   $effect(() => {
     if (q.id === lastQuestionId) return
     lastQuestionId = q.id
-    const again = q.error ? draft : null
+    const again = q.error ? drafts.get(jobId) : undefined
+    drafts.delete(jobId)
     if (again && again.sheet === JSON.stringify(sheet)) {
       cards = again.cards
       text = again.text
@@ -164,7 +173,7 @@
 
   function save() {
     if (sending) return
-    draft = { sheet: JSON.stringify(sheet), tab, cards: $state.snapshot(cards), text }
+    drafts.set(jobId, { sheet: JSON.stringify(sheet), tab, cards: $state.snapshot(cards), text })
     send(tab === 'text' ? text : edited())
   }
 

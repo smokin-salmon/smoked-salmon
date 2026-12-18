@@ -112,7 +112,7 @@
         </button>
       </div>
     {:else if q.kind === 'edit' && q.sheet}
-      <SheetQuestion {q} sheet={q.sheet} {sending} {send} />
+      <SheetQuestion jobId={job.id} {q} sheet={q.sheet} {sending} {send} />
     {:else if q.kind === 'edit'}
       <textarea bind:value={editText} rows={Math.min(24, Math.max(6, editText.split('\n').length + 1))}></textarea>
       <div class="row actions">
