@@ -282,3 +282,16 @@ def test_a_long_unterminated_quote_is_handled_in_one_pass() -> None:
 
     assert _asked(header) is False
     assert time.monotonic() - started < 5
+
+
+def test_without_the_key_qbittorrent_api_still_detects_the_scheme(monkeypatch, messages) -> None:
+    monkeypatch.setenv("NO_PROXY", "*")
+    plain = FakeProxy(("anyone", "any"))
+    plain.expected = None  # type: ignore[assignment]  # a server asking for no login
+    try:
+        # An https URL in front of a plain-http qBittorrent: the library's probe falls back to http, as before.
+        client = TorrentClientGenerator.parse_libtc_url(f"qbittorrent+https://qbit:qbitpass@{plain.host}/qbittorrent")
+
+        assert client.client is not None
+    finally:
+        plain.close()

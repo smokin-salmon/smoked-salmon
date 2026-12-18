@@ -120,8 +120,9 @@ class QBittorrentClient(TorrentClient):
                 username=self.username,
                 password=self.password,
                 REQUESTS_ARGS=requests_args,
-                # An https URL stays https: a failed probe must not retry over http with the proxy's login.
-                FORCE_SCHEME_FROM_HOST=True,
+                # With a proxy login, an https URL stays https: a failed probe must not retry over http with it.
+                # Without one, qbittorrent-api keeps detecting the scheme, as it always has.
+                FORCE_SCHEME_FROM_HOST=bool(self.proxy_credentials) and url.lower().startswith("https"),
             )
             qbt_client.auth_log_in()
 
