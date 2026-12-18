@@ -114,7 +114,8 @@ class QBittorrentClient(TorrentClient):
             # A proxy in front of the client asks for its own login, as HTTP basic auth on every request.
             requests_args: dict = {"hooks": {"response": [proxy_asked]}}
             if self.proxy_credentials:
-                requests_args["auth"] = self.proxy_credentials
+                # requests encodes str credentials as Latin-1; bytes go out as they are, in UTF-8 like ruTorrent's.
+                requests_args["auth"] = tuple(part.encode("utf-8") for part in self.proxy_credentials)
             qbt_client = qbittorrentapi.Client(
                 host=url,
                 username=self.username,

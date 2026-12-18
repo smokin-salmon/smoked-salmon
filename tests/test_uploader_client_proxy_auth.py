@@ -117,7 +117,7 @@ def test_a_wrong_qbittorrent_password_behind_the_proxy_keeps_its_message(proxy, 
 def test_a_config_without_the_key_sends_no_authorization_header(monkeypatch, messages) -> None:
     monkeypatch.setenv("NO_PROXY", "*")
     open_box = FakeProxy(("anyone", "any"))
-    open_box.expected = None  # type: ignore[assignment]  # never equal to a header: this box refuses everything
+    open_box.expected = None  # type: ignore[assignment]  # an unauthenticated server: only a request with no Authorization header matches
     try:
         TorrentClientGenerator.parse_libtc_url(QBIT_LOGIN.format(host=open_box.host))
         assert open_box.authorizations == [None]
@@ -295,3 +295,16 @@ def test_without_the_key_qbittorrent_api_still_detects_the_scheme(monkeypatch, m
         assert client.client is not None
     finally:
         plain.close()
+
+
+def test_a_proxy_login_outside_latin_1_is_sent_in_utf_8(monkeypatch, messages) -> None:
+    monkeypatch.setenv("NO_PROXY", "*")
+    fake = FakeProxy(("u", "p"))
+    fake.expected = "Basic " + base64.b64encode("u:p\u0101ss".encode()).decode()
+    try:
+        client = TorrentClientGenerator.parse_libtc_url(QBIT_LOGIN.format(host=fake.host), "u:p%C4%81ss")
+
+        assert client.client is not None
+        assert "p\u0101ss" not in "\n".join(messages)
+    finally:
+        fake.close()
