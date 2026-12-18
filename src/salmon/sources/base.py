@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from random import choice
 from string import Formatter
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 import aiohttp
 import msgspec
@@ -50,12 +50,20 @@ class IdentData(msgspec.Struct, frozen=True):
     source: str
 
 
+class LinkPattern(Protocol):
+    """A store's link pattern, as callers use it: a compiled pattern, or one that also reads the host (Bandcamp's)."""
+
+    def match(self, string: str, /) -> re.Match[str] | None: ...
+
+    def search(self, string: str, /) -> re.Match[str] | None: ...
+
+
 class BaseScraper:
     """Base class for metadata scrapers."""
 
     url: str = ""
     site_url: str = ""
-    regex: re.Pattern[str]
+    regex: LinkPattern
     release_format: str = ""
     get_params: dict[str, Any] | None = None
     is_json_api: bool = True
