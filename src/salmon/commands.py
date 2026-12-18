@@ -506,7 +506,9 @@ async def _test_seedbox_connections() -> None:
 
         try:
             # Test the torrent client initialization
-            torrent_client = TorrentClientGenerator.parse_libtc_url(seedbox_config.torrent_client)
+            torrent_client = TorrentClientGenerator.parse_libtc_url(
+                seedbox_config.torrent_client, seedbox_config.torrent_client_proxy_auth
+            )
             if torrent_client.client is None:
                 click.secho("    ✖ Torrent client connection failed", fg="red", bold=True)
             else:

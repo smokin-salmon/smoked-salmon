@@ -42,7 +42,7 @@ class _Run:
         monkeypatch.setattr(sb.click, "secho", self._secho)
         self.lines: list[str] = []
 
-        def parse(url: str) -> object:
+        def parse(url: str, _proxy_auth: str = "") -> object:
             if url.removeprefix("fake://") in self.unconfigured:
                 raise RuntimeError("cannot log in")
             return object()

@@ -240,6 +240,13 @@
 # deluge://username:password@127.0.0.1:58664
 # qbittorrent+http://username:password@127.0.0.1:8080
 # torrent_client = ""
+# A proxy in front of the torrent client that asks for its own login (HTTP basic auth: swizzin's nginx in front of
+# qBittorrent, a password-protected ruTorrent), as "user:pass", percent-encoded like the URL's. Sent on every request
+# to the client. The user and password in torrent_client stay the client's own login, and may differ. For ruTorrent it
+# replaces the URL's, which is otherwise sent as basic auth. Not used for Deluge or Transmission.
+# Example, swizzin: torrent_client = "qbittorrent+https://user:pass@box.example.com/qbittorrent", with the same
+# user and password (or the proxy's own) here.
+# torrent_client_proxy_auth = ""
 # Save path given to the torrent client. For "rclone", also the folder the release is copied to on the
 # remote (--sftp-path-override in extra_args changes the path given to the client). For "local", leave
 # empty to use the tracker's download_directory, else the global one. A "local" seedbox that sets it can't serve

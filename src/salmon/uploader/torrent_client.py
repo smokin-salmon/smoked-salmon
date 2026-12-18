@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 import xmlrpc.client
 from collections.abc import Mapping
 from urllib.parse import unquote, urlparse
@@ -15,6 +16,14 @@ from salmon.common.redaction import redact_client_url, redact_secrets, url_secre
 REQUEST_TIMEOUT = 60  # Seconds per socket operation
 
 
+def split_proxy_auth(proxy_auth: str) -> tuple[str, str] | None:
+    """The user and password of a torrent_client_proxy_auth ("user:pass", each percent-decoded), None when unset."""
+    if not proxy_auth:
+        return None
+    user, _, password = proxy_auth.partition(":")
+    return unquote(user), unquote(password)
+
+
 class TorrentClient:
     def __init__(
         self,
@@ -24,6 +33,7 @@ class TorrentClient:
         scheme: str | None = None,
         host: str | None = None,
         port: int | None = None,
+        proxy_auth: str = "",
     ):
         self.username = username
         self.password = password
@@ -31,6 +41,9 @@ class TorrentClient:
         self.scheme = scheme
         self.host = host
         self.port = port
+        # The login of a proxy in front of the client, "user:pass" as the config has it. Empty: none.
+        self.proxy_auth = proxy_auth
+        self.proxy_credentials = split_proxy_auth(proxy_auth)
 
         # Logging in reaches the client: a dry run neither logs in nor adds anything.
         if dryrun.active():
@@ -40,7 +53,11 @@ class TorrentClient:
 
     def _redact(self, text: str) -> str:
         """Mask this client's password and its URL's path wherever an error repeats them, then the usual patterns."""
-        return redact_secrets(text, known=[self.password, *url_secrets(self.url or "")])
+        proxy_secrets = [
+            self.proxy_auth.partition(":")[2],
+            *(self.proxy_credentials[1:] if self.proxy_credentials else []),
+        ]
+        return redact_secrets(text, known=[self.password, *proxy_secrets, *url_secrets(self.url or "")])
 
     def login(self):
         raise NotImplementedError
@@ -65,19 +82,71 @@ def _qbittorrent_add_succeeded(result: object) -> bool:
     return result == "Ok."
 
 
+# A Basic challenge anywhere in the header: a proxy may list Digest or Bearer before it.
+_QUOTED_STRING = re.compile(r'"(?:[^"\\]|\\.)*"?')
+_BASIC_CHALLENGE = re.compile(r"(?:^|[\s,])basic(?=[\s,]|$)(?!\s*=)", re.IGNORECASE)
+
+
+class _ProxyAskedForLogin:
+    """A requests response hook noting a 401 with `WWW-Authenticate: Basic`: a proxy's ask, not qBittorrent's.
+
+    qbittorrent-api turns every refused login into a bare LoginFailed, 401 or not, so the answer's headers are
+    gone by the time salmon sees the error.
+    """
+
+    def __init__(self) -> None:
+        self.asked = False
+
+    def __call__(self, response, *_args, **_kwargs):
+        if response.status_code == 401 and _BASIC_CHALLENGE.search(
+            _QUOTED_STRING.sub('""', response.headers.get("WWW-Authenticate", ""))
+        ):
+            self.asked = True
+        return response
+
+
 class QBittorrentClient(TorrentClient):
     def login(self):
+        proxy_asked = _ProxyAskedForLogin()
         try:
             click.secho("Attempting to connect to qBittorrent...", fg="yellow")
             url = str(self.url) if self.url else ""
-            qbt_client = qbittorrentapi.Client(host=url, username=self.username, password=self.password)
+            # A proxy in front of the client asks for its own login, as HTTP basic auth on every request.
+            requests_args: dict = {"hooks": {"response": [proxy_asked]}}
+            if self.proxy_credentials:
+                # requests encodes str credentials as Latin-1; bytes go out as they are, in UTF-8 like ruTorrent's.
+                requests_args["auth"] = tuple(part.encode("utf-8") for part in self.proxy_credentials)
+            qbt_client = qbittorrentapi.Client(
+                host=url,
+                username=self.username,
+                password=self.password,
+                REQUESTS_ARGS=requests_args,
+                # With a proxy login, an https URL stays https: a failed probe must not retry over http with it.
+                # Without one, qbittorrent-api keeps detecting the scheme, as it always has.
+                FORCE_SCHEME_FROM_HOST=bool(self.proxy_credentials) and url.lower().startswith("https"),
+            )
             qbt_client.auth_log_in()
 
             click.secho("Successfully connected to qBittorrent", fg="green")
             return qbt_client
 
         except qbittorrentapi.LoginFailed:
-            click.secho("INCORRECT QBIT LOGIN CREDENTIALS", fg="red", bold=True)
+            if proxy_asked.asked and self.proxy_credentials:
+                click.secho(
+                    "The proxy in front of qBittorrent refused torrent_client_proxy_auth (HTTP basic auth): "
+                    "check its user and password.",
+                    fg="red",
+                    bold=True,
+                )
+            elif proxy_asked.asked:
+                click.secho(
+                    "A proxy in front of qBittorrent asked for its own login (HTTP basic auth): set "
+                    'torrent_client_proxy_auth = "user:pass" on this [[seedbox]].',
+                    fg="red",
+                    bold=True,
+                )
+            else:
+                click.secho("INCORRECT QBIT LOGIN CREDENTIALS", fg="red", bold=True)
             return None
         except qbittorrentapi.APIConnectionError as e:
             click.secho(f"APIConnectionError: {self._redact(str(e))}", fg="red", bold=True)
@@ -219,7 +288,20 @@ class DelugeClient(TorrentClient):
 
 # xmlrpc.client has no timeout, so a server that accepts the connection and never answers would hang the run. It's
 # the connection that is bounded, before it connects.
-class _TimeoutTransport(xmlrpc.client.Transport):
+class _BasicAuthMixin:
+    """Sends HTTP basic auth on every request of an XML-RPC transport, as a proxy or ruTorrent's web server asks."""
+
+    auth: tuple[str, str] | None = None
+
+    def get_host_info(self, host):
+        host, extra_headers, x509 = super().get_host_info(host)  # type: ignore[misc]
+        if self.auth:
+            token = base64.b64encode(f"{self.auth[0]}:{self.auth[1]}".encode()).decode("ascii")
+            extra_headers = [*(extra_headers or []), ("Authorization", f"Basic {token}")]
+        return host, extra_headers, x509
+
+
+class _TimeoutTransport(_BasicAuthMixin, xmlrpc.client.Transport):
     """An XML-RPC transport whose connections time out after REQUEST_TIMEOUT seconds."""
 
     def make_connection(self, host):
@@ -228,7 +310,7 @@ class _TimeoutTransport(xmlrpc.client.Transport):
         return connection
 
 
-class _TimeoutSafeTransport(xmlrpc.client.SafeTransport):
+class _TimeoutSafeTransport(_BasicAuthMixin, xmlrpc.client.SafeTransport):
     """_TimeoutTransport for https."""
 
     def make_connection(self, host):
@@ -237,15 +319,20 @@ class _TimeoutSafeTransport(xmlrpc.client.SafeTransport):
         return connection
 
 
-def _rutorrent_transport(url: str) -> xmlrpc.client.Transport:
-    return _TimeoutSafeTransport() if urlparse(url).scheme == "https" else _TimeoutTransport()
+def _rutorrent_transport(url: str, auth: tuple[str, str] | None = None) -> xmlrpc.client.Transport:
+    transport = _TimeoutSafeTransport() if urlparse(url).scheme == "https" else _TimeoutTransport()
+    transport.auth = auth
+    return transport
 
 
 class RuTorrentClient(TorrentClient):
     def login(self):
         try:
             url = str(self.url) if self.url else ""
-            rt_client = xmlrpc.client.Server(url, transport=_rutorrent_transport(url))
+            # The proxy's login wins; else the URL's own, which ruTorrent's web server usually asks for.
+            url_login = (self.username or "", self.password or "") if self.username or self.password else None
+            auth = self.proxy_credentials or url_login
+            rt_client = xmlrpc.client.Server(url, transport=_rutorrent_transport(url, auth))
             version = rt_client.system.client_version()
             click.secho(f"Successfully connected to ruTorrent, version: {version}", fg="green")
             return rt_client
@@ -292,7 +379,7 @@ TORRENT_CLIENT_MAPPING = {
 
 class TorrentClientGenerator:
     @staticmethod
-    def parse_libtc_url(url: str) -> TorrentClient:
+    def parse_libtc_url(url: str, proxy_auth: str = "") -> TorrentClient:
         """Parse a libtc-style URL and return the appropriate torrent client instance.
 
         Args:
@@ -302,6 +389,7 @@ class TorrentClientGenerator:
                 - rutorrent+http://RUTORRENT_ADDRESS:9380/plugins/rpc/rpc.php
                 - deluge://username:password@127.0.0.1:58664
                 - qbittorrent+http://username:password@127.0.0.1:8080
+            proxy_auth: "user:pass" of a proxy in front of the client (HTTP basic auth), or "".
 
         Returns:
             An instance of the appropriate TorrentClient subclass.
@@ -346,4 +434,5 @@ class TorrentClientGenerator:
             scheme=scheme,
             host=host,
             port=port,
+            proxy_auth=proxy_auth,
         )

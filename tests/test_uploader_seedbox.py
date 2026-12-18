@@ -292,7 +292,7 @@ def _run_upload(
     monkeypatch.setattr(
         seedbox.TorrentClientGenerator,
         "parse_libtc_url",
-        staticmethod(lambda url: clients.setdefault(url, _RecordingClient())),
+        staticmethod(lambda url, proxy_auth="": clients.setdefault(url, _RecordingClient())),
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
@@ -377,7 +377,9 @@ def test_a_failed_copy_and_its_skipped_seed_are_reported_not_all_processed(monke
         "seedbox",
         [Seedbox(type="rclone", url="box", directory="/files", torrent_client="qbittorrent+http://box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
 
@@ -451,7 +453,7 @@ def test_failed_copy_only_skips_seeding_its_own_folder(monkeypatch, tmp_path) ->
     monkeypatch.setattr(
         seedbox.TorrentClientGenerator,
         "parse_libtc_url",
-        staticmethod(lambda url: clients.setdefault(url, _RecordingClient())),
+        staticmethod(lambda url, proxy_auth="": clients.setdefault(url, _RecordingClient())),
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
@@ -495,7 +497,7 @@ def test_failed_copy_skips_both_torrents_of_multi_tracker_upload(monkeypatch, tm
     monkeypatch.setattr(
         seedbox.TorrentClientGenerator,
         "parse_libtc_url",
-        staticmethod(lambda url: clients.setdefault(url, _RecordingClient())),
+        staticmethod(lambda url, proxy_auth="": clients.setdefault(url, _RecordingClient())),
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
@@ -534,7 +536,7 @@ def test_rclone_not_installed_skips_seeding(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(
         seedbox.TorrentClientGenerator,
         "parse_libtc_url",
-        staticmethod(lambda url: clients.setdefault(url, _RecordingClient())),
+        staticmethod(lambda url, proxy_auth="": clients.setdefault(url, _RecordingClient())),
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
@@ -572,7 +574,9 @@ def test_a_skipped_seed_names_its_seedbox(monkeypatch, tmp_path, capsys) -> None
         "seedbox",
         [Seedbox(type="rclone", name="My Box", url="box", torrent_client="qbittorrent+http://box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     monkeypatch.setattr(seedbox, "_run_rclone", fail)
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
@@ -626,7 +630,9 @@ def test_the_upload_run_never_prints_a_remotes_password(monkeypatch, tmp_path, c
         "seedbox",
         [Seedbox(type="rclone", url=":sftp,host=box,pass=UNIQUESECRET", torrent_client="qbittorrent+http://box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
 
@@ -663,7 +669,9 @@ def test_a_failed_task_never_prints_the_seedbox_secrets(monkeypatch, tmp_path, c
         "seedbox",
         [Seedbox(type="rclone", url="box", extra_args=["--sftp-pass", "UNIQUESECRET"], torrent_client="x")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     monkeypatch.setattr(seedbox, "_run_rclone", refuse)
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
@@ -679,7 +687,9 @@ def test_a_torrent_the_client_refuses_never_prints_its_password(monkeypatch, tmp
             raise RuntimeError("POST http://dean:UNIQUESECRET@box:8080/api/v2/torrents/add failed for UNIQUESECRET")
 
     monkeypatch.setattr(seedbox.cfg, "seedbox", [Seedbox(type="local", torrent_client="unused")])
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: client))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": client)
+    )
     monkeypatch.setattr(QBittorrentClient, "login", lambda self: Refusing())
     client = QBittorrentClient(username="dean", password="UNIQUESECRET", url="http://box:8080")
 
@@ -703,7 +713,9 @@ def test_seedbox_names_itself_when_the_client_raises_unexpectedly(monkeypatch, t
         "seedbox",
         [Seedbox(type="local", name="My Box", torrent_client="qbittorrent+http://dean:UNIQUESECRET@box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RaisingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RaisingClient())
+    )
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
 
@@ -875,7 +887,9 @@ def test_seedbox_reports_a_refused_torrent_plainly_by_name(monkeypatch, tmp_path
         "seedbox",
         [Seedbox(type="local", name="My Box", torrent_client="unused")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RefusingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RefusingClient())
+    )
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
 
@@ -892,7 +906,9 @@ def test_seedbox_reports_a_refused_torrent_by_masked_url_without_a_name(monkeypa
         "seedbox",
         [Seedbox(type="rclone", url=":sftp,host=box,pass=UNIQUESECRET", torrent_client="unused", directory="/x")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RefusingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RefusingClient())
+    )
     monkeypatch.setattr(seedbox, "_rclone_upload_folder", lambda seedbox, remote, path: _async_true())
 
     anyio.run(_queue_one_release(tmp_path).execute_upload)
@@ -911,7 +927,9 @@ def _manager_with_boxes(monkeypatch, seedboxes: list[Seedbox]) -> "seedbox.Uploa
     """UploadManager with the given seedboxes and a stubbed torrent client (no network)."""
     monkeypatch.setattr(seedbox.cfg, "seedbox", seedboxes)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     return seedbox.UploadManager()
 
 
@@ -983,7 +1001,7 @@ def test_red_and_ops_upload_seeds_only_the_pinned_box_for_each_and_copies_the_fo
     monkeypatch.setattr(
         seedbox.TorrentClientGenerator,
         "parse_libtc_url",
-        staticmethod(lambda url: clients.setdefault(url, _RecordingClient())),
+        staticmethod(lambda url, proxy_auth="": clients.setdefault(url, _RecordingClient())),
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
@@ -1049,7 +1067,9 @@ def test_a_failed_copy_and_its_skipped_seed_are_each_recorded_by_step(monkeypatc
         "seedbox",
         [Seedbox(type="rclone", name="My Box", url="box", torrent_client="qbittorrent+http://box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     monkeypatch.setattr(seedbox, "_run_rclone", fail)
 
     with record.recording() as run:
@@ -1077,7 +1097,9 @@ def test_a_failure_on_a_seedbox_with_no_name_names_it_without_its_password(monke
             )
         ],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     monkeypatch.setattr(seedbox, "_run_rclone", fail)
 
     with record.recording() as run:
@@ -1097,7 +1119,9 @@ def test_a_copy_that_raises_is_recorded_with_its_skipped_seed(monkeypatch, tmp_p
         "seedbox",
         [Seedbox(type="rclone", name="My Box", url="box", torrent_client="qbittorrent+http://box:8080")],
     )
-    monkeypatch.setattr(seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url: _RecordingClient()))
+    monkeypatch.setattr(
+        seedbox.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda url, proxy_auth="": _RecordingClient())
+    )
     monkeypatch.setattr(seedbox, "_run_rclone", refuse)
 
     with record.recording() as run:

@@ -75,7 +75,7 @@ def test_parse_libtc_url_does_not_log_a_key_in_the_query_or_fragment(no_login, c
 )
 def test_a_login_error_repeating_the_url_hides_its_proxy_key(monkeypatch, click_messages, key, echoed) -> None:
     class FakeQbt:
-        def __init__(self, host, username, password):
+        def __init__(self, host, username, password, **_kwargs):
             raise qbittorrentapi.APIConnectionError(f"Max retries exceeded with url: /proxy/{echoed}/api/v2/auth/login")
 
     monkeypatch.setattr(tc.qbittorrentapi, "Client", FakeQbt)

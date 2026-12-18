@@ -21,7 +21,9 @@ def world(monkeypatch, tmp_path) -> SimpleNamespace:
     """Three trackers, RED and OPS with a folder of their own, and fake rclone and torrent clients."""
     found = tracker_dirs(monkeypatch, tmp_path)
     found.saved = []  # (seedbox, save path, torrent) given to a client
-    monkeypatch.setattr(sb.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda _url: object()))
+    monkeypatch.setattr(
+        sb.TorrentClientGenerator, "parse_libtc_url", staticmethod(lambda _url, _proxy_auth="": object())
+    )
 
     async def copy(*_args) -> bool:
         return True
