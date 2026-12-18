@@ -6,10 +6,13 @@ import humanfriendly
 
 from salmon import cfg, interaction
 from salmon.common.strings import numeric_id
-from salmon.errors import RequestError
+from salmon.errors import RequestError, RequestFailedError
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
+
+# What a Gazelle site answers (403) to an API key made without the scope an action needs.
+_API_SCOPE_ERROR = "bad api scope"
 
 
 async def check_requests(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) -> int | None:
@@ -25,6 +28,8 @@ async def check_requests(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) 
     results = []
     if searchstrs:  # A title can give none (#931): nothing is searched then.
         results = await get_request_results(gazelle_site, searchstrs)
+        if results is None:
+            return None
         print_request_results(gazelle_site, results, " / ".join(searchstrs))
     # Should add an option to still prompt if there are no results.
     if results or cfg.upload.requests.always_ask_for_request_fill:
@@ -36,7 +41,7 @@ async def check_requests(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) 
     return None
 
 
-async def get_request_results(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) -> list[dict[str, Any]]:
+async def get_request_results(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) -> list[dict[str, Any]] | None:
     """Get the request results from gazelle site.
 
     Args:
@@ -44,11 +49,22 @@ async def get_request_results(gazelle_site: "BaseGazelleApi", searchstrs: list[s
         searchstrs: Search strings to find requests.
 
     Returns:
-        List of request results.
+        List of request results, or None when the API key may not search requests: the search is optional, so a key
+        made without the Requests scope skips it rather than failing the upload.
     """
     results = []
     for searchstr in searchstrs:
-        response = await gazelle_site.api_call("requests", {"search": searchstr})
+        try:
+            response = await gazelle_site.api_call("requests", {"search": searchstr})
+        except RequestFailedError as e:
+            if _API_SCOPE_ERROR not in str(e).lower():
+                raise
+            click.secho(
+                f"\nNot searching {gazelle_site.site_string}'s requests: your API key lacks the Requests scope. "
+                "Give a new key that scope, or set check_requests = false under [upload.requests].",
+                fg="yellow",
+            )
+            return None
         for req in response["results"]:
             if req not in results:
                 results.append(req)
