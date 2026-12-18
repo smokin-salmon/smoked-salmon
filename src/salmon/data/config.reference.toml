@@ -282,6 +282,10 @@
 # only when feh shows the spectrals
 # feh_fullscreen = true
 # prompt_puddletag = false
+# A last look at every tag of every file before the torrent is made: salmon's and the others (lyrics, custom
+# fields, store comments), in default_editor or as cards in salmon web, to edit or remove any. FLAC, MP3 and DSD.
+# "never", "ask" (one question first) or "always". Skipped under -yyy and yes_all.
+# edit_file_tags = "never"
 # log_dupe_tolerance = 0.5
 # Before a CD FLAC goes into an existing group on RED or OPS, compare its rip log with the logs of the group's CD
 # FLACs (every edition) and say which one it is likely the same mastering as, within the tracker's reporting

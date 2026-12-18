@@ -547,6 +547,9 @@ class Upload(BaseStruct):
     terminal_spectrals_viewer: bool = True
     feh_fullscreen: bool = True
     prompt_puddletag: bool = False
+    # A last look at every tag of every file before the torrent, in default_editor or salmon web's cards (#1259):
+    # "never", "ask" (one question first) or "always". Skipped under -yyy and yes_all.
+    edit_file_tags: Literal["never", "ask", "always"] = "never"
     # must be within 0-1
     log_dupe_tolerance: Annotated[float, msgspec.Meta(ge=0.0, le=1.0)] = 0.5
     # Before a CD FLAC goes into an existing group, compare its rip log with the group's CD FLACs' (#1228).
