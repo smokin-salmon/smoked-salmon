@@ -246,3 +246,39 @@ def test_the_word_basic_inside_a_quoted_parameter_is_not_a_basic_challenge() -> 
 
     hook(Response())
     assert hook.asked is False
+
+
+def _asked(header: str) -> bool:
+    hook = tc._ProxyAskedForLogin()
+
+    class Response:
+        status_code = 401
+        headers = {"WWW-Authenticate": header}
+
+    hook(Response())
+    return hook.asked
+
+
+@pytest.mark.parametrize(
+    ("header", "asked"),
+    [
+        ('Basic realm="x"', True),
+        ("Basic", True),
+        ('Digest realm="a", Basic realm="b"', True),
+        ('Digest realm="a", basic = token', False),
+        ('Digest realm="a", basic=token', False),
+        ('Digest realm="a basic realm", nonce="n"', False),
+    ],
+)
+def test_only_a_basic_scheme_counts_as_a_basic_challenge(header, asked) -> None:
+    assert _asked(header) is asked
+
+
+def test_a_long_unterminated_quote_is_handled_in_one_pass() -> None:
+    import time
+
+    header = 'Digest realm="' + '"a\\' * 20000
+    started = time.monotonic()
+
+    assert _asked(header) is False
+    assert time.monotonic() - started < 5

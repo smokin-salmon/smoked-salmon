@@ -83,8 +83,8 @@ def _qbittorrent_add_succeeded(result: object) -> bool:
 
 
 # A Basic challenge anywhere in the header: a proxy may list Digest or Bearer before it.
-_QUOTED_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
-_BASIC_CHALLENGE = re.compile(r"(?:^|[\s,])basic(?:[\s,]|$)", re.IGNORECASE)
+_QUOTED_STRING = re.compile(r'"(?:[^"\\]|\\.)*"?')
+_BASIC_CHALLENGE = re.compile(r"(?:^|[\s,])basic(?=[\s,]|$)(?!\s*=)", re.IGNORECASE)
 
 
 class _ProxyAskedForLogin:
