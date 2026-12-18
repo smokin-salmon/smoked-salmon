@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { apiPost } from './api'
-  import type { Job, Picked } from './jobs.svelte'
+  import type { EditedBlock, Job, Picked } from './jobs.svelte'
+  import SheetQuestion from './SheetQuestion.svelte'
   import SpectralViewer from './SpectralViewer.svelte'
   import TypedQuestion from './TypedQuestion.svelte'
 
@@ -81,7 +82,7 @@
     return `/api/jobs/${encodeURIComponent(job.id)}/spectrals/${encodeURIComponent(file)}`
   }
 
-  async function send(value: string | boolean | null | Picked) {
+  async function send(value: string | boolean | null | Picked | EditedBlock[]) {
     if (!job.question || sending) return
     sending = true
     sendError = ''
@@ -110,6 +111,8 @@
           {q.labels?.[1] ?? 'No'}{q.default === false ? ' (default)' : ''}
         </button>
       </div>
+    {:else if q.kind === 'edit' && q.sheet}
+      <SheetQuestion {q} sheet={q.sheet} {sending} {send} />
     {:else if q.kind === 'edit'}
       <textarea bind:value={editText} rows={Math.min(24, Math.max(6, editText.split('\n').length + 1))}></textarea>
       <div class="row actions">
@@ -176,7 +179,8 @@
       {/if}
     {/if}
 
-    {#if q.error}<p class="error">{q.error}</p>{/if}
+    <!-- A sheet shows its error above its cards, where the fix is made. -->
+    {#if q.error && !q.sheet}<p class="error">{q.error}</p>{/if}
     {#if sendError}<p class="error">{sendError}</p>{/if}
   </div>
 {/if}
