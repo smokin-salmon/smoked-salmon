@@ -116,7 +116,14 @@ class QBittorrentClient(TorrentClient):
             return qbt_client
 
         except qbittorrentapi.LoginFailed:
-            if proxy_asked.asked:
+            if proxy_asked.asked and self.proxy_credentials:
+                click.secho(
+                    "The proxy in front of qBittorrent refused torrent_client_proxy_auth (HTTP basic auth): "
+                    "check its user and password.",
+                    fg="red",
+                    bold=True,
+                )
+            elif proxy_asked.asked:
                 click.secho(
                     "A proxy in front of qBittorrent asked for its own login (HTTP basic auth): set "
                     'torrent_client_proxy_auth = "user:pass" on this [[seedbox]].',

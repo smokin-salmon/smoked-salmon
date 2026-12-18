@@ -194,3 +194,12 @@ def test_two_seedboxes_with_one_url_and_different_proxy_auth_get_two_clients(mon
 
     assert built == [("qbittorrent+http://h:1", "a:1"), ("qbittorrent+http://h:1", "b:2")]
     assert manager._client(boxes[0]) is not manager._client(boxes[1])
+
+
+def test_a_proxy_refusing_the_configured_proxy_auth_says_so(proxy, messages) -> None:
+    client = TorrentClientGenerator.parse_libtc_url(QBIT_LOGIN.format(host=proxy.host), "proxyuser:wrong")
+
+    joined = "\n".join(messages)
+    assert client.client is None
+    assert "refused torrent_client_proxy_auth" in joined
+    assert "INCORRECT QBIT LOGIN CREDENTIALS" not in joined
