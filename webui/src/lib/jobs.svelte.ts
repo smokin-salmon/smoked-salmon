@@ -70,6 +70,8 @@ export interface Sheet {
   notes: string[]
   blocks: SheetBlock[]
   common: string | null
+  /** Two keys spelled in another case are one tag (FLAC's Vorbis comments); ID3's are not. */
+  keys_ignore_case: boolean
 }
 
 /** A line sent back: kept by its place in its block (the server takes it from its own copy), or a key and a value. */

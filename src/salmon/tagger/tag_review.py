@@ -73,15 +73,15 @@ def _album_files(path: str) -> dict[str, FileTags] | None:
     return files or None
 
 
-def _sheet_of(text: str) -> Sheet | None:
-    """The sheet a text reads as, for the web to draw again, or None for a text that is not one."""
+def _sheet_of(text: str, first: Sheet) -> Sheet | None:
+    """The sheet a text reads as, for the web to draw again, or None for a text that is not one. What the text doesn't
+    hold (which block every file shares, whether keys ignore case) is taken from the album's `first` sheet."""
     try:
         sheet = parse_sheet(text).sheet
     except SheetError:
         return None
-    if any(block.heading == ALL_FILES for block in sheet.blocks):
-        return msgspec.structs.replace(sheet, common=ALL_FILES)
-    return sheet
+    common = ALL_FILES if any(block.heading == ALL_FILES for block in sheet.blocks) else None
+    return msgspec.structs.replace(sheet, common=common, keys_ignore_case=first.keys_ignore_case)
 
 
 async def _wants_edit(files: dict[str, FileTags]) -> bool:
@@ -100,8 +100,9 @@ async def _wants_edit(files: dict[str, FileTags]) -> bool:
 
 async def _edited_tags(files: dict[str, FileTags]) -> dict[str, Editable] | None:
     """Each file's tags as the user saved them and agreed to write, or None when nothing is to be written."""
-    sheet: Sheet | None = album_sheet(files)
-    text = sheet.text()
+    first = album_sheet(files)
+    sheet: Sheet | None = first
+    text = first.text()
     while True:
         saved = await interaction.edit(text, editor=cfg.upload.default_editor, sheet=sheet)
         if saved is None:
@@ -113,7 +114,7 @@ async def _edited_tags(files: dict[str, FileTags]) -> dict[str, Editable] | None
             # Straight back to the editor, the error on top: that is where it is fixed.
             click.secho(f"The tags can't be written as saved: {e}", fg="red")
             text = reopened(saved, e)
-            sheet = _sheet_of(text)
+            sheet = _sheet_of(text, first)
             continue
         if not changed_files(files, edited):
             click.echo("No tag changed.")
@@ -124,7 +125,7 @@ async def _edited_tags(files: dict[str, FileTags]) -> dict[str, Editable] | None
             labels=_WRITE_LABELS,
         ):
             return edited
-        text, sheet = saved, _sheet_of(saved)
+        text, sheet = saved, _sheet_of(saved, first)
 
 
 def _write(path: str, files: dict[str, FileTags], edited: dict[str, Editable]) -> None:

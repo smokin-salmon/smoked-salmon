@@ -137,7 +137,7 @@ def test_always_opens_without_asking_with_the_sheet_of_the_text(monkeypatch, tmp
     assert asks.confirms == []
     [edit] = asks.edits
     assert edit.sheet is not None and edit.sheet.text() == edit.text
-    assert edit.sheet.common == "all files"
+    assert edit.sheet.common == "all files" and edit.sheet.keys_ignore_case is True
     assert "[all files]\nTITLE" not in edit.text and "ALBUM=Night Ferry" in edit.text
 
 
@@ -216,7 +216,8 @@ def test_a_refused_check_comes_back_as_cards_with_the_error_first(monkeypatch, t
     _run(_flac_album(tmp_path), asks)
 
     sheet = asks.edits[1].sheet
-    assert sheet is not None and sheet.common == "all files"
+    # What the text doesn't say is kept from the album's sheet: the web's cards compare FLAC keys ignoring case.
+    assert sheet is not None and sheet.common == "all files" and sheet.keys_ignore_case is True
     assert sheet.notes[0].startswith("Error: line ") and "TITLE can't be removed" in sheet.notes[0]
     assert sheet.text() == asks.edits[1].text
 

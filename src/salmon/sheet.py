@@ -92,6 +92,8 @@ class Sheet(msgspec.Struct, frozen=True):
     blocks: tuple[SheetBlock, ...] = ()
     # The heading of the block whose lines every other block shares. Not in the text: whoever builds the sheet says.
     common: str | None = None
+    # Whether two keys spelled in another case are one (Vorbis comments). Not in the text either.
+    keys_ignore_case: bool = False
 
     def __post_init__(self) -> None:
         if any(_break(note) for note in self.notes):

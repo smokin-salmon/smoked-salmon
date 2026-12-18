@@ -130,6 +130,13 @@ def test_a_key_goes_in_all_files_only_with_the_same_values_in_the_same_order() -
     assert [(line.key, line.value) for line in sheet.blocks[2].lines] == [("GENRE", "Pop"), ("GENRE", "Folk")]
 
 
+def test_a_flac_sheet_says_its_keys_ignore_case_and_an_id3_one_does_not() -> None:
+    """The web's cards strike a tag from every file by its key: MOOD and mood are one in a FLAC, never in an MP3."""
+    assert album_sheet(_album()).keys_ignore_case is True
+    assert album_sheet({"01.flac": _flac(("TITLE", "One"))}).keys_ignore_case is True
+    assert album_sheet({"01.mp3": FileTags("ID3", (("TIT2", "One"),), ())}).keys_ignore_case is False
+
+
 def test_an_id3_sheet_names_its_frames() -> None:
     files = {"01.mp3": FileTags("ID3", (("TIT2", "One"), ("TXXX:MOOD", "calm")), ())}
     notes = " ".join(album_sheet(files).notes)

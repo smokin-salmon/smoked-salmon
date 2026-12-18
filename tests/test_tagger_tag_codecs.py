@@ -146,7 +146,7 @@ def test_a_fixed_line_names_its_tag_on_one_line_without_a_colon_and_space(tmp_pa
     assert flac_tags is not None and [label for label, _ in flac_tags.fixed] == ["A:B"]
     for tags in (mp3_tags, flac_tags):
         sheet = album_sheet({"01": tags})
-        assert parse_sheet(sheet.text()).sheet == sheet
+        assert parse_sheet(sheet.text()).sheet.blocks == sheet.blocks
 
 
 def _after(fmt: Format, before: FileTags) -> tuple[tuple[str, str], ...]:

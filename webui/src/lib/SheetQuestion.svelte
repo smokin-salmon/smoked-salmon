@@ -139,23 +139,31 @@
   )
   const textChanged = $derived(text !== (q.initial ?? ''))
 
-  // In the All files card: each key some file cards have and others do not, to strike everywhere at once.
-  const partial = $derived.by(() => {
-    const found = new Map<string, number>()
-    for (const card of files) {
-      for (const key of new Set(card.rows.filter((r) => r.kind === 'edit' && r.key !== '').map((r) => r.key))) {
-        found.set(key, (found.get(key) ?? 0) + 1)
-      }
-    }
-    return [...found].filter(([, count]) => count < files.length).map(([key, count]) => ({ key, count }))
-  })
-
-  function rowsOf(key: string): Row[] {
-    return files.flatMap((card) => card.rows.filter((row) => row.kind === 'edit' && row.key === key))
+  /** The tag a key names, as the files' format reads it: Vorbis comment names ignore case (they are ASCII). */
+  function identity(key: string): string {
+    return sheet.keys_ignore_case ? key.toUpperCase() : key
   }
 
-  function strikeEverywhere(key: string) {
-    const rows = rowsOf(key)
+  // In the All files card: each tag some file cards have and others do not, to strike everywhere at once. Named by
+  // its first spelling.
+  const partial = $derived.by(() => {
+    const found = new Map<string, { key: string; count: number }>()
+    for (const card of files) {
+      const keys = card.rows.filter((r) => r.kind === 'edit' && r.key !== '').map((r) => r.key)
+      for (const [id, key] of new Map(keys.map((key) => [identity(key), key]))) {
+        const seen = found.get(id)
+        found.set(id, { key: seen?.key ?? key, count: (seen?.count ?? 0) + 1 })
+      }
+    }
+    return [...found].filter(([, tag]) => tag.count < files.length).map(([id, tag]) => ({ id, ...tag }))
+  })
+
+  function rowsOf(id: string): Row[] {
+    return files.flatMap((card) => card.rows.filter((row) => row.kind === 'edit' && identity(row.key) === id))
+  }
+
+  function strikeEverywhere(id: string) {
+    const rows = rowsOf(id)
     const restore = rows.every((row) => row.struck)
     for (const row of rows) row.struck = !restore
   }
@@ -257,14 +265,14 @@
 
         {#if card === common && partial.length}
           <div class="partial">
-            {#each partial as { key, count } (key)}
-              {@const struck = rowsOf(key).every((row) => row.struck)}
+            {#each partial as { id, key, count } (id)}
+              {@const struck = rowsOf(id).every((row) => row.struck)}
               <div class="line" class:struck>
                 <span class="mono key">{key}</span>
                 <span class="muted">in {count} file{count === 1 ? '' : 's'} only</span>
                 <button class="x" aria-label={struck ? `Restore ${key} in every file` : `Remove ${key} from every file`}
                   title={struck ? 'Restore in every file' : 'Remove from every file'}
-                  onclick={() => strikeEverywhere(key)}>{struck ? '↺' : '×'}</button>
+                  onclick={() => strikeEverywhere(id)}>{struck ? '↺' : '×'}</button>
               </div>
             {/each}
           </div>

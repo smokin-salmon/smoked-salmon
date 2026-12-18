@@ -95,8 +95,10 @@ def album_sheet(files: dict[str, FileTags]) -> Sheet:
     """The sheet of an album's files, all of one format, in the dict's order."""
     fmt = next(iter(files.values())).format if files else "FLAC"
     notes = _notes(fmt, files)
+    ignore_case = fmt == "FLAC"
     if len(files) < 2:
-        return Sheet(notes, tuple(_block(name, fmt, tags.editable, list(tags.fixed)) for name, tags in files.items()))
+        blocks = tuple(_block(name, fmt, tags.editable, list(tags.fixed)) for name, tags in files.items())
+        return Sheet(notes, blocks, keys_ignore_case=ignore_case)
     first = next(iter(files.values()))
     # A key every file has with the same values, in the same order; the first file's spelling.
     by_file = [grouped(fmt, tags.editable) for tags in files.values()]
@@ -120,7 +122,7 @@ def album_sheet(files: dict[str, FileTags]) -> Sheet:
         )
         for name, tags in files.items()
     ]
-    return Sheet(notes, (common, *blocks), common=ALL_FILES)
+    return Sheet(notes, (common, *blocks), common=ALL_FILES, keys_ignore_case=ignore_case)
 
 
 def _fixed_by_label(tags: FileTags) -> dict[str, list[str]]:
