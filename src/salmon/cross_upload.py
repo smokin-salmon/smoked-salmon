@@ -64,7 +64,7 @@ from salmon.placement import PlacedFolders, PlacementDeclined
 from salmon.release_notification import get_version
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.tags import gather_tags
-from salmon.trackers.base import LOG_MAX_PAGES, BaseGazelleApi
+from salmon.trackers.base import LOG_MAX_PAGES, BaseGazelleApi, TagRules
 from salmon.uploader import (
     validate_group_id,
 )
@@ -643,7 +643,7 @@ async def _prepare(
         except click.Abort:
             raise CrossUploadRefused("the log check stopped it") from None
 
-    release.tasks = _conversion_tasks(release, options)
+    release.tasks = _conversion_tasks(release, options, target.TAG_RULES)
     if not release.data["album_desc"]:
         release.data["album_desc"] = generate_description(_track_data(release), {"comment": None, "urls": []})
         release.notes.append(f"{source.site_string} has no album description: sending the tracklist from the tags")
@@ -1114,10 +1114,11 @@ def _track_data(release: Release) -> dict[str, Any]:
     return release.track_data
 
 
-def _conversion_tasks(release: Release, options: CrossUploadOptions) -> list[dict[str, Any]]:
+def _conversion_tasks(release: Release, options: CrossUploadOptions, rules: TagRules) -> list[dict[str, Any]]:
     """The conversions asked for, as the tasks `up` makes for this source, in the order `up` offers them.
 
-    A kind of ``conversions`` that this FLAC cannot give is skipped, with a note in the plan.
+    A kind of ``conversions`` that this FLAC cannot give is skipped, with a note in the plan. `rules` are the target's,
+    for the conversions it takes.
 
     Raises:
         CrossUploadRefused: If one is asked for and the source is not a FLAC, or --downconvert is asked for and
@@ -1127,7 +1128,8 @@ def _conversion_tasks(release: Release, options: CrossUploadOptions) -> list[dic
         return []
     if release.torrent["format"] != "FLAC":
         raise CrossUploadRefused("only a FLAC can be transcoded or downconverted")
-    offered = get_downconversion_options({"encoding": release.torrent["encoding"]}, _track_data(release))
+    rls_data = {"encoding": release.torrent["encoding"], "source": release.torrent["media"]}
+    offered = get_downconversion_options(rls_data, _track_data(release), rules=rules)
     offered_kinds = {conversion_kind(option) for option in offered}
     skipped = [
         f"No {kind} conversion of this FLAC: skipped" for kind in options.conversions if kind not in offered_kinds
@@ -1137,7 +1139,8 @@ def _conversion_tasks(release: Release, options: CrossUploadOptions) -> list[dic
         return offered
     lossless = [option for option in offered if option["action"] == "downconvert"]
     if options.downconvert and not lossless:
-        if len({track["sample rate"] for track in _track_data(release).values()}) > 1:
+        mixed = len({track["sample rate"] for track in _track_data(release).values()}) > 1
+        if mixed and release.torrent["media"] != "WEB":
             raise CrossUploadRefused("--downconvert: the files have different sample rates")
         raise CrossUploadRefused("--downconvert: there is no lossless downconversion of this FLAC")
     release.notes.extend(skipped)
