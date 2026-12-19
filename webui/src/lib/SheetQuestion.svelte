@@ -176,6 +176,11 @@
     ),
   )
   const textChanged = $derived(text !== (q.initial ?? ''))
+  // Struck lines the sheet no longer holds (a line struck before the tag step sent the question back): a save sends
+  // nothing for them, but leaving the cards loses their restore.
+  const restorable = $derived(
+    cards.some((card) => card.rows.some((row) => row.struck && row.keep === null && row.key !== '')),
+  )
 
   /** The tag a key names, as the files' format reads it: Vorbis comment names ignore case (they are ASCII). */
   function identity(key: string): string {
@@ -229,7 +234,7 @@
 
   function switchTo(next: 'grid' | 'text') {
     if (next === tab) return
-    const dirty = tab === 'grid' ? changes > 0 : textChanged
+    const dirty = tab === 'grid' ? changes > 0 || restorable : textChanged
     if (dirty && !confirm(`Drop your edits in ${tab === 'grid' ? 'the cards' : 'the text'}?`)) return
     if (tab === 'grid') cards = fresh()
     else text = q.initial ?? ''
