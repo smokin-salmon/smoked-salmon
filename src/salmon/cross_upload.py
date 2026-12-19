@@ -1099,10 +1099,17 @@ def _is_the_torrent(torrent: Torrent, answer: dict[str, Any]) -> bool:
 
 
 def _track_data(release: Release) -> dict[str, Any]:
-    """The files' audio info and tags, read once (read only)."""
+    """The files' audio info and tags, read once (read only).
+
+    Raises:
+        CrossUploadRefused: A file could not be read.
+    """
     if not release.track_data:
         path = str(release.path)
-        audio_info = gather_audio_info(path)
+        try:
+            audio_info = gather_audio_info(path)
+        except UploadError as error:
+            raise CrossUploadRefused(f"its files could not be read ({error})") from None
         release.track_data = concat_track_data(gather_tags(path), audio_info)
     return release.track_data
 

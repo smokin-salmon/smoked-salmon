@@ -520,6 +520,8 @@ def test_a_refused_transcode_is_skipped_and_the_next_task_runs(monkeypatch, caps
     monkeypatch.setattr(conversion_upload, "upload_and_report", upload_and_report)
     monkeypatch.setattr(conversion_upload, "check_folder_structure", check)
     monkeypatch.setattr(conversion_upload, "generate_t_description", lambda *_a, **_k: "desc")
+    # The fake transcode writes no files to read for OPS's hybrid report.
+    monkeypatch.setattr(conversion_upload, "folder_hybrid_note", lambda *_args: None)
     tasks = [
         {"name": "MP3 320", "action": "transcode", "encoding": "320"},
         {"name": "MP3 V0", "action": "transcode", "encoding": "V0"},

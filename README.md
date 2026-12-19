@@ -483,8 +483,8 @@ Run `salmon report 12345 --tracker RED` or pass a RED or OPS torrent permalink t
 Submitting needs the tracker's session cookie.
 
 A WEB torrent whose files differ in bit depth or sample rate (a hybrid) is reported to OPS by `salmon up` and
-`salmon cross-upload` right after its upload, with a note listing its files by resolution: one report, which also
-carries the lossy comment when the release is a lossy master.
+`salmon cross-upload` once it is up, with a note listing its files by resolution: one report, which also carries the
+lossy comment when the release is a lossy master (with `--spectrals-after`, the report goes after that check).
 
 Add `--folder PATH` to upload spectral evidence before final confirmation. Use `--dry-run` to preview the report without contacting the tracker. The same workflow is available under **Tools → Lossy approval report**.
 

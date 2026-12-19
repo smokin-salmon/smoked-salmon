@@ -121,6 +121,24 @@ def test_without_a_session_cookie_the_plan_says_the_report_is_printed(monkeypatc
     assert note in run.output.split("File it by hand with this text:")[1]
 
 
+def test_a_release_whose_files_cannot_be_read_is_refused_before_anything_is_sent(monkeypatch, dirs) -> None:
+    album, _note = _red_hybrid(dirs)
+    sorted(album.glob("*.flac"))[1].write_bytes(b"not a FLAC")
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_red_fixture_answer(RED_WEB))(source, target)
+        # A 24-bit FLAC: no 16-bit check reads the files first.
+        source.torrents[TORRENT_ID]["torrent"].update(lossyWebApproved=False, encoding="24bit Lossless")
+
+    run = _cross_upload(
+        monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", source="RED", target="OPS", prepare=prepare
+    )
+
+    assert "Traceback" not in run.output
+    assert f"{TORRENT_ID}: its files could not be read (Could not read audio file: " in run.output
+    assert run.target.posts() == []
+
+
 def test_red_gets_no_report_for_a_hybrid(monkeypatch, dirs) -> None:
     album = _album(dirs.downloads / FOLDER, 44100, 48000)
 

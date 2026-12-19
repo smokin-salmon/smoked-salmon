@@ -17,11 +17,11 @@ from salmon.common import UploadFiles, clipboard_copy
 from salmon.common.files import is_apple_double
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.errors import RateLimitedError, TLSCertificateError, UploadRefusedError
-from salmon.trackers.base import RetryableError, TagRules
+from salmon.trackers.base import RetryableError
 from salmon.uploader import record
 from salmon.uploader.description import generate_description, generate_t_description, with_notes
 from salmon.uploader.description_context import Conversion
-from salmon.uploader.hybrid_report import approval_comment, folder_hybrid_note
+from salmon.uploader.hybrid_report import approval_comment
 from salmon.uploader.seedbox import UploadManager, warn_unmatched_normalization
 from salmon.uploader.spectrals import report_lossy_master
 
@@ -507,6 +507,8 @@ async def upload_and_report(
     override_lossy_comment: str | None = None,
     conversion: Conversion | None = None,
     torrent_notes: str | None = None,
+    *,
+    hybrid_note: str | None,
 ) -> tuple[int, int, str, Any, str]:
     """Upload torrent and report it for approval if needed: a lossy master, or a hybrid WEB torrent the tracker
     wants approved (hybrid_report).
@@ -530,6 +532,9 @@ async def upload_and_report(
         override_lossy_comment: Override lossy comment.
         conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
+        hybrid_note: The note of the approval report the tracker wants for the torrent as a hybrid WEB release, from
+            its own files (hybrid_report); None for none. The caller reads them, where a folder it cannot read is
+            said and skipped, and decides whether the report goes with the upload.
 
     Returns:
         Tuple of (torrent_id, group_id, torrent_path, torrent_content, url). In a dry run, what
@@ -553,9 +558,6 @@ async def upload_and_report(
         **({"conversion": conversion} if conversion else {}),
         **({"torrent_notes": torrent_notes} if torrent_notes else {}),
     }
-
-    # Read before the upload: a folder that cannot be read stops here, not once its torrent is up without its report.
-    hybrid_note = folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), source, path)
 
     # Execute upload
     torrent_id, group_id, torrent_path, torrent_content = await prepare_and_upload(**upload_kwargs)

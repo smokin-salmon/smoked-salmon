@@ -48,6 +48,7 @@ from salmon.uploader import record, terminal_images
 from salmon.uploader.description_context import spectrals_of
 from salmon.uploader.description_templates import render_spectrals
 from salmon.uploader.dsd_pcm import run_sox_on_dsd
+from salmon.uploader.hybrid_report import approval_comment
 from salmon.web import create_app_async, spectrals
 
 if TYPE_CHECKING:
@@ -1786,6 +1787,7 @@ async def post_upload_spectral_check(
     source_url: str | None,
     format: str = "FLAC",
     uploads: SpectralUploads | None = None,
+    hybrid_note: str | None = None,
 ) -> tuple[bool, str | None, dict[int, list[str]] | None, dict[int, str] | None]:
     """Generate and add spectrals after upload.
 
@@ -1802,6 +1804,8 @@ async def post_upload_spectral_check(
         format: Audio format.
         uploads: The spectral uploads of the upload run this check is part of, for its other trackers to reuse.
             Without one, the spectrals are only for this tracker.
+        hybrid_note: The note of the approval report the tracker wants for the torrent as a hybrid WEB release,
+            held back from its upload (hybrid_report): it goes in this check's lossy report, or alone without one.
 
     Returns:
         Tuple of (lossy_master, lossy_comment, spectral_urls, spectral_ids).
@@ -1822,6 +1826,7 @@ async def post_upload_spectral_check(
     if not lossy_master and not spectral_ids:
         # Nothing to upload, for any tracker: the spectrals made for the check go, before a torrent could take them.
         await uploads.close()
+        await _report_hybrid_alone(gazelle_site, torrent_id, source, hybrid_note, source_url)
         return False, None, None, None
 
     lossy_comment = None
@@ -1837,20 +1842,30 @@ async def post_upload_spectral_check(
         if not await _go_on_after_failed_spectrals(
             gazelle_site, path, torrent_id, failure, bool(lossy_master), uploads
         ):
+            # No lossy report without the spectrals: the note needs none.
+            await _report_hybrid_alone(gazelle_site, torrent_id, source, hybrid_note, source_url)
             return bool(lossy_master), lossy_comment, None, spectral_ids
         spectral_urls = None
 
     if spectral_urls:
         await _add_spectrals_to_description(gazelle_site, torrent_id, make_spectral_bbcode(spectral_ids, spectral_urls))
 
-    if lossy_master:
+    if lossy_master or hybrid_note:
         await report_lossy_master(
             gazelle_site,
             torrent_id,
             spectral_urls,
             spectral_ids,
             source,
-            lossy_comment,
+            approval_comment(hybrid_note, lossy_comment),
             source_url,
         )
     return bool(lossy_master), lossy_comment, spectral_urls, spectral_ids
+
+
+async def _report_hybrid_alone(
+    gazelle_site: "BaseGazelleApi", torrent_id: int, source: str | None, hybrid_note: str | None, source_url: str | None
+) -> None:
+    """File the approval report of a hybrid WEB torrent with its note alone, when it has one (hybrid_report)."""
+    if hybrid_note:
+        await report_lossy_master(gazelle_site, torrent_id, None, None, source, hybrid_note, source_url)

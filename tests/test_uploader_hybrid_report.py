@@ -14,17 +14,20 @@ from typing import Any
 import anyio
 import pytest
 from helpers.album_files import write_flac
-from helpers.uploader_dry_run import FIRST_TORRENT_ID, _returning_async, _run_up
+from helpers.uploader_dry_run import FIRST_TORRENT_ID, _lossy_with_spectrals, _returning_async, _run_up
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see pytestmark)
 )
 from torf import Torrent
 
+import salmon.trackers
 from salmon import cfg, dryrun
+from salmon.errors import UploadError
 from salmon.tagger import audio_info
-from salmon.trackers.base import TagRules
+from salmon.trackers.base import BaseGazelleApi, TagRules
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
+from salmon.uploader import spectrals
 from salmon.uploader.hybrid_report import approval_comment, hybrid_web_note
 from salmon.uploader.seedbox import UploadManager
 
@@ -91,27 +94,27 @@ def test_the_note_comes_before_the_lossy_comment() -> None:
     assert approval_comment(None, None) == ""
 
 
-def _folder(tmp_path: Path, *formats: tuple[int, int]) -> str:
-    """An album folder of FLACs at these (bit depth, sample rate), named 01.flac, 02.flac..."""
-    for number, (bits, rate) in enumerate(formats, 1):
-        write_flac(tmp_path / "Album" / f"{number:02d}.flac", bits=bits, rate=rate)
-    return str(tmp_path / "Album")
-
-
-def _upload_and_report(monkeypatch, site: Any, path: str, *, lossy_master: bool, lossy_comment: str | None = None):
+def _upload_and_report(monkeypatch, *, hybrid_note: str | None, lossy_master: bool, lossy_comment: str | None = None):
     """upload_and_report with the upload and the seeding stubbed. Returns the comments of the reports it filed."""
     reports: list[str | None] = []
 
     async def report_lossy_master(_site, _torrent_id, _urls, _ids, _source, comment, source_url=None) -> None:
         reports.append(comment)
 
+    monkeypatch.setattr(upload, "report_lossy_master", report_lossy_master)
+    anyio.run(_call(monkeypatch, hybrid_note=hybrid_note, lossy_master=lossy_master, lossy_comment=lossy_comment))
+    return reports
+
+
+def _call(monkeypatch, *, hybrid_note: str | None, lossy_master: bool, lossy_comment: str | None = None):
+    """upload_and_report on OPS, its upload and seeding stubbed, ready to run."""
     monkeypatch.setattr(upload, "prepare_and_upload", _returning_async((7, 5, "x.torrent", None)))
     monkeypatch.setattr(upload, "finish_upload", lambda *_args, **_kwargs: "url")
-    monkeypatch.setattr(upload, "report_lossy_master", report_lossy_master)
-    call = partial(
+    return partial(
         upload.upload_and_report,
-        site,
-        path,
+        # No report_lossy_master on it: a report sent to it would fail the test.
+        SimpleNamespace(site_string="OPS"),
+        "Album",
         5,
         {"format": "FLAC"},
         None,
@@ -125,59 +128,34 @@ def _upload_and_report(monkeypatch, site: Any, path: str, *, lossy_master: bool,
         None,
         UploadManager(),
         source="WEB",
-    )
-    anyio.run(call)
-    return reports
-
-
-OPS = SimpleNamespace(TAG_RULES=OpsApi.TAG_RULES, site_string="OPS")
-RED = SimpleNamespace(TAG_RULES=RedApi.TAG_RULES, site_string="RED")
-FOLDER_NOTE = f"{HEAD}\n24 bit / 96 kHz: 02.flac\n24 bit / 48 kHz: 01.flac"
-
-
-def test_upload_and_report_reports_a_hybrid_folder_once(monkeypatch, tmp_path) -> None:
-    path = _folder(tmp_path, (24, 48000), (24, 96000))
-
-    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=False) == [FOLDER_NOTE]
-    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=True, lossy_comment="lossy") == [
-        f"{FOLDER_NOTE}\n\nlossy"
-    ]
-    assert _upload_and_report(monkeypatch, RED, path, lossy_master=False) == []
-    assert _upload_and_report(monkeypatch, RED, path, lossy_master=True, lossy_comment="lossy") == ["lossy"]
-
-
-def test_upload_and_report_files_no_report_for_one_resolution(monkeypatch, tmp_path) -> None:
-    path = _folder(tmp_path, (24, 96000), (24, 96000))
-
-    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=False) == []
-
-
-def test_a_dry_run_prints_the_note_and_sends_nothing(monkeypatch, tmp_path, capsys) -> None:
-    path = _folder(tmp_path, (24, 48000), (24, 96000))
-    monkeypatch.setattr(upload, "prepare_and_upload", _returning_async((7, 5, "x.torrent", None)))
-    monkeypatch.setattr(upload, "finish_upload", lambda *_args, **_kwargs: "url")
-    call = partial(
-        upload.upload_and_report,
-        # No report_lossy_master on it: a report sent would fail the test.
-        OPS,
-        path,
-        5,
-        {"format": "FLAC"},
-        None,
-        {},
-        False,
-        False,
-        None,
-        None,
-        None,
-        None,
-        None,
-        UploadManager(),
-        source="WEB",
+        hybrid_note=hybrid_note,
     )
 
+
+NOTE = f"{HEAD}\n24 bit / 96 kHz: 02.flac\n24 bit / 48 kHz: 01.flac"
+
+
+@pytest.mark.parametrize(
+    ("hybrid_note", "lossy_master", "reports"),
+    [
+        (NOTE, False, [NOTE]),
+        (NOTE, True, [f"{NOTE}\n\nlossy"]),
+        (None, True, ["lossy"]),
+        (None, False, []),
+    ],
+    ids=["hybrid", "hybrid-lossy", "lossy", "neither"],
+)
+def test_upload_and_report_files_one_report_for_both_reasons(
+    monkeypatch, hybrid_note: str | None, lossy_master: bool, reports: list[str]
+) -> None:
+    filed = _upload_and_report(monkeypatch, hybrid_note=hybrid_note, lossy_master=lossy_master, lossy_comment="lossy")
+
+    assert filed == reports
+
+
+def test_a_dry_run_prints_the_note_and_sends_nothing(monkeypatch, capsys) -> None:
     with dryrun.mode():
-        anyio.run(call)
+        anyio.run(_call(monkeypatch, hybrid_note=NOTE, lossy_master=False))
 
     printed = capsys.readouterr().out
     assert "not reporting the torrent to OPS" in printed
@@ -220,16 +198,25 @@ def _reading(mp3_rates: tuple[int, int]):
     return gather_audio_info
 
 
-def _reported(run) -> list[tuple[str, str, str]]:
-    """The torrent of each report the run filed: its tracker, format and bitrate, as uploaded."""
+def _reports(run) -> list[tuple[str, str, str, str]]:
+    """Each report the run filed: its torrent's tracker, format and bitrate, as uploaded, and the report's text."""
     uploads = [dict(sent.fields) for sent in run.tracker.sent if sent.query.get("action") == "upload"]
-    reported = []
+    reports = []
     for sent in run.tracker.sent:
         if sent.path == "/reportsv2.php":
             fields = uploads[int(dict(sent.fields)["torrentid"]) - FIRST_TORRENT_ID]
             tracker = str(Torrent.read_stream(fields["file_input"][1]).source)
-            reported.append((tracker, fields["format"], fields["bitrate"]))
-    return reported
+            reports.append((tracker, fields["format"], fields["bitrate"], dict(sent.fields)["extra"]))
+    return reports
+
+
+def _uploaded(run) -> list[tuple[str, str, str]]:
+    """Each torrent the run uploaded: its tracker, format and bitrate."""
+    uploads = [dict(sent.fields) for sent in run.tracker.sent if sent.query.get("action") == "upload"]
+    return [
+        (str(Torrent.read_stream(fields["file_input"][1]).source), fields["format"], fields["bitrate"])
+        for fields in uploads
+    ]
 
 
 @pytest.mark.parametrize(
@@ -261,6 +248,67 @@ def test_each_hybrid_torrent_up_on_ops_is_reported_with_its_files(
     )
 
     assert run.result.exit_code == 0, run.result.output
-    assert _reported(run) == reported
-    reports = [dict(sent.fields)["extra"] for sent in run.tracker.sent if sent.path == "/reportsv2.php"]
-    assert all(report.startswith(f"{HEAD}\n") for report in reports)
+    reports = _reports(run)
+    assert [report[:3] for report in reports] == reported
+    assert all(text.startswith(f"{HEAD}\n") for *_torrent, text in reports)
+
+
+@pytest.mark.parametrize(
+    ("check", "answers", "reported"),
+    [
+        # A lossy master: the FLAC's one report carries the note, then the lossy report. Its MP3s, all at 48 kHz,
+        # are reported as lossy masters only.
+        (_lossy_with_spectrals, "\n\n", [("FLAC", True), ("MP3", False), ("MP3", False)]),
+        # Not a lossy master: the note goes alone, once.
+        (_returning_async((False, None)), "\n", [("FLAC", True)]),
+    ],
+    ids=["lossy-master", "not-lossy"],
+)
+def test_with_the_spectrals_checked_after_the_upload_the_torrent_gets_one_report(
+    monkeypatch, tmp_path, dirs, check, answers, reported
+) -> None:
+    _downloads, torrents = dirs
+    monkeypatch.setattr(salmon.trackers, "tracker_list", ["OPS"])
+    monkeypatch.setattr(spectrals, "check_spectrals", check)
+    monkeypatch.setattr(BaseGazelleApi, "append_to_torrent_description", _returning_async())
+
+    # A new group on OPS, then no comment for the lossy master report.
+    run = _run_up(
+        monkeypatch,
+        _album(tmp_path / "Album", (24, 48000), (24, 96000)),
+        torrents,
+        args=("-a",),
+        input=answers,
+        trackers=("OPS",),
+        gather_audio_info=_reading((48000, 48000)),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert [(format, text.startswith(f"{HEAD}\n")) for _site, format, _bitrate, text in _reports(run)] == reported
+
+
+def test_a_conversion_whose_files_cannot_be_read_is_not_uploaded_and_the_others_go_up(
+    monkeypatch, tmp_path, dirs
+) -> None:
+    _downloads, torrents = dirs
+    reading = _reading((44100, 48000))
+
+    def gather_audio_info(path: str) -> dict[str, dict[str, Any]]:
+        if path.endswith("[320]"):
+            raise UploadError("Could not read audio file: 01. one.mp3")
+        return reading(path)
+
+    run = _run_up(
+        monkeypatch,
+        _album(tmp_path / "Album", (16, 44100), (16, 48000)),
+        torrents,
+        input="\n",
+        trackers=("OPS",),
+        check_spectrals=_returning_async((False, None)),
+        gather_audio_info=gather_audio_info,
+    )
+
+    assert "Traceback" not in run.result.output
+    assert "(Could not read audio file: 01. one.mp3): not uploading it." in run.result.output
+    assert _uploaded(run) == [("OPS", "FLAC", "Lossless"), ("OPS", "MP3", "V0 (VBR)")]
+    assert [report[:3] for report in _reports(run)] == _uploaded(run)
