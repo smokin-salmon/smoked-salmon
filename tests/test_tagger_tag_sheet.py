@@ -4,8 +4,11 @@ import random
 from collections.abc import Callable
 
 import pytest
+from helpers.uploader_dry_run import METADATA
 
+from salmon import cfg
 from salmon.sheet import SheetError, parse_sheet
+from salmon.tagger.retagger import collect_album_data
 from salmon.tagger.tag_codecs import FileTags, Format, grouped
 from salmon.tagger.tag_sheet import (
     ALL_FILES,
@@ -128,6 +131,37 @@ def test_a_key_goes_in_all_files_only_with_the_same_values_in_the_same_order() -
         ("MOOD", "x"),
     ]
     assert [(line.key, line.value) for line in sheet.blocks[2].lines] == [("GENRE", "Pop"), ("GENRE", "Folk")]
+
+
+@pytest.mark.parametrize("review_as_comment_tag", [False, True])
+def test_a_comment_edit_warns_only_when_the_review_is_written_as_the_comment(
+    monkeypatch, review_as_comment_tag
+) -> None:
+    """With review_as_comment_tag off, the upload's review never comes from COMMENT: its edit parts nothing."""
+    monkeypatch.setattr(cfg.upload.formatting, "review_as_comment_tag", review_as_comment_tag)
+    files = {"01.flac": _flac(("ALBUM", "Night Ferry"), ("COMMENT", "Visit store.example"))}
+    edited = {"01.flac": (("ALBUM", "Night Ferry"), ("COMMENT", "Ripped by me"))}
+    album = collect_album_data({**METADATA, "upc": None, "title": "Night Ferry", "comment": "A fine review"})
+
+    warnings = upload_form_warnings(files, edited, album)
+
+    assert [w for w in warnings if w.startswith("COMMENT")] == (
+        [
+            "COMMENT is now 'Ripped by me' in 1 file; the upload's review is still 'A fine review'. "
+            "To change both, answer No at the upload question and edit the metadata."
+        ]
+        if review_as_comment_tag
+        else []
+    )
+
+
+def test_an_album_artist_edit_is_not_warned_when_the_upload_writes_no_album_artist() -> None:
+    """A various artists album with an empty various word writes no ALBUMARTIST: the upload's artists are not empty."""
+    files = {"01.flac": _flac(("ALBUM", "Night Ferry"))}
+    edited = {"01.flac": (("ALBUM", "Night Ferry"), ("ALBUMARTIST", "Various Artists"))}
+
+    assert upload_form_warnings(files, edited, {"album": "Night Ferry"}) == []
+    assert len(upload_form_warnings(files, edited, {"album": "Night Ferry", "albumartist": "Harbour"})) == 1
 
 
 def test_a_flac_sheet_says_its_keys_ignore_case_and_an_id3_one_does_not() -> None:

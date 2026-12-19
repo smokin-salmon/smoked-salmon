@@ -49,6 +49,11 @@ _UPLOAD_NAMES = {
     "genre": "tags",
     "comment": "review",
 }
+# The fields collect_album_data leaves out for a reason other than an empty upload field: "comment" when the review
+# isn't written as a comment tag (review_as_comment_tag off), "albumartist" when no artist name is written (an empty
+# various artists word). The upload's field is not empty then, so "still empty" would be wrong: no warning. The other
+# fields are left out only when the upload's is empty, and their warning says so rightly.
+_ONLY_WHEN_GIVEN = frozenset({"comment", "albumartist"})
 _KINDS = {"removed": "removed from", "changed": "changed in", "added": "added to"}
 
 Kind = Literal["removed", "changed", "added"]
@@ -280,6 +285,8 @@ def upload_form_warnings(files: dict[str, FileTags], edited: dict[str, Editable]
     """
     warnings: list[str] = []
     for field, name in _UPLOAD_NAMES.items():
+        if field in _ONLY_WHEN_GIVEN and field not in album:
+            continue
         expected = _expected(field, album.get(field))
         parted: list[tuple[str, list[str]]] = []
         for file, tags in files.items():
