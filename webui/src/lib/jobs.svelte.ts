@@ -53,6 +53,36 @@ export interface Picked {
   mark: string | null
 }
 
+/** A line of a sheet (salmon.sheet.SheetLine): `edit` is KEY=value, `fixed` is shown only, `label` heads lines. */
+export interface SheetLine {
+  key: string
+  value: string
+  kind: 'edit' | 'fixed' | 'label'
+}
+
+export interface SheetBlock {
+  heading: string
+  lines: SheetLine[]
+}
+
+/** What an edit's text is written from (#1259): drawn as cards. `common` heads the block every other one shares. */
+export interface Sheet {
+  notes: string[]
+  blocks: SheetBlock[]
+  common: string | null
+  /** Two keys spelled in another case are one tag (FLAC's Vorbis comments); ID3's are not. */
+  keys_ignore_case: boolean
+}
+
+/** A line sent back: kept by its place in its block (the server takes it from its own copy), or a key and a value. */
+export type EditedLine = { keep: number } | { key: string; value: string }
+
+/** A block sent back, by its place in the sheet; a line left out is removed. */
+export interface EditedBlock {
+  block: number
+  lines: EditedLine[]
+}
+
 export interface Question {
   id: string
   kind: 'prompt' | 'confirm' | 'edit' | 'spectrals'
@@ -70,6 +100,10 @@ export interface Question {
   labels?: [string, string]
   /** A prompt for a secret (a cookie, an API key): asked in a password field. */
   hide_input?: boolean
+  /** An edit whose text is written from a sheet: drawn as cards, answered with EditedBlock[] or the text. */
+  sheet?: Sheet
+  /** False when salmon web's secret filter masks some of the text: only the cards are offered. */
+  text_tab?: boolean
 }
 
 export interface LogLine {

@@ -356,6 +356,10 @@ class _JobAsker:
     def show_spectrals(self, folder: str, files: list[str]) -> None:
         self._manager._call(self._manager._show_spectrals, self._job, os.path.realpath(folder), files)
 
+    def redacts(self, text: str) -> bool:
+        # The redactor locks what it reads: the job's thread may ask it.
+        return self._manager._redactor.text(text) != text
+
 
 class JobManager:
     """The jobs of one salmon web server. Its methods run on the server's loop."""

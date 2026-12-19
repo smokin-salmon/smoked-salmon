@@ -32,6 +32,7 @@ from salmon.tagger.foldername import rename_folder
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.tagger.retagger import collect_album_data, rename_files, tag_files
 from salmon.tagger.review import review_metadata
+from salmon.tagger.tag_review import keep_retag_artists, offer_tag_edit
 from salmon.tagger.tags import check_tags, gather_tags
 from salmon.uploader.dupe_checker import (
     NO_DUPE_SEARCH,
@@ -127,6 +128,10 @@ async def edit_metadata(
             tracks_by_file = await tag_files(path, tags, metadata, auto_rename, clear=clear, kept=kept, written=written)
 
         tags = await check_tags(path)
+        # After the retag and before the tag rules, the renames and the upload question, which then see the edits.
+        if not metadata["scene"] and (edit := await offer_tag_edit(path, metadata=metadata)) is not None:
+            tags = gather_tags(path)
+            tracks_by_file = keep_retag_artists(tracks_by_file, edit)
         tag_messages = process_tag_issues(
             path,
             gather_audio_info(path),

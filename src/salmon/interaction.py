@@ -9,9 +9,10 @@ own. The default is the terminal one, which calls asyncclick as the code did bef
 and nothing writes the config at runtime.
 
 A `prompt` may describe the answers it already accepts (`options`, an `Options`), and a `confirm` may name its two
-buttons (`labels`), as ADR 0006 decides. The terminal ignores both: asyncclick gets exactly the call's other
-arguments. salmon web draws the description, and turns what the browser picked into the line a terminal user would
-have typed, which the call site's own parser then reads.
+buttons (`labels`), as ADR 0006 decides; an `edit` may carry the `Sheet` its text is written from (#1259). The terminal
+ignores all three: asyncclick gets exactly the call's other arguments. salmon web draws the description, and turns
+what the browser picked into the line (or the text) a terminal user would have typed, which the call site's own parser
+then reads.
 
 A test (tests/test_interaction_calls.py) fails on any direct call to asyncclick's `prompt`, `confirm` or `edit`,
 or to `input()`, outside the terminal implementation below.
@@ -29,6 +30,7 @@ import asyncclick as click
 import msgspec
 
 import salmon
+from salmon.sheet import Sheet
 
 
 class Card(msgspec.Struct, frozen=True):
@@ -150,8 +152,13 @@ class Interaction(Protocol):
         *,
         editor: str | None = None,
         extension: str = ".txt",
+        sheet: Sheet | None = None,
     ) -> str | None:
-        """Let the user edit `text`, and return the edited text (None if they left without saving)."""
+        """Let the user edit `text`, and return the edited text (None if they left without saving).
+
+        `sheet` is what `text` is the text of (`Sheet.text()`), for an implementation that draws it; the answer is still
+        a text the caller parses.
+        """
         ...
 
     async def show_spectrals(self, spectrals_path: str, all_spectral_ids: dict[int, str]) -> None:
@@ -233,7 +240,9 @@ class TerminalInteraction:
         *,
         editor: str | None = None,
         extension: str = ".txt",
+        sheet: Sheet | None = None,
     ) -> str | None:
+        # The sheet is for the web: the terminal opens the text exactly as before.
         edited = click.edit(text, editor=editor, extension=extension)
         # A str goes in, so a str (or None) comes back.
         return edited if isinstance(edited, str) else None
@@ -308,9 +317,11 @@ async def confirm(
     return await current().confirm(text, default=default, abort=abort, labels=labels)
 
 
-async def edit(text: str, *, editor: str | None = None, extension: str = ".txt") -> str | None:
-    """Let the user edit a text. See `Interaction.edit`."""
-    return await current().edit(text, editor=editor, extension=extension)
+async def edit(
+    text: str, *, editor: str | None = None, extension: str = ".txt", sheet: Sheet | None = None
+) -> str | None:
+    """Let the user edit a text, or the sheet it is the text of. See `Interaction.edit`."""
+    return await current().edit(text, editor=editor, extension=extension, sheet=sheet)
 
 
 async def show_spectrals(spectrals_path: str, all_spectral_ids: dict[int, str]) -> None:

@@ -22,6 +22,7 @@ from helpers.library_dirs import (
     _snapshot,
     _write_flac,
 )
+from helpers.tagger_tag_review import Recorder
 from mutagen.flac import FLAC
 from mutagen.id3 import PictureType
 from PIL import Image
@@ -607,6 +608,23 @@ def test_tag_works_on_a_copy_renamed_into_download_directory(monkeypatch, dirs) 
     assert f"remove_source_dir is on, but {album} is kept: it is in library_dirs" in result.output
     one = FLAC(downloads / RENAMED / "01. one.flac")
     assert (one["album"], one["date"]) == (["Album"], ["2020"])
+
+
+def test_an_edit_of_every_tag_never_reaches_the_album_in_the_library(monkeypatch, dirs) -> None:
+    """#1259: the tag edit writes into the copy salmon tag works on, never into the library."""
+    library, downloads = dirs
+    album = _album(library / "Album")
+    before = _snapshot(library)
+    monkeypatch.setattr(cfg.upload, "edit_file_tags", "always")
+    asks = Recorder(answers=[lambda text: text.replace("[all files]\n", "[all files]\nMOOD=calm\n")], defaults=True)
+
+    result = _run_tag(monkeypatch, album, asks=asks)
+
+    assert result.exit_code == 0, result.output
+    assert len(asks.edits) == 1
+    assert _snapshot(library) == before
+    assert FLAC(downloads / RENAMED / "01. one.flac")["mood"] == ["calm"]
+    assert FLAC(downloads / RENAMED / "CD1" / "02 - two.flac")["mood"] == ["calm"]
 
 
 def _recording_type_hints(hints: list[Any]):

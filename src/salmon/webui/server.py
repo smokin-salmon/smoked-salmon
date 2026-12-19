@@ -41,7 +41,7 @@ from salmon.trackers import account
 from salmon.webui import kinds, output, paths  # kinds also registers the job kinds (test_webui_server_registers_kinds)
 from salmon.webui.auth import COOKIE_NAME, SESSION_MAX_AGE, Auth, resolve_token
 from salmon.webui.egress import Redactor, config_secrets
-from salmon.webui.interaction import Picked
+from salmon.webui.interaction import EditedBlock, Picked
 from salmon.webui.jobs import FINISHED, KINDS, QUEUED, CredentialsSource, Job, JobError, JobManager
 from salmon.webui.security import DEV_ORIGINS, host_allowed, is_loopback, origin_allowed
 from salmon.webui.settings import add_routes as add_settings_routes
@@ -80,8 +80,9 @@ class StartJobRequest(msgspec.Struct, forbid_unknown_fields=True):
 
 class AnswerRequest(msgspec.Struct, forbid_unknown_fields=True):
     question_id: str
-    # A Picked answers a question with options; the job checks it against them (ADR 0006).
-    value: str | bool | None | Picked = None
+    # A Picked answers a question with options; the job checks it against them (ADR 0006). Edited blocks answer an
+    # edit that carries a sheet, checked against the sheet (#1259).
+    value: str | bool | None | Picked | list[EditedBlock] = None
 
 
 def _error(status: int, detail: str) -> web.Response:
