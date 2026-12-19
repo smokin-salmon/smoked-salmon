@@ -104,6 +104,19 @@ def test_a_plan_whose_tracks_are_not_the_albums_is_refused_and_nothing_is_writte
     assert not (tmp_path / "out").exists()
 
 
+def test_a_planned_target_above_a_tracks_rate_is_refused_and_nothing_is_written(sox, tmp_path: Path) -> None:
+    album = _album(tmp_path, (24, 88200), (24, 96000), (24, 192000))
+    plan = _plan("24bit", album)
+    # Replaced under its name by one at 48 kHz once its conversion was planned: its 96 kHz target would be up.
+    write_flac(album / "03. 24-192.flac", rate=48000, bits=24)
+
+    with pytest.raises(UploadError, match=r"03\. 24-192\.flac is at 48 kHz now, below its planned 96 kHz"):
+        _convert(album, tmp_path, plan)
+
+    assert sox == []
+    assert not (tmp_path / "out").exists()
+
+
 def test_a_conversion_made_with_the_same_plan_is_reused(sox, tmp_path: Path) -> None:
     album = _album(tmp_path, (24, 88200), (24, 96000), (24, 192000))
     plan = _plan("24bit", album)

@@ -166,7 +166,7 @@ def _collect_convert_items(
         List of ConvertItem structs.
 
     Raises:
-        UploadError: The targets' tracks are not the album's.
+        UploadError: The targets' tracks are not the album's, or one would go up to its target.
     """
     src_path = Path(path)
     dst_path = Path(new_path)
@@ -187,6 +187,13 @@ def _collect_convert_items(
         target_rate = _target_rate(info_file, file_info, sample_rate, targets)
         if target_rate is None:
             continue
+        # A plan only ever goes down: a target above the track means the file changed under its name since.
+        if targets is not None and target_rate > file_info["sample rate"]:
+            raise UploadError(
+                f"Not converting {path}: {info_file} is at {file_info['sample rate'] / 1000:g} kHz now, below its "
+                f"planned {target_rate / 1000:g} kHz; its tracks changed since its conversion was planned. "
+                "Run salmon on it again."
+            )
         src_file = src_path / info_file
         rel = Path(info_file)
         dst_file = dst_path / rel
