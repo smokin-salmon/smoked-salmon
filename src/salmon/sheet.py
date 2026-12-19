@@ -242,15 +242,27 @@ def parse_sheet(text: str) -> ParsedSheet:
     return ParsedSheet(sheet, tuple(reader.header_lines), tuple(tuple(numbers) for numbers in reader.line_numbers))
 
 
+def _error_lines(text: str) -> tuple[list[str], int]:
+    """The text's lines, and how many error lines an earlier refusal put on top."""
+    lines = text.removeprefix("\ufeff").split("\n")
+    dropped = 0
+    while dropped < len(lines) and lines[dropped].startswith(_ERROR_PREFIX):
+        dropped += 1
+    return lines, dropped
+
+
+def without_errors(text: str) -> str:
+    """`text` without the error lines an earlier refusal put on top: for a text saved without an error."""
+    lines, dropped = _error_lines(text)
+    return "\n".join(lines[dropped:])
+
+
 def reopened(text: str, error: SheetError) -> str:
     """`text` with `error` on top, as a comment naming its line in the text returned.
 
     The error lines an earlier refusal put on top are dropped first, so they never pile up.
     """
-    lines = text.removeprefix("\ufeff").split("\n")
-    dropped = 0
-    while dropped < len(lines) and lines[dropped].startswith(_ERROR_PREFIX):
-        dropped += 1
+    lines, dropped = _error_lines(text)
     line = error.line - dropped + 1 if error.line is not None else None
     shown = SheetError(error.message, line=line, heading=error.heading)
     return "\n".join([f"{_ERROR_PREFIX}{shown}", *lines[dropped:]])

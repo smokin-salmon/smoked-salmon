@@ -248,6 +248,28 @@ def test_the_summary_asks_and_no_goes_back_to_the_edits(monkeypatch, tmp_path) -
     assert tags["01.flac"]["lyrics"] == ["la\nla"]
 
 
+def test_back_to_the_editor_drops_the_error_of_an_earlier_refusal(monkeypatch, tmp_path) -> None:
+    """The save the summary asks about was accepted: the error line the refusal before it put on top no longer holds."""
+    _mode(monkeypatch, "always")
+    asks = Recorder(
+        answers=[
+            lambda text: text.replace("TITLE=Two\n", ""),
+            lambda text: text.replace("[02.flac]\n", "[02.flac]\nTITLE=Deux\n"),
+            lambda text: text,
+        ],
+        yes=[False, True],
+    )
+
+    assert _run(_flac_album(tmp_path), asks) is True
+
+    # What each edit opened with: the sheet, the refused text with its error on top, then the accepted text again.
+    _, refused, back = (edit.text for edit in asks.edits)
+    accepted = refused.replace("[02.flac]\n", "[02.flac]\nTITLE=Deux\n")
+    assert refused.startswith("# Error: ") and accepted.startswith("# Error: ")
+    assert back == accepted.split("\n", 1)[1]
+    assert asks.edits[2].sheet is not None and not asks.edits[2].sheet.notes[0].startswith("Error:")
+
+
 def test_an_edit_reaches_an_mp3_and_only_the_changed_file_is_written(monkeypatch, tmp_path) -> None:
     _mode(monkeypatch, "always")
     folder = _mp3_album(tmp_path)

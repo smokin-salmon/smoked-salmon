@@ -15,7 +15,7 @@ import msgspec
 
 from salmon import cfg, interaction
 from salmon.common import get_audio_files
-from salmon.sheet import Sheet, SheetError, parse_sheet, reopened
+from salmon.sheet import Sheet, SheetError, parse_sheet, reopened, without_errors
 from salmon.tagger.mutation import abort_partial
 from salmon.tagger.retagger import collect_album_data
 from salmon.tagger.tag_codecs import Editable, FileTags, grouped, read_file_tags, write_file_tags
@@ -125,7 +125,9 @@ async def _edited_tags(files: dict[str, FileTags]) -> dict[str, Editable] | None
             labels=_WRITE_LABELS,
         ):
             return edited
-        text, sheet = saved, _sheet_of(saved, first)
+        # Back to the edits as saved; an error an earlier refusal put on top no longer holds.
+        text = without_errors(saved)
+        sheet = _sheet_of(text, first)
 
 
 def _write(path: str, files: dict[str, FileTags], edited: dict[str, Editable]) -> None:
