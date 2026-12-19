@@ -129,6 +129,14 @@ def test_a_question_without_options_is_sent_exactly_as_before() -> None:
     assert browser.questions == [{"kind": "prompt", "text": "Which?", "default": "x", "choices": None, "error": None}]
 
 
+def test_a_choices_question_sends_its_default_as_one_of_the_choices() -> None:
+    # The page highlights the choice equal to the default, so both are sent as strings.
+    result, browser = _prompt(None, ["b"], type=click.Choice(["a", "b"]), default="b")
+    assert result == "b"
+    assert browser.questions[0]["choices"] == ["a", "b"]
+    assert browser.questions[0]["default"] == "b"
+
+
 def test_a_hidden_prompt_asks_for_a_password_field() -> None:
     result, browser = _prompt(None, ["secret"], hide_input=True)
     assert result == "secret"
