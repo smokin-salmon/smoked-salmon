@@ -13,7 +13,7 @@ from salmon.converter.transcoding import transcode_folder
 from salmon.cross_upload_files import SourceFiles, foreign_refusal
 from salmon.errors import UploadError
 from salmon.placement import PlacedFolders, PlacementError, ensure_directory
-from salmon.tagger.audio_info import gather_audio_info
+from salmon.tagger.audio_info import gather_audio_info, is_hybrid
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
@@ -25,6 +25,7 @@ from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
 
 if TYPE_CHECKING:
+    from salmon.converter.tiers import TierPlan
     from salmon.trackers.base import BaseGazelleApi
 
 
@@ -73,7 +74,18 @@ def _converted_track_data(folder: str, task: dict[str, Any], track_data: dict[st
         raise UploadError(f"Could not read {folder} ({e}): not uploading it.") from e
     if converted_info.keys() != track_data.keys():
         raise UploadError(f"{folder} does not hold the same audio files as the source: not uploading it.")
-    # Nor is it this conversion if its files are not in the format the task makes.
+    # Nor is it this conversion if its files are not in the format the task makes: each track's own, by its plan.
+    if (plan := task.get("plan")) is not None:
+        if differ := sorted(
+            name
+            for name, info in converted_info.items()
+            if (info["precision"], info["sample rate"]) != plan.output[name]
+        ):
+            raise UploadError(
+                f"{folder} does not hold its tracks as their conversion was planned ({', '.join(differ)}): "
+                "not uploading it."
+            )
+        return {name: {**track, **converted_info[name]} for name, track in track_data.items()}
     expected = (task["target_bitdepth"], task["target_sample_rate"])
     found = sorted({(info["precision"], info["sample rate"]) for info in converted_info.values()})
     if found != [expected]:
@@ -242,108 +254,50 @@ async def execute_downconversion_tasks(
 
     for task in selected_tasks:
         click.secho(f"\nProcessing: {task['name']}", fg="cyan", bold=True)
+        plan: TierPlan | None = task.get("plan")
+        for line in plan.lines() if plan else ():
+            click.secho(f"  {line}", fg="white")
 
         if task["action"] == "downconvert":
-            # Execute downconversion
             try:
                 with removed_unless_scripted(placed, metadata):
-                    sample_rate, new_path = await convert_folder(
+                    sample_rate, made = await convert_folder(
                         base_path,
                         bit_depth=task["target_bitdepth"],
                         sample_rate=task["target_sample_rate"],
                         output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
                         made=placed.converted,
                         files=None if files is None else files.paths,
+                        targets=plan.file_targets() if plan else None,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
-            if _holds_foreign_files(task, new_path, placed, files):
+            if _holds_foreign_files(task, made, placed, files):
                 continue
 
             try:
                 with removed_unless_scripted(placed, metadata):
-                    conversion_track_data = _converted_track_data(new_path, task, track_data)
+                    task_tracks = _converted_track_data(made, task, track_data)
             except UploadError as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
 
-            # Update metadata for this conversion
-            conversion_metadata = metadata.copy()
-            conversion_metadata["format"], conversion_metadata["encoding"] = downconversion_format(task)
-
-            conversion = downconversion(base_url, sample_rate, task["target_bitdepth"], with_source=True)
-            _say_description(
-                generate_t_description(
-                    conversion_metadata,
-                    conversion_track_data,
-                    hybrid,
-                    conversion_metadata.get("urls") or [],
-                    spectral_urls,
-                    spectral_ids,
-                    lossy_comment,
-                    source_url,
-                    conversion,
-                )
+            task_metadata = metadata.copy()
+            task_metadata["format"], task_metadata["encoding"] = downconversion_format(task)
+            # A conversion by tier is a hybrid when its own files are; another keeps the source's word, as before.
+            task_hybrid = is_hybrid(task_tracks) if plan else hybrid
+            conversion = downconversion(
+                base_url, plan.rates if plan else sample_rate, task["target_bitdepth"], with_source=True
             )
-            folder = await _placed_conversion(
-                placed,
-                base_path,
-                task,
-                new_path,
-                gazelle_site,
-                conversion_metadata,
-                source=source,
-                max_path_length=max_path_length,
-            )
-            if folder is None:
-                continue
-            try:
-                hybrid_note = _hybrid_note(gazelle_site, folder, source)
-            except UploadError as e:
-                click.secho(f"  {e}", fg="red", bold=True)
-                continue
-
-            # Upload the converted version
-            torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
-                gazelle_site,
-                folder,
-                group_id,
-                conversion_metadata,
-                cover_url,
-                conversion_track_data,
-                hybrid,
-                lossy_master,
-                spectral_urls,
-                spectral_ids,
-                lossy_comment,
-                request_id,
-                source_url,
-                seedbox_uploader,
-                source=source,
-                conversion=conversion,
-                override_lossy_comment=override_lossy_comment,
-                torrent_notes=torrent_notes,
-                # Held: the user files it by hand with the FLAC's report, printed once the torrent is up.
-                hybrid_note=None if reports_held else hybrid_note,
-            )
-            uploaded.append(new_url)
-            if reports_held:
-                say_held_note(hybrid_note)
-            if files is not None:
-                placed.uploaded_for[new_path] = files.paths
-
-            click.secho(f"  ✓ {task['name']} conversion completed", fg="green")
+            done = "conversion"
 
         elif task["action"] == "transcode":
-            # Call transcode function
             click.secho(f"  Target encoding: {task['encoding']}", fg="white")
-
-            # Execute transcoding
             try:
                 output_dir = _output_dir(placed, base_path, task, gazelle_site.site_code)
                 with removed_unless_scripted(placed, metadata):
-                    transcoded_path = await transcode_folder(
+                    made = await transcode_folder(
                         base_path,
                         task["encoding"],
                         output_dir=output_dir,
@@ -354,73 +308,77 @@ async def execute_downconversion_tasks(
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
-            if _holds_foreign_files(task, transcoded_path, placed, files):
+            if _holds_foreign_files(task, made, placed, files):
                 continue
 
-            # Update metadata for this transcode
-            transcode_metadata = metadata.copy()
-            transcode_metadata["format"], transcode_metadata["encoding"] = downconversion_format(task)
-            transcode_metadata["encoding_vbr"] = {"320": False, "V0": True}[task["encoding"]]
-
+            task_metadata = metadata.copy()
+            task_metadata["format"], task_metadata["encoding"] = downconversion_format(task)
+            task_metadata["encoding_vbr"] = {"320": False, "V0": True}[task["encoding"]]
+            task_tracks, task_hybrid = track_data, hybrid
             conversion = transcode(base_url, task["encoding"], with_source=True)
-            _say_description(
-                generate_t_description(
-                    transcode_metadata,
-                    track_data,
-                    hybrid,
-                    transcode_metadata.get("urls") or [],
-                    spectral_urls,
-                    spectral_ids,
-                    lossy_comment,
-                    source_url,
-                    conversion,
-                )
-            )
-            folder = await _placed_conversion(
-                placed,
-                base_path,
-                task,
-                transcoded_path,
-                gazelle_site,
-                transcode_metadata,
-                source=source,
-                max_path_length=max_path_length,
-            )
-            if folder is None:
-                continue
-            try:
-                hybrid_note = _hybrid_note(gazelle_site, folder, source)
-            except UploadError as e:
-                click.secho(f"  {e}", fg="red", bold=True)
-                continue
+            done = "transcode"
 
-            # Upload the transcoded version
-            torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
-                gazelle_site,
-                folder,
-                group_id,
-                transcode_metadata,
-                cover_url,
-                track_data,
-                hybrid,
-                lossy_master,
+        else:
+            continue
+
+        # The same for a downconversion and a transcode, from here.
+        _say_description(
+            generate_t_description(
+                task_metadata,
+                task_tracks,
+                task_hybrid,
+                task_metadata.get("urls") or [],
                 spectral_urls,
                 spectral_ids,
                 lossy_comment,
-                request_id,
                 source_url,
-                seedbox_uploader,
-                source=source,
-                conversion=conversion,
-                override_lossy_comment=override_lossy_comment,
-                torrent_notes=torrent_notes,
-                # Held: the user files it by hand with the FLAC's report, printed once the torrent is up.
-                hybrid_note=None if reports_held else hybrid_note,
+                conversion,
             )
-            uploaded.append(new_url)
-            if reports_held:
-                say_held_note(hybrid_note)
-            if files is not None:
-                placed.uploaded_for[transcoded_path] = files.paths
+        )
+        folder = await _placed_conversion(
+            placed,
+            base_path,
+            task,
+            made,
+            gazelle_site,
+            task_metadata,
+            source=source,
+            max_path_length=max_path_length,
+        )
+        if folder is None:
+            continue
+        try:
+            hybrid_note = _hybrid_note(gazelle_site, folder, source)
+        except UploadError as e:
+            click.secho(f"  {e}", fg="red", bold=True)
+            continue
 
-            click.secho(f"  ✓ {task['name']} transcode completed", fg="green")
+        torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
+            gazelle_site,
+            folder,
+            group_id,
+            task_metadata,
+            cover_url,
+            task_tracks,
+            task_hybrid,
+            lossy_master,
+            spectral_urls,
+            spectral_ids,
+            lossy_comment,
+            request_id,
+            source_url,
+            seedbox_uploader,
+            source=source,
+            conversion=conversion,
+            override_lossy_comment=override_lossy_comment,
+            torrent_notes=torrent_notes,
+            # Held: the user files it by hand with the FLAC's report, printed once the torrent is up.
+            hybrid_note=None if reports_held else hybrid_note,
+        )
+        uploaded.append(new_url)
+        if reports_held:
+            say_held_note(hybrid_note)
+        if files is not None:
+            placed.uploaded_for[made] = files.paths
+
+        click.secho(f"  ✓ {task['name']} {done} completed", fg="green")

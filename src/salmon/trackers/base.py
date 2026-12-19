@@ -58,6 +58,9 @@ class TagRules:
     # Whether a WEB torrent whose files differ in bit depth or sample rate needs a lossy master approval report after
     # its upload, saying so.
     hybrid_web_report: bool = False
+    # Whether the tracker takes a conversion whose files differ in bit depth or sample rate, as a WEB release
+    # delivered so gives (#1282): None when not known, and then none is offered.
+    hybrid_conversions: bool | None = None
 
 
 # What _request prints goes here instead while hold_request_messages() is active: a request

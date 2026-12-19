@@ -5,6 +5,7 @@ from typing import Any
 
 import asyncclick as click
 
+from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import downconversion_format, get_downconversion_options, wanted_conversions
 from salmon.uploader.dupe_checker import describe_torrent, filed_edition, held_in_group
 
@@ -133,6 +134,8 @@ def holdings_for_turn(
     track_data: dict[str, Any],
     conversions: tuple[str, ...] | None,
     source: dict[str, Any] | None = None,
+    *,
+    rules: TagRules | None = None,
 ) -> EditionHoldings:
     """What a tracker's edition holds of what this run would upload there, each held format said in one line.
 
@@ -147,8 +150,9 @@ def holdings_for_turn(
         track_data: The tracks' audio info.
         conversions: The conversion kinds selected for the run (--conversions), or None for upload.conversions.
         source: The held torrent picked among several, if any (see edition_holdings).
+        rules: The tracker's rules, for the conversions it takes.
     """
-    options = get_downconversion_options(rls_data, track_data, quiet=True)
+    options = get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
     wanted = frozenset(option["name"] for option in wanted_conversions(options, set(), conversions))
     offered = {option["name"]: downconversion_format(option) for option in options}
     holdings = edition_holdings(group, metadata, offered, wanted, source)

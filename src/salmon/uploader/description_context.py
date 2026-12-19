@@ -281,6 +281,9 @@ class TorrentDescription:
     release: Release
     tracks: list[TorrentTrack]
     hybrid: bool  # Tracks of different bit depths or sample rates.
+    # A hybrid's highest bit depth and highest sample rate (Hz), what it is labelled by; None when it isn't hybrid, or
+    # a track has no bit depth (a lossy one).
+    highest: tuple[int, int] | None
     encode: Audio | None  # The first track's, when the release isn't hybrid.
     encode_icon: str | None  # CD_QUALITY_ICON or HI_RES_ICON for a lossless encode; None for a lossy one.
     spectrals: list[Spectral]
@@ -305,6 +308,10 @@ def torrent_description(
 ) -> TorrentDescription:
     tracks = torrent_tracks(track_data)
     encode = tracks[0].audio if tracks and not hybrid else None
+    depths = [track.audio.bit_depth for track in tracks if track.audio.bit_depth is not None]
+    highest = None
+    if hybrid and tracks and len(depths) == len(tracks):
+        highest = (max(depths), max(track.audio.sample_rate for track in tracks))
     icon = None
     if encode is not None and encode.bit_depth:
         icon = CD_QUALITY_ICON if encode.bit_depth == 16 else HI_RES_ICON
@@ -312,6 +319,7 @@ def torrent_description(
         release=release_of(metadata),
         tracks=tracks,
         hybrid=hybrid,
+        highest=highest,
         encode=encode,
         encode_icon=icon,
         spectrals=spectrals_of(spectral_ids, spectral_urls),

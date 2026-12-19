@@ -147,7 +147,14 @@ async def _only_missing(
         run.failed_trackers.append(site)
         return Turn.SKIPPED
     holdings = holdings_for_turn(
-        site, group, release.metadata, release.rls_data, release.track_data, release.conversions, held_source
+        site,
+        group,
+        release.metadata,
+        release.rls_data,
+        release.track_data,
+        release.conversions,
+        held_source,
+        rules=_rules(gazelle_site),
     )
     if holdings.nothing_missing:
         click.secho(f"\n{site} has every format of this upload: skipping it.", fg="yellow", bold=True)
@@ -175,10 +182,15 @@ async def _only_missing(
     )
 
 
+def _rules(gazelle_site: "BaseGazelleApi") -> TagRules:
+    """The tracker's rules: those of a stand-in site that has none are the defaults."""
+    return getattr(gazelle_site, "TAG_RULES", TagRules())
+
+
 def _conversions_lost(run: TrackerRun, gazelle_site: "BaseGazelleApi", release: ReleaseToUpload) -> None:
     """Count the tracker as failed when conversions were wanted and cannot be offered for it."""
     if _applicable_conversions(
-        get_downconversion_options(release.rls_data, release.track_data, quiet=True),
+        get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=_rules(gazelle_site)),
         release.conversions,
     ):
         run.failed_trackers.append(gazelle_site.site_string)
@@ -224,6 +236,7 @@ async def upload_to_tracker(
     torrent, as --skip-flac-upload does; a held conversion is not made.
     """
     holdings = None
+    rules = _rules(gazelle_site)
     if only_missing is not None:
         only = await _only_missing(release, gazelle_site, run, only_missing)
         if isinstance(only, Turn):
@@ -285,6 +298,7 @@ async def upload_to_tracker(
                     release.rls_data,
                     release.track_data,
                     same_edition=same_edition,
+                    rules=rules,
                 )
             )
         else:
@@ -293,7 +307,7 @@ async def upload_to_tracker(
                 return Turn.SKIPPED
             # Read before the upload. With the spectrals checked after it, its report waits for that check's: one
             # report for the torrent.
-            hybrid_note = folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), release.source, folder)
+            hybrid_note = folder_hybrid_note(rules, release.source, folder)
             torrent_id, group_id, torrent_path, torrent_content, url = await upload_and_report(
                 gazelle_site,
                 folder,
@@ -342,6 +356,7 @@ async def upload_to_tracker(
                         release.rls_data,
                         release.track_data,
                         same_edition=True,
+                        rules=rules,
                     )
 
             if run.spectrals_after:
@@ -368,7 +383,9 @@ async def upload_to_tracker(
 
         # Nothing to convert (an MP3 upload) asks nothing, nor does an upload whose group is not known.
         conversion_options = (
-            get_downconversion_options(release.rls_data, release.track_data, quiet=True) if group_id else []
+            get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=rules)
+            if group_id
+            else []
         )
         if conversion_options:
             selected_tasks = await choose_conversions(
@@ -378,6 +395,7 @@ async def upload_to_tracker(
                 held,
                 release.conversions,
                 ask_first=not release.flac_url,
+                rules=rules,
             )
             if selected_tasks:
                 display_names = [task["name"] for task in selected_tasks]

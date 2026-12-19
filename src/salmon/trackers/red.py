@@ -114,7 +114,9 @@ def _parse_upload_form(data: dict, soup: BeautifulSoup) -> None:
 
 class RedApi(BaseGazelleApi):
     # Its upload form has the format DSD, with the bitrates DSD64 to DSD512.
-    TAG_RULES = TagRules(max_path_length=180, sixteen_bit_above_48khz="trumpable", takes_dsd=True)
+    TAG_RULES = TagRules(
+        max_path_length=180, sixteen_bit_above_48khz="trumpable", takes_dsd=True, hybrid_conversions=True
+    )
     # knowledge/tracker-rules.md (2026-12-07): the largest shift, a 150-sector postgap on the last track, and EAC at
     # 100.0 against XLD under 0.999 (from 0.990: salmon's floor, the cautious reading).
     RIP_LOG_BOUNDS = RipLogBounds(

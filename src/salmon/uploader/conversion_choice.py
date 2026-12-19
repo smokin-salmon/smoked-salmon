@@ -6,6 +6,8 @@ import asyncclick as click
 
 from salmon import cfg, interaction
 from salmon.config.validations import CONVERSION_KINDS, canonical_conversions
+from salmon.converter.tiers import Kind, tier_plan
+from salmon.trackers.base import TagRules
 from salmon.uploader.dupe_checker import (
     held_formats,
 )
@@ -30,7 +32,7 @@ def validate_conversions(ctx, param, value: str | None) -> tuple[str, ...] | Non
         raise click.BadParameter(f"{e}, or use none or all.") from None
 
 
-def get_downconversion_options(rls_data, track_data, quiet: bool = False):
+def get_downconversion_options(rls_data, track_data, quiet: bool = False, rules: TagRules | None = None):
     """
     Determine available downconversion options based on current format.
     Returns a list of downconversion tasks
@@ -42,78 +44,47 @@ def get_downconversion_options(rls_data, track_data, quiet: bool = False):
     4. mp3 320
     5. mp3 v0
 
-    A release whose files differ in sample rate gets only the MP3 transcodes: a lossless
-    downconversion has one target rate, and would upsample the files below it.
-    `quiet` leaves out the message saying so, for a caller that only asks whether there are options.
+    A WEB release whose files differ in sample rate gets its lossless conversions by tier (tier_plan); one of another
+    media gets only the MP3 transcodes: a lossless downconversion has one target rate, and would upsample the files
+    below it. `rules` are the tracker's, which may take no conversion whose files differ (None: not known, refused).
+    `quiet` leaves out the messages saying so, for a caller that only asks whether there are options.
     """
     if not track_data:
         return []
 
-    rates = sorted({track["sample rate"] for track in track_data.values()})
-    if len(rates) > 1 and not quiet and rls_data["encoding"] == "24bit Lossless":
-        listed = ", ".join(f"{rate / 1000:g}" for rate in rates)
-        click.secho(f"No lossless downconversion: the files have different sample rates ({listed} kHz).", fg="yellow")
+    verdicts = _conversion_verdicts(rls_data, track_data, rules)
+    if not quiet:
+        rates = sorted({track["sample rate"] for track in track_data.values()})
+        if len(rates) > 1 and rls_data["encoding"] == "24bit Lossless" and rls_data.get("source") != "WEB":
+            listed = ", ".join(f"{rate / 1000:g}" for rate in rates)
+            click.secho(
+                f"No lossless downconversion: the files have different sample rates ({listed} kHz).", fg="yellow"
+            )
+        for kind in ("24bit", "16bit"):
+            if verdicts[kind][1] == HYBRID_REFUSED:
+                click.secho(f"No {kind} conversion: {HYBRID_REFUSED}", fg="yellow")
 
-    return [option for option, _reason in _conversion_verdicts(rls_data, track_data).values() if option is not None]
+    return [option for option, _reason in verdicts.values() if option is not None]
 
 
-def _conversion_verdicts(rls_data, track_data) -> dict[str, tuple[dict[str, Any] | None, str | None]]:
+# Why a tracker whose rules do not say it takes a conversion whose files differ in bit depth or rate gets none.
+HYBRID_REFUSED = "the tracker takes no conversion whose files differ in bit depth or sample rate."
+
+Verdict = tuple[dict[str, Any] | None, str | None]
+
+
+def _conversion_verdicts(rls_data, track_data, rules: TagRules | None = None) -> dict[str, Verdict]:
     """For each conversion kind, the option this release is offered, or None and the reason it is not.
 
     The one place the tiers' conditions are written: get_downconversion_options lists the options and
     choose_conversions gives the reasons from it.
     """
-    rates = sorted({track["sample rate"] for track in track_data.values()}) if track_data else []
-    sample_rate = rates[0] if rates else 0
-    encoding = rls_data["encoding"]
-    mixed = len(rates) > 1
-    lossless = encoding in ("Lossless", "24bit Lossless")
-    mixed_reason = f"the files have different sample rates ({', '.join(f'{rate / 1000:g}' for rate in rates)} kHz)."
-
-    verdicts: dict[str, tuple[dict[str, Any] | None, str | None]] = {}
-
-    # Tier 1: 24bit 176.4~192 kHz, down to 24bit at a lower rate
-    if not lossless:
-        verdicts["24bit"] = (None, "this release is not lossless.")
-    elif encoding != "24bit Lossless":
-        verdicts["24bit"] = (None, "this release is 16-bit, not 24-bit.")
-    elif mixed:
-        verdicts["24bit"] = (None, mixed_reason)
-    elif sample_rate < 176400:
-        verdicts["24bit"] = (None, f"its sample rate is {sample_rate / 1000:g} kHz; this needs 176.4 kHz or more.")
-    else:
-        target_rate = 96000 if sample_rate % 48000 == 0 else 88200
-        verdicts["24bit"] = (
-            {
-                "name": f"24bit {target_rate / 1000:.1f} kHz",
-                "action": "downconvert",
-                "target_bitdepth": 24,
-                "target_sample_rate": target_rate,
-            },
-            None,
-        )
-
-    # Tier 2: 24bit 44.1~96 kHz, down to 16bit
-    if not lossless:
-        verdicts["16bit"] = (None, "this release is not lossless.")
-    elif encoding != "24bit Lossless":
-        verdicts["16bit"] = (None, "this release is already 16-bit.")
-    elif mixed:
-        verdicts["16bit"] = (None, mixed_reason)
-    elif sample_rate < 44100:
-        verdicts["16bit"] = (None, f"its sample rate is {sample_rate / 1000:g} kHz; this needs 44.1 kHz or more.")
-    else:
-        target_rate = 48000 if sample_rate % 48000 == 0 else 44100
-        verdicts["16bit"] = (
-            {
-                "name": f"16bit {target_rate / 1000:.1f} kHz",
-                "action": "downconvert",
-                "target_bitdepth": 16,
-                "target_sample_rate": target_rate,
-            },
-            None,
-        )
-
+    lossless = rls_data["encoding"] in ("Lossless", "24bit Lossless")
+    verdicts: dict[str, Verdict] = {
+        # Tier 1: 24bit 176.4~192 kHz, down to 24bit at a lower rate. Tier 2: 24bit 44.1~96 kHz, down to 16bit.
+        kind: _lossless_verdict(kind, rls_data, track_data, rules)
+        for kind in ("24bit", "16bit")
+    }
     # Tier 3: any lossless release can be transcoded to MP3
     if lossless:
         verdicts["320"] = ({"name": "MP3 320", "action": "transcode", "encoding": "320"}, None)
@@ -121,6 +92,48 @@ def _conversion_verdicts(rls_data, track_data) -> dict[str, tuple[dict[str, Any]
     else:
         verdicts["320"] = verdicts["V0"] = (None, "this release is not lossless.")
     return verdicts
+
+
+def _lossless_verdict(kind: Kind, rls_data, track_data, rules: TagRules | None) -> Verdict:
+    """The 24bit or 16bit FLAC this release is offered, or None and the reason it is not."""
+    encoding = rls_data["encoding"]
+    if encoding not in ("Lossless", "24bit Lossless"):
+        return None, "this release is not lossless."
+    if encoding != "24bit Lossless":
+        return None, "this release is 16-bit, not 24-bit." if kind == "24bit" else "this release is already 16-bit."
+    rates = sorted({track["sample rate"] for track in track_data.values()}) if track_data else []
+    if len(rates) > 1 and rls_data.get("source") != "WEB":
+        return None, f"the files have different sample rates ({', '.join(f'{rate / 1000:g}' for rate in rates)} kHz)."
+    if len(rates) > 1:
+        return _tier_verdict(kind, track_data, rules)
+    sample_rate = rates[0] if rates else 0
+    needed = 176400 if kind == "24bit" else 44100
+    if sample_rate < needed:
+        return None, f"its sample rate is {sample_rate / 1000:g} kHz; this needs {needed / 1000:g} kHz or more."
+    in_48k_family = sample_rate % 48000 == 0
+    if kind == "24bit":
+        return _downconvert_option(24, 96000 if in_48k_family else 88200), None
+    return _downconvert_option(16, 48000 if in_48k_family else 44100), None
+
+
+def _tier_verdict(kind: Kind, track_data, rules: TagRules | None) -> Verdict:
+    """The option of a WEB release whose files differ in sample rate: each track to its tier's target (#1282)."""
+    plan = tier_plan(kind, track_data)
+    if isinstance(plan, str):
+        return None, plan
+    if plan.hybrid and not (rules and rules.hybrid_conversions):
+        return None, HYBRID_REFUSED
+    return {**_downconvert_option(plan.bit_depth, plan.label[1], hybrid=plan.hybrid), "plan": plan}, None
+
+
+def _downconvert_option(bits: int, rate: int, *, hybrid: bool = False) -> dict[str, Any]:
+    """A downconversion task, named by its bit depth and its highest rate, and " (hybrid)" when its files differ."""
+    return {
+        "name": f"{bits}bit {rate / 1000:.1f} kHz{' (hybrid)' if hybrid else ''}",
+        "action": "downconvert",
+        "target_bitdepth": bits,
+        "target_sample_rate": rate,
+    }
 
 
 def downconversion_format(task: dict[str, Any]) -> tuple[str, str]:
@@ -138,6 +151,7 @@ def _held_conversions(
     track_data: dict[str, Any],
     *,
     same_edition: bool = False,
+    rules: TagRules | None = None,
 ) -> set[str]:
     """The names of the conversions offered for this release that its edition in the group already holds.
 
@@ -149,10 +163,11 @@ def _held_conversions(
         rls_data: The release data the conversions are offered for.
         track_data: The tracks' audio info.
         same_edition: Whether the source FLAC is filed under the conversions' edition (see held_formats).
+        rules: The tracker's rules, for the conversions it takes.
     """
     formats = {
         option["name"]: downconversion_format(option)
-        for option in get_downconversion_options(rls_data, track_data, quiet=True)
+        for option in get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
     }
     return held_formats(group, release, source_flac, formats, same_edition=same_edition)
 
@@ -180,9 +195,24 @@ def _applicable_conversions(options: list[dict[str, Any]], conversions: tuple[st
     return any(conversion_kind(option) in kinds for option in options)
 
 
-def _unavailable_reason(kind: str, rls_data, track_data) -> str:
+def _unavailable_reason(kind: str, rls_data, track_data, rules: TagRules | None = None) -> str:
     """Why a release is offered no conversion of this kind, from the rules get_downconversion_options applies."""
-    return _conversion_verdicts(rls_data, track_data)[kind][1] or "this release can't give it."
+    return _conversion_verdicts(rls_data, track_data, rules)[kind][1] or "this release can't give it."
+
+
+def _plan_lines(option: dict[str, Any]) -> list[str]:
+    """What a conversion by tier does with each track (TierPlan.lines): none for another conversion."""
+    plan = option.get("plan")
+    return plan.lines() if plan is not None else []
+
+
+def _card(option: dict[str, Any], held: set[str] | frozenset[str]) -> interaction.Card | None:
+    """The web's card of a conversion option: its plan, a row per reason (its files, then the reason), and the dupe
+    risk when the edition holds it."""
+    plan = option.get("plan")
+    fields = tuple((", ".join(names), reason) for reason, names in plan.groups()) if plan is not None else ()
+    note = "DUPE RISK: this edition already has it" if option["name"] in held else None
+    return interaction.Card(fields=fields, note=note) if fields or note else None
 
 
 def _warn_held_conversions(held: set[str] | frozenset[str]) -> None:
@@ -200,6 +230,7 @@ async def choose_conversions(
     conversions: tuple[str, ...] | None = None,
     *,
     ask_first: bool = True,
+    rules: TagRules | None = None,
 ) -> list[dict[str, Any]]:
     """Choose the conversions to make after an upload to one tracker, asking only what the run leaves open.
 
@@ -216,13 +247,14 @@ async def choose_conversions(
         held: The names of the conversions the edition already holds.
         conversions: The kinds selected for this run (--conversions), or None to follow upload.conversions.
         ask_first: Whether to ask "check downconversion options?" before the choice.
+        rules: The tracker's rules, for the conversions it takes.
     """
     if not _applicable_conversions(options, conversions):
         kinds = cfg.upload.conversions if conversions is None else conversions
         if kinds:
             click.secho("\nNo conversion made for this upload:", fg="yellow")
             for kind in kinds:
-                click.secho(f"  {kind}: {_unavailable_reason(kind, rls_data, track_data)}", fg="yellow")
+                click.secho(f"  {kind}: {_unavailable_reason(kind, rls_data, track_data, rules)}", fg="yellow")
         else:
             click.secho("\nNo conversions selected for this upload.", fg="yellow")
         return []
@@ -238,7 +270,7 @@ async def choose_conversions(
         )
     ):
         return []
-    return await prompt_downconversion_choice(rls_data, track_data, held, conversions)
+    return await prompt_downconversion_choice(rls_data, track_data, held, conversions, rules=rules)
 
 
 async def prompt_downconversion_choice(
@@ -246,6 +278,8 @@ async def prompt_downconversion_choice(
     track_data,
     held: set[str] | frozenset[str] = frozenset(),
     conversions: tuple[str, ...] | None = None,
+    *,
+    rules: TagRules | None = None,
 ):
     """
     Prompt user to select downconversion formats.
@@ -254,8 +288,9 @@ async def prompt_downconversion_choice(
     of the default choice and of -yyy, but can still be picked by number.
     `conversions` (None: upload.conversions) names the kinds selected by default and made with -yyy:
     every option is still listed, and any can be picked by number.
+    `rules` are the tracker's, for the conversions it takes.
     """
-    options = get_downconversion_options(rls_data, track_data)
+    options = get_downconversion_options(rls_data, track_data, rules=rules)
 
     if not options:
         return []
@@ -285,6 +320,8 @@ async def prompt_downconversion_choice(
 
     for i, option in enumerate(options, 1):
         click.secho(f"  {i}. {option['name']}", fg="white")
+        for line in _plan_lines(option):
+            click.secho(f"       {line}", fg="white")
 
     click.secho("  0. Skip downconversion", fg="white")
     click.secho("  *. All formats", fg="white")
@@ -308,11 +345,7 @@ async def prompt_downconversion_choice(
                             interaction.Option(
                                 str(i),
                                 option["name"],
-                                card=(
-                                    interaction.Card(note="DUPE RISK: this edition already has it")
-                                    if option["name"] in held
-                                    else None
-                                ),
+                                card=_card(option, held),
                             )
                             for i, option in enumerate(options, 1)
                         ),

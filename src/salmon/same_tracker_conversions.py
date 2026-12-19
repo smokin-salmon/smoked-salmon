@@ -129,7 +129,7 @@ async def _prepare(
         release.notes.append(note)
     _check_invisible_names(release.path, file_list(release.torrent), site)
     noted = len(release.notes)
-    if not (tasks := _conversion_tasks(release, options)):
+    if not (tasks := _conversion_tasks(release, options, site.TAG_RULES)):
         # It noted a line for each kind asked for that this FLAC cannot give.
         cannot = "; ".join(release.notes[noted:])
         raise CrossUploadRefused(f"none of the conversions asked for can be made of this FLAC ({cannot})")

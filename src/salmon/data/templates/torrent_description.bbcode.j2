@@ -4,13 +4,25 @@
     (description.upload_footer), and the user's notes before it. -#}
 {% from "links.bbcode.j2" import link, source_links %}
 {% from "spectrals.bbcode.j2" import spectral_images %}
+{% macro track_list(tracks, hybrid, options) %}
+{% for track in tracks %}
+{{ track.name }} [i]({{ track.seconds|clock }})[/i]
+{%- if options.bitrates_in_t_desc %} [{{ "%.1f"|format(track.audio.bitrate / 1000) }}kbps]{% endif %}
+{%- if hybrid %} [{{ track.audio.bit_depth ~ " bit / " if track.audio.bit_depth is not none else "" }}{{ track.audio.sample_rate / 1000 }} kHz]{% endif %}
+
+{% endfor %}
+{% endmacro %}
 {% macro conversion_note(conversion) %}
 [b]Source:[/b] {{ conversion.source }}
 [b]Transcode process:[/b] [code]{{ conversion.commands|join("\n") }}[/code]
 {% endmacro %}
 {% if conversion and conversion.with_source %}
 {#- A conversion uploaded after the torrent it was made from: that one's description says the rest. -#}
-{% if conversion.kind == "downconversion" %}
+{% if conversion.kind == "downconversion" and highest %}
+{#- A hybrid, by tier: labelled by its highest resolution, each track's own listed. -#}
+Encode Specifics: {{ highest[0] }} bit {{ highest[1]|khz }} kHz
+{{ track_list(tracks, hybrid, options) }}
+{% elif conversion.kind == "downconversion" %}
 Encode Specifics: {{ conversion.bit_depth }} bit {{ conversion.sample_rates|map("khz")|join(" / ") }} kHz
 {% endif %}
 {{ conversion_note(conversion) }}
@@ -32,13 +44,7 @@ Encode Specifics: {{ encode.sample_rate|khz }} kHz
 Released on [b]{{ release.date }}[/b]
 {% endif %}
 {% if options.include_tracklist_in_t_desc or hybrid %}
-{% for track in tracks %}
-{{ track.name }} [i]({{ track.seconds|clock }})[/i]
-{%- if options.bitrates_in_t_desc %} [{{ "%.1f"|format(track.audio.bitrate / 1000) }}kbps]{% endif %}
-{%- if hybrid %} [{{ track.audio.bit_depth ~ " bit / " if track.audio.bit_depth is not none else "" }}{{ track.audio.sample_rate / 1000 }} kHz]{% endif %}
-
-{% endfor %}
-
+{{ track_list(tracks, hybrid, options) }}
 {% endif %}
 {% if lossy_comment and options.lma_comment_in_t_desc %}
 [u]Lossy Notes:[/u]

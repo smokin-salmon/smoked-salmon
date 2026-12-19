@@ -498,7 +498,7 @@ def test_a_conversion_that_is_not_a_kind_is_refused_by_the_command(monkeypatch, 
 def _flac_release(encoding: str, rate: int, format_: str = "FLAC") -> Release:
     return Release(
         label="1",
-        response={"torrent": {"format": format_, "encoding": encoding}, "group": {}},
+        response={"torrent": {"format": format_, "encoding": encoding, "media": "WEB"}, "group": {}},
         path=Path("."),
         data={},
         track_data={"01.flac": {"sample rate": rate}},
@@ -510,7 +510,7 @@ def _asked_for(**asked: Any) -> CrossUploadOptions:
 
 
 def _task_names(release: Release, **asked: Any) -> list[str]:
-    return [task["name"] for task in _conversion_tasks(release, _asked_for(**asked))]
+    return [task["name"] for task in _conversion_tasks(release, _asked_for(**asked), RedApi.TAG_RULES)]
 
 
 @pytest.mark.parametrize(
@@ -543,8 +543,8 @@ def test_the_flags_and_conversions_add_up() -> None:
 
 
 def test_no_conversions_asked_for_gives_no_tasks_for_any_source() -> None:
-    assert _conversion_tasks(_flac_release("Lossless", 44100), _asked_for(conversions=())) == []
-    assert _conversion_tasks(_flac_release("320", 44100, "MP3"), _asked_for(conversions=())) == []
+    assert _conversion_tasks(_flac_release("Lossless", 44100), _asked_for(conversions=()), RedApi.TAG_RULES) == []
+    assert _conversion_tasks(_flac_release("320", 44100, "MP3"), _asked_for(conversions=()), RedApi.TAG_RULES) == []
 
 
 def test_a_kind_the_flac_cannot_give_is_skipped_with_a_line() -> None:
@@ -570,12 +570,12 @@ def test_the_skip_line_stays_when_all_is_given_too() -> None:
 
 def test_downconvert_with_no_lossless_downconversion_is_still_refused() -> None:
     with pytest.raises(CrossUploadRefused, match="--downconvert: there is no lossless downconversion of this FLAC"):
-        _conversion_tasks(_flac_release("Lossless", 44100), _asked_for(downconvert=True))
+        _conversion_tasks(_flac_release("Lossless", 44100), _asked_for(downconvert=True), RedApi.TAG_RULES)
 
 
 def test_conversions_of_a_source_that_is_not_a_flac_are_refused() -> None:
     with pytest.raises(CrossUploadRefused, match="only a FLAC can be transcoded or downconverted"):
-        _conversion_tasks(_flac_release("320", 44100, "MP3"), _asked_for(conversions=("V0",)))
+        _conversion_tasks(_flac_release("320", 44100, "MP3"), _asked_for(conversions=("V0",)), RedApi.TAG_RULES)
 
 
 def _filed_group(*others: dict[str, Any]) -> dict[str, Any]:
@@ -3083,7 +3083,8 @@ def test_downconvert_of_a_release_with_mixed_sample_rates_is_refused_before_any_
 
     def prepare(source: FakeTracker, _target: FakeTracker) -> None:
         source.torrents[TORRENT_ID] = _ops_answer(album)
-        source.torrents[TORRENT_ID]["torrent"]["encoding"] = "24bit Lossless"
+        # A WEB release's are converted by tier (#1282): another media's are not.
+        source.torrents[TORRENT_ID]["torrent"].update(encoding="24bit Lossless", media="Vinyl")
 
     run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy", "--downconvert"], input="\n", prepare=prepare)
 
