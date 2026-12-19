@@ -99,7 +99,7 @@ the web never sends an empty line, so "an empty reply takes the default" never h
 A question without `options`, and a `confirm` without `labels`, reach the browser exactly as before: a text
 box, or Yes and No. That is the fallback for every question not converted yet.
 
-*Amended 2026-12-18 (#1281, [0011](0011-every-file-tag-before-the-torrent.md)): an `edit` may carry a `Sheet`
+*Amended 2026-12-18 (#1281, [0012](0012-every-file-tag-before-the-torrent.md)): an `edit` may carry a `Sheet`
 (`salmon/sheet.py`): notes, then blocks of `KEY=value` lines, some fixed, whose text is what the editor opens and
 whose one parser the call site reads the saved text with. The terminal ignores it. The web sends it as plain JSON
 beside the text and draws it as cards; the browser answers the text, or the edited blocks, a line left as it was sent

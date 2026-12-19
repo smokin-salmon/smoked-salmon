@@ -1,4 +1,4 @@
-"""One last look at every tag of every file before the torrent is made, to edit or remove any (#1259, ADR 0011).
+"""One last look at every tag of every file before the torrent is made, to edit or remove any (#1259, ADR 0012).
 
 `[upload] edit_file_tags` turns it on: "ask" asks first, "always" opens the editor (salmon web's cards) at once. The
 text is an album's sheet (`tag_sheet`); a save is read back with every check, refused saves reopen at once with the

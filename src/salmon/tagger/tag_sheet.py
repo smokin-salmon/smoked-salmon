@@ -1,4 +1,4 @@
-"""An album's tags as one sheet, and the edited sheet read back with every check (#1259, ADR 0011).
+"""An album's tags as one sheet, and the edited sheet read back with every check (#1259, ADR 0012).
 
 The sheet has an ``[all files]`` block, for each tag every file has with the same values in the same order, then a
 block per file with its own. A file's tags are its ``[all files]`` lines, then its own. In a block, salmon's tags come

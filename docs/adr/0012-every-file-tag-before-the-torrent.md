@@ -1,4 +1,4 @@
-# 0011. A last look at every file tag before the torrent, in the editor and in salmon web
+# 0012. A last look at every file tag before the torrent, in the editor and in salmon web
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
