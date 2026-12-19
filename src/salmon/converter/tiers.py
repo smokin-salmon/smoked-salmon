@@ -136,7 +136,8 @@ def _down_targets(tier: int, rates: set[int], going_down: Mapping[str, int]) -> 
         tied = families[44100] == families[48000]
         family = _family(max(going_down.values())) if tied else families.most_common(1)[0][0]
         target = high if family == 48000 else low
-        why, choose = "the family most of the tracks going down are in", lambda _rate: target
+        tie = "the family of the highest rate, as many tracks going down are in each"
+        why, choose = (tie if tied else "the family most of the tracks going down are in"), lambda _rate: target
     return {
         name: TrackTarget(choose(rate), f"{_khz(rate)} kHz to {_khz(choose(rate))} kHz, {why}")
         for name, rate in going_down.items()

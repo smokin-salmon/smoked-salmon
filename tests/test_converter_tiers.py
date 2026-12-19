@@ -175,6 +175,12 @@ def test_ties_go_to_the_family_of_the_highest_rate() -> None:
     plan = _plan("16bit", (24, 176400), (24, 192000))
 
     assert set(plan.output.values()) == {(16, 48000)}
+    # Its reason says so, not that most of the tracks are in that family.
+    tie = "the family of the highest rate, as many tracks going down are in each"
+    assert {name: target.reason for name, target in plan.targets.items()} == {
+        "24-176.4.flac": f"176.4 kHz to 48 kHz, {tie}",
+        "24-192.flac": f"192 kHz to 48 kHz, {tie}",
+    }
 
 
 def test_a_sixteen_bit_track_above_48_khz_refuses_both() -> None:
