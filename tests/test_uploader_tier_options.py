@@ -93,8 +93,11 @@ def test_downconvert_of_a_mixed_web_flac_plans_its_tier_conversions() -> None:
     release = _release("WEB", (24, 88200), (24, 96000), (24, 192000))
     asked = CrossUploadOptions(inputs=("1",), source="RED", target="OPS", downconvert=True)
 
-    assert _names(_conversion_tasks(release, asked, OpsApi.TAG_RULES)) == ["24bit 96.0 kHz (hybrid)", "16bit 48.0 kHz"]
-    assert _names(_conversion_tasks(release, asked, DICApi.TAG_RULES)) == ["16bit 48.0 kHz"]
+    on_ops = _conversion_tasks(release, asked, OpsApi.TAG_RULES)
+    on_dic = _conversion_tasks(release, asked, DICApi.TAG_RULES)
+
+    assert _names(on_ops) == ["24bit 96.0 kHz (hybrid)", "16bit 48.0 kHz"]
+    assert _names(on_dic) == ["16bit 48.0 kHz"]
 
 
 def test_downconvert_of_a_mixed_flac_of_another_media_is_still_refused() -> None:

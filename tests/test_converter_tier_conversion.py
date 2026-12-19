@@ -4,7 +4,7 @@ from pathlib import Path
 
 import anyio
 import pytest
-from helpers.uploader_shortened_conversions import _write_flac
+from helpers.album_files import write_flac
 
 from salmon import cfg
 from salmon.converter import downconverting as dc
@@ -22,8 +22,7 @@ def sox(monkeypatch) -> list[tuple[str, int, int]]:
     async def convert(items, bit_depth: int) -> None:
         for item in items:
             converted.append((Path(item.dst).name, item.target_rate, bit_depth))
-            Path(item.dst).parent.mkdir(parents=True, exist_ok=True)
-            _write_flac(Path(item.dst), item.target_rate, bit_depth)
+            write_flac(Path(item.dst), rate=item.target_rate, bits=bit_depth)
 
     monkeypatch.setattr(dc, "_convert_audio_files", convert)
     monkeypatch.setattr(cfg.directory, "library_dirs", [])
@@ -35,7 +34,7 @@ def _album(tmp_path: Path, *formats: tuple[int, int]) -> Path:
     album = tmp_path / "source" / "Album [WEB FLAC]"
     album.mkdir(parents=True)
     for number, (bits, rate) in enumerate(formats, 1):
-        _write_flac(album / f"{number:02d}. {bits}-{rate / 1000:g}.flac", rate, bits, title=str(number))
+        write_flac(album / f"{number:02d}. {bits}-{rate / 1000:g}.flac", rate=rate, bits=bits, title=str(number))
     (album / "cover.jpg").write_bytes(b"jpeg")
     return album
 
@@ -96,7 +95,7 @@ def test_a_plan_whose_tracks_are_not_the_albums_is_refused_and_nothing_is_writte
     if change == "a track renamed":
         (album / "03. 24-192.flac").rename(album / "03. renamed.flac")
     else:
-        _write_flac(album / "04. 24-192.flac", 192000, 24)
+        write_flac(album / "04. 24-192.flac", rate=192000, bits=24)
 
     with pytest.raises(UploadError, match="its tracks changed since its conversion was planned"):
         _convert(album, tmp_path, plan)

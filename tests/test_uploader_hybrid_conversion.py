@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any, cast
 import anyio
 import asyncclick as click
 import pytest
+from helpers.album_files import write_flac
 from helpers.interaction_typed_sites import ask
-from helpers.uploader_shortened_conversions import _write_flac
 
 from salmon import cfg, interaction
 from salmon.converter import downconverting as dc
@@ -39,7 +39,7 @@ def _album(tmp_path: Path) -> Path:
     album = tmp_path / "Album [WEB FLAC]"
     album.mkdir()
     for number, rate in enumerate((88200, 96000, 192000), 1):
-        _write_flac(album / f"{number:02d}. 24-{rate / 1000:g}.flac", rate, 24, title=str(number))
+        write_flac(album / f"{number:02d}. 24-{rate / 1000:g}.flac", rate=rate, bits=24, title=str(number))
     (album / "cover.jpg").write_bytes(b"jpeg")
     return album
 
@@ -68,7 +68,7 @@ def test_a_hybrid_conversion_is_made_by_its_plan_and_uploaded_as_a_hybrid(monkey
     async def convert(items, bit_depth: int) -> None:
         for item in items:
             sox.append((Path(item.dst).name, item.target_rate))
-            _write_flac(Path(item.dst), item.target_rate, bit_depth)
+            write_flac(Path(item.dst), rate=item.target_rate, bits=bit_depth)
 
     async def upload_and_report(_site, path, _group_id, _metadata, _cover, tracks, hybrid, *_args, **kwargs):
         uploads.append({"path": path, "tracks": tracks, "hybrid": hybrid, **kwargs})
@@ -183,7 +183,7 @@ def test_a_folder_whose_tracks_are_not_as_planned_is_not_uploaded(tmp_path) -> N
     folder = tmp_path / "Album [WEB 24-96]"
     folder.mkdir()
     for name in track_data:
-        _write_flac(folder / name, 96000, 24)
+        write_flac(folder / name, rate=96000, bits=24)
 
     with pytest.raises(UploadError, match=r"does not hold its tracks as their conversion was planned \(01\. 24-88\.2"):
         conversion_upload._converted_track_data(str(folder), task, track_data)
