@@ -19,6 +19,7 @@ from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
 from salmon.uploader.description import generate_t_description
 from salmon.uploader.description_context import downconversion, transcode
+from salmon.uploader.hybrid_report import folder_hybrid_note, say_held_note
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
@@ -81,6 +82,19 @@ def _converted_track_data(folder: str, task: dict[str, Any], track_data: dict[st
             f"{folder} holds {found_formats} files, not {expected[0]} bit {expected[1] / 1000:g} kHz: not uploading it."
         )
     return {name: {**track, **converted_info[name]} for name, track in track_data.items()}
+
+
+def _hybrid_note(gazelle_site: "BaseGazelleApi", folder: str, source: str | None) -> str | None:
+    """The note of the approval report the tracker wants for the conversion at folder as a hybrid WEB release, from
+    the files of the folder it uploads (hybrid_report): an MP3 transcode's rates are not the FLAC's.
+
+    Raises:
+        UploadError: Its files could not be read, saying it is not uploaded.
+    """
+    try:
+        return folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), source, folder)
+    except UploadError as e:
+        raise UploadError(f"Could not read {folder} ({e}): not uploading it.") from e
 
 
 def _output_dir(placed: PlacedFolders, album: str, task: dict[str, Any], site_code: str) -> str:
@@ -176,6 +190,7 @@ async def execute_downconversion_tasks(
     torrent_notes: str | None = None,
     placed: PlacedFolders | None = None,
     files: SourceFiles | None = None,
+    reports_held: bool = False,
 ) -> None:
     """Execute the selected downconversion tasks.
 
@@ -207,6 +222,8 @@ async def execute_downconversion_tasks(
         placed: What the run placed in the trackers' directories. None: nothing yet.
         files: A cross-upload's source torrent's files, the only ones of the album a conversion copies: one found on
             disk that holds others, or one this run uploaded for another torrent's, is not uploaded. None: any.
+        reports_held: The user reports the source by hand once its spectrals are up: no approval report goes, and a
+            hybrid conversion's note is printed for that report instead.
     """
     if uploaded is None:
         uploaded = []
@@ -281,6 +298,11 @@ async def execute_downconversion_tasks(
             )
             if folder is None:
                 continue
+            try:
+                hybrid_note = _hybrid_note(gazelle_site, folder, source)
+            except UploadError as e:
+                click.secho(f"  {e}", fg="red", bold=True)
+                continue
 
             # Upload the converted version
             torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
@@ -302,8 +324,12 @@ async def execute_downconversion_tasks(
                 conversion=conversion,
                 override_lossy_comment=override_lossy_comment,
                 torrent_notes=torrent_notes,
+                # Held: the user files it by hand with the FLAC's report, printed once the torrent is up.
+                hybrid_note=None if reports_held else hybrid_note,
             )
             uploaded.append(new_url)
+            if reports_held:
+                say_held_note(hybrid_note)
             if files is not None:
                 placed.uploaded_for[new_path] = files.paths
 
@@ -362,6 +388,11 @@ async def execute_downconversion_tasks(
             )
             if folder is None:
                 continue
+            try:
+                hybrid_note = _hybrid_note(gazelle_site, folder, source)
+            except UploadError as e:
+                click.secho(f"  {e}", fg="red", bold=True)
+                continue
 
             # Upload the transcoded version
             torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
@@ -383,8 +414,12 @@ async def execute_downconversion_tasks(
                 conversion=conversion,
                 override_lossy_comment=override_lossy_comment,
                 torrent_notes=torrent_notes,
+                # Held: the user files it by hand with the FLAC's report, printed once the torrent is up.
+                hybrid_note=None if reports_held else hybrid_note,
             )
             uploaded.append(new_url)
+            if reports_held:
+                say_held_note(hybrid_note)
             if files is not None:
                 placed.uploaded_for[transcoded_path] = files.paths
 

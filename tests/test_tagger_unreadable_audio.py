@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 from helpers.tagger_tags import _write_flac
 
-from salmon.cross_upload import _track_data
+from salmon.cross_upload import CrossUploadRefused, _track_data
 from salmon.errors import UploadError
 from salmon.tagger import audio_info as audio_info_module
 from salmon.tagger.audio_info import gather_audio_info
@@ -37,7 +37,8 @@ def test_gather_audio_info_names_a_track_mutagen_cannot_read(tmp_path, name: str
 def test_a_cross_upload_reads_the_audio_first_so_a_broken_track_is_named(tmp_path) -> None:
     release = SimpleNamespace(path=_album_with(tmp_path, "03.flac", b""), track_data=None)
 
-    with pytest.raises(UploadError, match=r"Could not read audio file: 03\.flac"):
+    # Refused: the release is left out, and the run's others go on.
+    with pytest.raises(CrossUploadRefused, match=r"its files could not be read \(Could not read audio file: 03\.flac"):
         _track_data(cast("Any", release))
 
 

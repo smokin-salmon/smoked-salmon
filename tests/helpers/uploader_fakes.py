@@ -9,6 +9,7 @@ import salmon.uploader
 from salmon.uploader import (
     conversion_upload,
     cover_upload,
+    hybrid_report,
     metadata_review,
     spectrals,
     tracker_run,
@@ -25,7 +26,7 @@ upload = importlib.import_module("salmon.uploader.upload")
 CALLED_FROM = {
     "check_folder_structure": (metadata_review, conversion_upload, user_scripts),
     "conversion_of": (salmon.uploader, conversion_upload),
-    "gather_audio_info": (salmon.uploader, metadata_review, conversion_upload),
+    "gather_audio_info": (salmon.uploader, metadata_review, conversion_upload, hybrid_report),
     "upload_and_report": (tracker_run, conversion_upload),
     "check_requests": (tracker_run,),
     "resolve_cover_url": (tracker_run,),

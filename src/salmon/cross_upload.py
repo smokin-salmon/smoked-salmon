@@ -86,6 +86,7 @@ from salmon.uploader.dupe_checker import (
     held_formats,
 )
 from salmon.uploader.held_edition import edition_in_group
+from salmon.uploader.hybrid_report import approval_comment, hybrid_web_note, wants_hybrid_note
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import report_lossy_master
@@ -260,6 +261,9 @@ class Release:
     track_data: dict[str, Any] = field(default_factory=dict)  # Read from the files, when needed
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
+    # The note of the approval report TARGET wants for a hybrid WEB release, if it does (hybrid_report): in the
+    # FLAC's report, and the reason its conversions may be reported too.
+    hybrid_note: str | None = None
     # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232). None: all.
     torrent_files: SourceFiles | None = None
 
@@ -645,6 +649,8 @@ async def _prepare(
         release.notes.append(f"{source.site_string} has no album description: sending the tracklist from the tags")
     release.rehost = _images_to_rehost(release.data, source, target)
     await _check_lossy_approval(release, source, target)
+    each = ", and after that of each conversion whose files differ in bit depth or sample rate" if release.tasks else ""
+    check_hybrid_web(release, target, after=f"the upload{each}")
     return release
 
 
@@ -1093,10 +1099,17 @@ def _is_the_torrent(torrent: Torrent, answer: dict[str, Any]) -> bool:
 
 
 def _track_data(release: Release) -> dict[str, Any]:
-    """The files' audio info and tags, read once (read only)."""
+    """The files' audio info and tags, read once (read only).
+
+    Raises:
+        CrossUploadRefused: A file could not be read.
+    """
     if not release.track_data:
         path = str(release.path)
-        audio_info = gather_audio_info(path)
+        try:
+            audio_info = gather_audio_info(path)
+        except UploadError as error:
+            raise CrossUploadRefused(f"its files could not be read ({error})") from None
         release.track_data = concat_track_data(gather_tags(path), audio_info)
     return release.track_data
 
@@ -1269,6 +1282,25 @@ async def _check_lossy_approval(release: Release, source: "BaseGazelleApi", targ
     release.notes.append(f"approved as lossy on {source.site_string}: {then}")
 
 
+def check_hybrid_web(release: Release, target: "BaseGazelleApi", *, after: str) -> None:
+    """Keep the note of the approval report TARGET wants for a hybrid WEB release, and say in the plan that it goes
+    after `after` (printed instead, without a session cookie). Reads the files only for a tracker that wants one."""
+    rules, media = target.TAG_RULES, release.data["media"]
+    if not wants_hybrid_note(rules, media):
+        return
+    release.hybrid_note = hybrid_web_note(rules, media, _track_data(release))
+    if release.hybrid_note is None:
+        return
+    then = (
+        f"an approval report goes to {target.site_string} after {after}"
+        if target.has_session_cookie
+        # report_lossy_master prints it instead.
+        else f"with no session cookie, no approval report is sent to {target.site_string}: it is printed after "
+        f"{after}, to file by hand"
+    )
+    release.notes.append(f"a hybrid WEB release: {then}")
+
+
 def _shows_spectrals(description: str) -> bool:
     """Whether a torrent description shows spectrals: it names them and has an image."""
     return "spectral" in description.lower() and _IMAGE_TAG.search(description) is not None
@@ -1332,7 +1364,7 @@ def most_requests(
     gets += most_rip_log_requests(release.torrent.get("media"), release.torrent.get("format"), target)
     if release.tasks:
         gets += 1  # The group, for the formats it already has
-    upload_gets, posts = upload_requests(uploads, target, lossy_report=release.lossy_report is not None)
+    upload_gets, posts = upload_requests(uploads, target, reports=most_reports(release, target, with_flac=True))
     gets += upload_gets
     source_gets = len({url for _, url in release.rehost})
     if source_gets and source.SIGNED_IMAGES:
@@ -1340,8 +1372,27 @@ def most_requests(
     return gets, posts, source_gets
 
 
-def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: bool) -> tuple[int, int]:
-    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with their lossy reports.
+def reported(release: Release) -> bool:
+    """Whether the release's uploads may be reported after they go up: as lossy, or as a hybrid WEB release."""
+    return release.lossy_report is not None or release.hybrid_note is not None
+
+
+def most_reports(release: Release, target: "BaseGazelleApi", *, with_flac: bool) -> int:
+    """The most approval reports the release's uploads to TARGET can bring: its conversions', and its FLAC's when
+    `with_flac` (it is uploaded too)."""
+    conversions = len(release.tasks)
+    if reported(release):
+        return conversions + with_flac
+    # A conversion is reported on its own files: one an earlier run left, which transcode_folder takes as finished by
+    # its names, can differ in rate where this FLAC does not.
+    if wants_hybrid_note(target.TAG_RULES, release.data["media"]):
+        return conversions
+    return 0
+
+
+def upload_requests(uploads: int, target: "BaseGazelleApi", *, reports: int) -> tuple[int, int]:
+    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with `reports` approval reports
+    among them.
 
     A report needs a session cookie: without one none is sent.
     """
@@ -1354,9 +1405,9 @@ def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: boo
             gets += uploads  # RED's upload page, which an upload into an existing group fills its form from
     gets += 2  # Looking up an upload whose answer was lost (then the run stops)
     posts = uploads
-    if lossy_report and target.has_session_cookie:
-        posts += uploads  # The lossy report of each upload, never sent again
-        gets += 2 * uploads  # The pages each redirects to
+    if target.has_session_cookie:
+        posts += reports  # Each report, never sent again
+        gets += 2 * reports  # The pages each redirects to
     return gets, posts
 
 
@@ -1487,9 +1538,10 @@ async def _upload(
     if not dryrun.active():
         click.secho(f"Uploading {release.path.name} to {target.site_string}...", fg="yellow")
     torrent_id, group_id = await target.upload(dict(data), files)
-    if release.lossy_report is not None:
+    if reported(release):
         # Sent once; a report TARGET does not take is printed for reporting by hand, and the upload stands.
-        await report_lossy_master(target, torrent_id, None, None, data["media"], release.lossy_report)
+        comment = approval_comment(release.hybrid_note, release.lossy_report)
+        await report_lossy_master(target, torrent_id, None, None, data["media"], comment)
     url = finish_upload(target, folder, torrent_id, torrent_path, torrent, data["format"], seedbox, copy_folder=False)
     uploaded.append(url)
     seeded_in = Path(folder).resolve().parent

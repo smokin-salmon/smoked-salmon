@@ -30,7 +30,9 @@ from salmon.cross_upload import (
     _source_response,
     _track_data,
     _verify_release_files,
+    check_hybrid_web,
     compile_data,
+    most_reports,
     read_each,
     standing_notes,
     upload_each,
@@ -136,6 +138,9 @@ async def _prepare(
         return release
     await _check_pieces(release, given, site)
     release.lossy_report = await _lossy_report(release, site)
+    check_hybrid_web(
+        release, site, after="the upload of each conversion whose files differ in bit depth or sample rate"
+    )
     if site_edition(release.torrent) is None:
         data = release.data
         edition = (data["remaster_year"], data["remaster_record_label"], data["remaster_catalogue_number"])
@@ -262,7 +267,7 @@ def most_requests(release: Release, site: BaseGazelleApi) -> tuple[int, int]:
     """
     if not release.tasks:
         return 0, 0
-    return upload_requests(len(release.tasks), site, lossy_report=release.lossy_report is not None)
+    return upload_requests(len(release.tasks), site, reports=most_reports(release, site, with_flac=False))
 
 
 def _source_url(release: Release, site: BaseGazelleApi) -> str:
