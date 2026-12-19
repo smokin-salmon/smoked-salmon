@@ -269,7 +269,7 @@
     <div class="row wrap actions">
       {#each actions as o (o.key)}
         {#if o.key === preKey}
-          <button class="btn secondary" class:danger={o.danger} disabled={sending} bind:this={defaultEl} onclick={() => act(o)}>
+          <button class="btn" class:secondary={o.danger} class:danger={o.danger} disabled={sending} bind:this={defaultEl} onclick={() => act(o)}>
             {armed === o.key ? `Click again to ${o.label.toLowerCase()}` : o.label} (default)
           </button>
         {:else}

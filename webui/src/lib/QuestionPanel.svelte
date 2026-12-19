@@ -104,10 +104,10 @@
 
     {#if q.kind === 'confirm'}
       <div class="row">
-        <button class="btn" disabled={sending} onclick={() => send(true)}>
+        <button class="btn" class:secondary={q.default === false} disabled={sending} onclick={() => send(true)}>
           {q.labels?.[0] ?? 'Yes'}{q.default === true ? ' (default)' : ''}
         </button>
-        <button class="btn secondary" disabled={sending} onclick={() => send(false)}>
+        <button class="btn" class:secondary={q.default !== false} disabled={sending} onclick={() => send(false)}>
           {q.labels?.[1] ?? 'No'}{q.default === false ? ' (default)' : ''}
         </button>
       </div>
@@ -156,7 +156,9 @@
       {#if q.choices}
         <div class="row wrap">
           {#each q.choices as choice (choice)}
-            <button class="btn secondary" disabled={sending} onclick={() => send(choice)}>{choice}</button>
+            <button class="btn" class:secondary={choice !== q.default} disabled={sending} onclick={() => send(choice)}>
+              {choice}
+            </button>
           {/each}
         </div>
       {/if}
