@@ -32,8 +32,8 @@ from salmon.cross_upload import (
     _verify_release_files,
     check_hybrid_web,
     compile_data,
+    most_reports,
     read_each,
-    reported,
     standing_notes,
     upload_each,
     upload_requests,
@@ -267,7 +267,7 @@ def most_requests(release: Release, site: BaseGazelleApi) -> tuple[int, int]:
     """
     if not release.tasks:
         return 0, 0
-    return upload_requests(len(release.tasks), site, lossy_report=reported(release))
+    return upload_requests(len(release.tasks), site, reports=most_reports(release, site, with_flac=False))
 
 
 def _source_url(release: Release, site: BaseGazelleApi) -> str:

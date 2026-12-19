@@ -183,8 +183,9 @@ def test_one_torrent_id_sends_its_reads_then_one_upload_per_missing_format(
         *(f"{FOLDER} [{bitrate}]" for bitrate in uploaded),
     ]
     if uploaded:
-        # Two GETs for an upload whose answer is lost, then the run stops.
-        assert f"at most 2 GET and {len(uploaded)} POST to OPS" in run.output
+        # Two GETs for an upload whose answer is lost, then the run stops. A WEB release's conversion whose files
+        # differ in rate is reported on OPS: a report after each, and the two pages it redirects to.
+        assert f"at most {2 + 2 * len(uploaded)} GET and {2 * len(uploaded)} POST to OPS" in run.output
         assert CONFIRM in run.output
     else:
         # Nothing to upload: no question, and no failure.
@@ -518,34 +519,39 @@ def test_a_library_album_is_read_where_it_is_and_never_written(monkeypatch, dirs
     assert run.seeded == [("/seed", f"{FOLDER} [V0]")]
 
 
-def _release(tasks: int, *, lossy: bool = False) -> Release:
-    release = Release(label="1", response={}, path=Path(), data={})
+def _release(tasks: int, *, lossy: bool = False, media: str = "CD") -> Release:
+    release = Release(label="1", response={}, path=Path(), data={"media": media})
     release.tasks = [{"name": f"task {number}"} for number in range(tasks)]
     release.lossy_report = "Approved as lossy on OPS" if lossy else None
     return release
 
 
 @pytest.mark.parametrize(
-    ("site", "api_key", "tasks", "lossy", "requests"),
+    ("site", "api_key", "tasks", "lossy", "media", "requests"),
     [
         # A lost upload's lookup, then the run stops.
-        (OpsApi, "key", 2, False, (2, 2)),
+        (OpsApi, "key", 2, False, "CD", (2, 2)),
         # Each upload through the upload page, which redirects to the new torrent.
-        (OpsApi, "", 2, False, (2 + 2, 2)),
+        (OpsApi, "", 2, False, "CD", (2 + 2, 2)),
         # On RED, the upload page an upload into an existing group fills its form from, too.
-        (RedApi, "", 2, False, (2 + 2 + 2, 2)),
+        (RedApi, "", 2, False, "CD", (2 + 2 + 2, 2)),
         # A lossy report after each upload, and the two pages it redirects to.
-        (OpsApi, "key", 2, True, (2 + 2 * 2, 2 + 2)),
+        (OpsApi, "key", 2, True, "CD", (2 + 2 * 2, 2 + 2)),
+        # A WEB release's conversion whose files differ in rate is reported on OPS, the same.
+        (OpsApi, "key", 2, False, "WEB", (2 + 2 * 2, 2 + 2)),
+        (RedApi, "key", 2, False, "WEB", (2, 2)),
         # Nothing missing: nothing more is sent.
-        (OpsApi, "key", 0, False, (0, 0)),
+        (OpsApi, "key", 0, False, "CD", (0, 0)),
     ],
-    ids=["api-key", "upload-page", "red-upload-page", "lossy-report", "nothing-missing"],
+    ids=["api-key", "upload-page", "red-upload-page", "lossy-report", "web-on-ops", "web-on-red", "nothing-missing"],
 )
-def test_the_plan_counts_what_the_uploads_can_still_send(site, api_key: str, tasks: int, lossy: bool, requests) -> None:
+def test_the_plan_counts_what_the_uploads_can_still_send(
+    site, api_key: str, tasks: int, lossy: bool, media: str, requests
+) -> None:
     tracker = site()
     tracker.api_key = api_key
 
-    assert most_requests(_release(tasks, lossy=lossy), tracker) == requests
+    assert most_requests(_release(tasks, lossy=lossy, media=media), tracker) == requests
 
 
 # The user's scripts (#1225, ADR 0010)

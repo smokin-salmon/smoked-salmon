@@ -1364,7 +1364,7 @@ def most_requests(
     gets += most_rip_log_requests(release.torrent.get("media"), release.torrent.get("format"), target)
     if release.tasks:
         gets += 1  # The group, for the formats it already has
-    upload_gets, posts = upload_requests(uploads, target, lossy_report=reported(release))
+    upload_gets, posts = upload_requests(uploads, target, reports=most_reports(release, target, with_flac=True))
     gets += upload_gets
     source_gets = len({url for _, url in release.rehost})
     if source_gets and source.SIGNED_IMAGES:
@@ -1377,8 +1377,22 @@ def reported(release: Release) -> bool:
     return release.lossy_report is not None or release.hybrid_note is not None
 
 
-def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: bool) -> tuple[int, int]:
-    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with their approval reports.
+def most_reports(release: Release, target: "BaseGazelleApi", *, with_flac: bool) -> int:
+    """The most approval reports the release's uploads to TARGET can bring: its conversions', and its FLAC's when
+    `with_flac` (it is uploaded too)."""
+    conversions = len(release.tasks)
+    if reported(release):
+        return conversions + with_flac
+    # A conversion is reported on its own files: one an earlier run left, which transcode_folder takes as finished by
+    # its names, can differ in rate where this FLAC does not.
+    if wants_hybrid_note(target.TAG_RULES, release.data["media"]):
+        return conversions
+    return 0
+
+
+def upload_requests(uploads: int, target: "BaseGazelleApi", *, reports: int) -> tuple[int, int]:
+    """The most GETs and POSTs this many uploads to TARGET can send, retries aside, with `reports` approval reports
+    among them.
 
     A report needs a session cookie: without one none is sent.
     """
@@ -1391,9 +1405,9 @@ def upload_requests(uploads: int, target: "BaseGazelleApi", *, lossy_report: boo
             gets += uploads  # RED's upload page, which an upload into an existing group fills its form from
     gets += 2  # Looking up an upload whose answer was lost (then the run stops)
     posts = uploads
-    if lossy_report and target.has_session_cookie:
-        posts += uploads  # The lossy report of each upload, never sent again
-        gets += 2 * uploads  # The pages each redirects to
+    if target.has_session_cookie:
+        posts += reports  # Each report, never sent again
+        gets += 2 * reports  # The pages each redirects to
     return gets, posts
 
 

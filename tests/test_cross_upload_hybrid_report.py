@@ -192,3 +192,48 @@ def test_a_hybrid_conversion_on_the_same_tracker_is_planned_counted_and_reported
     assert re.search(r"at most \d+ GET and 2 POST to OPS", run.output), run.output
     (report,) = run.target.reports()
     assert report.fields["extra"][0].startswith(f"{HEAD}\n48 kHz: 02. BRAVO.mp3\n44.1 kHz: 01. ALFA.mp3")
+
+
+# A conversion is read for its own files: one left by an earlier run, found finished by its names, can differ in rate
+# where the FLAC it stands for does not, and then it is reported too.
+
+
+def test_a_reused_conversion_whose_rates_differ_is_within_the_same_tracker_plans_bound(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER, 44100, 44100)
+
+    run = _same_tracker(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "-yyy", "--conversions", "320"],
+        prepare=_holding(album),
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert len(run.target.reports()) == 1
+    # The same-tracker plan counts what is sent after it: the reads before it are not in its GETs.
+    assert re.search(r"at most \d+ GET and 2 POST to OPS", run.output), run.output
+    assert len(run.target.posts()) == 2
+
+
+def test_a_reused_conversion_whose_rates_differ_is_within_the_cross_upload_plans_bound(monkeypatch, dirs) -> None:
+    album = _red_album(RED_WEB, dirs.downloads)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_red_fixture_answer(RED_WEB))(source, target)
+        source.torrents[TORRENT_ID]["torrent"].update(lossyWebApproved=False)
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "-yyy", "--conversions", "320"],
+        input="\n",
+        source="RED",
+        target="OPS",
+        prepare=prepare,
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert [report.fields["extra"][0].startswith(HEAD) for report in run.target.reports()] == [True]
+    assert _within_the_plans_bound(run, "OPS")
