@@ -13,7 +13,7 @@ from salmon.converter.transcoding import transcode_folder
 from salmon.cross_upload_files import SourceFiles, foreign_refusal
 from salmon.errors import UploadError
 from salmon.placement import PlacedFolders, PlacementError, ensure_directory
-from salmon.tagger.audio_info import gather_audio_info
+from salmon.tagger.audio_info import gather_audio_info, is_hybrid
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
@@ -25,6 +25,7 @@ from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
 
 if TYPE_CHECKING:
+    from salmon.converter.tiers import TierPlan
     from salmon.trackers.base import BaseGazelleApi
 
 
@@ -73,7 +74,18 @@ def _converted_track_data(folder: str, task: dict[str, Any], track_data: dict[st
         raise UploadError(f"Could not read {folder} ({e}): not uploading it.") from e
     if converted_info.keys() != track_data.keys():
         raise UploadError(f"{folder} does not hold the same audio files as the source: not uploading it.")
-    # Nor is it this conversion if its files are not in the format the task makes.
+    # Nor is it this conversion if its files are not in the format the task makes: each track's own, by its plan.
+    if (plan := task.get("plan")) is not None:
+        if differ := sorted(
+            name
+            for name, info in converted_info.items()
+            if (info["precision"], info["sample rate"]) != plan.output[name]
+        ):
+            raise UploadError(
+                f"{folder} does not hold its tracks as their conversion was planned ({', '.join(differ)}): "
+                "not uploading it."
+            )
+        return {name: {**track, **converted_info[name]} for name, track in track_data.items()}
     expected = (task["target_bitdepth"], task["target_sample_rate"])
     found = sorted({(info["precision"], info["sample rate"]) for info in converted_info.values()})
     if found != [expected]:
@@ -242,6 +254,9 @@ async def execute_downconversion_tasks(
 
     for task in selected_tasks:
         click.secho(f"\nProcessing: {task['name']}", fg="cyan", bold=True)
+        plan: TierPlan | None = task.get("plan")
+        for line in plan.lines() if plan else ():
+            click.secho(f"  {line}", fg="white")
 
         if task["action"] == "downconvert":
             # Execute downconversion
@@ -254,6 +269,7 @@ async def execute_downconversion_tasks(
                         output_dir=_output_dir(placed, base_path, task, gazelle_site.site_code),
                         made=placed.converted,
                         files=None if files is None else files.paths,
+                        targets=plan.file_targets() if plan else None,
                     )
             except (UploadError, OSError) as e:
                 click.secho(f"  {e}", fg="red", bold=True)
@@ -272,12 +288,16 @@ async def execute_downconversion_tasks(
             conversion_metadata = metadata.copy()
             conversion_metadata["format"], conversion_metadata["encoding"] = downconversion_format(task)
 
-            conversion = downconversion(base_url, sample_rate, task["target_bitdepth"], with_source=True)
+            # A conversion by tier is a hybrid when its own files are; another keeps the source's word, as before.
+            conversion_hybrid = is_hybrid(conversion_track_data) if plan else hybrid
+            conversion = downconversion(
+                base_url, plan.rates if plan else sample_rate, task["target_bitdepth"], with_source=True
+            )
             _say_description(
                 generate_t_description(
                     conversion_metadata,
                     conversion_track_data,
-                    hybrid,
+                    conversion_hybrid,
                     conversion_metadata.get("urls") or [],
                     spectral_urls,
                     spectral_ids,
@@ -312,7 +332,7 @@ async def execute_downconversion_tasks(
                 conversion_metadata,
                 cover_url,
                 conversion_track_data,
-                hybrid,
+                conversion_hybrid,
                 lossy_master,
                 spectral_urls,
                 spectral_ids,

@@ -200,6 +200,19 @@ def _unavailable_reason(kind: str, rls_data, track_data, rules: TagRules | None 
     return _conversion_verdicts(rls_data, track_data, rules)[kind][1] or "this release can't give it."
 
 
+def _plan_lines(option: dict[str, Any]) -> list[str]:
+    """What a conversion by tier does with each track (TierPlan.lines): none for another conversion."""
+    plan = option.get("plan")
+    return plan.lines() if plan is not None else []
+
+
+def _card(option: dict[str, Any], held: set[str] | frozenset[str]) -> interaction.Card | None:
+    """The web's card of a conversion option: the dupe risk when the edition holds it, then its plan's lines."""
+    dupe = ["DUPE RISK: this edition already has it"] if option["name"] in held else []
+    note = "\n".join([*dupe, *_plan_lines(option)])
+    return interaction.Card(note=note) if note else None
+
+
 def _warn_held_conversions(held: set[str] | frozenset[str]) -> None:
     for name in sorted(held):
         click.secho(
@@ -305,6 +318,8 @@ async def prompt_downconversion_choice(
 
     for i, option in enumerate(options, 1):
         click.secho(f"  {i}. {option['name']}", fg="white")
+        for line in _plan_lines(option):
+            click.secho(f"       {line}", fg="white")
 
     click.secho("  0. Skip downconversion", fg="white")
     click.secho("  *. All formats", fg="white")
@@ -328,11 +343,7 @@ async def prompt_downconversion_choice(
                             interaction.Option(
                                 str(i),
                                 option["name"],
-                                card=(
-                                    interaction.Card(note="DUPE RISK: this edition already has it")
-                                    if option["name"] in held
-                                    else None
-                                ),
+                                card=_card(option, held),
                             )
                             for i, option in enumerate(options, 1)
                         ),
