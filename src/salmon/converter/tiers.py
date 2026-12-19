@@ -16,6 +16,8 @@ Kind = Literal["16bit", "24bit"]
 
 # The two rates of each tier, the 44.1 kHz family's first.
 TIERS = ((44100, 48000), (88200, 96000), (176400, 192000))
+# The rates the tiers name, and those above them a track goes down from. One between them (64 kHz, say) is in no tier.
+NAMED_RATES = frozenset({*(rate for tier in TIERS for rate in tier), 352800, 384000, 705600, 768000})
 
 
 class TrackTarget(NamedTuple):
@@ -50,14 +52,16 @@ class TierPlan:
         """Each file's target rate, None for a file copied as it is."""
         return {name: target.rate for name, target in self.targets.items()}
 
-    def lines(self) -> list[str]:
-        """One line per reason, naming its files, in the order of their first file; none when all share one."""
+    def groups(self) -> list[tuple[str, list[str]]]:
+        """Each reason and its files, in the order of their first file; none when all share one."""
         groups: dict[str, list[str]] = {}
         for name in sorted(self.targets):
             groups.setdefault(self.targets[name].reason, []).append(name)
-        if len(groups) < 2:
-            return []
-        return [f"{reason}: {', '.join(names)}" for reason, names in groups.items()]
+        return list(groups.items()) if len(groups) > 1 else []
+
+    def lines(self) -> list[str]:
+        """One line per reason, naming its files (see groups)."""
+        return [f"{reason}: {', '.join(names)}" for reason, names in self.groups()]
 
 
 def tier_plan(kind: Kind, audio_info: Mapping[str, Mapping[str, Any]]) -> TierPlan | str:
@@ -107,6 +111,8 @@ def _refusal(kind: Kind, tracks: Mapping[str, tuple[int, int]]) -> str | None:
         if rate < needed:
             return f"its sample rate is {_khz(rate)} kHz; this needs {_khz(needed)} kHz or more."
         return None
+    if unnamed := sorted(rate for rate in rates if rate >= 44100 and rate not in NAMED_RATES):
+        return f"a track is at {_khz(unnamed[0])} kHz, a rate no tier names."
     if kind == "24bit" and max(rates) < needed:
         return "no track is at 176.4 kHz or more."
     if kind == "16bit" and (below := [rate for rate in high_res if rate < needed]):

@@ -207,10 +207,12 @@ def _plan_lines(option: dict[str, Any]) -> list[str]:
 
 
 def _card(option: dict[str, Any], held: set[str] | frozenset[str]) -> interaction.Card | None:
-    """The web's card of a conversion option: the dupe risk when the edition holds it, then its plan's lines."""
-    dupe = ["DUPE RISK: this edition already has it"] if option["name"] in held else []
-    note = "\n".join([*dupe, *_plan_lines(option)])
-    return interaction.Card(note=note) if note else None
+    """The web's card of a conversion option: its plan, a row per reason (its files, then the reason), and the dupe
+    risk when the edition holds it."""
+    plan = option.get("plan")
+    fields = tuple((", ".join(names), reason) for reason, names in plan.groups()) if plan is not None else ()
+    note = "DUPE RISK: this edition already has it" if option["name"] in held else None
+    return interaction.Card(fields=fields, note=note) if fields or note else None
 
 
 def _warn_held_conversions(held: set[str] | frozenset[str]) -> None:

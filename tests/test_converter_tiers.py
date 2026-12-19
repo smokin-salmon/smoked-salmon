@@ -239,3 +239,23 @@ def test_properties_of_every_plan() -> None:
         assert any(target.rate is not None for target in plan.targets.values()), (kind, info)
         named = [name for line in plan.lines() for name in line.rpartition(": ")[2].split(", ")]
         assert sorted(named) == (sorted(info) if plan.lines() else [])
+
+
+@pytest.mark.parametrize("rate", [64000, 50000, 120000])
+def test_a_track_at_a_rate_no_tier_names_refuses_both(rate: int) -> None:
+    info = _info((24, rate), (24, 192000))
+
+    reason = f"a track is at {rate / 1000:g} kHz, a rate no tier names."
+    assert (tier_plan("16bit", info), tier_plan("24bit", info)) == (reason, reason)
+
+
+def test_the_plan_groups_name_the_files_of_each_reason() -> None:
+    plan = _plan("24bit", (24, 88200), (24, 96000), (24, 176400), (24, 192000))
+
+    assert plan.groups() == [
+        ("176.4 kHz to 88.2 kHz, its own family's rate in the 88.2/96 kHz tier", ["24-176.4.flac"]),
+        ("192 kHz to 96 kHz, its own family's rate in the 88.2/96 kHz tier", ["24-192.flac"]),
+        ("already at 88.2 kHz, left as it is", ["24-88.2.flac"]),
+        ("already at 96 kHz, left as it is", ["24-96.flac"]),
+    ]
+    assert _plan("16bit", (24, 96000), (24, 96000)).groups() == []

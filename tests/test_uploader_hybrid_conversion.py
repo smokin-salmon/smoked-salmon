@@ -147,16 +147,17 @@ def test_the_web_card_of_a_hybrid_option_carries_its_plan(monkeypatch, held: fro
 
     options = described.options[0]
     assert options is not None
-    plan = "\n".join(LINES)
-    dupe = "DUPE RISK: this edition already has it\n" if held else ""
-    # The 16-bit conversion is by tier too (every track to 48 kHz), so its card says how; the MP3s have none.
-    sixteen = "\n".join(
-        f"{rate} kHz to 48 kHz, the family most of the tracks going down are in: {name}"
+    # One row per reason, its files then the reason: the web shows a card's fields one per line. The note says
+    # only the dupe risk, in the warning colour.
+    plan = tuple((line.rpartition(": ")[2], line.rpartition(": ")[0]) for line in LINES)
+    sixteen = tuple(
+        (name, f"{rate} kHz to 48 kHz, the family most of the tracks going down are in")
         for rate, name in (("88.2", "01. 24-88.2.flac"), ("96", "02. 24-96.flac"), ("192", "03. 24-192.flac"))
     )
+    dupe = "DUPE RISK: this edition already has it" if held else None
     assert [option.card for option in options.items][:4] == [
-        interaction.Card(note=dupe + plan),
-        interaction.Card(note=sixteen),
+        interaction.Card(fields=plan, note=dupe),
+        interaction.Card(fields=sixteen),
         None,
         None,
     ]
