@@ -19,7 +19,7 @@ from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
 from salmon.uploader.description import generate_t_description
 from salmon.uploader.description_context import downconversion, transcode
-from salmon.uploader.hybrid_report import folder_hybrid_note
+from salmon.uploader.hybrid_report import folder_hybrid_note, say_held_note
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
@@ -84,17 +84,22 @@ def _converted_track_data(folder: str, task: dict[str, Any], track_data: dict[st
     return {name: {**track, **converted_info[name]} for name, track in track_data.items()}
 
 
-def _hybrid_note(gazelle_site: "BaseGazelleApi", folder: str, source: str | None) -> str | None:
+def _hybrid_note(gazelle_site: "BaseGazelleApi", folder: str, source: str | None, *, held: bool) -> str | None:
     """The note of the approval report the tracker wants for the conversion at folder as a hybrid WEB release, from
-    the files of the folder it uploads (hybrid_report): an MP3 transcode's rates are not the FLAC's.
+    the files of the folder it uploads (hybrid_report): an MP3 transcode's rates are not the FLAC's. When `held`, it
+    is printed for the report the user files by hand instead, and None is returned.
 
     Raises:
         UploadError: Its files could not be read, saying it is not uploaded.
     """
     try:
-        return folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), source, folder)
+        note = folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), source, folder)
     except UploadError as e:
         raise UploadError(f"Could not read {folder} ({e}): not uploading it.") from e
+    if held:
+        say_held_note(note)
+        return None
+    return note
 
 
 def _output_dir(placed: PlacedFolders, album: str, task: dict[str, Any], site_code: str) -> str:
@@ -190,6 +195,7 @@ async def execute_downconversion_tasks(
     torrent_notes: str | None = None,
     placed: PlacedFolders | None = None,
     files: SourceFiles | None = None,
+    reports_held: bool = False,
 ) -> None:
     """Execute the selected downconversion tasks.
 
@@ -221,6 +227,8 @@ async def execute_downconversion_tasks(
         placed: What the run placed in the trackers' directories. None: nothing yet.
         files: A cross-upload's source torrent's files, the only ones of the album a conversion copies: one found on
             disk that holds others, or one this run uploaded for another torrent's, is not uploaded. None: any.
+        reports_held: The user reports the source by hand once its spectrals are up: no approval report goes, and a
+            hybrid conversion's note is printed for that report instead.
     """
     if uploaded is None:
         uploaded = []
@@ -296,7 +304,7 @@ async def execute_downconversion_tasks(
             if folder is None:
                 continue
             try:
-                hybrid_note = _hybrid_note(gazelle_site, folder, source)
+                hybrid_note = _hybrid_note(gazelle_site, folder, source, held=reports_held)
             except UploadError as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue
@@ -383,7 +391,7 @@ async def execute_downconversion_tasks(
             if folder is None:
                 continue
             try:
-                hybrid_note = _hybrid_note(gazelle_site, folder, source)
+                hybrid_note = _hybrid_note(gazelle_site, folder, source, held=reports_held)
             except UploadError as e:
                 click.secho(f"  {e}", fg="red", bold=True)
                 continue

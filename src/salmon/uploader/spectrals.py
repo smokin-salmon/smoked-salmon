@@ -48,7 +48,7 @@ from salmon.uploader import record, terminal_images
 from salmon.uploader.description_context import spectrals_of
 from salmon.uploader.description_templates import render_spectrals
 from salmon.uploader.dsd_pcm import run_sox_on_dsd
-from salmon.uploader.hybrid_report import approval_comment
+from salmon.uploader.hybrid_report import approval_comment, say_held_note
 from salmon.web import create_app_async, spectrals
 
 if TYPE_CHECKING:
@@ -1842,8 +1842,12 @@ async def post_upload_spectral_check(
         if not await _go_on_after_failed_spectrals(
             gazelle_site, path, torrent_id, failure, bool(lossy_master), uploads
         ):
-            # No lossy report without the spectrals: the note needs none.
-            await _report_hybrid_alone(gazelle_site, torrent_id, source, hybrid_note, source_url)
+            if lossy_master:
+                # The user reports it by hand once the spectrals are up: the note goes in that report.
+                say_held_note(hybrid_note)
+            else:
+                # No lossy report: the note needs no spectrals.
+                await _report_hybrid_alone(gazelle_site, torrent_id, source, hybrid_note, source_url)
             return bool(lossy_master), lossy_comment, None, spectral_ids
         spectral_urls = None
 

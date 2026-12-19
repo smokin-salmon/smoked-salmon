@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import anyio
+import asyncclick as click
 import pytest
 from helpers.album_files import write_flac
 from helpers.uploader_dry_run import FIRST_TORRENT_ID, _lossy_with_spectrals, _returning_async, _run_up
@@ -285,6 +286,52 @@ def test_with_the_spectrals_checked_after_the_upload_the_torrent_gets_one_report
 
     assert run.result.exit_code == 0, run.result.output
     assert [(format, text.startswith(f"{HEAD}\n")) for _site, format, _bitrate, text in _reports(run)] == reported
+
+
+async def _spectrals_not_lossy(path: str, *args: Any, **kwargs: Any) -> tuple[bool, dict[int, str]]:
+    """Stands in for check_spectrals: track 1's spectrals go in, and the release is not a lossy master."""
+    _lossy, ids = await _lossy_with_spectrals(path, *args, **kwargs)
+    return False, ids
+
+
+@pytest.mark.parametrize(
+    ("check", "reports", "printed"),
+    [
+        # The user files the lossy report by hand once the spectrals are up: the notes go in it, not in reports now.
+        (_lossy_with_spectrals, 0, 3),
+        # No lossy report is wanted: each note goes in a report of its own, which needs no spectrals.
+        (_spectrals_not_lossy, 3, 0),
+    ],
+    ids=["lossy-master", "not-lossy"],
+)
+def test_when_the_spectrals_fail_after_the_upload_a_lossy_masters_notes_wait_for_the_report_by_hand(
+    monkeypatch, tmp_path, dirs, check, reports: int, printed: int
+) -> None:
+    _downloads, torrents = dirs
+    monkeypatch.setattr(salmon.trackers, "tracker_list", ["OPS"])
+    monkeypatch.setattr(spectrals, "check_spectrals", check)
+
+    async def host_down(_uploads, _tracker: str, _ids: object) -> None:
+        raise spectrals.SpectralsNotUploaded("the host")
+
+    monkeypatch.setattr(spectrals.SpectralUploads, "urls_for", host_down)
+
+    # A new group on OPS, no comment for a lossy master report, then no to sending it without spectrals.
+    run = _run_up(
+        monkeypatch,
+        _album(tmp_path / "Album", (16, 44100), (16, 48000)),
+        torrents,
+        args=("-a",),
+        input="\n\n\n",
+        trackers=("OPS",),
+        gather_audio_info=_reading((44100, 48000)),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _uploaded(run) == [("OPS", "FLAC", "Lossless"), ("OPS", "MP3", "320"), ("OPS", "MP3", "V0 (VBR)")]
+    assert [text.startswith(f"{HEAD}\n") for *_torrent, text in _reports(run)] == [True] * reports
+    output = click.unstyle(run.result.output)
+    assert output.count(f"put this in the report you file by hand:\n{HEAD}\n") == printed
 
 
 def test_a_conversion_whose_files_cannot_be_read_is_not_uploaded_and_the_others_go_up(

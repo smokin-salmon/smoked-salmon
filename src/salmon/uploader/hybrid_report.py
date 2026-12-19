@@ -8,6 +8,8 @@ comment when the release is a lossy master too, so a torrent gets one report.
 from collections.abc import Mapping
 from typing import Any
 
+import asyncclick as click
+
 from salmon.tagger.audio_info import gather_audio_info, is_hybrid
 from salmon.trackers.base import TagRules
 
@@ -47,3 +49,13 @@ def folder_hybrid_note(rules: TagRules, source: str | None, path: str) -> str | 
 def approval_comment(note: str | None, lossy_comment: str | None) -> str:
     """The approval report's comment: the note, then the user's lossy master comment, each when there is one."""
     return "\n\n".join(part for part in (note, lossy_comment) if part)
+
+
+def say_held_note(note: str | None) -> None:
+    """Print a torrent's note for the report the user files by hand, when it has one: they chose to report the lossy
+    master once its spectrals are up, so its note waits for that report rather than going in one of its own now."""
+    if note:
+        click.secho(
+            "Its files differ in bit depth or sample rate: put this in the report you file by hand:", fg="yellow"
+        )
+        click.echo(note)

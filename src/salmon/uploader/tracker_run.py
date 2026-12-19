@@ -389,6 +389,8 @@ async def upload_to_tracker(
 
                 # Execute downconversion tasks
                 before = len(run.uploaded)
+                # The user reports the FLAC by hand once its spectrals are up, and its conversions with it.
+                reports_held = run.lossy_master and run.spectral_uploads.declined(gazelle_site.site_code)
                 await execute_downconversion_tasks(
                     selected_tasks,
                     release.path,
@@ -399,7 +401,7 @@ async def upload_to_tracker(
                     release.track_data,
                     release.hybrid,
                     # Not reported without the spectrals the user would not report the FLAC without.
-                    run.lossy_master and not run.spectral_uploads.declined(gazelle_site.site_code),
+                    run.lossy_master and not reports_held,
                     run.spectral_urls,
                     run.spectral_ids,
                     run.lossy_comment,
@@ -412,6 +414,7 @@ async def upload_to_tracker(
                     max_path_length=release.max_path_length,
                     torrent_notes=release.torrent_notes,
                     placed=run.placed,
+                    reports_held=reports_held,
                 )
                 if len(run.uploaded) - before < len(selected_tasks):
                     run.failed_trackers.append(gazelle_site.site_string)
