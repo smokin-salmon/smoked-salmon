@@ -14,9 +14,14 @@ from salmon.trackers.base import TagRules
 HEAD = "Hybrid WEB release: the store delivers it at more than one bit depth or sample rate. This torrent's files:"
 
 
+def wants_hybrid_note(rules: TagRules, source: str | None) -> bool:
+    """Whether the tracker wants the note for a hybrid torrent of this media: whether one is, its files say."""
+    return rules.hybrid_web_report and source == "WEB"
+
+
 def hybrid_web_note(rules: TagRules, source: str | None, audio_info: Mapping[str, Mapping[str, Any]]) -> str | None:
     """The note for the approval report of a torrent of these files, or None when the tracker wants none for it."""
-    if not rules.hybrid_web_report or source != "WEB" or not is_hybrid(audio_info):
+    if not wants_hybrid_note(rules, source) or not is_hybrid(audio_info):
         return None
     groups: dict[tuple[int, int], list[str]] = {}
     for name, info in audio_info.items():
@@ -34,7 +39,7 @@ def folder_hybrid_note(rules: TagRules, source: str | None, path: str) -> str | 
     Raises:
         UploadError: The folder has no audio file, or one that cannot be read.
     """
-    if not rules.hybrid_web_report or source != "WEB":
+    if not wants_hybrid_note(rules, source):
         return None
     return hybrid_web_note(rules, source, gather_audio_info(path))
 
