@@ -23,7 +23,9 @@
   }
 
   interface Draft {
+    // The sheet the answer was to, and the blocks the answer gives, both as JSON.
     sheet: string
+    sent: string
     tab: 'grid' | 'text'
     cards: Card[]
     text: string
@@ -89,17 +91,52 @@
     }))
   }
 
-  // Each question starts from the sheet as sent. A save the tag step refuses comes back as a new sheet holding the
-  // user's edits; one the server refuses comes back as the same sheet, with an error, and the drafts sent come back.
+  /** The blocks the cards' answer gives, as the sheet's JSON writes them: what the server turns into the text. */
+  function sentBlocks(from: Card[]): string {
+    return JSON.stringify(
+      from.map((card) => ({
+        heading: card.heading,
+        lines: kept(card).map((row) => ({ key: row.key, value: sent(row), kind: row.kind })),
+      })),
+    )
+  }
+
+  function kept(card: Card): Row[] {
+    return card.rows.filter((row) => !row.struck && !blank(row))
+  }
+
+  /**
+   * The draft's cards on the sheet of a question the tag step sent back (a save it refused, or "Back to the editor"):
+   * that sheet's blocks are the answer's, so each line left in is the next line of its block, and a struck one, which
+   * has no line there, stays struck as a line of its own, to restore with its value.
+   */
+  function remapped(draft: Card[]): Card[] {
+    return draft.map((card) => {
+      let at = 0
+      return {
+        ...card,
+        rows: card.rows.map((row) => (!row.struck && !blank(row) ? { ...row, keep: at++ } : { ...row, keep: null })),
+      }
+    })
+  }
+
+  // Each question starts from the sheet as sent, unless it comes back to the answer just sent: one the server refused
+  // comes back as the same sheet with an error, and the drafts come back as they were; one the tag step sent back
+  // comes as the sheet of the answer's text, and the cards come back on it, struck lines included.
   $effect(() => {
     if (q.id === lastQuestionId) return
     lastQuestionId = q.id
-    const again = q.error ? drafts.get(jobId) : undefined
+    const draft = drafts.get(jobId)
     drafts.delete(jobId)
-    if (again && again.sheet === JSON.stringify(sheet)) {
-      cards = again.cards
-      text = again.text
-      tab = again.tab
+    const shown = JSON.stringify(sheet)
+    if (draft && q.error && draft.sheet === shown) {
+      cards = draft.cards
+      text = draft.text
+      tab = draft.tab
+    } else if (draft && draft.tab === 'grid' && draft.sent === JSON.stringify(sheet.blocks)) {
+      cards = remapped(draft.cards)
+      text = q.initial ?? ''
+      tab = 'grid'
     } else {
       cards = fresh()
       text = q.initial ?? ''
@@ -107,6 +144,7 @@
     if (q.text_tab === false) tab = 'grid'
   })
 
+  const notes = $derived(tab === 'text' ? sheet.notes.filter((note) => note.startsWith('Error:')) : sheet.notes)
   const common = $derived(cards.find((card) => card.heading === sheet.common) ?? null)
   const files = $derived(cards.filter((card) => card !== common))
 
@@ -171,9 +209,7 @@
   function edited(): EditedBlock[] {
     return cards.map((card) => ({
       block: card.block,
-      lines: card.rows
-        .filter((row) => !row.struck && !blank(row))
-        .map((row): EditedLine =>
+      lines: kept(card).map((row): EditedLine =>
           row.keep !== null && !changed(card, row) ? { keep: row.keep } : { key: row.key, value: sent(row) },
         ),
     }))
@@ -181,7 +217,13 @@
 
   function save() {
     if (sending) return
-    drafts.set(jobId, { sheet: JSON.stringify(sheet), tab, cards: $state.snapshot(cards), text })
+    drafts.set(jobId, {
+      sheet: JSON.stringify(sheet),
+      sent: sentBlocks(cards),
+      tab,
+      cards: $state.snapshot(cards),
+      text,
+    })
     send(tab === 'text' ? text : edited())
   }
 
@@ -231,9 +273,10 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="sheet" {onkeydown}>
   {#if q.error}<p class="error">{q.error}</p>{/if}
-  {#if sheet.notes.length}
+  <!-- The Text tab holds the notes as its first lines: only an error, the reason the question came back, is shown. -->
+  {#if notes.length}
     <div class="notes muted">
-      {#each sheet.notes as note, i (i)}<p class:error={note.startsWith('Error:')}>{note}</p>{/each}
+      {#each notes as note, i (i)}<p class:error={note.startsWith('Error:')}>{note}</p>{/each}
     </div>
   {/if}
 
