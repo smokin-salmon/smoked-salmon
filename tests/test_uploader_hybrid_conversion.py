@@ -12,11 +12,14 @@ from helpers.uploader_shortened_conversions import _write_flac
 
 from salmon import cfg, interaction
 from salmon.converter import downconverting as dc
+from salmon.converter.downconverting import BitDepth
 from salmon.converter.tiers import TierPlan
 from salmon.errors import UploadError
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.trackers.ops import OpsApi
 from salmon.uploader import conversion_choice, conversion_upload
+from salmon.uploader.description import generate_t_description, upload_footer
+from salmon.uploader.description_context import downconversion
 from salmon.uploader.hybrid_report import HEAD
 
 if TYPE_CHECKING:
@@ -183,3 +186,49 @@ def test_a_folder_whose_tracks_are_not_as_planned_is_not_uploaded(tmp_path) -> N
 
     with pytest.raises(UploadError, match=r"does not hold its tracks as their conversion was planned \(01\. 24-88\.2"):
         conversion_upload._converted_track_data(str(folder), task, track_data)
+
+
+SOX = "sox input.flac {depth}output.flac rate -v -L {rate} dither"
+
+
+@pytest.mark.parametrize(
+    ("formats", "bits", "rates", "head"),
+    [
+        # The 24-bit conversion of a 16/44.1 + 24/192 release: the 16-bit track copied, the other to 96 kHz.
+        (((16, 44100), (24, 96000)), 24, (96000,), "24 bit 96.0 kHz"),
+        # The 16-bit conversion of a 24/44.1 + 24/48 release: each track at its own rate, two sox commands.
+        (((16, 44100), (16, 48000)), 16, (44100, 48000), "16 bit 48.0 kHz"),
+    ],
+    ids=["24bit", "16bit-two-rates"],
+)
+def test_a_hybrid_conversion_is_described_by_its_highest_resolution_and_each_tracks(
+    monkeypatch, formats, bits: BitDepth, rates: tuple[int, ...], head: str
+) -> None:
+    monkeypatch.setattr(cfg.upload.description, "bitrates_in_t_desc", False)
+    url = "https://tracker.test/torrents.php?id=1"
+    tracks = {
+        f"0{number}. Track.flac": {"duration": 60 * number, "bit rate": 0, "precision": depth, "sample rate": rate}
+        for number, (depth, rate) in enumerate(formats, 1)
+    }
+
+    description = generate_t_description(
+        metadata={"date": "2025-07-25", "urls": []},
+        track_data=tracks,
+        hybrid=True,
+        metadata_urls=[],
+        spectral_urls=None,
+        spectral_ids=None,
+        lossy_comment=None,
+        source_url=None,
+        conversion=downconversion(url, rates, bits, with_source=True),
+    )
+
+    (one_bits, one_rate), (two_bits, two_rate) = formats
+    depth = "-R -G -b 16 " if bits == 16 else "-R -G "
+    commands = "\n".join(SOX.format(depth=depth, rate=rate) for rate in rates)
+    assert description == (
+        f"Encode Specifics: {head}\n"
+        f"01. Track [i](1:00)[/i] [{one_bits} bit / {one_rate / 1000} kHz]\n"
+        f"02. Track [i](2:00)[/i] [{two_bits} bit / {two_rate / 1000} kHz]\n\n"
+        f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]{commands}[/code]\n{upload_footer()}"
+    )

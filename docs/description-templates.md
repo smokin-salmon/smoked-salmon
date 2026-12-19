@@ -114,6 +114,7 @@ of them. Text that may be missing is `none` when it is.
 | `release` | Release | The release, as reviewed |
 | `tracks` | list of TorrentTrack | The torrent's audio files, in order |
 | `hybrid` | true/false | Whether the tracks differ in bit depth or sample rate |
+| `highest` | (bit depth, sample rate) or none | A hybrid's highest bit depth and highest sample rate in Hz, what it is labelled by. None when it isn't hybrid, or for lossy tracks |
 | `encode` | Audio or none | The first track's audio, when the release isn't hybrid |
 | `encode_icon` | text or none | The CD-quality or hi-res icon's URL for a lossless encode. None for a lossy one |
 | `spectrals` | list of Spectral | The spectrals uploaded for this torrent. Empty when there are none |
