@@ -1,7 +1,7 @@
 import os
 import re
 import shutil
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -151,29 +151,45 @@ def _collect_convert_items(
     path: str,
     new_path: str,
     sample_rate: int | None,
+    targets: Mapping[str, int | None] | None = None,
 ) -> list[ConvertItem]:
-    """Collect all 24-bit FLAC files and compute their output paths and target rates.
+    """Collect the FLAC files to convert and compute their output paths and target rates.
 
     Args:
         path: Source album directory path.
         new_path: Destination album directory path.
         sample_rate: Explicit target sample rate, or None for automatic.
+        targets: Each track's own target rate, None for one left as it is, by its path in the album: a tier plan's
+            (converter.tiers). None: every 24-bit file goes to sample_rate.
 
     Returns:
         List of ConvertItem structs.
+
+    Raises:
+        UploadError: The targets' tracks are not the album's.
     """
     src_path = Path(path)
     dst_path = Path(new_path)
     audio_info = gather_audio_info(path)
+    if targets is not None and set(targets) != set(audio_info):
+        changes = [
+            f"{what}: {', '.join(sorted(names))}"
+            for what, names in (("gone", set(targets) - set(audio_info)), ("new", set(audio_info) - set(targets)))
+            if names
+        ]
+        raise UploadError(
+            f"Not converting {path}: its tracks changed since its conversion was planned ({'; '.join(changes)}). "
+            "Run salmon on it again."
+        )
 
     items: list[ConvertItem] = []
     for info_file, file_info in audio_info.items():
-        if file_info["precision"] != 24:
+        target_rate = _target_rate(info_file, file_info, sample_rate, targets)
+        if target_rate is None:
             continue
         src_file = src_path / info_file
         rel = Path(info_file)
         dst_file = dst_path / rel
-        target_rate = sample_rate if sample_rate else _resolve_sample_rate(file_info["sample rate"])
         items.append(
             ConvertItem(
                 src=str(src_file),
@@ -184,6 +200,17 @@ def _collect_convert_items(
         )
 
     return items
+
+
+def _target_rate(
+    name: str, info: Mapping[str, Any], sample_rate: int | None, targets: Mapping[str, int | None] | None
+) -> int | None:
+    """The rate a track is converted to, or None when it is copied as it is."""
+    if targets is not None:
+        return targets[name]
+    if info["precision"] != 24:
+        return None
+    return sample_rate or _resolve_sample_rate(info["sample rate"])
 
 
 # ---------------------------------------------------------------------------
@@ -413,6 +440,7 @@ async def convert_folder(
     output_dir: str | None = None,
     made: set[str] | None = None,
     files: Collection[str] | None = None,
+    targets: Mapping[str, int | None] | None = None,
 ) -> tuple[int | None, str]:
     """Convert a folder of 24-bit FLAC files to the target bit depth.
 
@@ -425,9 +453,14 @@ async def convert_folder(
         output_dir: Directory the output goes into; the source's own directory by default.
         made: Where to add the output's path once this call starts to make it, not when it was there already.
         files: The only files of the album its other files are copied from, by path in it (see _copy_extra_files).
+        targets: Each track's own target rate, None for one copied as it is (see _collect_convert_items); sample_rate
+            then names the folder.
 
     Returns:
         Tuple of (final_sample_rate, new_folder_path).
+
+    Raises:
+        UploadError: The conversion cannot be made, or the targets' tracks are not the album's.
     """
     _validate_lossless(path, files)
     new_path = _output_path_of_its_own(path, bit_depth, sample_rate, output_dir)
@@ -438,7 +471,7 @@ async def convert_folder(
     # Before the tracks are read: one changed while the conversion runs then differs from its record.
     album_files = sorted(get_audio_files(path))
     fingerprints = source_fingerprints(path, album_files)
-    items = _collect_convert_items(path, new_path, sample_rate)
+    items = _collect_convert_items(path, new_path, sample_rate, targets)
     if os.path.isdir(new_path):
         # Never removed: unlike a transcode's, this name can belong to a folder the user made.
         # With nothing left to convert, a record still tells an album that lost its last 24-bit track.
