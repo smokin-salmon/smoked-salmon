@@ -146,7 +146,8 @@ smoked-salmon is a command-line program: run every `salmon` command in a termina
 With an API key and no `session`, salmon uploads, searches and downloads `.torrent` files, and sends no request that
 needs the cookie:
 * The site log is not checked for recent uploads, so an upload the search has not indexed yet is not caught as a dupe.
-* The lossy master/WEB report is printed, with the torrent's link, for you to file by hand.
+* The lossy master/WEB report, and OPS's approval report for a hybrid WEB torrent, are printed, with the torrent's
+  link, for you to file by hand.
 * The spectrals are still uploaded to the image host, and their BBCode is printed for you to paste into the
   torrent's description.
 * `salmon report` sends nothing: `--dry-run` prints the text to file by hand.
@@ -480,6 +481,10 @@ You can get help directly from the CLI by appending --help to any command. This 
 Run `salmon report 12345 --tracker RED` or pass a RED or OPS torrent permalink to report your own FLAC upload. RED selects Lossy WEB or Lossy Master from the torrent’s media. OPS uses one approval category.
 
 Submitting needs the tracker's session cookie.
+
+A WEB torrent whose files differ in bit depth or sample rate (a hybrid) is reported to OPS by `salmon up` and
+`salmon cross-upload` right after its upload, with a note listing its files by resolution: one report, which also
+carries the lossy comment when the release is a lossy master.
 
 Add `--folder PATH` to upload spectral evidence before final confirmation. Use `--dry-run` to preview the report without contacting the tracker. The same workflow is available under **Tools → Lossy approval report**.
 

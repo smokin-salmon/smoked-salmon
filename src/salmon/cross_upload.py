@@ -649,7 +649,8 @@ async def _prepare(
         release.notes.append(f"{source.site_string} has no album description: sending the tracklist from the tags")
     release.rehost = _images_to_rehost(release.data, source, target)
     await _check_lossy_approval(release, source, target)
-    check_hybrid_web(release, target, after="the upload")
+    each = ", and after that of each conversion whose files differ in bit depth or sample rate" if release.tasks else ""
+    check_hybrid_web(release, target, after=f"the upload{each}")
     return release
 
 
