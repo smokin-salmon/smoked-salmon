@@ -76,7 +76,9 @@ def test_pre_upload_runs_once_before_the_files_are_read_and_its_changes_go_up(mo
     read: list[bool] = []
 
     def gather_audio_info(path: str) -> dict[str, Any]:
-        read.append(Path(path, "mine.txt").exists())
+        # The album's reads; OPS's transcodes are read too (for their approval report), and hold no copy of the file.
+        if not any(name.endswith(".mp3") for name in os.listdir(path)):
+            read.append(Path(path, "mine.txt").exists())
         return {}
 
     run = _run_up(monkeypatch, album, torrents, gather_audio_info=gather_audio_info)

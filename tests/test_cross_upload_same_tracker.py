@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from helpers.album_files import SILENT_MP3
 from helpers.cross_upload import (
     FOLDER,
     SESSIONS,
@@ -359,7 +360,7 @@ def test_a_file_the_torrent_does_not_list_is_left_out_of_its_conversion_and_left
 
     async def encode(items: list[Any], bitrate: str) -> None:
         for item in items:
-            Path(item.dst).write_bytes(bitrate.encode() * 100)
+            Path(item.dst).write_bytes(SILENT_MP3 + bitrate.encode() * 100)
 
     monkeypatch.setattr(tc, "_transcode_audio_files", encode)
     run = _same_tracker(monkeypatch, dirs, [str(TORRENT_ID), "--conversions", "V0"], prepare=prepare, transcode=None)

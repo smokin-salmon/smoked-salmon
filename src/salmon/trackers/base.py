@@ -55,6 +55,9 @@ class TagRules:
     sixteen_bit_above_48khz: Literal["", "trumpable", "refused"] = ""
     # Whether the tracker takes DSD (.dsf, .dff) as it is, as the format DSD: None when not known, and then refused.
     takes_dsd: bool | None = None
+    # Whether a WEB torrent whose files differ in bit depth or sample rate needs a lossy master approval report after
+    # its upload, saying so.
+    hybrid_web_report: bool = False
 
 
 # What _request prints goes here instead while hold_request_messages() is active: a request

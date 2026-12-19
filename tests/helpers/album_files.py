@@ -6,6 +6,10 @@ from typing import Any
 
 from mutagen.flac import FLAC
 
+# Three silent MPEG-1 Layer III frames, 128 kbps at 44.1 kHz: what mutagen needs to read a file as an MP3. A fake
+# transcode writes them before its made-up bytes, so the upload can read the MP3s' sample rate, as it reads real ones.
+SILENT_MP3 = (bytes([0xFF, 0xFB, 0x90, 0x00]) + bytes(413)) * 3
+
 
 def write_flac(path: Path, *, bits: int = 16, rate: int = 44100, **tags: str) -> Path:
     """Write a FLAC with no audio: a STREAMINFO block saying `bits` and `rate`, and `tags` as Vorbis comments.

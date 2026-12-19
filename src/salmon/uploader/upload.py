@@ -17,10 +17,11 @@ from salmon.common import UploadFiles, clipboard_copy
 from salmon.common.files import is_apple_double
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.errors import RateLimitedError, TLSCertificateError, UploadRefusedError
-from salmon.trackers.base import RetryableError
+from salmon.trackers.base import RetryableError, TagRules
 from salmon.uploader import record
 from salmon.uploader.description import generate_description, generate_t_description, with_notes
 from salmon.uploader.description_context import Conversion
+from salmon.uploader.hybrid_report import approval_comment, folder_hybrid_note
 from salmon.uploader.seedbox import UploadManager, warn_unmatched_normalization
 from salmon.uploader.spectrals import report_lossy_master
 
@@ -507,7 +508,8 @@ async def upload_and_report(
     conversion: Conversion | None = None,
     torrent_notes: str | None = None,
 ) -> tuple[int, int, str, Any, str]:
-    """Upload torrent and report lossy master if needed.
+    """Upload torrent and report it for approval if needed: a lossy master, or a hybrid WEB torrent the tracker
+    wants approved (hybrid_report).
 
     Args:
         gazelle_site: The tracker API instance.
@@ -552,18 +554,21 @@ async def upload_and_report(
         **({"torrent_notes": torrent_notes} if torrent_notes else {}),
     }
 
+    # Read before the upload: a folder that cannot be read stops here, not once its torrent is up without its report.
+    hybrid_note = folder_hybrid_note(getattr(gazelle_site, "TAG_RULES", TagRules()), source, path)
+
     # Execute upload
     torrent_id, group_id, torrent_path, torrent_content = await prepare_and_upload(**upload_kwargs)
 
-    # Handle lossy master reporting
-    if lossy_master:
+    # One report for both reasons: a lossy master, and a hybrid WEB torrent the tracker wants approved.
+    if lossy_master or hybrid_note:
         await report_lossy_master(
             gazelle_site,
             torrent_id,
             spectral_urls,
             spectral_ids,
             source,
-            override_lossy_comment if override_lossy_comment else lossy_comment,
+            approval_comment(hybrid_note, (override_lossy_comment or lossy_comment) if lossy_master else None),
             source_url=source_url,
         )
 

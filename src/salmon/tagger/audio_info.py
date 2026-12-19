@@ -1,4 +1,5 @@
 import os
+from collections.abc import Mapping
 from typing import Any
 
 import asyncclick as click
@@ -57,12 +58,14 @@ def bit_rate(streaminfo: Any) -> int:
     return streaminfo.bitrate
 
 
+def is_hybrid(audio_info: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Whether the files do not all share one bit depth and sample rate."""
+    return len({(info["precision"], info["sample rate"]) for info in audio_info.values()}) > 1
+
+
 def check_hybrid(tags):
     """Check whether or not the release has mixed precisions/sample rate."""
-    first_tag = next(iter(tags.values()))
-    if not all(
-        t["precision"] == first_tag["precision"] and t["sample rate"] == first_tag["sample rate"] for t in tags.values()
-    ):
+    if is_hybrid(tags):
         click.secho(
             "Release has mixed bit depths / sample rates. Flagging as hybrid.",
             fg="yellow",

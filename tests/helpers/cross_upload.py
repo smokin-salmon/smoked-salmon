@@ -24,6 +24,7 @@ import salmon.images
 import salmon.trackers
 import salmon.uploader
 import salmon.uploader.seedbox
+from helpers.album_files import SILENT_MP3
 from helpers.uploader_fakes import stub_uploader
 from salmon import cfg
 from salmon.config.validations import Seedbox
@@ -492,13 +493,13 @@ async def _no_folder_check(*_args: Any, **_kwargs: Any) -> None:
 async def _transcode(
     path: str, bitrate: str, *_args: Any, output_dir: str | None = None, made: set[str] | None = None, **_kw: Any
 ) -> str:
-    """Stands in for transcode_folder: MP3s with made-up content, where the real one writes them."""
+    """Stands in for transcode_folder: MP3s at 44.1 kHz with made-up content, where the real one writes them."""
     new_path = Path(output_dir or os.path.dirname(path), f"{os.path.basename(path)} [{bitrate}]")
     if made is not None and not new_path.exists():
         made.add(str(new_path))
     new_path.mkdir(exist_ok=True)
     for name in ("01. ALFA.mp3", "02. BRAVO.mp3"):
-        (new_path / name).write_bytes(bitrate.encode() * 1000)
+        (new_path / name).write_bytes(SILENT_MP3 + bitrate.encode() * 1000)
     return str(new_path)
 
 

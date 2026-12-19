@@ -1,0 +1,266 @@
+"""The approval report OPS gets for a hybrid WEB torrent: one whose files differ in bit depth or sample rate.
+
+Decided from each uploaded folder's own files, so an MP3 transcode of a hybrid FLAC is reported only when its own
+files differ. The runs go against the local fake tracker of helpers.uploader_dry_run, never a real one.
+"""
+
+import importlib
+import os
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import anyio
+import pytest
+from helpers.album_files import write_flac
+from helpers.uploader_dry_run import FIRST_TORRENT_ID, _returning_async, _run_up
+from test_uploader_dry_run import (
+    image_uploads,  # noqa: F401 (a fixture: see pytestmark)
+)
+from torf import Torrent
+
+from salmon import cfg, dryrun
+from salmon.tagger import audio_info
+from salmon.trackers.base import TagRules
+from salmon.trackers.ops import OpsApi
+from salmon.trackers.red import RedApi
+from salmon.uploader.hybrid_report import approval_comment, hybrid_web_note
+from salmon.uploader.seedbox import UploadManager
+
+# Not `from salmon.uploader import upload`: that is the function salmon.uploader defines, which hides the module.
+upload = importlib.import_module("salmon.uploader.upload")
+
+# Covers and spectrals go to the fake image host.
+pytestmark = pytest.mark.usefixtures("image_uploads")
+
+HEAD = "Hybrid WEB release: the store delivers it at more than one bit depth or sample rate. This torrent's files:"
+
+
+def _info(*files: tuple[str, int | None, int]) -> dict[str, dict[str, Any]]:
+    """Audio info as gather_audio_info gives it: (file, bit depth, sample rate) each."""
+    return {
+        name: {"precision": bits, "sample rate": rate, "channels": 2, "bit rate": 1_000_000, "duration": 60}
+        for name, bits, rate in files
+    }
+
+
+HYBRID = _info(("01 - one.flac", 24, 48000), ("02 - two.flac", 24, 96000), ("03 - three.flac", 24, 48000))
+
+
+def test_a_hybrid_web_release_gets_the_note_on_ops() -> None:
+    assert hybrid_web_note(OpsApi.TAG_RULES, "WEB", HYBRID) == (
+        f"{HEAD}\n24 bit / 96 kHz: 02 - two.flac\n24 bit / 48 kHz: 01 - one.flac, 03 - three.flac"
+    )
+
+
+@pytest.mark.parametrize(
+    ("rules", "source", "info"),
+    [
+        (RedApi.TAG_RULES, "WEB", HYBRID),
+        (TagRules(), "WEB", HYBRID),
+        (OpsApi.TAG_RULES, "CD", HYBRID),
+        (OpsApi.TAG_RULES, None, HYBRID),
+        (OpsApi.TAG_RULES, "WEB", _info(("01 - one.flac", 24, 96000), ("02 - two.flac", 24, 96000))),
+        (OpsApi.TAG_RULES, "WEB", {}),
+    ],
+    ids=["red", "rules-not-known", "cd", "no-source", "one-resolution", "no-files"],
+)
+def test_no_note(rules: TagRules, source: str | None, info: dict[str, dict[str, Any]]) -> None:
+    assert hybrid_web_note(rules, source, info) is None
+
+
+def test_bit_depths_alone_make_a_hybrid() -> None:
+    info = _info(("01 - one.flac", 16, 44100), ("02 - two.flac", 24, 44100))
+
+    assert hybrid_web_note(OpsApi.TAG_RULES, "WEB", info) == (
+        f"{HEAD}\n24 bit / 44.1 kHz: 02 - two.flac\n16 bit / 44.1 kHz: 01 - one.flac"
+    )
+
+
+def test_an_mp3_hybrid_lists_rates_alone() -> None:
+    info = _info(("01 - one.mp3", None, 44100), ("02 - two.mp3", None, 48000))
+
+    assert hybrid_web_note(OpsApi.TAG_RULES, "WEB", info) == f"{HEAD}\n48 kHz: 02 - two.mp3\n44.1 kHz: 01 - one.mp3"
+
+
+def test_the_note_comes_before_the_lossy_comment() -> None:
+    assert approval_comment("note", "lossy") == "note\n\nlossy"
+    assert approval_comment("note", None) == "note"
+    assert approval_comment(None, "lossy") == "lossy"
+    assert approval_comment(None, None) == ""
+
+
+def _folder(tmp_path: Path, *formats: tuple[int, int]) -> str:
+    """An album folder of FLACs at these (bit depth, sample rate), named 01.flac, 02.flac..."""
+    for number, (bits, rate) in enumerate(formats, 1):
+        write_flac(tmp_path / "Album" / f"{number:02d}.flac", bits=bits, rate=rate)
+    return str(tmp_path / "Album")
+
+
+def _upload_and_report(monkeypatch, site: Any, path: str, *, lossy_master: bool, lossy_comment: str | None = None):
+    """upload_and_report with the upload and the seeding stubbed. Returns the comments of the reports it filed."""
+    reports: list[str | None] = []
+
+    async def report_lossy_master(_site, _torrent_id, _urls, _ids, _source, comment, source_url=None) -> None:
+        reports.append(comment)
+
+    monkeypatch.setattr(upload, "prepare_and_upload", _returning_async((7, 5, "x.torrent", None)))
+    monkeypatch.setattr(upload, "finish_upload", lambda *_args, **_kwargs: "url")
+    monkeypatch.setattr(upload, "report_lossy_master", report_lossy_master)
+    call = partial(
+        upload.upload_and_report,
+        site,
+        path,
+        5,
+        {"format": "FLAC"},
+        None,
+        {},
+        False,
+        lossy_master,
+        None,
+        None,
+        lossy_comment,
+        None,
+        None,
+        UploadManager(),
+        source="WEB",
+    )
+    anyio.run(call)
+    return reports
+
+
+OPS = SimpleNamespace(TAG_RULES=OpsApi.TAG_RULES, site_string="OPS")
+RED = SimpleNamespace(TAG_RULES=RedApi.TAG_RULES, site_string="RED")
+FOLDER_NOTE = f"{HEAD}\n24 bit / 96 kHz: 02.flac\n24 bit / 48 kHz: 01.flac"
+
+
+def test_upload_and_report_reports_a_hybrid_folder_once(monkeypatch, tmp_path) -> None:
+    path = _folder(tmp_path, (24, 48000), (24, 96000))
+
+    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=False) == [FOLDER_NOTE]
+    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=True, lossy_comment="lossy") == [
+        f"{FOLDER_NOTE}\n\nlossy"
+    ]
+    assert _upload_and_report(monkeypatch, RED, path, lossy_master=False) == []
+    assert _upload_and_report(monkeypatch, RED, path, lossy_master=True, lossy_comment="lossy") == ["lossy"]
+
+
+def test_upload_and_report_files_no_report_for_one_resolution(monkeypatch, tmp_path) -> None:
+    path = _folder(tmp_path, (24, 96000), (24, 96000))
+
+    assert _upload_and_report(monkeypatch, OPS, path, lossy_master=False) == []
+
+
+def test_a_dry_run_prints_the_note_and_sends_nothing(monkeypatch, tmp_path, capsys) -> None:
+    path = _folder(tmp_path, (24, 48000), (24, 96000))
+    monkeypatch.setattr(upload, "prepare_and_upload", _returning_async((7, 5, "x.torrent", None)))
+    monkeypatch.setattr(upload, "finish_upload", lambda *_args, **_kwargs: "url")
+    call = partial(
+        upload.upload_and_report,
+        # No report_lossy_master on it: a report sent would fail the test.
+        OPS,
+        path,
+        5,
+        {"format": "FLAC"},
+        None,
+        {},
+        False,
+        False,
+        None,
+        None,
+        None,
+        None,
+        None,
+        UploadManager(),
+        source="WEB",
+    )
+
+    with dryrun.mode():
+        anyio.run(call)
+
+    printed = capsys.readouterr().out
+    assert "not reporting the torrent to OPS" in printed
+    assert "  24 bit / 96 kHz: 02.flac" in printed
+
+
+# A whole run, RED then OPS
+
+
+@pytest.fixture
+def dirs(monkeypatch, tmp_path) -> tuple[Path, Path]:
+    """A download_directory and a dot_torrents_dir, configured."""
+    downloads, torrents = tmp_path / "downloads", tmp_path / "torrents"
+    downloads.mkdir()
+    torrents.mkdir()
+    monkeypatch.setattr(cfg.directory, "download_directory", str(downloads))
+    monkeypatch.setattr(cfg.directory, "tmp_dir", None)
+    monkeypatch.setattr(cfg.directory, "library_dirs", [])
+    return downloads, torrents
+
+
+def _album(folder: Path, *formats: tuple[int, int]) -> Path:
+    """The album of helpers.uploader_dry_run (two tracks and a cover), its FLACs at these (bit depth, sample rate)."""
+    for (bits, rate), name, title in zip(formats, ("01 - one.flac", "02 - two.flac"), ("One", "Two"), strict=True):
+        write_flac(folder / name, bits=bits, rate=rate, title=title, artist="Artist", year="2020")
+    (folder / "cover.jpg").write_bytes(b"jpeg")
+    return folder
+
+
+def _reading(mp3_rates: tuple[int, int]):
+    """gather_audio_info for the run: a FLAC folder's real files; the fake transcodes' MP3s (made-up bytes, which
+    mutagen cannot read) at the rates LAME gives these FLACs."""
+
+    def gather_audio_info(path: str) -> dict[str, dict[str, Any]]:
+        mp3s = sorted(name for name in os.listdir(path) if name.endswith(".mp3"))
+        if mp3s:
+            return _info(*((name, None, rate) for name, rate in zip(mp3s, mp3_rates, strict=True)))
+        return audio_info.gather_audio_info(path)
+
+    return gather_audio_info
+
+
+def _reported(run) -> list[tuple[str, str, str]]:
+    """The torrent of each report the run filed: its tracker, format and bitrate, as uploaded."""
+    uploads = [dict(sent.fields) for sent in run.tracker.sent if sent.query.get("action") == "upload"]
+    reported = []
+    for sent in run.tracker.sent:
+        if sent.path == "/reportsv2.php":
+            fields = uploads[int(dict(sent.fields)["torrentid"]) - FIRST_TORRENT_ID]
+            tracker = str(Torrent.read_stream(fields["file_input"][1]).source)
+            reported.append((tracker, fields["format"], fields["bitrate"]))
+    return reported
+
+
+@pytest.mark.parametrize(
+    ("formats", "mp3_rates", "reported"),
+    [
+        # LAME brings 96 kHz down to 48: the MP3s are all at 48 kHz, so only the FLAC is a hybrid. (Its bitrate is
+        # the harness's release data, which says Lossless whatever the files.)
+        (((24, 48000), (24, 96000)), (48000, 48000), [("OPS", "FLAC", "Lossless")]),
+        # 16-bit at two rates: no lossless conversion, and the MP3s keep both rates.
+        (
+            ((16, 44100), (16, 48000)),
+            (44100, 48000),
+            [("OPS", "FLAC", "Lossless"), ("OPS", "MP3", "320"), ("OPS", "MP3", "V0 (VBR)")],
+        ),
+    ],
+    ids=["24-48-96", "16-44.1-48"],
+)
+def test_each_hybrid_torrent_up_on_ops_is_reported_with_its_files(
+    monkeypatch, tmp_path, dirs, formats, mp3_rates, reported
+) -> None:
+    _downloads, torrents = dirs
+
+    run = _run_up(
+        monkeypatch,
+        _album(tmp_path / "Album", *formats),
+        torrents,
+        check_spectrals=_returning_async((False, None)),
+        gather_audio_info=_reading(mp3_rates),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _reported(run) == reported
+    reports = [dict(sent.fields)["extra"] for sent in run.tracker.sent if sent.path == "/reportsv2.php"]
+    assert all(report.startswith(f"{HEAD}\n") for report in reports)
