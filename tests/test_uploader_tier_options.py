@@ -6,7 +6,7 @@ from typing import Any
 import anyio
 import pytest
 
-from salmon.converter.tiers import TierPlan
+from salmon.converter.tiers import TierPlan, tier_plan
 from salmon.cross_upload import CrossUploadOptions, CrossUploadRefused, Release, _conversion_tasks
 from salmon.trackers.dic import DICApi
 from salmon.trackers.ops import OpsApi
@@ -36,7 +36,36 @@ def test_a_web_release_at_96_and_44_1_khz_gets_its_16bit_conversion(capsys) -> N
     assert (sixteen["target_bitdepth"], sixteen["target_sample_rate"]) == (16, 44100)
     assert isinstance(sixteen["plan"], TierPlan)
     assert sixteen["plan"].file_targets() == {"01.flac": 44100, "02.flac": 44100}
-    assert "different sample rates" not in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "different sample rates" not in out
+    assert "No 24bit conversion" not in out
+
+
+def test_a_web_release_refused_its_16bit_conversion_says_why_once(capsys) -> None:
+    options = get_downconversion_options(WEB, _tracks((24, 32000), (24, 96000)))
+
+    assert _names(options) == ["MP3 320", "MP3 V0"]
+    out = capsys.readouterr().out
+    reason = tier_plan("16bit", _tracks((24, 32000), (24, 96000)))
+    assert reason == "a 24-bit track is at 32 kHz; a 16-bit FLAC needs 44.1 kHz or more."
+    assert out.count(f"No 16bit conversion: {reason}") == 1
+    assert "No 24bit conversion" not in out
+
+
+def test_a_quiet_ask_prints_no_refusal(capsys) -> None:
+    get_downconversion_options(WEB, _tracks((24, 32000), (24, 96000)), quiet=True)
+
+    assert capsys.readouterr().out == ""
+
+
+def test_a_web_release_with_a_192_khz_track_refused_its_24bit_conversion_says_why_once(capsys) -> None:
+    tracks = _tracks((16, 96000), (24, 192000))
+    reason = tier_plan("24bit", tracks)
+    assert isinstance(reason, str)
+
+    get_downconversion_options(WEB, tracks, rules=RedApi.TAG_RULES)
+
+    assert capsys.readouterr().out.count(f"No 24bit conversion: {reason}") == 1
 
 
 @pytest.mark.parametrize("rules", [RedApi.TAG_RULES, OpsApi.TAG_RULES], ids=["RED", "OPS"])
@@ -66,7 +95,7 @@ def test_a_tracker_that_takes_no_hybrid_conversion_is_offered_the_others_and_tol
 
     assert verdicts["24bit"] == (None, REFUSED)
     assert _names(options) == ["16bit 48.0 kHz", "MP3 320", "MP3 V0"]
-    assert f"No 24bit conversion: {REFUSED}" in capsys.readouterr().out
+    assert capsys.readouterr().out.count(f"No 24bit conversion: {REFUSED}") == 1
 
 
 def test_a_hybrid_asked_for_on_such_a_tracker_says_why_it_is_not_made(capsys) -> None:

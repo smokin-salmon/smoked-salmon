@@ -54,15 +54,7 @@ def get_downconversion_options(rls_data, track_data, quiet: bool = False, rules:
 
     verdicts = _conversion_verdicts(rls_data, track_data, rules)
     if not quiet:
-        rates = sorted({track["sample rate"] for track in track_data.values()})
-        if len(rates) > 1 and rls_data["encoding"] == "24bit Lossless" and rls_data.get("source") != "WEB":
-            listed = ", ".join(f"{rate / 1000:g}" for rate in rates)
-            click.secho(
-                f"No lossless downconversion: the files have different sample rates ({listed} kHz).", fg="yellow"
-            )
-        for kind in ("24bit", "16bit"):
-            if verdicts[kind][1] == HYBRID_REFUSED:
-                click.secho(f"No {kind} conversion: {HYBRID_REFUSED}", fg="yellow")
+        _say_why_no_lossless(rls_data, track_data, verdicts)
 
     return [option for option, _reason in verdicts.values() if option is not None]
 
@@ -71,6 +63,22 @@ def get_downconversion_options(rls_data, track_data, quiet: bool = False, rules:
 HYBRID_REFUSED = "the tracker takes no conversion whose files differ in bit depth or sample rate."
 
 Verdict = tuple[dict[str, Any] | None, str | None]
+
+
+def _say_why_no_lossless(rls_data, track_data, verdicts: dict[str, Verdict]) -> None:
+    """Print why a 24-bit release whose files differ in sample rate is offered no lossless conversion (#1289)."""
+    rates = sorted({track["sample rate"] for track in track_data.values()})
+    if len(rates) < 2 or rls_data["encoding"] != "24bit Lossless":
+        return
+    if rls_data.get("source") != "WEB":
+        listed = ", ".join(f"{rate / 1000:g}" for rate in rates)
+        click.secho(f"No lossless downconversion: the files have different sample rates ({listed} kHz).", fg="yellow")
+        return
+    for kind in ("24bit", "16bit"):
+        option, reason = verdicts[kind]
+        # Below 176.4 kHz no track is of the 24bit tier, so there is nothing to say about it.
+        if option is None and reason and (kind == "16bit" or max(rates) >= 176400):
+            click.secho(f"No {kind} conversion: {reason}", fg="yellow")
 
 
 def _conversion_verdicts(rls_data, track_data, rules: TagRules | None = None) -> dict[str, Verdict]:
