@@ -519,14 +519,15 @@ async def _edit_title(metadata):
 
 async def _edit_years(metadata):
     while True:
-        text = f"Year      : {metadata['year']}\nGroup Year: {metadata['group_year']}"
+        text = f"Year      : {metadata['year'] or ''}\nGroup Year: {metadata['group_year'] or ''}"
         text = await interaction.edit(text, editor=cfg.upload.default_editor)
         try:
             if not text:
                 return
             year_line, group_year_line = (line.strip() for line in text.strip().split("\n", 1))
-            year_match = re.match(r"Year *: *(\d{4})", year_line)
-            group_year_match = re.match(r"Group Year *: *(\d{4})", group_year_line)
+            # An empty year is one nobody knows: the tracker gets its Unknown Year mark instead.
+            year_match = re.fullmatch(r"Year *: *(\d{4})?", year_line)
+            group_year_match = re.fullmatch(r"Group Year *: *(\d{4})?", group_year_line)
             if not year_match or not group_year_match:
                 raise ValueError("Invalid year format")
             metadata["year"] = year_match[1]

@@ -500,6 +500,8 @@ class BaseGazelleApi:
     """Base API client for Gazelle-based trackers."""
 
     TAG_RULES: TagRules = TagRules()
+    # Its upload form has Unknown Initial Year and Unknown Edition Year, for a release that prints no year.
+    TAKES_UNKNOWN_YEARS: bool = False
     # Its bounds for reporting a CD rip as the same mastering, from both logs: None compares no logs (#1228).
     RIP_LOG_BOUNDS: RipLogBounds | None = None
 

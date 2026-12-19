@@ -341,3 +341,32 @@ def test_an_empty_answer_at_the_review_prompt_edits_nothing(monkeypatch) -> None
 
     assert result is metadata
     assert result == before
+
+
+def _edit_years_with(monkeypatch, metadata, reply):
+    shown: list[str] = []
+
+    async def fake_edit(text, **_kwargs):
+        shown.append(text)
+        return reply
+
+    monkeypatch.setattr(review_module.interaction, "edit", fake_edit)
+    anyio.run(review_module._edit_years, metadata)
+    return shown
+
+
+def test_edit_years_takes_empty_years_as_unknown(monkeypatch) -> None:
+    metadata = make_metadata()
+    _edit_years_with(monkeypatch, metadata, "Year      :\nGroup Year:\n")
+
+    assert metadata["year"] is None
+    assert metadata["group_year"] is None
+
+
+def test_edit_years_shows_an_unknown_year_empty(monkeypatch) -> None:
+    metadata = make_metadata()
+    metadata["year"] = metadata["group_year"] = None
+    shown = _edit_years_with(monkeypatch, metadata, "Year      : 2011\nGroup Year: 2010\n")
+
+    assert "None" not in shown[0]
+    assert (metadata["year"], metadata["group_year"]) == ("2011", "2010")
