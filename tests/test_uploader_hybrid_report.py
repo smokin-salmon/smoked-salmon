@@ -9,7 +9,7 @@ import os
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import anyio
 import asyncclick as click
@@ -23,12 +23,13 @@ from torf import Torrent
 
 import salmon.trackers
 from salmon import cfg, dryrun
-from salmon.errors import UploadError
+from salmon.errors import RequestError, UploadError
+from salmon.placement import PlacedFolders
 from salmon.tagger import audio_info
 from salmon.trackers.base import BaseGazelleApi, TagRules
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
-from salmon.uploader import spectrals
+from salmon.uploader import conversion_upload, hybrid_report, spectrals
 from salmon.uploader.hybrid_report import approval_comment, hybrid_web_note
 from salmon.uploader.seedbox import UploadManager
 
@@ -359,3 +360,56 @@ def test_a_conversion_whose_files_cannot_be_read_is_not_uploaded_and_the_others_
     assert "(Could not read audio file: 01. one.mp3): not uploading it." in run.result.output
     assert _uploaded(run) == [("OPS", "FLAC", "Lossless"), ("OPS", "MP3", "V0 (VBR)")]
     assert [report[:3] for report in _reports(run)] == _uploaded(run)
+
+
+@pytest.mark.parametrize("fails", [False, True], ids=["up", "upload-fails"])
+def test_a_held_note_is_printed_only_once_its_conversion_is_up(monkeypatch, capsys, tmp_path, fails: bool) -> None:
+    async def transcode_folder(path: str, bitrate: str, *_args: Any, **_kwargs: Any) -> str:
+        folder = tmp_path / f"Album [{bitrate}]"
+        folder.mkdir()
+        for name in ("01.mp3", "02.mp3"):
+            (folder / name).write_bytes(b"mp3")
+        return str(folder)
+
+    async def upload_and_report(*_args: Any, hybrid_note: str | None, **_kwargs: Any):
+        assert hybrid_note is None  # Held: no report goes with the upload.
+        if fails:
+            raise RequestError("the tracker refused the upload")
+        return 2, 5, "", None, "https://tracker.test/torrents.php?torrentid=2"
+
+    monkeypatch.setattr(conversion_upload, "transcode_folder", transcode_folder)
+    monkeypatch.setattr(conversion_upload, "upload_and_report", upload_and_report)
+    monkeypatch.setattr(conversion_upload, "check_folder_structure", _returning_async())
+    monkeypatch.setattr(conversion_upload, "generate_t_description", lambda *_args, **_kwargs: "desc")
+    monkeypatch.setattr(
+        hybrid_report, "gather_audio_info", lambda _path: _info(("01.mp3", None, 44100), ("02.mp3", None, 48000))
+    )
+    run = conversion_upload.execute_downconversion_tasks(
+        [{"name": "MP3 320", "action": "transcode", "encoding": "320"}],
+        str(tmp_path / "Album"),
+        OpsApi(),
+        5,
+        {"scene": False},
+        None,
+        {},
+        True,
+        True,
+        None,
+        None,
+        None,
+        None,
+        None,
+        cast("UploadManager", cast("object", None)),
+        "WEB",
+        "https://tracker.test/torrents.php?torrentid=1",
+        placed=PlacedFolders(),
+        reports_held=True,
+    )
+
+    if fails:
+        with pytest.raises(RequestError):
+            anyio.run(lambda: run)
+    else:
+        anyio.run(lambda: run)
+    printed = click.unstyle(capsys.readouterr().out)
+    assert printed.count(f"put this in the report you file by hand:\n{HEAD}\n") == (0 if fails else 1)
