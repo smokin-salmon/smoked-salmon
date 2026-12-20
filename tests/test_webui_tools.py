@@ -822,7 +822,9 @@ def test_a_sample_is_the_description_the_command_prints_and_fetches_nothing() ->
 def test_a_descgen_job_writes_the_sample_it_is_given(sample: Sample) -> None:
     params = kinds.DescgenParams(sample=sample)
 
-    assert anyio.run(kinds.descgen, params) == {"description": sample_description(sample)}
+    result = anyio.run(kinds.descgen, params)
+
+    assert result == {"description": sample_description(sample)}
     assert jobs.KINDS["descgen"].title(params) == f"Description of the {sample} sample"
 
 
