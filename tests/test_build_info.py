@@ -102,6 +102,20 @@ def test_a_git_that_hangs_is_given_up_on(tmp_path: Path, plain: dict, monkeypatc
     assert build_info.with_build_commit("0.26.0", **{**plain, "package_dir": package}) == "0.26.0"
 
 
+@pytest.mark.parametrize("stream", ["1", "2"], ids=["stdout", "stderr"])
+def test_git_output_that_does_not_decode_reports_the_plain_version(
+    tmp_path: Path, plain: dict, monkeypatch: pytest.MonkeyPatch, stream: str
+) -> None:
+    """A translated git error in another encoding than the locale's (Windows code pages) is no crash at startup."""
+    package, _ = _checkout(tmp_path)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "git").write_text(f"#!/bin/sh\nprintf '\\377\\376 fatal' >&{stream}\nexit 128\n")
+    (bin_dir / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    assert build_info.with_build_commit("0.26.0", **{**plain, "package_dir": package}) == "0.26.0"
+
+
 def _vcs(**vcs_info: str) -> str:
     return json.dumps({"url": "https://github.com/smokin-salmon/smoked-salmon", "vcs_info": {"vcs": "git", **vcs_info}})
 

@@ -77,8 +77,11 @@ def _checkout_commit(package_dir: Path) -> str | None:
     try:
         result = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
+            # A commit id is ASCII; git's errors are translated, in an encoding the locale's may not decode.
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            encoding="ascii",
+            errors="replace",
             timeout=GIT_TIMEOUT,
             check=False,
         )
