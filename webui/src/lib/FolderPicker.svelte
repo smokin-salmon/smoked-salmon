@@ -226,7 +226,7 @@
    * the window regains focus (back from the download client, say), as what is in the folder may have changed since.
    * Never while a folder is opening (`loading`): it would overtake it, and its answer is as fresh. A newer request
    * replaces it. Its failure is kept apart from a folder's that would not open (`relistError`), and what Browse
-   * remembers stays as it is.
+   * remembers stays as it is. A focus lists again after a failure too: one request, asked for by coming back.
    */
   async function relist() {
     if (!open || !listing || loading) return
@@ -243,11 +243,17 @@
     }
   }
 
-  // Asks once typing pauses; not for a filter already answered, nor again for one that failed until it changes.
+  // Asks once typing pauses; not for a filter already answered, nor again on its own for one that failed until it
+  // changes (a focus still lists again: the user is back, and the server may be too).
   $effect(() => {
     if (!open || !listing || loading || query === listedQuery || query === failedQuery) return
     filterTimer = setTimeout(() => void relist(), DEBOUNCE_MS)
     return () => clearTimeout(filterTimer)
+  })
+
+  // A filter moved off the one that failed is a new one, even when it comes back to it.
+  $effect(() => {
+    if (failedQuery !== null && query !== failedQuery) failedQuery = null
   })
 
   function sortBy(next: Sort) {
@@ -414,9 +420,10 @@
           {/if}
         {/each}
       </ul>
-      {#if listing.truncated}
+      <!-- Of the listing shown, not of a filter it does not answer yet: none while it is being asked. -->
+      {#if listing.truncated && !searching}
         <p class="muted small">
-          {#if filtering}Only the first {listing.folders.length} matching folders are listed: add a word to the filter, or
+          {#if listedQuery}Only the first {listing.folders.length} matching folders are listed: add a word to the filter, or
             type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
             to reach another.{/if}
         </p>
