@@ -261,13 +261,16 @@
     if (listing) void browse(listing.path)
   }
 
-  /** Closed, an answer still on its way (a folder opened, the filter, a refresh) must not open it again. */
+  /** Closed, an answer still on its way (a folder opened, a relisting) must not open it again, and a relisting's
+   * failure goes with the listing it was about. */
   function closeListing() {
     latest++
     clearTimeout(filterTimer)
     loading = false
     open = false
     filter = ''
+    relistError = ''
+    failedQuery = null
   }
 
   function filterKey(event: KeyboardEvent) {
