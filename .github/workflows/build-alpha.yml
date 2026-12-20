@@ -55,12 +55,14 @@ jobs:
             type=raw,value=alpha
             type=sha,prefix=alpha-
 
-      # A fixable CRITICAL stops the run here, before anything is pushed.
+      # A fixable CRITICAL stops the run here, before anything is pushed. SALMON_BUILD_COMMIT is the commit the
+      # alpha-<sha> tag names: salmon in the image reports it in its version, 0.26.0+alpha.<sha> (#1294).
       - name: Build and scan the alpha image
         id: build
         uses: ./.github/actions/build-scan
         with:
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: SALMON_BUILD_COMMIT=${{ github.sha }}
 
       - name: Push the scanned alpha image
         uses: ./.github/actions/push-scanned

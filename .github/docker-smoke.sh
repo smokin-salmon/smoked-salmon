@@ -4,8 +4,10 @@
 # workflow that calls it (.github/workflows/docker-pr.yml) just runs it.
 set -eu
 
-# Usage: docker-smoke.sh <expected rclone version, e.g. 1.75.1>
-expected_rclone=${1:?usage: docker-smoke.sh <expected rclone version>}
+# Usage: docker-smoke.sh <expected rclone version, e.g. 1.75.1> [<SALMON_BUILD_COMMIT the image was built with>]
+# Without a build commit, salmon must report the plain release version.
+expected_rclone=${1:?usage: docker-smoke.sh <expected rclone version> [<build commit>]}
+build_commit=${2:-}
 
 workdir=$(mktemp -d)
 cleanup() {
@@ -90,5 +92,19 @@ if command -v node >/dev/null 2>&1 || [ -n "$(find / -xdev -name node_modules -t
     echo "the image carries Node or a node_modules folder" >&2
     exit 1
 fi
+
+if [ -n "$build_commit" ]; then
+    echo "== salmon reports the build commit in its version (+alpha.<sha>, #1294) =="
+    expected_version="[0-9]+\.[0-9]+\.[0-9]+\+alpha\.$(printf '%s' "$build_commit" | cut -c1-7)"
+else
+    echo "== salmon reports the plain release version: the image was built without a commit =="
+    expected_version='[0-9]+\.[0-9]+\.[0-9]+'
+fi
+version=$(SALMON_CONFIG_DIR="$workdir/config" python3 -c "from salmon.release_notification import get_version; print(get_version())" | tail -n 1)
+if ! printf '%s\n' "$version" | grep -Eqx "$expected_version"; then
+    echo "salmon reports version '$version', expected one matching '$expected_version'" >&2
+    exit 1
+fi
+echo "$version"
 
 echo "== smoke test passed =="

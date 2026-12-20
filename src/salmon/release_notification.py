@@ -3,10 +3,11 @@ from pathlib import Path
 import asyncclick as click
 import msgspec
 import requests
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 
 # salmon, not salmon.cfg: the config's own checks read get_version() while salmon is still loading it.
 import salmon
+from salmon import build_info
 
 LOCAL_VERSION_FILE = Path(__file__).parent / "data" / "version.toml"
 REMOTE_VERSION_URL = (
@@ -36,6 +37,14 @@ class VersionData(msgspec.Struct, frozen=True):
     changelog: list[ChangelogEntry]
 
 
+def _release(version: str) -> str:
+    """The release a version names: a master build's 0.26.0+alpha.dfff99a is 0.26.0. As it is if it does not parse."""
+    try:
+        return Version(version).public
+    except InvalidVersion:
+        return version
+
+
 def _extract_changelog(data: VersionData, from_version: str, to_version: str) -> list[ChangelogEntry]:
     """Extracts changelog entries between two versions.
 
@@ -47,12 +56,15 @@ def _extract_changelog(data: VersionData, from_version: str, to_version: str) ->
     Returns:
         A list of ChangelogEntry objects.
     """
+    from_release = _release(from_version)
+    to_release = _release(to_version)
     collecting = False
     entries = []
     for entry in data.changelog:
-        if entry.version == to_version:
+        release = _release(entry.version)
+        if release == to_release:
             collecting = True
-        if entry.version == from_version:
+        if release == from_release:
             break
         if collecting:
             entries.append(entry)
@@ -62,6 +74,8 @@ def _extract_changelog(data: VersionData, from_version: str, to_version: str) ->
 def get_version() -> str | None:
     """Returns the local installed version, cached after first read.
 
+    A master build carries its commit as a local segment, `0.26.0+alpha.dfff99a` (salmon.build_info).
+
     Returns:
         The current version string, or None if the version file is not found.
     """
@@ -69,10 +83,11 @@ def get_version() -> str | None:
     if _cached_version is not None:
         return _cached_version
     try:
-        _cached_version = msgspec.toml.decode(LOCAL_VERSION_FILE.read_bytes(), type=VersionData).current
-        return _cached_version
+        release = msgspec.toml.decode(LOCAL_VERSION_FILE.read_bytes(), type=VersionData).current
     except FileNotFoundError:
         return None
+    _cached_version = build_info.with_build_commit(release)
+    return _cached_version
 
 
 def _get_remote_version_data(url: str) -> VersionData | None:

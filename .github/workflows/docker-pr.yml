@@ -16,6 +16,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The commit the second build of the image is given, as build-alpha.yml gives :alpha the one it is built from.
+env:
+  SMOKE_BUILD_COMMIT: 0123456789abcdef0123456789abcdef01234567
+
 jobs:
   build-and-smoke:
     name: build-and-smoke (${{ matrix.platform }})
@@ -70,6 +74,31 @@ jobs:
             --entrypoint sh \
             salmon-docker-pr:smoke \
             /smoke.sh "$PINNED_VERSION"
+
+      # The same image built as build-alpha.yml builds :alpha, with a commit (a made-up one here): from the cache
+      # above, so only its last instruction is new. The smoke test then expects that commit in salmon's version,
+      # where the run above expects the plain release version.
+      - name: Build the image for ${{ matrix.platform }} with a build commit, as :alpha is (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: salmon-docker-pr:smoke-alpha
+          build-args: SALMON_BUILD_COMMIT=${{ env.SMOKE_BUILD_COMMIT }}
+          cache-from: type=gha,scope=${{ matrix.platform }}
+
+      - name: Run smoke test in the image built with a build commit
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          PINNED_VERSION: ${{ steps.rclone.outputs.version }}
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          docker run --rm --platform "$PLATFORM" \
+            -v "$WORKSPACE/.github/docker-smoke.sh:/smoke.sh:ro" \
+            --entrypoint sh \
+            salmon-docker-pr:smoke-alpha \
+            /smoke.sh "$PINNED_VERSION" "$SMOKE_BUILD_COMMIT"
 
       # Same scan and threshold as the workflows that publish the image, so a PR that would
       # block a release fails here first.

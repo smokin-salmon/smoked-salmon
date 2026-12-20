@@ -109,8 +109,17 @@ def test_an_old_name_is_refused_from_0_25_0(
         _load(tmp_path, _put(_base(tmp_path), old, value), capsys)
 
 
+def test_a_master_build_counts_as_its_release(tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A master build's version carries its commit (#1294): 0.25.0+alpha.<sha> refuses what 0.25.0 refuses."""
+    _version(monkeypatch, "0.25.0+alpha.dfff99a")
+    with pytest.raises(ValueError, match="upload.debug_tracker_connection is now tracker.debug_connection"):
+        _load(tmp_path, _put(_base(tmp_path), "upload.debug_tracker_connection", True), capsys)
+
+
 @pytest.mark.parametrize(
-    "version", ["0.22.0", "0.23.0", "0.24.9", None], ids=["0.22.0", "0.23.0", "0.24.9", "unknown version"]
+    "version",
+    ["0.22.0", "0.23.0", "0.24.9", "0.24.9+alpha.dfff99a", None],
+    ids=["0.22.0", "0.23.0", "0.24.9", "master build of 0.24.9", "unknown version"],
 )
 def test_an_old_name_still_works_before_0_25_0(
     tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch, version: str | None
