@@ -92,8 +92,9 @@
   // folder (#1292), and the listing is narrowed here too while its answer is on the way.
   const query = $derived(words.join(' '))
   let listedQuery = $state('')
-  // The filter as it was when the latest request failed: no answer is coming for it, and the error says why.
+  // The filter of the latest relisting that failed (`relist`): no answer is coming for it, and `relistError` says why.
   let failedQuery = $state<string | null>(null)
+  let relistError = $state('')
   const searching = $derived(query !== listedQuery && query !== failedQuery)
   const shown = $derived(
     listing ? listing.folders.filter((f) => words.every((w) => fold(f.name).includes(w))) : [],
@@ -150,32 +151,41 @@
   })
 
   let latest = 0
-  // The filter's request waiting for typing to pause; any request cancels it, so it cannot list the folder just left.
+  // The filter's relisting, waiting for typing to pause.
   let filterTimer: ReturnType<typeof setTimeout> | undefined
 
+  function request(path: string | null | undefined, sent: string): Promise<Listing> {
+    let params = path ? `path=${encodeURIComponent(path)}&sort=${sort}` : `sort=${sort}`
+    if (sent) params += `&filter=${encodeURIComponent(sent)}`
+    return apiGet<Listing>(`/browse?${params}`)
+  }
+
+  /** The answer to a request that sent the filter `sent`; another folder than the one shown empties the filter. */
+  function show(found: Listing, sent: string) {
+    if ((found.path ?? null) !== (listing?.path ?? null)) filter = ''
+    listedQuery = sent
+    failedQuery = null
+    relistError = ''
+    listing = found
+  }
+
   /**
-   * The roots (no path), or the folders in one; the server refuses anything outside the roots, and lists the nearest
+   * Opens the roots (no path), or a folder; the server refuses anything outside the roots, and lists the nearest
    * folder above one that is gone. Only the latest request applies its answer, so a slower, older one (another
-   * folder, the other sort, the filter as it was) cannot overwrite it. The filter goes with a request for the folder
-   * listed, and is emptied for another. The folder listed is remembered for Browse unless `remember` is false. The
-   * error when the latest request failed, else null.
+   * folder, the other sort, a relisting) cannot overwrite it; while it is out (`loading`), nothing relists the folder
+   * shown. The filter goes with a request for the folder shown, and is emptied for another. The folder listed is
+   * remembered for Browse unless `remember` is false. The error when the latest request failed, else null.
    */
   async function browse(path?: string | null, focus = false, remember = true): Promise<unknown> {
     const mine = ++latest
     clearTimeout(filterTimer)
     loading = true
     error = ''
-    const asked = query
     const sent = listing && (path ?? null) === listing.path ? query : ''
     try {
-      let params = path ? `path=${encodeURIComponent(path)}&sort=${sort}` : `sort=${sort}`
-      if (sent) params += `&filter=${encodeURIComponent(sent)}`
-      const found = await apiGet<Listing>(`/browse?${params}`)
+      const found = await request(path, sent)
       if (mine !== latest) return null
-      if ((found.path ?? null) !== (listing?.path ?? null)) filter = ''
-      listedQuery = sent
-      failedQuery = null
-      listing = found
+      show(found, sent)
       open = true
       if (remember) rememberBrowsed(found.path)
       if (focus && window.matchMedia('(pointer: fine)').matches) {
@@ -185,7 +195,6 @@
     } catch (e) {
       if (mine !== latest) return null
       error = String(e)
-      failedQuery = asked
       return e
     } finally {
       if (mine === latest) loading = false
@@ -212,23 +221,34 @@
     await browse(null, true, false)
   }
 
-  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing, and it waits
-  // for a request already out (another folder being opened must not be overtaken). After a failure it asks again only
-  // once the filter changes: no retry loop, and the error stays. The folder shown is listed again, not opened: what
-  // Browse remembers stays as it is.
+  /**
+   * The folder shown, listed again with the filter as it is now (#1292): once typing in the filter pauses, and when
+   * the window regains focus (back from the download client, say), as what is in the folder may have changed since.
+   * Never while a folder is opening (`loading`): it would overtake it, and its answer is as fresh. A newer request
+   * replaces it. Its failure is kept apart from a folder's that would not open (`relistError`), and what Browse
+   * remembers stays as it is.
+   */
+  async function relist() {
+    if (!open || !listing || loading) return
+    const mine = ++latest
+    clearTimeout(filterTimer)
+    const sent = query
+    try {
+      const found = await request(listing.path, sent)
+      if (mine === latest) show(found, sent)
+    } catch (e) {
+      if (mine !== latest) return
+      relistError = String(e)
+      failedQuery = sent
+    }
+  }
+
+  // Asks once typing pauses; not for a filter already answered, nor again for one that failed until it changes.
   $effect(() => {
     if (!open || !listing || loading || query === listedQuery || query === failedQuery) return
-    const path = listing.path
-    filterTimer = setTimeout(() => void browse(path, false, false), DEBOUNCE_MS)
+    filterTimer = setTimeout(() => void relist(), DEBOUNCE_MS)
     return () => clearTimeout(filterTimer)
   })
-
-  /** Back to this window (from the download client, say): the folder shown is listed again, as what is in it may have
-   * changed since (#1292); what Browse remembers stays as it is. Not while a request is out: it may be opening
-   * another folder, and its answer is as fresh. */
-  function refresh() {
-    if (open && listing && !loading) void browse(listing.path, false, false)
-  }
 
   function sortBy(next: Sort) {
     if (next === sort) return
@@ -272,7 +292,7 @@
   }
 </script>
 
-<svelte:window onfocus={refresh} />
+<svelte:window onfocus={relist} />
 
 <!-- Ported from the fork's FolderPicker (chodeus a18e0e25, styx-techno 6e91041a): roots side by side, and a
      select button on each row, apart from the name that opens it. Only folders with audio files in them or in their
@@ -401,6 +421,7 @@
     </div>
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
+  {#if relistError}<p class="error">{relistError}</p>{/if}
 </div>
 
 <style>
