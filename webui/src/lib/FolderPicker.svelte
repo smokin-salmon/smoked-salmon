@@ -92,8 +92,9 @@
   // folder (#1292), and the listing is narrowed here too while its answer is on the way.
   const query = $derived(words.join(' '))
   let listedQuery = $state('')
-  // Not after the latest request failed: no answer is coming, and the error says why.
-  const searching = $derived(query !== listedQuery && !error)
+  // The filter as it was when the latest request failed: no answer is coming for it, and the error says why.
+  let failedQuery = $state<string | null>(null)
+  const searching = $derived(query !== listedQuery && query !== failedQuery)
   const shown = $derived(
     listing ? listing.folders.filter((f) => words.every((w) => fold(f.name).includes(w))) : [],
   )
@@ -164,6 +165,7 @@
     clearTimeout(filterTimer)
     loading = true
     error = ''
+    const asked = query
     const sent = listing && (path ?? null) === listing.path ? query : ''
     try {
       let params = path ? `path=${encodeURIComponent(path)}&sort=${sort}` : `sort=${sort}`
@@ -172,6 +174,7 @@
       if (mine !== latest) return null
       if ((found.path ?? null) !== (listing?.path ?? null)) filter = ''
       listedQuery = sent
+      failedQuery = null
       listing = found
       open = true
       if (remember) rememberBrowsed(found.path)
@@ -182,6 +185,7 @@
     } catch (e) {
       if (mine !== latest) return null
       error = String(e)
+      failedQuery = asked
       return e
     } finally {
       if (mine === latest) loading = false
@@ -208,10 +212,11 @@
     await browse(null, true, false)
   }
 
-  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing. The folder
-  // shown is listed again, not opened: what Browse remembers stays as it is.
+  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing, and it waits
+  // for a request already out (another folder being opened must not be overtaken). The folder shown is listed again,
+  // not opened: what Browse remembers stays as it is.
   $effect(() => {
-    if (!open || !listing || query === listedQuery) return
+    if (!open || !listing || loading || query === listedQuery) return
     const path = listing.path
     filterTimer = setTimeout(() => void browse(path, false, false), DEBOUNCE_MS)
     return () => clearTimeout(filterTimer)
