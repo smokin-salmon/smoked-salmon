@@ -40,6 +40,7 @@ from salmon.tagger.sources.base import artists_from_tracks
 from salmon.trackers.connection import check_trackers
 from salmon.uploader.description import album_credit_names, listed_titles, tracklist_description
 from salmon.uploader.description_context import Credit, TracklistLine
+from salmon.uploader.description_samples import SAMPLES, Sample, sample_description
 from salmon.uploader.description_templates import check_templates
 from salmon.uploader.seedbox import config_args, seedbox_secrets
 from salmon.uploader.spectrals import (
@@ -173,10 +174,19 @@ async def build_description(urls: Sequence[str]) -> str:
 
 @commandgroup.command()
 @click.argument("urls", type=click.STRING, nargs=-1)
-async def descgen(urls: tuple[str, ...]) -> None:
-    """Generate a description from metadata sources."""
-    if not urls:
-        click.secho("You must specify at least one URL", fg="red")
+@click.option(
+    "--sample",
+    type=click.Choice(SAMPLES),
+    help="Write a sample release with your templates instead, every variable filled: the group description, or a "
+    "lossless torrent's, a lossy encode's, a hybrid's or a DSD torrent's. Takes no URLs and sends no request.",
+)
+async def descgen(urls: tuple[str, ...], sample: Sample | None = None) -> None:
+    """Generate a description from metadata sources, or from a sample release (--sample)."""
+    if sample is not None and urls:
+        click.secho("--sample takes no URLs: it writes salmon's sample release.", fg="red")
+        raise click.exceptions.Exit(1)
+    if sample is None and not urls:
+        click.secho("You must specify at least one URL, or --sample", fg="red")
         return
 
     # Checked before any scrape starts, so a bad argument sends no request and ends without a traceback.
@@ -186,7 +196,7 @@ async def descgen(urls: tuple[str, ...]) -> None:
         raise click.exceptions.Exit(1)
     check_templates()
 
-    description = await build_description(urls)
+    description = sample_description(sample) if sample is not None else await build_description(urls)
     click.secho("\nDescription:\n", fg="yellow", bold=True)
     click.echo(description)
     if cfg.upload.description.copy_uploaded_url_to_clipboard:

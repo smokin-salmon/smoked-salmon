@@ -6,6 +6,7 @@ import os
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import fields
 from functools import cache
 from pathlib import Path
@@ -41,8 +42,7 @@ def _templates_dir() -> str:
     return cfg.upload.description.templates_dir
 
 
-@cache
-def _environment(templates_dir: str) -> "Environment":
+def _new_environment(templates_dir: str) -> "Environment":
     # Imported here, not on import: jinja2 is slow to import, and `salmon --help` loads none of it
     # (tests/test_cli_startup.py).
     from jinja2 import FileSystemLoader, StrictUndefined
@@ -59,6 +59,32 @@ def _environment(templates_dir: str) -> "Environment":
     )
     environment.filters.update(clock=clock, khz=khz, artist_names=format_tracklist_artists)
     return environment
+
+
+@cache
+def _environment(templates_dir: str) -> "Environment":
+    """The environment every render shares, and what it has read."""
+    return _new_environment(templates_dir)
+
+
+# An environment of one context's own, set by templates_read_anew: None, the shared one.
+_own_environment: ContextVar["Environment | None"] = ContextVar("own_template_environment", default=None)
+
+
+def _current_environment() -> "Environment":
+    own = _own_environment.get()
+    return own if own is not None else _environment(_templates_dir())
+
+
+@contextmanager
+def templates_read_anew() -> Iterator[None]:
+    """Within it, the templates are read anew from their files, by an environment of this context's own (a salmon web
+    job's): what every other render shares, an upload's beside it, keeps what it read (see read_templates_again)."""
+    token = _own_environment.set(_new_environment(_templates_dir()))
+    try:
+        yield
+    finally:
+        _own_environment.reset(token)
 
 
 def read_templates_again() -> None:
@@ -116,7 +142,7 @@ def check_templates() -> None:
         return
     if not os.path.isdir(templates_dir):
         raise DescriptionTemplateError(f"upload.description.templates_dir: {templates_dir} is not a folder.")
-    environment = _environment(templates_dir)
+    environment = _current_environment()
     names = _template_names(templates_dir)
     for name in names:
         with _reported(os.path.join(templates_dir, name)):
@@ -171,7 +197,7 @@ def render(template: str, context: Any) -> str:
     """
     variables = {field.name: getattr(context, field.name) for field in fields(context)}
     with _reported(template):
-        return _environment(_templates_dir()).get_template(template).render(variables)
+        return _current_environment().get_template(template).render(variables)
 
 
 def _macro_of(template: str, name: str, arguments: tuple[str, ...] = ()) -> Any:
@@ -184,7 +210,7 @@ def _macro_of(template: str, name: str, arguments: tuple[str, ...] = ()) -> Any:
     from jinja2.runtime import Macro
 
     with _reported(template):
-        macro = getattr(_environment(_templates_dir()).get_template(template).module, name, None)
+        macro = getattr(_current_environment().get_template(template).module, name, None)
     keep = f"keep it, taking ({', '.join(arguments)}), in your copy (docs/description-templates.md)."
     if macro is None:
         raise DescriptionTemplateError(f"Description template error: {template} has no macro {name}: {keep}")

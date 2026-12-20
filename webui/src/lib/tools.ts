@@ -18,6 +18,8 @@ export interface ToolsOptions {
   spectrals_host: string
   max_images: number
   max_descgen_urls: number
+  /** What `salmon descgen --sample` writes: `group`, `torrent` (lossless), `encode` (lossy), `hybrid` and `dsd`. */
+  descgen_samples: string[]
   max_image_bytes: number
 }
 

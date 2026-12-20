@@ -38,6 +38,7 @@ from salmon.errors import ScrapeError
 from salmon.images.files import MAX_IMAGE_BYTES
 from salmon.release_notification import get_version
 from salmon.trackers import account
+from salmon.uploader.description_samples import SAMPLES
 from salmon.webui import kinds, output, paths  # kinds also registers the job kinds (test_webui_server_registers_kinds)
 from salmon.webui.auth import COOKIE_NAME, SESSION_MAX_AGE, Auth, resolve_token
 from salmon.webui.egress import Redactor, config_secrets
@@ -339,6 +340,7 @@ async def tools_options(_request: web.Request) -> web.Response:
             "spectrals_host": cfg.image.specs_uploader,
             "max_images": kinds.MAX_IMAGE_FILES,
             "max_descgen_urls": kinds.MAX_DESCGEN_URLS,
+            "descgen_samples": list(SAMPLES),
             "max_image_bytes": MAX_IMAGE_BYTES,
         }
     )
