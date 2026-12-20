@@ -213,10 +213,11 @@
   }
 
   // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing, and it waits
-  // for a request already out (another folder being opened must not be overtaken). The folder shown is listed again,
-  // not opened: what Browse remembers stays as it is.
+  // for a request already out (another folder being opened must not be overtaken). After a failure it asks again only
+  // once the filter changes: no retry loop, and the error stays. The folder shown is listed again, not opened: what
+  // Browse remembers stays as it is.
   $effect(() => {
-    if (!open || !listing || loading || query === listedQuery) return
+    if (!open || !listing || loading || query === listedQuery || query === failedQuery) return
     const path = listing.path
     filterTimer = setTimeout(() => void browse(path, false, false), DEBOUNCE_MS)
     return () => clearTimeout(filterTimer)
