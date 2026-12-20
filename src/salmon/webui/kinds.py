@@ -74,7 +74,7 @@ from salmon.trackers.connection import (
     print_verdict,
 )
 from salmon.uploader.description_samples import Sample, sample_description
-from salmon.uploader.description_templates import DescriptionTemplateError, check_templates, read_templates_again
+from salmon.uploader.description_templates import DescriptionTemplateError, check_templates, templates_read_anew
 from salmon.webui import paths
 from salmon.webui.jobs import (
     FINISHED,
@@ -826,13 +826,14 @@ def _sample_description(sample: Sample) -> str:
     """What ``salmon descgen --sample`` prints, its templates checked first as the command checks them; a template's
     failure ends the job with its message, naming the file and line.
 
-    Every template is read anew first: salmon web runs on while its user edits them, and jinja does not see an edit to a
-    partial another partial imports (description_templates.read_templates_again).
+    Every template is read anew, by an environment of the job's own: salmon web runs on while its user edits them, and
+    jinja does not see an edit to a partial another partial imports (description_templates.read_templates_again). The
+    environment an upload beside it renders with keeps what it read.
     """
-    read_templates_again()
     try:
-        check_templates()
-        return sample_description(sample)
+        with templates_read_anew():
+            check_templates()
+            return sample_description(sample)
     except DescriptionTemplateError as e:
         raise click.ClickException(str(e)) from None
 

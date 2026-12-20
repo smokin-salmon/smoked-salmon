@@ -856,11 +856,12 @@ def test_a_sample_written_by_a_broken_template_fails_with_its_line(
     _with_app(test)
 
 
-def test_a_sample_reads_a_partial_two_imports_down_again_after_it_is_edited(
+def test_a_sample_reads_a_partial_two_imports_down_again_and_leaves_the_shared_templates_alone(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """salmon web keeps running while its user edits a template: each sample writes what the files say now, also a
-    partial another partial imports, whose module jinja keeps in the template that imported it."""
+    partial another partial imports, whose module jinja keeps in the template that imported it. What an upload beside
+    it renders with (the environment every other render shares) keeps what it read."""
     (tmp_path / "group_description.bbcode.j2").write_text('{% from "outer.j2" import outer %}{{ outer() }}')
     (tmp_path / "outer.j2").write_text(
         '{% from "inner.j2" import inner %}{% macro outer() %}{{ inner() }}{% endmacro %}'
@@ -870,6 +871,7 @@ def test_a_sample_reads_a_partial_two_imports_down_again_after_it_is_edited(
     monkeypatch.setattr(cfg.upload.description, "templates_dir", str(tmp_path))
 
     async def test(client: TestClient, manager: JobManager) -> None:
+        assert sample_description("group") == "before"  # Read by the shared environment, as an upload reads it.
         job = await _run(client, manager, "descgen", {"sample": "group"})
         assert job.result == {"description": "before"}, job.error
         inner.write_text("{% macro inner() %}after{% endmacro %}")
@@ -877,6 +879,7 @@ def test_a_sample_reads_a_partial_two_imports_down_again_after_it_is_edited(
         os.utime(inner, (later, later))
         job = await _run(client, manager, "descgen", {"sample": "group"})
         assert job.result == {"description": "after"}, job.error
+        assert sample_description("group") == "before"
 
     _with_app(test)
 
