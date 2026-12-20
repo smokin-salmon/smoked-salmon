@@ -211,8 +211,8 @@
     </label>
   </div>
   <p class="muted">
-    A sample fills every variable your description templates get, and writes them with your templates (or salmon's).
-    It fetches nothing.
+    Between the samples, every variable your description templates get holds something. Each is written with your
+    templates (or salmon's), and fetches nothing.
   </p>
   <div class="row actions">
     <button class="btn" onclick={generate} disabled={(!descSample && !urls.length) || descStarting}>Generate</button>

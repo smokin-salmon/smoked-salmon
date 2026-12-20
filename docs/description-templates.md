@@ -72,12 +72,14 @@ templates use means your file when your folder has one, salmon's otherwise.
   | `hybrid` | A hybrid's description: a WEB release straight from the store, its tracks at 16-bit 44.1 kHz and 24-bit 48 and 96 kHz, with spectrals |
   | `dsd` | A DSD64 torrent's description, with spectrals |
 
-  The `torrent` and `encode` samples are conversions uploaded on their own (`conversion.with_source` is false), so
-  that they write every part of salmon's template.
+  The `torrent` and `encode` samples are conversions uploaded on their own (`conversion.with_source` is false). No
+  sample is a conversion uploaded with the torrent it was made from, so the part a template writes for one (in
+  salmon's, the encode line of a conversion by sample-rate tier and the conversion's note alone) shows in no sample:
+  `salmon up --dry-run` shows it for an album you convert.
 - To check a template against a real album, `salmon up --dry-run` writes both descriptions with your templates,
   prints every upload's form instead of sending it, and changes nothing.
-- `salmon descgen URL...` prints the group description of a release from its store links. It knows only what the
-  stores say: what salmon reads from the files, such as `total_seconds`, stays empty.
+- `salmon descgen URL...` prints the group description of a release from its store links. It reads no files: the
+  track lengths, and so `total_seconds`, are the stores', and stay empty when a store gives none.
 
 salmon web's Tools page does the same: its description generator takes store URLs or a sample. Paste the result into
 your tracker's BBCode preview to see it.

@@ -74,7 +74,7 @@ from salmon.trackers.connection import (
     print_verdict,
 )
 from salmon.uploader.description_samples import Sample, sample_description
-from salmon.uploader.description_templates import DescriptionTemplateError, check_templates
+from salmon.uploader.description_templates import DescriptionTemplateError, check_templates, read_templates_again
 from salmon.webui import paths
 from salmon.webui.jobs import (
     FINISHED,
@@ -824,7 +824,12 @@ async def descgen(params: DescgenParams) -> dict[str, Any]:
 
 def _sample_description(sample: Sample) -> str:
     """What ``salmon descgen --sample`` prints, its templates checked first as the command checks them; a template's
-    failure ends the job with its message, naming the file and line."""
+    failure ends the job with its message, naming the file and line.
+
+    Every template is read anew first: salmon web runs on while its user edits them, and jinja does not see an edit to a
+    partial another partial imports (description_templates.read_templates_again).
+    """
+    read_templates_again()
     try:
         check_templates()
         return sample_description(sample)

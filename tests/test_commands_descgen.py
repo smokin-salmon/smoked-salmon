@@ -21,6 +21,7 @@ from salmon.commands import build_description, descgen
 from salmon.tagger.sources import METASOURCES
 from salmon.tagger.sources.beatport import Scraper as BeatportScraper
 from salmon.tagger.sources.discogs import Scraper as DiscogsScraper
+from salmon.uploader.description import upload_footer
 from salmon.uploader.description_samples import Sample, sample_description
 
 METADATA = {
@@ -517,6 +518,23 @@ def test_descgen_keeps_two_stores_parts_of_a_name_apart(monkeypatch) -> None:
 # --- descgen --sample (#1287): the user's templates written from salmon's sample releases, with no URL and no request
 
 
+def _users_template(monkeypatch, folder, sample: Sample, text: str) -> None:
+    """Make folder the user's templates folder, with the template the sample is written by."""
+    name = "group_description.bbcode.j2" if sample == "group" else "torrent_description.bbcode.j2"
+    (folder / name).write_text(text)
+    monkeypatch.setattr(cfg.upload.description, "templates_dir", str(folder))
+
+
+def test_descgen_sample_prints_the_users_template_and_scrapes_nothing(monkeypatch, tmp_path) -> None:
+    _users_template(monkeypatch, tmp_path, "torrent", "{{ release.title }}")
+    monkeypatch.setattr(cfg.upload.description, "copy_uploaded_url_to_clipboard", False)
+
+    result = _run_descgen(monkeypatch, "--sample", "torrent")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.endswith(f"\nDescription:\n\nSample Album{upload_footer()}\n")
+
+
 @pytest.mark.parametrize(
     ("sample", "template", "written"),
     [
@@ -535,21 +553,15 @@ def test_descgen_keeps_two_stores_parts_of_a_name_apart(monkeypatch) -> None:
         ("dsd", "{{ release.format }} {{ encode.dsd }} {{ encode.bit_depth }} {{ conversion }}", "DSD DSD64 1 None"),
     ],
 )
-def test_descgen_sample_writes_the_users_template_and_scrapes_nothing(
-    monkeypatch, tmp_path, sample: str, template: str, written: str
+def test_each_sample_is_written_by_the_users_template(
+    monkeypatch, tmp_path, sample: Sample, template: str, written: str
 ) -> None:
-    name = "group_description.bbcode.j2" if sample == "group" else "torrent_description.bbcode.j2"
-    (tmp_path / name).write_text(template)
-    monkeypatch.setattr(cfg.upload.description, "templates_dir", str(tmp_path))
-    monkeypatch.setattr(cfg.upload.description, "copy_uploaded_url_to_clipboard", False)
+    _users_template(monkeypatch, tmp_path, sample, template)
 
-    result = _run_descgen(monkeypatch, "--sample", sample)
+    description = sample_description(sample)
 
-    assert result.exit_code == 0, result.output
-    description = result.output.split("\nDescription:\n\n", 1)[1]
-    assert description.startswith(written)
     # A torrent description ends with salmon's line, whatever the template wrote.
-    assert ("Uploaded with" in description) == (sample != "group")
+    assert description == written + ("" if sample == "group" else upload_footer())
 
 
 def test_descgen_sample_takes_no_url(monkeypatch) -> None:

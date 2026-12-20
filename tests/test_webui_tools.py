@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 from urllib.parse import unquote
 
+import anyio
 import msgspec
 import pyperclip
 import pytest
@@ -51,7 +52,7 @@ from salmon.errors import ImageUploadFailed
 from salmon.tagger.sources import METASOURCES
 from salmon.trackers import base
 from salmon.uploader import spectrals as specs_module
-from salmon.uploader.description_samples import SAMPLES
+from salmon.uploader.description_samples import SAMPLES, Sample, sample_description
 from salmon.webui import jobs, kinds, paths
 from salmon.webui.jobs import JobManager
 
@@ -804,29 +805,33 @@ def test_a_failing_store_ends_the_job_with_the_reason(monkeypatch: pytest.Monkey
     _store_run(test)
 
 
-@pytest.mark.parametrize("sample", SAMPLES)
-def test_a_sample_is_the_description_the_command_prints_and_fetches_nothing(
-    monkeypatch: pytest.MonkeyPatch, sample: str
-) -> None:
-    monkeypatch.setattr(cfg.upload.description, "copy_uploaded_url_to_clipboard", False)
-
+def test_a_sample_is_the_description_the_command_prints_and_fetches_nothing() -> None:
     async def test(client: TestClient, manager: JobManager, store: FakeStore) -> None:
-        cli = await CliRunner().invoke(salmon.commands.descgen, ["--sample", sample])
+        cli = await CliRunner().invoke(salmon.commands.descgen, ["--sample", "torrent"])
         assert cli.exit_code == 0, cli.output
-        job = await _run(client, manager, "descgen", {"sample": sample})
+        job = await _run(client, manager, "descgen", {"sample": "torrent"})
         assert job.status == "done", job.error
         assert cli.output.endswith(f"\nDescription:\n\n{job.result['description']}\n")
-        assert job.title == f"Description of the {sample} sample"
+        assert job.title == "Description of the torrent sample"
         assert store.requests == []
 
     _store_run(test)
+
+
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_a_descgen_job_writes_the_sample_it_is_given(sample: Sample) -> None:
+    params = kinds.DescgenParams(sample=sample)
+
+    assert anyio.run(kinds.descgen, params) == {"description": sample_description(sample)}
+    assert jobs.KINDS["descgen"].title(params) == f"Description of the {sample} sample"
 
 
 def test_a_sample_with_a_url_or_of_no_such_name_is_refused() -> None:
     async def test(client: TestClient, manager: JobManager, store: FakeStore) -> None:
         detail = await _refused(client, "descgen", {"sample": "group", "urls": [store.url("/album/x")]})
         assert detail == "A sample takes no release URLs: it writes salmon's sample release."
-        assert "Invalid parameters" in await _refused(client, "descgen", {"sample": "no-such-sample"}, status=400)
+        detail = await _refused(client, "descgen", {"sample": "no-such-sample"}, status=400)
+        assert "Invalid parameters" in detail
         await _nothing_queued(client, manager)
         assert store.requests == []
 
@@ -845,6 +850,31 @@ def test_a_sample_written_by_a_broken_template_fails_with_its_line(
         assert job.error is not None
         assert job.error.startswith("Description template error: ")
         assert "group_description.bbcode.j2:2: 'no_such_variable' is undefined" in job.error
+
+    _with_app(test)
+
+
+def test_a_sample_reads_a_partial_two_imports_down_again_after_it_is_edited(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """salmon web keeps running while its user edits a template: each sample writes what the files say now, also a
+    partial another partial imports, whose module jinja keeps in the template that imported it."""
+    (tmp_path / "group_description.bbcode.j2").write_text('{% from "outer.j2" import outer %}{{ outer() }}')
+    (tmp_path / "outer.j2").write_text(
+        '{% from "inner.j2" import inner %}{% macro outer() %}{{ inner() }}{% endmacro %}'
+    )
+    inner = tmp_path / "inner.j2"
+    inner.write_text("{% macro inner() %}before{% endmacro %}")
+    monkeypatch.setattr(cfg.upload.description, "templates_dir", str(tmp_path))
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        job = await _run(client, manager, "descgen", {"sample": "group"})
+        assert job.result == {"description": "before"}, job.error
+        inner.write_text("{% macro inner() %}after{% endmacro %}")
+        later = os.stat(inner).st_mtime + 5
+        os.utime(inner, (later, later))
+        job = await _run(client, manager, "descgen", {"sample": "group"})
+        assert job.result == {"description": "after"}, job.error
 
     _with_app(test)
 
