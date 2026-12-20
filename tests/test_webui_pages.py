@@ -905,6 +905,7 @@ def test_the_filter_finds_a_folder_past_the_cut(roots: Roots, monkeypatch: pytes
         ("Café del Mar", "cafe tides", False),
         ("Ålesund", "alesund", True),
         ("Beyoncé - 4", "beyonce 4", True),
+        ("ΟΔΟΣ", "οδος", True),  # a word's last sigma lowered to ς, as JavaScript's toLowerCase() does
         ("x", "", True),
     ],
 )

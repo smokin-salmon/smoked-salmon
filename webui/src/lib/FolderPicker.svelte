@@ -148,6 +148,8 @@
   })
 
   let latest = 0
+  // The filter's request waiting for typing to pause; any request cancels it, so it cannot list the folder just left.
+  let filterTimer: ReturnType<typeof setTimeout> | undefined
 
   /**
    * The roots (no path), or the folders in one; the server refuses anything outside the roots, and lists the nearest
@@ -158,6 +160,7 @@
    */
   async function browse(path?: string | null, focus = false, remember = true): Promise<unknown> {
     const mine = ++latest
+    clearTimeout(filterTimer)
     loading = true
     error = ''
     const sent = listing && (path ?? null) === listing.path ? query : ''
@@ -204,18 +207,19 @@
     await browse(null, true, false)
   }
 
-  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing.
+  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing. The folder
+  // shown is listed again, not opened: what Browse remembers stays as it is.
   $effect(() => {
     if (!open || !listing || query === listedQuery) return
     const path = listing.path
-    const timer = setTimeout(() => void browse(path), DEBOUNCE_MS)
-    return () => clearTimeout(timer)
+    filterTimer = setTimeout(() => void browse(path, false, false), DEBOUNCE_MS)
+    return () => clearTimeout(filterTimer)
   })
 
-  /** Back to this window (from the download client, say): the folder is listed again, as what is in it may have
-   * changed since (#1292). */
+  /** Back to this window (from the download client, say): the folder shown is listed again, as what is in it may have
+   * changed since (#1292); what Browse remembers stays as it is. */
   function refresh() {
-    if (open && listing) void browse(listing.path)
+    if (open && listing) void browse(listing.path, false, false)
   }
 
   function sortBy(next: Sort) {
