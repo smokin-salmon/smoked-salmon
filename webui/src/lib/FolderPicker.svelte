@@ -92,7 +92,8 @@
   // folder (#1292), and the listing is narrowed here too while its answer is on the way.
   const query = $derived(words.join(' '))
   let listedQuery = $state('')
-  const searching = $derived(query !== listedQuery)
+  // Not after the latest request failed: no answer is coming, and the error says why.
+  const searching = $derived(query !== listedQuery && !error)
   const shown = $derived(
     listing ? listing.folders.filter((f) => words.every((w) => fold(f.name).includes(w))) : [],
   )
@@ -217,9 +218,10 @@
   })
 
   /** Back to this window (from the download client, say): the folder shown is listed again, as what is in it may have
-   * changed since (#1292); what Browse remembers stays as it is. */
+   * changed since (#1292); what Browse remembers stays as it is. Not while a request is out: it may be opening
+   * another folder, and its answer is as fresh. */
   function refresh() {
-    if (open && listing) void browse(listing.path, false, false)
+    if (open && listing && !loading) void browse(listing.path, false, false)
   }
 
   function sortBy(next: Sort) {
@@ -233,7 +235,11 @@
     if (listing) void browse(listing.path)
   }
 
+  /** Closed, an answer still on its way (a folder opened, the filter, a refresh) must not open it again. */
   function closeListing() {
+    latest++
+    clearTimeout(filterTimer)
+    loading = false
     open = false
     filter = ''
   }

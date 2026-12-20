@@ -871,15 +871,15 @@ def test_the_filter_finds_a_folder_past_the_cut(roots: Roots, monkeypatch: pytes
     # #1292: the picker filtered only the folders listed, so one past the cut could never be found by its name.
     monkeypatch.setattr(paths, "MAX_LISTED", 3)
     names = [f"folder {number}" for number in range(5)]
-    _make(roots, *names, "Café Tides", "Tides only")
+    _make(roots, *names, "zz Café Tides", "zz Tides only")
     stamps = {name: (100.0 + number, 100.0 + number) for number, name in enumerate(names)}
     # The oldest, and last by name: past the cut either way.
-    _times(monkeypatch, stamps | {"Café Tides": (1.0, 1.0), "Tides only": (2.0, 2.0)})
+    _times(monkeypatch, stamps | {"zz Café Tides": (1.0, 1.0), "zz Tides only": (2.0, 2.0)})
 
     async def test(client: TestClient, _manager: JobManager) -> None:
         for sort in ("newest", "name"):
             answer = await (await _browse(client, str(roots.downloads), sort=sort, filter="tides CAFE")).json()
-            assert [f["name"] for f in answer["folders"]] == ["Café Tides"], sort
+            assert [f["name"] for f in answer["folders"]] == ["zz Café Tides"], sort
             assert answer["truncated"] is False
         # More matches than the cut: the newest of them, and it says so.
         many = await (await _browse(client, str(roots.downloads), filter="folder")).json()
@@ -888,7 +888,7 @@ def test_the_filter_finds_a_folder_past_the_cut(roots: Roots, monkeypatch: pytes
         # No filter, or only spaces: the listing as before.
         for blank in ("", "  "):
             plain = await (await _browse(client, str(roots.downloads), sort="name", filter=blank)).json()
-            assert [f["name"] for f in plain["folders"]] == ["Café Tides", "folder 0", "folder 1"]
+            assert [f["name"] for f in plain["folders"]] == ["folder 0", "folder 1", "folder 2"]
         # The roots, by their names, as the picker filters them there too.
         named_roots = await (await _browse(client, filter="LIBR")).json()
         assert [f["name"] for f in named_roots["folders"]] == ["library"]
