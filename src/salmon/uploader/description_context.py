@@ -55,7 +55,7 @@ def format_tracklist_artists(artists: Sequence[str]) -> str:
 
 @dataclass(frozen=True)
 class Credit:
-    """One name a release or a track credits, and as what: main, guest, remixer, composer, conductor, djmix,
+    """One name a release or a track credits, and as what: main, guest, remixer, composer, conductor, djcompiler,
     producer or arranger."""
 
     name: str
@@ -272,6 +272,28 @@ class GroupDescription:
     urls: tuple[str, ...]  # The links as given; links is what the description shows of them.
     links: list[Link]
     options: UploadDescription
+
+
+def group_description(
+    lines: Sequence[TracklistLine],
+    comment: str | None,
+    urls: Sequence[str] | None,
+    remixers: Sequence[str] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> GroupDescription:
+    """What a group description says, from its tracklist (see description.tracklist_description). The total is
+    given for more than one line, and only when every line has a length, as a total of some of them would be wrong."""
+    known = [line.seconds for line in lines if line.seconds is not None]
+    return GroupDescription(
+        release=release_of(metadata or {}),
+        tracks=list(lines),
+        remixed_by=tuple(remixers or ()),
+        total_seconds=sum(known) if len(lines) > 1 and len(known) == len(lines) else None,
+        comment=comment,
+        urls=tuple(urls or ()),
+        links=described_links(urls or []),
+        options=cfg.upload.description,
+    )
 
 
 @dataclass(frozen=True)

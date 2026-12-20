@@ -22,12 +22,11 @@ from salmon.tagger.pre_data import parse_artists
 from salmon.uploader.description_context import (
     Conversion,
     Credit,
-    GroupDescription,
+    TorrentDescription,
     TracklistLine,
-    described_links,
     downconversion,
     format_tracklist_artists,
-    release_of,
+    group_description,
     salmon_info,
     source_name,
     torrent_description,
@@ -258,18 +257,7 @@ def tracklist_description(
         BBCode description string. The total is shown for more than one line, and only when every line has a
         length, as a total of some of them would be wrong.
     """
-    known = [line.seconds for line in lines if line.seconds is not None]
-    description = GroupDescription(
-        release=release_of(metadata or {}),
-        tracks=list(lines),
-        remixed_by=tuple(remixers or ()),
-        total_seconds=sum(known) if len(lines) > 1 and len(known) == len(lines) else None,
-        comment=comment,
-        urls=tuple(urls or ()),
-        links=described_links(urls or []),
-        options=cfg.upload.description,
-    )
-    return render(GROUP_TEMPLATE, description)
+    return render(GROUP_TEMPLATE, group_description(lines, comment, urls, remixers, metadata))
 
 
 def generate_description(track_data: dict[str, Any], metadata: dict[str, Any]) -> str:
@@ -348,6 +336,11 @@ def generate_t_description(
     description = torrent_description(
         metadata, track_data, hybrid, metadata_urls, spectral_urls, spectral_ids, lossy_comment, source_url, conversion
     )
+    return write_torrent_description(description)
+
+
+def write_torrent_description(description: TorrentDescription) -> str:
+    """The torrent description its template writes from description, ending with upload_footer."""
     # The footer is not the template's: every torrent description ends with it, whatever template wrote the rest.
     return render(TORRENT_TEMPLATE, description) + upload_footer()
 

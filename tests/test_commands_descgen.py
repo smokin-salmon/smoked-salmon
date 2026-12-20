@@ -21,6 +21,7 @@ from salmon.commands import build_description, descgen
 from salmon.tagger.sources import METASOURCES
 from salmon.tagger.sources.beatport import Scraper as BeatportScraper
 from salmon.tagger.sources.discogs import Scraper as DiscogsScraper
+from salmon.uploader.description_samples import Sample, sample_description
 
 METADATA = {
     "artists": [],
@@ -511,3 +512,110 @@ def test_descgen_keeps_two_stores_parts_of_a_name_apart(monkeypatch) -> None:
     description = anyio.run(build_description, list(scraped))
 
     assert "[b]01.[/b] Bob & Alice (feat. Alice & Bob) - Song 1\n" in description
+
+
+# --- descgen --sample (#1287): the user's templates written from salmon's sample releases, with no URL and no request
+
+
+@pytest.mark.parametrize(
+    ("sample", "template", "written"),
+    [
+        (
+            "group",
+            "{{ release.title }} {{ total_seconds|clock }} {{ remixed_by|join }}",
+            "Sample Album 24:23 Remy Mixer",
+        ),
+        ("torrent", "{{ encode.bit_depth }} {{ spectrals|length }} {{ conversion.kind }}", "16 5 downconversion"),
+        ("encode", "{{ release.format }} {{ encode.bit_depth }} {{ conversion.bitrate }}", "MP3 None V0"),
+        (
+            "hybrid",
+            "{{ hybrid }} {{ highest }} {{ encode }} {{ conversion }}",
+            "True (24, 96000) None None",
+        ),
+        ("dsd", "{{ release.format }} {{ encode.dsd }} {{ encode.bit_depth }} {{ conversion }}", "DSD DSD64 1 None"),
+    ],
+)
+def test_descgen_sample_writes_the_users_template_and_scrapes_nothing(
+    monkeypatch, tmp_path, sample: str, template: str, written: str
+) -> None:
+    name = "group_description.bbcode.j2" if sample == "group" else "torrent_description.bbcode.j2"
+    (tmp_path / name).write_text(template)
+    monkeypatch.setattr(cfg.upload.description, "templates_dir", str(tmp_path))
+    monkeypatch.setattr(cfg.upload.description, "copy_uploaded_url_to_clipboard", False)
+
+    result = _run_descgen(monkeypatch, "--sample", sample)
+
+    assert result.exit_code == 0, result.output
+    description = result.output.split("\nDescription:\n\n", 1)[1]
+    assert description.startswith(written)
+    # A torrent description ends with salmon's line, whatever the template wrote.
+    assert ("Uploaded with" in description) == (sample != "group")
+
+
+def test_descgen_sample_takes_no_url(monkeypatch) -> None:
+    result = _run_descgen(monkeypatch, "--sample", "group", "https://www.qobuz.com/us-en/album/x/abc123")
+
+    assert result.exit_code == 1
+    assert "--sample takes no URLs" in result.output
+    assert "Description:" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("sample", "parts"),
+    [
+        (
+            "group",
+            [
+                "[b]01-01.[/b] Opening",
+                "01-03.[/b] Sample Artist, Other Artist - Duet",
+                "All tracks remixed by",
+                "[b]Total length: [/b]24:23",
+                "The release's comment",
+                "Tidal[/url]",
+            ],
+        ),
+        (
+            "torrent",
+            [
+                "[hide=Spectrals]",
+                "[hide=Zoomed]",
+                "01-03 Duet _Live_.flac Full",
+                "[img]https://i.ibb.co/hPnL0dT/cdq.png[/img] [b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]",
+                "Released on [b]2024-05-17[/b]",
+                "[u]Lossy Notes:[/u]",
+                "Qobuz[/url][/pad]",
+                "sox ",
+            ],
+        ),
+        ("encode", ["Encode Specifics: 44.1 kHz", "01-01 Opening [i](4:05)[/i] [256.0kbps]", "lame "]),
+        (
+            "hybrid",
+            [
+                "[hide=Spectrals]",
+                "01-01 Opening [i](4:05)[/i] [900.0kbps] [16 bit / 44.1 kHz]",
+                "01-03 Duet [Live] [i](4:47)[/i] [1500.0kbps] [24 bit / 48.0 kHz]",
+                "02-01 Suite No. 1 - I. Allegro [i](7:01)[/i] [2900.0kbps] [24 bit / 96.0 kHz]",
+                "[b]Source:[/b] [pad=0|3]",
+            ],
+        ),
+        (
+            "dsd",
+            [
+                "[hide=Spectrals]",
+                "01-03 Duet _Live_.dsf Full",
+                "[img]https://i.ibb.co/4R16Ktwx/hires.png[/img] [b]DSD64 [color=#2E86C1]2.8224[/color] MHz[/b]",
+            ],
+        ),
+    ],
+)
+def test_each_sample_writes_every_part_of_salmons_template(monkeypatch, sample: Sample, parts: list[str]) -> None:
+    for option in ("bitrates_in_t_desc", "include_tracklist_in_t_desc", "lma_comment_in_t_desc"):
+        monkeypatch.setattr(cfg.upload.description, option, True)
+
+    description = sample_description(sample)
+
+    assert [part for part in parts if part not in description] == []
+    # Every tag it opens is closed; [img=URL] closes itself.
+    for tag in ("b", "i", "u", "url", "hide", "pad", "code", "size", "color"):
+        assert len(re.findall(rf"\[{tag}[\]=]", description)) == description.count(f"[/{tag}]"), tag
+    assert description.count("[img]") == description.count("[/img]")

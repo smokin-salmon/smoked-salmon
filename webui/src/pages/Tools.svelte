@@ -49,6 +49,8 @@
 
   // Description generator
   let descUrls = $state('')
+  // A sample release, as `salmon descgen --sample` writes it: '' for the store URLs.
+  let descSample = $state('')
   let descJobId = $state<string | null>(null)
   let descError = $state('')
   let descStarting = $state(false)
@@ -77,6 +79,13 @@
   const descJob = $derived(descJobId ? jobStore.get(descJobId) : undefined)
   const imageJob = $derived(imageJobId ? jobStore.get(imageJobId) : undefined)
   const urls = $derived(descUrls.split(/\s+/).filter(Boolean))
+  const SAMPLE_LABELS: Record<string, string> = {
+    group: 'Group description',
+    torrent: 'Torrent description (lossless)',
+    encode: 'Torrent description (lossy encode)',
+    hybrid: 'Torrent description (hybrid)',
+    dsd: 'Torrent description (DSD)',
+  }
 
   // The host the images go to, and the trackers whose pages show it: the rule is the server's, this only warns.
   const tracker = $derived(options?.trackers.find((t) => t.code === imageTracker))
@@ -102,7 +111,7 @@
     descError = ''
     descStarting = true
     try {
-      descJobId = (await start('descgen', { urls })).id
+      descJobId = (await start('descgen', descSample ? { sample: descSample } : { urls })).id
     } catch (e) {
       descError = String(e)
     } finally {
@@ -189,9 +198,24 @@
     Release URLs from the metadata sources (one per line, at most {options?.max_descgen_urls ?? 10}). Each is
     fetched once from the store.
   </p>
-  <textarea class="mono" rows="4" bind:value={descUrls} placeholder="https://…"></textarea>
+  <textarea class="mono" rows="4" bind:value={descUrls} placeholder="https://…" disabled={!!descSample}></textarea>
+  <div class="row options">
+    <label>
+      Or a sample release
+      <select bind:value={descSample}>
+        <option value="">None: the URLs above</option>
+        {#each options?.descgen_samples ?? [] as sample (sample)}
+          <option value={sample}>{SAMPLE_LABELS[sample] ?? sample}</option>
+        {/each}
+      </select>
+    </label>
+  </div>
+  <p class="muted">
+    A sample fills every variable your description templates get, and writes them with your templates (or salmon's).
+    It fetches nothing.
+  </p>
   <div class="row actions">
-    <button class="btn" onclick={generate} disabled={!urls.length || descStarting}>Generate</button>
+    <button class="btn" onclick={generate} disabled={(!descSample && !urls.length) || descStarting}>Generate</button>
   </div>
   {#if descError}<p class="error">{descError}</p>{/if}
 

@@ -29,6 +29,7 @@ displays on is named. A spectrals upload is ``salmon specs``' upload of a finish
 compressed in that folder first when compress_spectrals is on (in a dry run too), to the spectrals host of the tracker
 picked, ``spectrals_refusal`` honoured. Image hosts are public: nothing but an image goes there, and a job never reads
 a file a request names for it outside what ``image_file`` lets through.
+The description generator's sample (``salmon descgen --sample``) takes no URL and sends nothing anywhere.
 
 The connection check is ``salmon checkconf -t`` for the trackers asked for: at most two requests each (the index
 call with the session cookie, then with the API key, each when one is set), through salmon web's request loop, and
@@ -72,6 +73,8 @@ from salmon.trackers.connection import (
     print_tracker_header,
     print_verdict,
 )
+from salmon.uploader.description_samples import Sample, sample_description
+from salmon.uploader.description_templates import DescriptionTemplateError, check_templates
 from salmon.webui import paths
 from salmon.webui.jobs import (
     FINISHED,
@@ -137,9 +140,10 @@ MAX_URL_LENGTH = 2000
 
 
 class DescgenParams(msgspec.Struct, forbid_unknown_fields=True):
-    """``salmon descgen``: the release URLs."""
+    """``salmon descgen``: the release URLs, or ``--sample``, which takes none."""
 
-    urls: list[str]
+    urls: list[str] = []
+    sample: Sample | None = None
 
 
 class ImageUploadParams(msgspec.Struct, forbid_unknown_fields=True):
@@ -398,8 +402,12 @@ def _checked_cross_upload(params: CrossUploadParams, _dry_run: bool) -> CrossUpl
 
 def _checked_descgen(params: DescgenParams, _dry_run: bool) -> DescgenParams:
     """The URLs descgen takes: at most ``MAX_DESCGEN_URLS``, each one a release URL a scraper takes, or the job is
-    refused (422) before any request, naming the URL as the command does."""
+    refused (422) before any request, naming the URL as the command does. A sample takes none."""
     urls = [url.strip() for url in params.urls]
+    if params.sample is not None:
+        if any(urls):
+            raise JobError(422, "A sample takes no release URLs: it writes salmon's sample release.")
+        return msgspec.structs.replace(params, urls=[])
     if not urls:
         raise JobError(422, "Give at least one release URL.")
     if len(urls) > MAX_DESCGEN_URLS:
@@ -791,13 +799,16 @@ async def connection_check(params: ConnectionCheckParams) -> dict[str, Any]:
 
 
 async def descgen(params: DescgenParams) -> dict[str, Any]:
-    """What ``salmon descgen`` makes: the BBCode description of the releases at the URLs. The clipboard is the
-    browser's to fill, never the server's.
+    """What ``salmon descgen`` makes: the BBCode description of the releases at the URLs, or of a sample release
+    (``--sample``). The clipboard is the browser's to fill, never the server's.
 
-    Fetches each URL once, from the stores, behind the guard that keeps web jobs to public addresses.
+    Fetches each URL once, from the stores, behind the guard that keeps web jobs to public addresses. A sample fetches
+    nothing.
     """
     from salmon.commands import build_description
 
+    if params.sample is not None:
+        return {"description": _sample_description(params.sample)}
     # Again: the URLs are ones a scraper takes, whatever happened while the job waited.
     if refusals := descgen_refusals(params.urls, folders=False):
         raise click.ClickException(" ".join(refusals))
@@ -809,6 +820,16 @@ async def descgen(params: DescgenParams) -> dict[str, Any]:
         # aiohttp repeats the request URL: name the error only.
         raise click.ClickException(f"Scrape failed ({type(e).__name__}).") from None
     return {"description": description}
+
+
+def _sample_description(sample: Sample) -> str:
+    """What ``salmon descgen --sample`` prints, its templates checked first as the command checks them; a template's
+    failure ends the job with its message, naming the file and line."""
+    try:
+        check_templates()
+        return sample_description(sample)
+    except DescriptionTemplateError as e:
+        raise click.ClickException(str(e)) from None
 
 
 def _images_refused(error: JobError) -> click.ClickException:
@@ -1029,7 +1050,11 @@ register(
         name="descgen",
         params=DescgenParams,
         run=descgen,
-        title=lambda params: f"Description from {len(params.urls)} URL(s)",
+        title=lambda params: (
+            f"Description of the {params.sample} sample"
+            if params.sample is not None
+            else f"Description from {len(params.urls)} URL(s)"
+        ),
         check=_checked_descgen,
     )
 )

@@ -51,6 +51,7 @@ from salmon.errors import ImageUploadFailed
 from salmon.tagger.sources import METASOURCES
 from salmon.trackers import base
 from salmon.uploader import spectrals as specs_module
+from salmon.uploader.description_samples import SAMPLES
 from salmon.webui import jobs, kinds, paths
 from salmon.webui.jobs import JobManager
 
@@ -803,6 +804,51 @@ def test_a_failing_store_ends_the_job_with_the_reason(monkeypatch: pytest.Monkey
     _store_run(test)
 
 
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_a_sample_is_the_description_the_command_prints_and_fetches_nothing(
+    monkeypatch: pytest.MonkeyPatch, sample: str
+) -> None:
+    monkeypatch.setattr(cfg.upload.description, "copy_uploaded_url_to_clipboard", False)
+
+    async def test(client: TestClient, manager: JobManager, store: FakeStore) -> None:
+        cli = await CliRunner().invoke(salmon.commands.descgen, ["--sample", sample])
+        assert cli.exit_code == 0, cli.output
+        job = await _run(client, manager, "descgen", {"sample": sample})
+        assert job.status == "done", job.error
+        assert cli.output.endswith(f"\nDescription:\n\n{job.result['description']}\n")
+        assert job.title == f"Description of the {sample} sample"
+        assert store.requests == []
+
+    _store_run(test)
+
+
+def test_a_sample_with_a_url_or_of_no_such_name_is_refused() -> None:
+    async def test(client: TestClient, manager: JobManager, store: FakeStore) -> None:
+        detail = await _refused(client, "descgen", {"sample": "group", "urls": [store.url("/album/x")]})
+        assert detail == "A sample takes no release URLs: it writes salmon's sample release."
+        assert "Invalid parameters" in await _refused(client, "descgen", {"sample": "no-such-sample"}, status=400)
+        await _nothing_queued(client, manager)
+        assert store.requests == []
+
+    _store_run(test)
+
+
+def test_a_sample_written_by_a_broken_template_fails_with_its_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "group_description.bbcode.j2").write_text("{{ release.title }}\n{{ no_such_variable }}")
+    monkeypatch.setattr(cfg.upload.description, "templates_dir", str(tmp_path))
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        job = await _run(client, manager, "descgen", {"sample": "group"})
+        assert job.status == "failed"
+        assert job.error is not None
+        assert job.error.startswith("Description template error: ")
+        assert "group_description.bbcode.j2:2: 'no_such_variable' is undefined" in job.error
+
+    _with_app(test)
+
+
 PLANTED_STORE = {
     "qobuz": "planted-qobuz-user-token-5b1e",
     "discogs": "planted-discogs-token-a9d0",
@@ -1322,6 +1368,7 @@ def test_the_tools_options_say_which_host_each_tracker_uses(
         ]
         assert (answer["image_host"], answer["spectrals_host"]) == ("catbox", "catbox")
         assert (answer["max_images"], answer["max_descgen_urls"]) == (20, 10)
+        assert answer["descgen_samples"] == ["group", "torrent", "encode", "hybrid", "dsd"]
 
     _with_app(test)
 

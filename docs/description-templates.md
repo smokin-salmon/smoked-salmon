@@ -60,11 +60,27 @@ templates use means your file when your folder has one, salmon's otherwise.
 
 ## Previewing
 
-- `salmon descgen URL...` prints the group description of a release from its store links.
-- `salmon up --dry-run` writes both descriptions with your templates, prints every upload's form instead of sending
-  it, and changes nothing.
+- While you write a template, `salmon descgen --sample NAME` writes salmon's sample release with your templates.
+  Between the samples, every variable below holds something. They read no file and send no request. `options` is
+  your own `[upload.description]`, so a part it turns off stays off.
 
-Paste the result into your tracker's BBCode preview to see it.
+  | Sample | What it writes |
+  |---|---|
+  | `group` | The group description of a two-disc release: every credit role, guests, a remixer of every track, the total length, an edition and links |
+  | `torrent` | A lossless torrent's description: 16-bit 44.1 kHz FLAC downconverted from 24-bit, with spectrals, lossy notes and links |
+  | `encode` | A lossy torrent's description: an MP3 V0 transcode |
+  | `hybrid` | A hybrid's description: a WEB release straight from the store, its tracks at 16-bit 44.1 kHz and 24-bit 48 and 96 kHz, with spectrals |
+  | `dsd` | A DSD64 torrent's description, with spectrals |
+
+  The `torrent` and `encode` samples are conversions uploaded on their own (`conversion.with_source` is false), so
+  that they write every part of salmon's template.
+- To check a template against a real album, `salmon up --dry-run` writes both descriptions with your templates,
+  prints every upload's form instead of sending it, and changes nothing.
+- `salmon descgen URL...` prints the group description of a release from its store links. It knows only what the
+  stores say: what salmon reads from the files, such as `total_seconds`, stays empty.
+
+salmon web's Tools page does the same: its description generator takes store URLs or a sample. Paste the result into
+your tracker's BBCode preview to see it.
 
 ## Writing a template
 
@@ -153,7 +169,7 @@ of them. Text that may be missing is `none` when it is.
 | Field | Type | What it holds |
 |---|---|---|
 | `name` | text | The name |
-| `role` | text | `main`, `guest`, `remixer`, `composer`, `conductor`, `djmix`, `producer` or `arranger` |
+| `role` | text | `main`, `guest`, `remixer`, `composer`, `conductor`, `djcompiler`, `producer` or `arranger` |
 
 ### TracklistLine
 
