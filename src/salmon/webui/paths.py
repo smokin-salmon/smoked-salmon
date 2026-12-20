@@ -13,6 +13,7 @@ Ported from the fork's ``webui/validation.py`` and ``routers/browse.py``: the co
 import os
 import shutil
 import stat
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -509,6 +510,27 @@ def _changed(entry: os.DirEntry[str]) -> float:
     return max(found.st_mtime, found.st_ctime)
 
 
+def _fold(text: str) -> str:
+    """`text` as the folder browser's filter compares it: decomposed (NFD), its marks (accents) dropped, lower case.
+
+    The picker's ``fold()`` in ``webui/src/lib/FolderPicker.svelte``, step for step, so the server finds what the
+    picker would have found in the folders it was sent.
+    """
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(char for char in decomposed if not unicodedata.category(char).startswith("M")).lower()
+
+
+def filter_words(text: str) -> list[str]:
+    """The words of the folder browser's filter, folded (``_fold``); none for a blank one."""
+    return _fold(text).split()
+
+
+def matches_filter(name: str, words: list[str]) -> bool:
+    """Whether a folder's name holds every word of the filter, folded, in any order (#1292)."""
+    folded = _fold(name)
+    return all(word in folded for word in words)
+
+
 def browsable_folder(raw: str) -> str:
     """`raw` resolved, confined and checked as the folder browser does (same errors); a folder to read, not to work on.
 
@@ -523,7 +545,7 @@ def browsable_folder(raw: str) -> str:
     return path
 
 
-def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict[str, Any]:
+def listing(raw: str | None, images: bool = False, sort: str = "newest", name_filter: str = "") -> dict[str, Any]:
     """What the folder browser shows: the roots, or the folders inside one folder of a root. Changes nothing.
 
     A path in a root that is not a folder (an album an upload has removed since) lists the nearest folder above it,
@@ -540,6 +562,10 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
     ``"newest"`` (the default: the most recently changed or copied in first, ties by name) or ``"name"``, and
     the answer says which. The roots keep the order they are configured in, and the image files go by name.
 
+    With `name_filter`, only the folders (or roots) whose name holds each of its words (``matches_filter``) are listed,
+    picked before the sort and the cut out of all the entries scanned: a folder past the cut is found by its name
+    (#1292). A blank one lists all. The image files are not filtered.
+
     With `images`, the folder's image files are listed too (``images``, at most ``MAX_LISTED``, with their sizes):
     the regular files, not symlinks, whose name says JPEG, PNG, GIF or WebP, in no folder of .torrent files or a
     seedbox's. What a file is, the upload checks again.
@@ -551,7 +577,9 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
         raise PathRefused(400, f"Unknown sort: use one of {', '.join(SORTS)}.")
     found = roots()
     shown_roots = [root.shown() for root in found]
+    words = filter_words(name_filter)
     if not raw:
+        listed = [root for root in found if matches_filter(root.shown()["name"], words)]
         return {
             "path": None,
             "missing": None,
@@ -559,7 +587,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
             "library": False,
             "audio": False,
             "refused": None,
-            "folders": [{**root.shown(), "audio": False} for root in found],
+            "folders": [{**root.shown(), "audio": False} for root in listed],
             "truncated": False,
             "sort": sort,
             "roots": shown_roots,
@@ -592,6 +620,8 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
                 if entry.name.startswith("."):
                     continue
                 if entry.is_dir(follow_symlinks=False):
+                    if words and not matches_filter(entry.name, words):
+                        continue
                     names.append((entry.name, entry.path, _changed(entry) if sort == "newest" else 0.0))
                 elif entry.is_file(follow_symlinks=False):
                     if not audio and _is_audio(entry.name):

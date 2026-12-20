@@ -81,13 +81,18 @@
   let filter = $state('')
   let filterInput = $state<HTMLInputElement | null>(null)
 
-  /** Case- and accent-insensitive, so `cafe` finds `Café`. */
+  /** Case- and accent-insensitive, so `cafe` finds `Café`. The server folds as this does (`paths._fold`). */
   function fold(s: string): string {
     return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   }
 
   const words = $derived(fold(filter).split(/\s+/).filter(Boolean))
   const filtering = $derived(words.length > 0)
+  // The filter as the server is sent it, and the one the listing shown was asked with: the server filters the whole
+  // folder (#1292), and the listing is narrowed here too while its answer is on the way.
+  const query = $derived(words.join(' '))
+  let listedQuery = $state('')
+  const searching = $derived(query !== listedQuery)
   const shown = $derived(
     listing ? listing.folders.filter((f) => words.every((w) => fold(f.name).includes(w))) : [],
   )
@@ -147,18 +152,22 @@
   /**
    * The roots (no path), or the folders in one; the server refuses anything outside the roots, and lists the nearest
    * folder above one that is gone. Only the latest request applies its answer, so a slower, older one (another
-   * folder, the other sort) cannot overwrite it. The folder listed is remembered for Browse unless `remember` is
-   * false. The error when the latest request failed, else null.
+   * folder, the other sort, the filter as it was) cannot overwrite it. The filter goes with a request for the folder
+   * listed, and is emptied for another. The folder listed is remembered for Browse unless `remember` is false. The
+   * error when the latest request failed, else null.
    */
   async function browse(path?: string | null, focus = false, remember = true): Promise<unknown> {
     const mine = ++latest
     loading = true
     error = ''
+    const sent = listing && (path ?? null) === listing.path ? query : ''
     try {
-      const query = path ? `path=${encodeURIComponent(path)}&sort=${sort}` : `sort=${sort}`
-      const found = await apiGet<Listing>(`/browse?${query}`)
+      let params = path ? `path=${encodeURIComponent(path)}&sort=${sort}` : `sort=${sort}`
+      if (sent) params += `&filter=${encodeURIComponent(sent)}`
+      const found = await apiGet<Listing>(`/browse?${params}`)
       if (mine !== latest) return null
       if ((found.path ?? null) !== (listing?.path ?? null)) filter = ''
+      listedQuery = sent
       listing = found
       open = true
       if (remember) rememberBrowsed(found.path)
@@ -193,6 +202,20 @@
       }
     }
     await browse(null, true, false)
+  }
+
+  // The filter asks the server once typing pauses; an answer for this filter already shown asks nothing.
+  $effect(() => {
+    if (!open || !listing || query === listedQuery) return
+    const path = listing.path
+    const timer = setTimeout(() => void browse(path), DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  })
+
+  /** Back to this window (from the download client, say): the folder is listed again, as what is in it may have
+   * changed since (#1292). */
+  function refresh() {
+    if (open && listing) void browse(listing.path)
   }
 
   function sortBy(next: Sort) {
@@ -232,6 +255,8 @@
     return path === root || path.startsWith(root.endsWith('/') ? root : root + '/')
   }
 </script>
+
+<svelte:window onfocus={refresh} />
 
 <!-- Ported from the fork's FolderPicker (chodeus a18e0e25, styx-techno 6e91041a): roots side by side, and a
      select button on each row, apart from the name that opens it. Only folders with audio files in them or in their
@@ -310,7 +335,7 @@
       {#if listing.refused}
         <p class="small error refused">Cannot select this folder: {listing.refused}</p>
       {/if}
-      {#if listing.folders.length > 0}
+      {#if listing.folders.length > 0 || filtering || listedQuery}
         <input
           type="text"
           class="filter"
@@ -321,7 +346,9 @@
           aria-label="Filter folders"
         />
         {#if filtering}
-          <p class="muted small count">{shown.length} of {listing.folders.length} folders</p>
+          <p class="muted small count">
+            {#if searching}Searching every folder here...{:else}{shown.length} folder{shown.length === 1 ? ' matches' : 's match'}{/if}
+          </p>
         {/if}
       {/if}
       <ul>
@@ -341,15 +368,18 @@
             {/if}
           </li>
         {:else}
-          <li class="muted">
-            {#if filtering}No folder here matches "{filter}".{:else}No folders here.{/if}
-          </li>
+          {#if !searching}
+            <li class="muted">
+              {#if filtering}No folder here matches "{filter}".{:else}No folders here.{/if}
+            </li>
+          {/if}
         {/each}
       </ul>
       {#if listing.truncated}
         <p class="muted small">
-          {#if filtering}The filter only covers the first {listing.folders.length} folders listed here{:else}Only the first {listing.folders.length}
-            folders are listed{/if}: type the path to reach another.
+          {#if filtering}Only the first {listing.folders.length} matching folders are listed: add a word to the filter, or
+            type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
+            to reach another.{/if}
         </p>
       {/if}
     </div>
