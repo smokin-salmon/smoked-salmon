@@ -142,14 +142,15 @@
      generator and the image upload, each a job of its own. The copy buttons fill this browser's clipboard. -->
 <h1>Tools</h1>
 <p class="lead">
-  Build a tracklist description from store URLs, as <span class="mono">salmon descgen</span> does, and upload images,
-  as <span class="mono">salmon images up</span> does. Request lossy approval for existing torrents with
-  <span class="mono">salmon report</span>.
+  Build a tracklist description from store URLs or a sample release, as <span class="mono">salmon descgen</span> does,
+  and upload images, as <span class="mono">salmon images up</span> does. Request lossy approval for existing torrents
+  with <span class="mono">salmon report</span>.
 </p>
 <p class="muted">
-  These tools contact external services when you run them: the description generator fetches store pages,
-  and image upload sends the selected images to the chosen host. Approval reports contact the selected tracker
-  only after you confirm the lookup, then ask for confirmation of the eligible FLAC before submitting the report.
+  These tools contact external services when you run them: the description generator fetches store pages (a sample
+  release fetches nothing), and image upload sends the selected images to the chosen host. Approval reports contact
+  the selected tracker only after you confirm the lookup, then ask for confirmation of the eligible FLAC before
+  submitting the report.
   Print only makes no tracker requests. No local audio is changed by these tools.
 </p>
 
@@ -199,6 +200,9 @@
     fetched once from the store.
   </p>
   <textarea class="mono" rows="4" bind:value={descUrls} placeholder="https://…" disabled={!!descSample}></textarea>
+  {#if descSample && urls.length}
+    <p class="muted">The URLs above are left out: a sample release takes none.</p>
+  {/if}
   <div class="row options">
     <label>
       Or a sample release
@@ -316,6 +320,10 @@
   textarea:focus {
     outline: none;
     border-color: var(--accent-dim);
+  }
+  textarea:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .actions {
     margin-top: 0.7rem;
