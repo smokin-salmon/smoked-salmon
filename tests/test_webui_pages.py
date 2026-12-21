@@ -909,7 +909,9 @@ def test_a_folder_not_read_to_its_end_says_so(roots: Roots, monkeypatch: pytest.
         # The disk's order decides which one is not read.
         answers = [await (await _browse(client, str(roots.downloads), filter=name)).json() for name in names]
         assert sorted(len(answer["folders"]) for answer in answers) == [0, 1, 1, 1, 1]
-        assert all(answer["truncated"] and answer["partial"] for answer in answers)
+        assert all((answer["truncated"], answer["partial"]) == (False, True) for answer in answers)
+        both = await (await _browse(client, str(roots.downloads), filter="folder")).json()
+        assert (len(both["folders"]), both["truncated"], both["partial"]) == (3, True, True)
         assert (await (await _browse(client)).json())["partial"] is False
 
     _with_app(test)

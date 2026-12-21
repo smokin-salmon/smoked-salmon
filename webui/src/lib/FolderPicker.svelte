@@ -30,6 +30,7 @@
     audio: boolean
     refused: string | null
     folders: Folder[]
+    /** More folders were found than are listed. */
     truncated: boolean
     /** The server did not read the folder to its end: one in it may be missing whatever the filter. */
     partial: boolean
@@ -408,7 +409,7 @@
         />
         {#if filtering}
           <p class="muted small count">
-            {#if searching}Searching this folder...{:else if listing.truncated}{shown.length} matching folder{shown.length === 1 ? '' : 's'}
+            {#if searching}Searching this folder...{:else if listing.truncated || listing.partial}{shown.length} matching folder{shown.length === 1 ? '' : 's'}
               listed{:else}{shown.length} folder{shown.length === 1 ? ' matches' : 's match'}{/if}
           </p>
         {/if}
@@ -441,10 +442,14 @@
       <!-- Of the listing shown, not of a filter it does not answer yet: none while it is being asked. -->
       {#if listing.truncated && !searching}
         <p class="muted small">
-          {#if listing.partial}This folder holds too much to read it all, so a folder in it may be missing here: type
-            its path to reach it.{:else if listedQuery}Only the first {listing.folders.length} matching folders are
+          {#if listedQuery}Only the first {listing.folders.length} matching folders are
             listed: add a word to the filter, or type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
             to reach another.{/if}
+        </p>
+      {/if}
+      {#if listing.partial && !searching}
+        <p class="muted small">
+          This folder holds too much to read it all, so a folder in it may be missing here: type its path to reach it.
         </p>
       {/if}
     </div>

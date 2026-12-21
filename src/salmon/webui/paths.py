@@ -558,8 +558,8 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
     folder listed says why it is not offered (``refused``) when it holds audio all the same, else null.
     At most ``MAX_LISTED`` folders are listed, out of the first
     ``MAX_SCANNED`` entries (in the order the disk gives them: a folder of more entries is not read past them);
-    ``truncated`` says when the folder holds more, and ``partial`` when that is because it was not read to its end, so
-    that a folder in it may be missed by any sort or filter. The folders are sorted before that cut: ``sort`` is
+    ``truncated`` says when more were found than are listed, and ``partial`` when the folder was not read to its end, so
+    that one in it may be missed by any sort or filter. The folders are sorted before that cut: ``sort`` is
     ``"newest"`` (the default: the most recently changed or copied in first, ties by name) or ``"name"``, and
     the answer says which. The roots keep the order they are configured in, and the image files go by name.
 
@@ -635,7 +635,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
     # Sorted before the cut, so the newest folders are always inside it.
     names.sort(key=lambda item: (-item[2], item[0].lower()) if sort == "newest" else item[0].lower())
     pictures.sort(key=lambda item: item[0].lower())
-    truncated = partial or len(names) > MAX_LISTED or len(pictures) > MAX_LISTED
+    truncated = len(names) > MAX_LISTED or len(pictures) > MAX_LISTED
     names = names[:MAX_LISTED]
     pictures = pictures[:MAX_LISTED]
     parent = os.path.dirname(path)
