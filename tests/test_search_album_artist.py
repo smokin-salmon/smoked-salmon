@@ -1,4 +1,4 @@
-"""The metadata search uses the files' ALBUMARTIST when they carry one."""
+"""The metadata search uses a matching single-name ALBUMARTIST when a release has more than three main artists."""
 
 from functools import partial
 from types import SimpleNamespace
@@ -109,6 +109,18 @@ def test_joined_album_artist_does_not_match_single_main_artist_with_same_letters
     tags = {"01.flac": SimpleNamespace(albumartist="Ann Lee", artist=["Ann Lee"], album="Album")}
     searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
     assert searchstrs == ["ann lee album"]
+
+
+def test_punctuation_only_album_artist_does_not_match_punctuation_only_main_artist(monkeypatch) -> None:
+    tags = {"01.flac": SimpleNamespace(albumartist="???", artist=["!!!"], album="Album")}
+    rls_data = {
+        "artists": [("!!!", "main"), ("Artist B", "main"), ("Artist C", "main"), ("Artist D", "main")],
+        "title": "Album",
+    }
+
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+
+    assert searchstrs == ["album"]
 
 
 def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
