@@ -103,7 +103,8 @@ RUN set -e; \
     if [ -n "$unreadable" ]; then echo "not world-readable:"; echo "$unreadable"; exit 1; fi
 
 # The commit an :alpha image is built from, set by build-alpha.yml, which salmon shows in its version
-# (0.26.0+alpha.dfff99a, salmon/build_info.py). Not set for :latest and PR images: they report the release.
+# (0.26.0+alpha.dfff99a, salmon/build_info.py). Not set for :latest nor the PR build's main image, which report
+# the release; docker-pr.yml's second build sets a made-up one to check the suffix.
 # An ENV adds no layer, and declared this late a new commit invalidates no cached layer above it.
 ARG SALMON_BUILD_COMMIT=
 ENV SALMON_BUILD_COMMIT=$SALMON_BUILD_COMMIT

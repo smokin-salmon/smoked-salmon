@@ -66,6 +66,20 @@ def test_a_source_checkout_reports_its_head(tmp_path: Path, plain: dict) -> None
     assert build_info.with_build_commit("0.26.0", **{**plain, "package_dir": package}) == f"0.26.0+alpha.{head[:7]}"
 
 
+def test_a_checkout_reports_its_own_head_whatever_git_dir_says(
+    tmp_path: Path, plain: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GIT_DIR and the like, set by a git hook or a user's shell, name another repository: not the one salmon is in."""
+    package, head = _checkout(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    _git(other, "init", "-q")
+    _git(other, "commit", "-q", "--allow-empty", "-m", "other")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    assert build_info.with_build_commit("0.26.0", **{**plain, "package_dir": package}) == f"0.26.0+alpha.{head[:7]}"
+
+
 def test_a_venv_inside_another_repository_is_not_a_checkout(tmp_path: Path, plain: dict) -> None:
     """salmon installed in a venv kept in some other project's work tree: that project's HEAD is not salmon's."""
     root = tmp_path / "project"

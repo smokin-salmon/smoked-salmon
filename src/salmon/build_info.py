@@ -82,6 +82,8 @@ def _checkout_commit(package_dir: Path) -> str | None:
             stderr=subprocess.DEVNULL,
             encoding="ascii",
             errors="replace",
+            # GIT_DIR, GIT_WORK_TREE and the like (a git hook's, a user's shell) would name another repository.
+            env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
             timeout=GIT_TIMEOUT,
             check=False,
         )
