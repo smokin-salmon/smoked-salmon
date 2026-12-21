@@ -103,15 +103,17 @@ def test_joined_album_artist_does_not_match_single_main_artist_with_same_letters
 
     for album_artist in (["Ann", "Lee"], "Ann; Lee"):
         tags = {"01.flac": SimpleNamespace(albumartist=album_artist, artist=["Ann Lee"], album="Album")}
-        assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["album"]
+        searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+        assert searchstrs == ["album"]
 
     tags = {"01.flac": SimpleNamespace(albumartist="Ann Lee", artist=["Ann Lee"], album="Album")}
-    assert _searchstrs_sent(monkeypatch, tags, rls_data) == ["ann lee album"]
+    searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data)
+    assert searchstrs == ["ann lee album"]
 
 
 def test_overwrite_ignores_the_album_artist_like_the_other_tag_artists(monkeypatch) -> None:
     tags = {"01.flac": SimpleNamespace(albumartist="EMBER SIDHU", artist=["EMBER SIDHU"], album="Bellicose")}
-    rls_data = {"artists": [], "title": "Bellicose"}
+    rls_data = {"artists": ARTISTS, "title": "Bellicose"}
 
     searchstrs = _searchstrs_sent(monkeypatch, tags, rls_data, overwrite=True)
 
