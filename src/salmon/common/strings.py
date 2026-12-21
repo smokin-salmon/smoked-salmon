@@ -280,6 +280,12 @@ def split_type_marker(title: object, bare: bool = True) -> TypeMarker:
     return TypeMarker(text[: match.start()], "Single" if match["type"].lower() == "single" else "EP", reason)
 
 
+def _comparable_parts(name: str) -> tuple[str, ...]:
+    """comparable() of each re_split piece, so a joined credit ("Ann & Lee") does not match "Ann Lee"; () if empty."""
+    parts = tuple(comparable(part) for part in re_split(name))
+    return parts if parts and all(parts) else ()
+
+
 def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[str]:
     """Generate search strings from artists and album name.
 
@@ -297,7 +303,11 @@ def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[
     main_artists = [a for a, i in artists if i == "main"]
     if len(main_artists) > 3 and isinstance(album_artist, str):
         name = album_artist.strip()
-        if ";" not in name and (key := comparable(name)) and key in {comparable(main) for main in main_artists}:
+        if (
+            ";" not in name
+            and (key := _comparable_parts(name))
+            and key in {_comparable_parts(main) for main in main_artists if isinstance(main, str)}
+        ):
             main_artists = [name]
     album = album or ""
     # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
