@@ -102,6 +102,13 @@ RUN set -e; \
     unreadable="$(find /app \( -type f ! -perm -0004 \) -o \( -type d ! -perm -0005 \) | head -20)"; \
     if [ -n "$unreadable" ]; then echo "not world-readable:"; echo "$unreadable"; exit 1; fi
 
+# The commit an :alpha image is built from, set by build-alpha.yml, which salmon shows in its version
+# (0.26.0+alpha.dfff99a, salmon/build_info.py). Not set for :latest nor the PR build's main image, which report
+# the release; docker-pr.yml's second build sets a made-up one to check the suffix.
+# An ENV adds no layer, and declared this late a new commit invalidates no cached layer above it.
+ARG SALMON_BUILD_COMMIT=
+ENV SALMON_BUILD_COMMIT=$SALMON_BUILD_COMMIT
+
 # 55110: the spectrals viewer salmon upload opens. 55155: salmon web, run as
 # `salmon web --host 0.0.0.0` with SALMON_WEB_TOKEN set.
 EXPOSE 55110 55155

@@ -7,7 +7,11 @@
 
 A PR that touches the `Dockerfile` builds the image for `linux/amd64` and `linux/arm64`
 (`.github/workflows/docker-pr.yml`) and runs `.github/docker-smoke.sh` in it. An image change gets a
-smoke check that fails before it. rclone is pinned by `ARG` (version and one SHA-256 per arch, from
+smoke check that fails before it. `build-alpha.yml` builds `:alpha` with the build arg
+`SALMON_BUILD_COMMIT` set to the commit its `alpha-<sha>` tag names, and salmon in that image reports
+`<release>+alpha.<sha>` (`src/salmon/build_info.py`, which also finds the commit of a source checkout and of a
+`uv tool install git+...` with no ref); the other builds leave it unset and report the release. `docker-pr.yml`
+builds the image both ways and the smoke test checks the version of each. rclone is pinned by `ARG` (version and one SHA-256 per arch, from
 the release's `SHA256SUMS`); Dependabot cannot bump it, so bump all three by hand.
 `.github/workflows/rclone-check.yml` runs weekly and fails when rclone has a newer release, naming
 it and where its `SHA256SUMS` are.

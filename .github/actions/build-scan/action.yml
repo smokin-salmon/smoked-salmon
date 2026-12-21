@@ -9,6 +9,11 @@ inputs:
   labels:
     description: The image's labels, from docker/metadata-action.
     required: true
+  build-args:
+    description: >-
+      Build arguments, one NAME=value a line (build-alpha.yml's SALMON_BUILD_COMMIT); none by default.
+    required: false
+    default: ""
 
 outputs:
   image-ref:
@@ -36,6 +41,7 @@ runs:
         push: true
         tags: localhost:5000/smoked-salmon:scan
         labels: ${{ inputs.labels }}
+        build-args: ${{ inputs.build-args }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
