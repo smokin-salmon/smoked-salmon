@@ -236,6 +236,8 @@
    * replaces it. Its failure is kept apart from a folder's that would not open (`relistError`), and what Browse
    * remembers stays as it is. A focus lists again after a failure too: one request, asked for by coming back.
    * An answer (or a failure) for a filter changed since is dropped, and the folder asked for again (`askedQuery`).
+   * The note that a folder opened was gone (`missing`) stays, unless that folder, or one above it, is listed again:
+   * the server is asked for the folder shown here, so its answer no longer says it.
    */
   async function relist() {
     if (!open || !listing || loading) return
@@ -246,8 +248,11 @@
     try {
       const found = await request(listing.path, sent)
       if (mine !== latest) return
-      if (sent === query) show(found, sent)
-      else askedQuery = null
+      if (sent === query) {
+        const missing = found.missing ?? listing.missing
+        const back = missing !== null && found.folders.some((f) => within(f.path, missing))
+        show({ ...found, missing: back ? null : missing }, sent)
+      } else askedQuery = null
     } catch (e) {
       if (mine !== latest) return
       if (sent === query) {
