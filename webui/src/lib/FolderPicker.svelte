@@ -267,6 +267,7 @@
   // A filter moved off the one that failed is a new one, even when it comes back to it, and the failure goes with it.
   $effect(() => {
     if (failedQuery === null || query === failedQuery) return
+    if (askedQuery === failedQuery) askedQuery = null
     failedQuery = null
     relistError = ''
   })
