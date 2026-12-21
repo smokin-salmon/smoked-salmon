@@ -558,7 +558,8 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
     folder listed says why it is not offered (``refused``) when it holds audio all the same, else null.
     At most ``MAX_LISTED`` folders are listed, out of the first
     ``MAX_SCANNED`` entries (in the order the disk gives them: a folder of more entries is not read past them);
-    ``truncated`` says when the folder holds more. The folders are sorted before that cut: ``sort`` is
+    ``truncated`` says when the folder holds more, and ``partial`` when that is because it was not read to its end, so
+    that a folder in it may be missed by any sort or filter. The folders are sorted before that cut: ``sort`` is
     ``"newest"`` (the default: the most recently changed or copied in first, ties by name) or ``"name"``, and
     the answer says which. The roots keep the order they are configured in, and the image files go by name.
 
@@ -589,6 +590,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
             "refused": None,
             "folders": [{**root.shown(), "audio": False} for root in listed],
             "truncated": False,
+            "partial": False,
             "sort": sort,
             "roots": shown_roots,
             **({"images": []} if images else {}),
@@ -607,7 +609,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
         raise PathRefused(404, "No such folder.")
     names: list[tuple[str, str, float]] = []
     pictures: list[tuple[str, str, int]] = []
-    truncated = False
+    partial = False
     audio = False
     # An image in a folder of .torrent files is never offered.
     offered = images and not _is_withheld(path)
@@ -615,7 +617,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
         with os.scandir(path) as entries:
             for seen, entry in enumerate(entries):
                 if seen >= MAX_SCANNED:
-                    truncated = True
+                    partial = True
                     break
                 if entry.name.startswith("."):
                     continue
@@ -633,10 +635,9 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
     # Sorted before the cut, so the newest folders are always inside it.
     names.sort(key=lambda item: (-item[2], item[0].lower()) if sort == "newest" else item[0].lower())
     pictures.sort(key=lambda item: item[0].lower())
-    if len(names) > MAX_LISTED or len(pictures) > MAX_LISTED:
-        truncated = True
-        names = names[:MAX_LISTED]
-        pictures = pictures[:MAX_LISTED]
+    truncated = partial or len(names) > MAX_LISTED or len(pictures) > MAX_LISTED
+    names = names[:MAX_LISTED]
+    pictures = pictures[:MAX_LISTED]
     parent = os.path.dirname(path)
     offers = _Offers(found, path)
     selectable, refused = offers.here(path, audio)
@@ -649,6 +650,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest", name_fi
         "refused": refused,
         "folders": [{"name": name, "path": full, "audio": offers(full)} for name, full, _ in names],
         "truncated": truncated,
+        "partial": partial,
         "sort": sort,
         "roots": shown_roots,
     }

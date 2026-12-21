@@ -896,6 +896,25 @@ def test_the_filter_finds_a_folder_past_the_cut(roots: Roots, monkeypatch: pytes
     _with_app(test)
 
 
+def test_a_folder_not_read_to_its_end_says_so(roots: Roots, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Past the scan's bound a filter may miss a folder that is there: not the same as more matches than are listed.
+    names = [f"folder {number}" for number in range(5)]
+    _make(roots, *names)
+
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        monkeypatch.setattr(paths, "MAX_LISTED", 3)
+        cut = await (await _browse(client, str(roots.downloads), filter="folder")).json()
+        assert (cut["truncated"], cut["partial"]) == (True, False)
+        monkeypatch.setattr(paths, "MAX_SCANNED", 4)
+        # The disk's order decides which one is not read.
+        answers = [await (await _browse(client, str(roots.downloads), filter=name)).json() for name in names]
+        assert sorted(len(answer["folders"]) for answer in answers) == [0, 1, 1, 1, 1]
+        assert all(answer["truncated"] and answer["partial"] for answer in answers)
+        assert (await (await _browse(client)).json())["partial"] is False
+
+    _with_app(test)
+
+
 @pytest.mark.parametrize(
     ("name", "words", "matches"),
     [

@@ -31,6 +31,8 @@
     refused: string | null
     folders: Folder[]
     truncated: boolean
+    /** The server did not read the folder to its end: one in it may be missing whatever the filter. */
+    partial: boolean
     sort: Sort
     roots: { path: string; name: string; library: boolean }[]
   }
@@ -227,6 +229,8 @@
    * Never while a folder is opening (`loading`): it would overtake it, and its answer is as fresh. A newer request
    * replaces it. Its failure is kept apart from a folder's that would not open (`relistError`), and what Browse
    * remembers stays as it is. A focus lists again after a failure too: one request, asked for by coming back.
+   * An answer (or a failure) for a filter changed since is dropped: the new one has its own request, or the listing
+   * shown already answers it.
    */
   async function relist() {
     if (!open || !listing || loading) return
@@ -235,9 +239,9 @@
     const sent = query
     try {
       const found = await request(listing.path, sent)
-      if (mine === latest) show(found, sent)
+      if (mine === latest && sent === query) show(found, sent)
     } catch (e) {
-      if (mine !== latest) return
+      if (mine !== latest || sent !== query) return
       relistError = String(e)
       failedQuery = sent
     }
@@ -251,9 +255,11 @@
     return () => clearTimeout(filterTimer)
   })
 
-  // A filter moved off the one that failed is a new one, even when it comes back to it.
+  // A filter moved off the one that failed is a new one, even when it comes back to it, and the failure goes with it.
   $effect(() => {
-    if (failedQuery !== null && query !== failedQuery) failedQuery = null
+    if (failedQuery === null || query === failedQuery) return
+    failedQuery = null
+    relistError = ''
   })
 
   function sortBy(next: Sort) {
@@ -392,7 +398,8 @@
         />
         {#if filtering}
           <p class="muted small count">
-            {#if searching}Searching every folder here...{:else}{shown.length} folder{shown.length === 1 ? ' matches' : 's match'}{/if}
+            {#if searching}Searching this folder...{:else if listing.truncated}{shown.length} matching folder{shown.length === 1 ? '' : 's'}
+              listed{:else}{shown.length} folder{shown.length === 1 ? ' matches' : 's match'}{/if}
           </p>
         {/if}
       {/if}
@@ -415,7 +422,8 @@
         {:else}
           {#if !searching}
             <li class="muted">
-              {#if filtering}No folder here matches "{filter}".{:else}No folders here.{/if}
+              {#if filtering && listing.partial}No folder read here matches "{filter}".{:else if filtering}No folder here
+                matches "{filter}".{:else}No folders here.{/if}
             </li>
           {/if}
         {/each}
@@ -423,8 +431,9 @@
       <!-- Of the listing shown, not of a filter it does not answer yet: none while it is being asked. -->
       {#if listing.truncated && !searching}
         <p class="muted small">
-          {#if listedQuery}Only the first {listing.folders.length} matching folders are listed: add a word to the filter, or
-            type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
+          {#if listing.partial}This folder holds too much to read it all, so a folder in it may be missing here: type
+            its path to reach it.{:else if listedQuery}Only the first {listing.folders.length} matching folders are
+            listed: add a word to the filter, or type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
             to reach another.{/if}
         </p>
       {/if}
