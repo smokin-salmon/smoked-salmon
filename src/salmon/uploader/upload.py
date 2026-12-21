@@ -213,7 +213,7 @@ def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_gr
     return {**fields, **dict.fromkeys(marks, True)}
 
 
-def _unknown_year_marks(years: dict[str, Any]) -> dict[str, Any]:
+def unknown_year_marks(years: dict[str, Any]) -> dict[str, Any]:
     """The Unknown Year marks among the year fields, sent after the other fields."""
     return {name: value for name, value in years.items() if name.startswith("unknown_")}
 
@@ -296,7 +296,7 @@ def compile_data_new_group(
             torrent_notes,
         ),
         "requestid": request_id,
-        **_unknown_year_marks(years),
+        **unknown_year_marks(years),
     }
 
 
@@ -368,7 +368,7 @@ def compile_data_existing_group(
             torrent_notes,
         ),
         "requestid": request_id,
-        **_unknown_year_marks(years),
+        **unknown_year_marks(years),
     }
 
 

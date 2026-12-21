@@ -2,9 +2,12 @@ from copy import deepcopy
 
 import anyio
 import pytest
+from helpers.webui_interaction import Browser
 
 import salmon.tagger.review as review_module
+from salmon import interaction
 from salmon.errors import InvalidMetadataError
+from salmon.webui.interaction import WebInteraction
 
 
 def make_metadata() -> dict:
@@ -370,3 +373,18 @@ def test_edit_years_shows_an_unknown_year_empty(monkeypatch) -> None:
 
     assert "None" not in shown[0]
     assert (metadata["year"], metadata["group_year"]) == ("2011", "2010")
+
+
+def test_the_web_years_editor_takes_empty_years_as_unknown() -> None:
+    # salmon web asks through the same text: an empty year there is one nobody knows, as in the terminal's editor.
+    metadata = make_metadata()
+    browser = Browser(["Year      :\nGroup Year:\n"])
+
+    async def edit() -> None:
+        with interaction.using(WebInteraction(browser)):
+            await review_module._edit_years(metadata)
+
+    anyio.run(edit)
+
+    assert (metadata["year"], metadata["group_year"]) == (None, None)
+    assert [question["kind"] for question in browser.questions] == ["edit"]

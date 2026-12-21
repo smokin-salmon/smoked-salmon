@@ -1473,6 +1473,45 @@ def test_a_form_carrying_a_source_credential_is_refused() -> None:
 # The data
 
 
+def _filed_with_unknown_years(group_year: int = 0) -> dict[str, Any]:
+    """A RED torrent filed with Unknown Edition Year (and Unknown Initial Year, for a group year of 0): RED's 0s."""
+    response = _fixture("red-torrent-cd-log.json")
+    response["group"]["year"] = group_year
+    response["torrent"].update(remastered=True, remasterYear=0)
+    return response
+
+
+def test_a_red_torrent_filed_with_unknown_years_keeps_them_on_red() -> None:
+    data = compile_data(_filed_with_unknown_years(), RedApi(), RedApi())
+
+    assert (data["year"], data["remaster_year"]) == (None, 0)
+    assert (data["unknown_year"], data["unknown_edition_year"]) == (True, True)
+
+
+def test_a_red_torrent_with_an_unknown_edition_year_keeps_its_groups_year() -> None:
+    data = compile_data(_filed_with_unknown_years(group_year=1965), RedApi(), RedApi())
+
+    assert (data["year"], data["remaster_year"], data["unknown_edition_year"]) == (1965, 0, True)
+    assert "unknown_year" not in data
+
+
+@pytest.mark.parametrize("group_year", [0, 1965])
+def test_a_red_torrent_filed_with_an_unknown_year_is_refused_where_the_form_needs_one(group_year: int) -> None:
+    # Not the group's year, nor a 0, sent as the edition's: OPS's form has no mark for a year nobody knows.
+    with pytest.raises(CrossUploadRefused, match="OPS's upload form needs a year"):
+        compile_data(_filed_with_unknown_years(group_year), RedApi(), OpsApi())
+
+
+def test_a_torrent_without_a_year_where_the_form_has_no_unknown_marks_is_still_refused() -> None:
+    response = _fixture("ops-torrent-cd-log.json")
+    response["torrent"]["remasterYear"] = 0
+    with pytest.raises(CrossUploadRefused, match="its edition is unknown on OPS"):
+        compile_data(response, OpsApi(), RedApi())
+    response["group"]["year"] = 0
+    with pytest.raises(CrossUploadRefused, match="the group has no year on OPS"):
+        compile_data(response, OpsApi(), RedApi())
+
+
 def test_a_release_type_the_target_lacks_stops_the_release() -> None:
     response = _fixture("ops-torrent-cd-log.json")
     response["group"]["releaseType"] = OpsApi().release_types["Split"]

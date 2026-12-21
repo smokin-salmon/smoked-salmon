@@ -348,6 +348,37 @@ def test_an_edition_with_the_groups_year_and_no_label_goes_up_as_the_tracker_wor
     assert "original release" not in run.output
 
 
+def test_conversions_beside_an_edition_filed_with_unknown_years_go_up_with_the_marks(monkeypatch, dirs) -> None:
+    # RED files a year nobody knows as 0: its conversions go up with the same marks and a 0, not as a year.
+    album = _album(dirs.downloads / FOLDER)
+
+    def unknown(answer: dict[str, Any]) -> None:
+        answer["group"] = {**answer["group"], "year": 0}
+        answer["torrent"].update(remastered=True, remasterYear=0)
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--transcode", "V0"],
+        # No lossy report, then yes to the upload.
+        input="\n\n",
+        source="RED",
+        target="RED",
+        prepare=_holding(album, change=unknown),
+        transcode=_transcode,
+    )
+
+    assert run.result.exit_code == 0, run.output
+    (post,) = run.target.posts()
+    assert post.fields["remaster_year"] == ["0"]
+    assert "unknown_edition_year" in post.fields
+    assert (post.fields["remaster_record_label"], post.fields["remaster_catalogue_number"]) == (
+        ["SAMPLE GARDEN"],
+        ["000000000002"],
+    )
+    assert "(unknown)" in run.output
+
+
 def _mp3(answer: dict[str, Any]) -> None:
     answer["torrent"].update(format="MP3", encoding="320")
 
