@@ -101,7 +101,19 @@
   // The filter of the latest relisting that failed (`relist`): no answer is coming for it, and `relistError` says why.
   let failedQuery = $state<string | null>(null)
   let relistError = $state('')
+  // The filter Enter was pressed for before its answer was in: its one match opens when the answer comes (`relist`).
+  let enteredQuery = $state<string | null>(null)
   const searching = $derived(query !== listedQuery && query !== failedQuery)
+  // Whether `shown` can be taken for the server's answer to the filter in the box: it is that answer, or the listing
+  // shown lacks no folder and the filter only narrows the one it was asked with. Not so right after a filter is
+  // shortened or cleared, nor once its request failed: other folders may match.
+  const complete = $derived(
+    query === listedQuery ||
+      (listing !== null &&
+        !listing.truncated &&
+        !listing.partial &&
+        listedQuery.split(' ').every((listed) => words.some((w) => w.includes(listed)))),
+  )
   const shown = $derived(
     listing ? listing.folders.filter((f) => words.every((w) => fold(f.name).includes(w))) : [],
   )
@@ -166,9 +178,19 @@
     return apiGet<Listing>(`/browse?${params}`)
   }
 
-  /** The answer to a request that sent the filter `sent`; another folder than the one shown empties the filter. */
-  function show(found: Listing, sent: string) {
+  /**
+   * The answer to a request that sent the filter `sent`; another folder than the one shown empties the filter.
+   * `again`: the folder shown was only listed again (a relisting, the other sort). The note that a folder opened was
+   * gone (`missing`) then stays, unless that folder, or one above it, is in the list: the server was asked for the
+   * folder shown, so its answer no longer says it.
+   */
+  function show(found: Listing, sent: string, again: boolean) {
     if ((found.path ?? null) !== (listing?.path ?? null)) filter = ''
+    if (again) {
+      const missing = found.missing ?? listing?.missing ?? null
+      const back = missing !== null && found.folders.some((f) => within(f.path, missing))
+      found = { ...found, missing: back ? null : missing }
+    }
     listedQuery = sent
     failedQuery = null
     relistError = ''
@@ -180,19 +202,24 @@
    * folder above one that is gone. Only the latest request applies its answer, so a slower, older one (another
    * folder, the other sort, a relisting) cannot overwrite it; while it is out (`loading`), nothing relists the folder
    * shown. The filter goes with a request for the folder shown, and is emptied for another. The folder listed is
-   * remembered for Browse unless `remember` is false. The error when the latest request failed, else null.
+   * remembered for Browse unless `remember` is false. `again`: only the sort changed (`show`). The error when the
+   * latest request failed, else null.
    */
-  async function browse(path?: string | null, focus = false, remember = true): Promise<unknown> {
+  async function browse(
+    path?: string | null,
+    { focus = false, remember = true, again = false } = {},
+  ): Promise<unknown> {
     const mine = ++latest
     clearTimeout(filterTimer)
     loading = true
     error = ''
+    enteredQuery = null
     const sent = listing && (path ?? null) === listing.path ? query : ''
     askedQuery = sent
     try {
       const found = await request(path, sent)
       if (mine !== latest) return null
-      show(found, sent)
+      show(found, sent, again)
       open = true
       if (remember) rememberBrowsed(found.path)
       if (focus && window.matchMedia('(pointer: fine)').matches) {
@@ -220,13 +247,13 @@
     const last = lastBrowsed()
     for (const start of new Set([value, last])) {
       if (!start) continue
-      const failed = await browse(start, true)
+      const failed = await browse(start, { focus: true })
       if (failed === null) return
       if (start === last && failed instanceof ApiError && [400, 403, 404].includes(failed.status)) {
         rememberBrowsed(null)
       }
     }
-    await browse(null, true, false)
+    await browse(null, { focus: true, remember: false })
   }
 
   /**
@@ -236,8 +263,6 @@
    * replaces it. Its failure is kept apart from a folder's that would not open (`relistError`), and what Browse
    * remembers stays as it is. A focus lists again after a failure too: one request, asked for by coming back.
    * An answer (or a failure) for a filter changed since is dropped, and the folder asked for again (`askedQuery`).
-   * The note that a folder opened was gone (`missing`) stays, unless that folder, or one above it, is listed again:
-   * the server is asked for the folder shown here, so its answer no longer says it.
    */
   async function relist() {
     if (!open || !listing || loading) return
@@ -249,15 +274,18 @@
       const found = await request(listing.path, sent)
       if (mine !== latest) return
       if (sent === query) {
-        const missing = found.missing ?? listing.missing
-        const back = missing !== null && found.folders.some((f) => within(f.path, missing))
-        show({ ...found, missing: back ? null : missing }, sent)
+        // Not when the folder shown is gone: the matches are then those of a folder above it.
+        const entered = enteredQuery === sent && found.path === listing.path
+        show(found, sent, true)
+        enteredQuery = null
+        if (entered && shown.length === 1) void browse(shown[0].path)
       } else askedQuery = null
     } catch (e) {
       if (mine !== latest) return
       if (sent === query) {
         relistError = String(e)
         failedQuery = sent
+        enteredQuery = null
       } else askedQuery = null
     }
   }
@@ -278,6 +306,11 @@
     relistError = ''
   })
 
+  // An Enter waiting for its filter's answer is forgotten once the filter changes, even when it comes back to it.
+  $effect(() => {
+    if (enteredQuery !== null && enteredQuery !== query) enteredQuery = null
+  })
+
   function sortBy(next: Sort) {
     if (next === sort) return
     sort = next
@@ -286,7 +319,7 @@
     } catch {
       // Not remembered: the choice still holds until the page is closed.
     }
-    if (listing) void browse(listing.path)
+    if (listing) void browse(listing.path, { again: true })
   }
 
   /** Closed, an answer still on its way (a folder opened, a relisting) must not open it again, and a relisting's
@@ -299,6 +332,20 @@
     filter = ''
     relistError = ''
     failedQuery = null
+    enteredQuery = null
+  }
+
+  /**
+   * Opens the filter's one match. While other folders may match (not `complete`), it asks at once rather than when
+   * typing pauses, again if that failed, and the answer opens it (`relist`). Not while a folder is opening.
+   */
+  function enter() {
+    if (complete) {
+      if (shown.length === 1) void browse(shown[0].path)
+    } else if (!loading) {
+      enteredQuery = query
+      if (query !== askedQuery || query === failedQuery) void relist()
+    }
   }
 
   function filterKey(event: KeyboardEvent) {
@@ -308,7 +355,7 @@
       filter = ''
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      if (shown.length === 1) void browse(shown[0].path)
+      if (!event.repeat) enter()
     }
   }
 
@@ -412,7 +459,7 @@
           placeholder="Filter these folders"
           aria-label="Filter folders"
         />
-        {#if filtering}
+        {#if filtering && (searching || complete)}
           <p class="muted small count">
             {#if searching}Searching this folder...{:else if listing.truncated || listing.partial}{shown.length} matching folder{shown.length === 1 ? '' : 's'}
               listed{:else}{shown.length} folder{shown.length === 1 ? ' matches' : 's match'}{/if}
@@ -436,7 +483,7 @@
             {/if}
           </li>
         {:else}
-          {#if !searching}
+          {#if !searching && complete}
             <li class="muted">
               {#if filtering && listing.partial}No folder read here matches "{filter}".{:else if filtering}No folder here
                 matches "{filter}".{:else}No folders here.{/if}
@@ -444,8 +491,8 @@
           {/if}
         {/each}
       </ul>
-      <!-- Of the listing shown, not of a filter it does not answer yet: none while it is being asked. -->
-      {#if listing.truncated && !searching}
+      <!-- Of the listing shown, not of a filter it does not answer: none while that is asked, nor once it failed. -->
+      {#if listing.truncated && query === listedQuery}
         <p class="muted small">
           {#if listedQuery}Only the first {listing.folders.length} matching folders are
             listed: add a word to the filter, or type the path to reach another.{:else}Only the first {listing.folders.length} folders are listed: type the path
