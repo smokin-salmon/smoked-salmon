@@ -572,6 +572,7 @@ async def upload_and_report(
             source,
             approval_comment(hybrid_note, (override_lossy_comment or lossy_comment) if lossy_master else None),
             source_url=source_url,
+            hybrid_alone=not lossy_master,
         )
 
     url = finish_upload(

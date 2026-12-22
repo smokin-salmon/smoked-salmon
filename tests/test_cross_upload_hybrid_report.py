@@ -35,7 +35,10 @@ from salmon.trackers.ops import OpsApi
 
 HEAD = "Hybrid WEB release: the store delivers it at more than one bit depth or sample rate. This torrent's files:"
 RED_WEB = "red-torrent-web-lossy-web-approved.json"
-SENT = "a hybrid WEB release: an approval report goes to OPS after the upload"
+WHY = "(OPS asks for one for every hybrid WEB release; it does not mean the audio is lossy)"
+SENT = f"a hybrid WEB release: an approval report goes to OPS after the upload {WHY}"
+SENT_ALONE = "Reported upload to OPS as a hybrid WEB release, as its rules ask. This does not mean the audio is lossy."
+SENT_LOSSY = "Reported upload for Lossy Master/WEB Approval Request."
 
 
 @pytest.fixture
@@ -83,6 +86,8 @@ def test_a_hybrid_web_flac_cross_uploaded_to_ops_is_reported_once_with_its_files
 
     assert run.result.exit_code == 0, run.output
     assert f"   {SENT}\n" in run.output
+    assert SENT_ALONE in run.output
+    assert SENT_LOSSY not in run.output
     assert _posts(run) == ["POST ajax.php?action=upload", "POST reportsv2.php?action=takereport"]
     (report,) = run.target.reports()
     assert report.fields["type"] == ["lossyapproval"]
@@ -99,6 +104,8 @@ def test_a_lossy_approved_hybrid_gets_one_report_with_the_note_first(monkeypatch
     assert run.result.exit_code == 0, run.output
     assert _posts(run) == ["POST ajax.php?action=upload", "POST reportsv2.php?action=takereport"]
     (report,) = run.target.reports()
+    assert SENT_LOSSY in run.output
+    assert SENT_ALONE not in run.output
     page = f"{run.source.url}/torrents.php?torrentid={TORRENT_ID}"
     assert report.fields["extra"][0].rstrip() == f"{note}\n\n{SPECTRALS_COMMENT}\n\nApproved as lossy on RED: {page}"
     assert _within_the_plans_bound(run, "OPS")
@@ -113,8 +120,9 @@ def test_without_a_session_cookie_the_plan_says_the_report_is_printed(monkeypatc
     assert run.result.exit_code == 0, run.output
     assert (
         "a hybrid WEB release: with no session cookie, no approval report is sent to OPS: it is printed after the "
-        "upload, to file by hand"
+        f"upload, to file by hand {WHY}"
     ) in run.output
+    assert "No hybrid WEB approval report was sent for " in run.output
     assert SENT not in run.output
     assert _posts(run) == ["POST ajax.php?action=upload"]
     assert "and 1 POST to OPS" in run.output
@@ -187,7 +195,7 @@ def test_a_hybrid_conversion_on_the_same_tracker_is_planned_counted_and_reported
     assert run.result.exit_code == 0, run.output
     assert (
         "   a hybrid WEB release: an approval report goes to OPS after the upload of each conversion whose files "
-        "differ in bit depth or sample rate\n"
+        f"differ in bit depth or sample rate {WHY}\n"
     ) in run.output
     assert re.search(r"at most \d+ GET and 2 POST to OPS", run.output), run.output
     (report,) = run.target.reports()

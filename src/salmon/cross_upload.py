@@ -1301,7 +1301,8 @@ def check_hybrid_web(release: Release, target: "BaseGazelleApi", *, after: str) 
         else f"with no session cookie, no approval report is sent to {target.site_string}: it is printed after "
         f"{after}, to file by hand"
     )
-    release.notes.append(f"a hybrid WEB release: {then}")
+    why = f"{target.site_string} asks for one for every hybrid WEB release; it does not mean the audio is lossy"
+    release.notes.append(f"a hybrid WEB release: {then} ({why})")
 
 
 def _shows_spectrals(description: str) -> bool:
@@ -1544,7 +1545,8 @@ async def _upload(
     if reported(release):
         # Sent once; a report TARGET does not take is printed for reporting by hand, and the upload stands.
         comment = approval_comment(release.hybrid_note, release.lossy_report)
-        await report_lossy_master(target, torrent_id, None, None, data["media"], comment)
+        alone = release.lossy_report is None
+        await report_lossy_master(target, torrent_id, None, None, data["media"], comment, hybrid_alone=alone)
     url = finish_upload(target, folder, torrent_id, torrent_path, torrent, data["format"], seedbox, copy_folder=False)
     uploaded.append(url)
     seeded_in = Path(folder).resolve().parent

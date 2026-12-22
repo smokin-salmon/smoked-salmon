@@ -1603,6 +1603,8 @@ async def report_lossy_master(
     source: str | None,
     comment: str | None,
     source_url: str | None = None,
+    *,
+    hybrid_alone: bool = False,
 ) -> None:
     """Report torrent for lossy WEB/master approval. A dry run prints the report instead, and so does a tracker
     with no session cookie, for filing by hand: nothing is sent to it.
@@ -1615,18 +1617,22 @@ async def report_lossy_master(
         source: Media source.
         comment: Lossy approval comment.
         source_url: Source URL.
+        hybrid_alone: The report is for a hybrid WEB release alone (hybrid_report), not a lossy master: what is
+            printed about it says so.
     """
+    name = "hybrid WEB approval report" if hybrid_alone else "lossy master report"
     comment = _add_spectral_links_to_lossy_comment(comment, source_url, spectral_urls, spectral_ids)
     if source is None:
         click.secho("Cannot report lossy master without source.", fg="red")
         return
     if dryrun.active():
-        dryrun.say(f"not reporting the torrent to {gazelle_site.site_string} for lossy master approval. The report:")
+        reason = "as a hybrid WEB release" if hybrid_alone else "for lossy master approval"
+        dryrun.say(f"not reporting the torrent to {gazelle_site.site_string} {reason}. The report:")
         click.echo(textwrap.indent(comment, "  "))
         return
     if not gazelle_site.has_session_cookie:
         click.secho(
-            f"\nNo lossy master report was sent for {gazelle_site.base_url}/torrents.php?torrentid={torrent_id}: "
+            f"\nNo {name} was sent for {gazelle_site.base_url}/torrents.php?torrentid={torrent_id}: "
             f"a report {_needs_session_cookie(gazelle_site)}. File it by hand with this text:",
             fg="yellow",
         )
@@ -1638,7 +1644,7 @@ async def report_lossy_master(
         record.note_unknown_outcome(err)
         # The upload itself went through, so the rest of the flow (seeding above all) goes on.
         click.secho(
-            f"\nCould not tell whether {gazelle_site.site_string} took the lossy master report ({err}): it may "
+            f"\nCould not tell whether {gazelle_site.site_string} took the {name} ({err}): it may "
             f"have been filed. Check {gazelle_site.base_url}/torrents.php?torrentid={torrent_id} before reporting "
             "it again.",
             fg="red",
@@ -1648,14 +1654,20 @@ async def report_lossy_master(
     except RequestError as err:
         # Not a failed upload: the torrent is up, and the rest of the flow goes on.
         click.secho(
-            f"\n{gazelle_site.site_string} did not take the lossy master report for "
+            f"\n{gazelle_site.site_string} did not take the {name} for "
             f"{gazelle_site.base_url}/torrents.php?torrentid={torrent_id} ({err}). Report it by hand with this text:",
             fg="red",
             bold=True,
         )
         click.echo(comment)
         return
-    click.secho("\nReported upload for Lossy Master/WEB Approval Request.", fg="cyan")
+    sent = (
+        f"to {gazelle_site.site_string} as a hybrid WEB release, as its rules ask. "
+        "This does not mean the audio is lossy."
+        if hybrid_alone
+        else "for Lossy Master/WEB Approval Request."
+    )
+    click.secho(f"\nReported upload {sent}", fg="cyan")
 
 
 async def generate_lossy_approval_comment(source_url, filenames, force_prompt_lossy_master=False):
@@ -1863,6 +1875,7 @@ async def post_upload_spectral_check(
             source,
             approval_comment(hybrid_note, lossy_comment),
             source_url,
+            hybrid_alone=not lossy_master,
         )
     return bool(lossy_master), lossy_comment, spectral_urls, spectral_ids
 
@@ -1872,4 +1885,6 @@ async def _report_hybrid_alone(
 ) -> None:
     """File the approval report of a hybrid WEB torrent with its note alone, when it has one (hybrid_report)."""
     if hybrid_note:
-        await report_lossy_master(gazelle_site, torrent_id, None, None, source, hybrid_note, source_url)
+        await report_lossy_master(
+            gazelle_site, torrent_id, None, None, source, hybrid_note, source_url, hybrid_alone=True
+        )

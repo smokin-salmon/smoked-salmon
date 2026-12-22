@@ -33,7 +33,7 @@ from torf import Torrent
 import salmon.trackers
 from salmon import cfg, dryrun
 from salmon.converter import downconverting
-from salmon.errors import RequestError, UploadError
+from salmon.errors import RequestError, UnknownOutcomeError, UploadError
 from salmon.placement import PlacedFolders
 from salmon.tagger import audio_info
 from salmon.trackers.base import BaseGazelleApi, TagRules
@@ -107,11 +107,14 @@ def test_the_note_comes_before_the_lossy_comment() -> None:
 
 
 def _upload_and_report(monkeypatch, *, hybrid_note: str | None, lossy_master: bool, lossy_comment: str | None = None):
-    """upload_and_report with the upload and the seeding stubbed. Returns the comments of the reports it filed."""
-    reports: list[str | None] = []
+    """upload_and_report with the upload and the seeding stubbed. Returns each report it filed: its comment, and
+    whether it was for a hybrid alone."""
+    reports: list[tuple[str | None, bool]] = []
 
-    async def report_lossy_master(_site, _torrent_id, _urls, _ids, _source, comment, source_url=None) -> None:
-        reports.append(comment)
+    async def report_lossy_master(
+        _site, _torrent_id, _urls, _ids, _source, comment, source_url=None, *, hybrid_alone=False
+    ) -> None:
+        reports.append((comment, hybrid_alone))
 
     monkeypatch.setattr(upload, "report_lossy_master", report_lossy_master)
     anyio.run(_call(monkeypatch, hybrid_note=hybrid_note, lossy_master=lossy_master, lossy_comment=lossy_comment))
@@ -150,19 +153,101 @@ NOTE = f"{HEAD}\n24 bit / 96 kHz: 02.flac\n24 bit / 48 kHz: 01.flac"
 @pytest.mark.parametrize(
     ("hybrid_note", "lossy_master", "reports"),
     [
-        (NOTE, False, [NOTE]),
-        (NOTE, True, [f"{NOTE}\n\nlossy"]),
-        (None, True, ["lossy"]),
+        (NOTE, False, [(NOTE, True)]),
+        (NOTE, True, [(f"{NOTE}\n\nlossy", False)]),
+        (None, True, [("lossy", False)]),
         (None, False, []),
     ],
     ids=["hybrid", "hybrid-lossy", "lossy", "neither"],
 )
 def test_upload_and_report_files_one_report_for_both_reasons(
-    monkeypatch, hybrid_note: str | None, lossy_master: bool, reports: list[str]
+    monkeypatch, hybrid_note: str | None, lossy_master: bool, reports: list[tuple[str, bool]]
 ) -> None:
     filed = _upload_and_report(monkeypatch, hybrid_note=hybrid_note, lossy_master=lossy_master, lossy_comment="lossy")
 
     assert filed == reports
+
+
+@pytest.mark.parametrize("hybrid_note", [NOTE, None], ids=["hybrid-lossy", "lossy"])
+def test_a_lossy_master_without_a_comment_is_not_a_hybrid_alone(monkeypatch, hybrid_note: str | None) -> None:
+    filed = _upload_and_report(monkeypatch, hybrid_note=hybrid_note, lossy_master=True, lossy_comment="")
+
+    assert [alone for _comment, alone in filed] == [False]
+
+
+PERMALINK = "https://tracker.test/torrents.php?torrentid=7"
+SENT_ALONE = (
+    "\nReported upload to OPS as a hybrid WEB release, as its rules ask. This does not mean the audio is lossy.\n"
+)
+
+
+def _outcome(capsys, outcome: str, **kwargs: Any) -> str:
+    """What report_lossy_master prints for this outcome of a report, on a fake OPS."""
+
+    async def send(_torrent_id: int, _comment: str, _source: str) -> bool:
+        if outcome == "refused":
+            raise RequestError("no")
+        if outcome == "unknown":
+            raise UnknownOutcomeError("no answer")
+        return True
+
+    site = SimpleNamespace(
+        site_string="OPS",
+        site_code="OPS",
+        base_url="https://tracker.test",
+        has_session_cookie=outcome != "no-cookie",
+        report_lossy_master=send,
+    )
+    report = partial(
+        spectrals.report_lossy_master,
+        cast("BaseGazelleApi", cast("object", site)),
+        7,
+        None,
+        None,
+        "WEB",
+        NOTE,
+        **kwargs,
+    )
+    if outcome == "dry-run":
+        with dryrun.mode():
+            anyio.run(report)
+    else:
+        anyio.run(report)
+    return click.unstyle(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize(
+    ("outcome", "line"),
+    [
+        ("sent", SENT_ALONE),
+        ("dry-run", "not reporting the torrent to OPS as a hybrid WEB release. The report:\n"),
+        ("no-cookie", f"\nNo hybrid WEB approval report was sent for {PERMALINK}: "),
+        ("refused", f"\nOPS did not take the hybrid WEB approval report for {PERMALINK} (no). Report it by hand"),
+        ("unknown", "\nCould not tell whether OPS took the hybrid WEB approval report (no answer): it may have"),
+    ],
+)
+def test_the_lines_about_a_report_for_a_hybrid_alone(capsys, outcome: str, line: str) -> None:
+    printed = _outcome(capsys, outcome, hybrid_alone=True)
+
+    assert line in printed
+    assert "lossy master" not in printed.lower()
+
+
+@pytest.mark.parametrize(
+    ("outcome", "line"),
+    [
+        ("sent", "\nReported upload for Lossy Master/WEB Approval Request.\n"),
+        ("dry-run", "not reporting the torrent to OPS for lossy master approval. The report:\n"),
+        ("no-cookie", f"\nNo lossy master report was sent for {PERMALINK}: "),
+        ("refused", f"\nOPS did not take the lossy master report for {PERMALINK} (no). Report it by hand"),
+        ("unknown", "\nCould not tell whether OPS took the lossy master report (no answer): it may have"),
+    ],
+)
+def test_the_lines_about_a_lossy_masters_report_are_unchanged(capsys, outcome: str, line: str) -> None:
+    printed = _outcome(capsys, outcome)
+
+    assert line in printed
+    assert "hybrid WEB release." not in printed and "hybrid WEB approval" not in printed
 
 
 def test_a_dry_run_prints_the_note_and_sends_nothing(monkeypatch, capsys) -> None:
@@ -265,24 +350,37 @@ def test_each_hybrid_torrent_up_on_ops_is_reported_with_its_files(
     assert all(text.startswith(f"{HEAD}\n") for *_torrent, text in reports)
 
 
+async def _spectrals_not_lossy(path: str, *args: Any, **kwargs: Any) -> tuple[bool, dict[int, str]]:
+    """Stands in for check_spectrals: track 1's spectrals go in, and the release is not a lossy master."""
+    _lossy, ids = await _lossy_with_spectrals(path, *args, **kwargs)
+    return False, ids
+
+
 @pytest.mark.parametrize(
-    ("check", "answers", "reported"),
+    ("check", "answers", "reported", "said_alone"),
     [
         # A lossy master: the FLAC's one report carries the note, then the lossy report. Its MP3s, all at 48 kHz,
         # are reported as lossy masters only.
-        (_lossy_with_spectrals, "\n\n", [("FLAC", True), ("MP3", False), ("MP3", False)]),
+        (_lossy_with_spectrals, "\n\n", [("FLAC", True), ("MP3", False), ("MP3", False)], 0),
         # Not a lossy master: the note goes alone, once.
-        (_returning_async((False, None)), "\n", [("FLAC", True)]),
+        (_returning_async((False, None)), "\n", [("FLAC", True)], 1),
+        # The same, with spectrals for its description: the report goes at the check's end.
+        (_spectrals_not_lossy, "\n", [("FLAC", True)], 1),
     ],
-    ids=["lossy-master", "not-lossy"],
+    ids=["lossy-master", "not-lossy", "not-lossy-with-spectrals"],
 )
 def test_with_the_spectrals_checked_after_the_upload_the_torrent_gets_one_report(
-    monkeypatch, tmp_path, dirs, check, answers, reported
+    monkeypatch, tmp_path, dirs, check, answers, reported, said_alone: int
 ) -> None:
     _downloads, torrents = dirs
     monkeypatch.setattr(salmon.trackers, "tracker_list", ["OPS"])
     monkeypatch.setattr(spectrals, "check_spectrals", check)
     monkeypatch.setattr(BaseGazelleApi, "append_to_torrent_description", _returning_async())
+
+    async def urls_for(_uploads, _tracker: str, _ids: object) -> dict[int, list[str]]:
+        return {1: ["https://images.test/1.png", "https://images.test/1z.png"]}
+
+    monkeypatch.setattr(spectrals.SpectralUploads, "urls_for", urls_for)
 
     # A new group on OPS, then no comment for the lossy master report.
     run = _run_up(
@@ -297,12 +395,9 @@ def test_with_the_spectrals_checked_after_the_upload_the_torrent_gets_one_report
 
     assert run.result.exit_code == 0, run.result.output
     assert [(format, text.startswith(f"{HEAD}\n")) for _site, format, _bitrate, text in _reports(run)] == reported
-
-
-async def _spectrals_not_lossy(path: str, *args: Any, **kwargs: Any) -> tuple[bool, dict[int, str]]:
-    """Stands in for check_spectrals: track 1's spectrals go in, and the release is not a lossy master."""
-    _lossy, ids = await _lossy_with_spectrals(path, *args, **kwargs)
-    return False, ids
+    output = click.unstyle(run.result.output)
+    assert output.count(SENT_ALONE) == said_alone
+    assert output.count("Reported upload for Lossy Master/WEB Approval Request.") == len(reported) - said_alone
 
 
 @pytest.mark.parametrize(
@@ -343,6 +438,7 @@ def test_when_the_spectrals_fail_after_the_upload_a_lossy_masters_notes_wait_for
     assert [text.startswith(f"{HEAD}\n") for *_torrent, text in _reports(run)] == [True] * reports
     output = click.unstyle(run.result.output)
     assert output.count(f"put this in the report you file by hand:\n{HEAD}\n") == printed
+    assert output.count(SENT_ALONE) == reports
 
 
 def test_a_conversion_whose_files_cannot_be_read_is_not_uploaded_and_the_others_go_up(
