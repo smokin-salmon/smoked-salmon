@@ -150,7 +150,9 @@ def _rips() -> dict[str, Any]:
 def test_flacs_described_alike_are_told_apart_by_id_size_and_link(monkeypatch, capsys) -> None:
     _answers(monkeypatch, "2")
 
-    assert _choose(_rips(), edition_title="Vinyl & Rip") == 12
+    chosen = _choose(_rips(), edition_title="Vinyl & Rip")
+
+    assert chosen == 12
     lines = [line for line in capsys.readouterr().out.splitlines() if " >> " in line]
     described = "2020 / Vinyl &amp; Rip / Label / CAT1 / WEB / FLAC / Lossless"
     assert lines == [
@@ -159,11 +161,13 @@ def test_flacs_described_alike_are_told_apart_by_id_size_and_link(monkeypatch, c
     ]
 
 
-@pytest.mark.parametrize("size", [None, 0, -1, "", "big", True])
+@pytest.mark.parametrize("size", [None, 0, -1, "", "big", True, pytest.param(10**400, id="past format_size")])
 def test_a_flac_with_no_usable_size_is_listed_without_one(monkeypatch, capsys, size: object) -> None:
     _answers(monkeypatch, "1")
 
-    assert _choose(_group({**_torrent(11), "size": size}, _torrent(12))) == 11
+    chosen = _choose(_group({**_torrent(11), "size": size}, _torrent(12)))
+
+    assert chosen == 11
     assert "/ Lossless: https://tracker.test/torrents.php?torrentid=11" in capsys.readouterr().out
 
 

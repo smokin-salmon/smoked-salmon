@@ -1078,7 +1078,8 @@ async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict 
         fields = [("Torrent ID", str(t["id"]))]
         size_text = ""
         # Rips of one edition are described alike: the id, size and link tell them apart (#1298).
-        if size := numeric_id(t.get("size")):
+        # Past 64 bits it is no file size, and format_size overflows on a big enough one.
+        if (size := numeric_id(t.get("size"))) and size < 2**64:
             shown = humanfriendly.format_size(size, binary=True)
             fields.append(("Size", shown))
             size_text = f" ({shown})"
