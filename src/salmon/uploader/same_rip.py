@@ -111,7 +111,7 @@ async def source_flac_to_cite(
 
     None to stop: no FLAC was picked.
     """
-    torrent = await choose_source_flac(group, release)
+    torrent = await choose_source_flac(group, release, base_url)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"

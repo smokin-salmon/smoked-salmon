@@ -142,7 +142,10 @@ async def _only_missing(
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
     sources = held_sources(group, release.metadata)
     held_source = sources[0] if len(sources) == 1 else None
-    if len(sources) > 1 and (held_source := await choose_source_flac(group, release.metadata)) is None:
+    if (
+        len(sources) > 1
+        and (held_source := await choose_source_flac(group, release.metadata, gazelle_site.base_url)) is None
+    ):
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
         return Turn.SKIPPED

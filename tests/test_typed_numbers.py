@@ -222,8 +222,8 @@ def test_a_salmon_web_job_is_asked_again_on_a_group_url_it_cant_read(prompt) -> 
     assert len(browser.questions) == 2
 
 
-def _flacs() -> tuple[dict[str, Any], dict[str, Any]]:
-    return _group(_torrent(11), _torrent(12)), _release()
+def _flacs() -> tuple[dict[str, Any], dict[str, Any], str]:
+    return _group(_torrent(11), _torrent(12)), _release(), BASE
 
 
 @pytest.mark.parametrize("typed", ["12²", "１", "٢"])
