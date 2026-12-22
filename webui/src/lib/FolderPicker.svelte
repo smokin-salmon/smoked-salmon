@@ -340,9 +340,10 @@
    * typing pauses, again if that failed, and the answer opens it (`relist`). Not while a folder is opening.
    */
   function enter() {
+    if (loading) return
     if (complete) {
       if (shown.length === 1) void browse(shown[0].path)
-    } else if (!loading) {
+    } else {
       enteredQuery = query
       if (query !== askedQuery || query === failedQuery) void relist()
     }
