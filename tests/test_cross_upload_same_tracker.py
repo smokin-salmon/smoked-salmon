@@ -379,6 +379,31 @@ def test_conversions_beside_an_edition_filed_with_unknown_years_go_up_with_the_m
     assert "(unknown)" in run.output
 
 
+def test_no_conversions_go_up_beside_an_edition_with_no_year_label_catalogue_number_or_title(monkeypatch, dirs) -> None:
+    # Not confirmed that RED files them in that edition: refused, nothing posted.
+    album = _album(dirs.downloads / FOLDER)
+
+    def unknown_release(answer: dict[str, Any]) -> None:
+        answer["group"] = {**answer["group"], "year": 0}
+        answer["torrent"].update(
+            remastered=True, remasterYear=0, remasterRecordLabel="", remasterCatalogueNumber="", remasterTitle=""
+        )
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "--transcode", "V0"],
+        input="\n\n",
+        source="RED",
+        target="RED",
+        prepare=_holding(album, change=unknown_release),
+        transcode=_transcode,
+    )
+
+    assert run.target.posts() == []
+    assert "has no year, record label, catalogue number or title" in run.output
+
+
 def _mp3(answer: dict[str, Any]) -> None:
     answer["torrent"].update(format="MP3", encoding="320")
 

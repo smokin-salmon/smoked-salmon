@@ -819,7 +819,8 @@ def _years(
     as unknown only when its form has the marks for it: elsewhere it is a year missing, and the release is refused.
 
     Raises:
-        CrossUploadRefused: If a year is missing on SOURCE, or unknown and TARGET's form has no mark for it.
+        CrossUploadRefused: If a year is missing on SOURCE, or unknown and TARGET's form has no mark for it, or the
+            edition has no year and no record label, catalogue number or title to tell it by.
     """
     group_year = group.get("year") or None
     edition_year = torrent.get("remasterYear") or (group_year if torrent.get("remastered") is False else None)
@@ -828,6 +829,14 @@ def _years(
             raise CrossUploadRefused(f"the group has no year on {source.site_string}")
         if edition_year is None:
             raise CrossUploadRefused(f"its edition is unknown on {source.site_string}")
+    # An edition with no year and nothing else to tell it by (no label, catalogue number or title) is one nobody has
+    # confirmed the tracker files a new upload in: refused, until someone does.
+    if edition_year is None and not any(
+        torrent.get(field) for field in ("remasterRecordLabel", "remasterCatalogueNumber", "remasterTitle")
+    ):
+        raise CrossUploadRefused(
+            f"its edition on {source.site_string} has no year, record label, catalogue number or title"
+        )
     try:
         return year_fields(target, {"year": edition_year, "group_year": group_year}, new_group=True)
     except UploadRefusedError as error:

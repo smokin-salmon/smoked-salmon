@@ -1496,6 +1496,27 @@ def test_a_red_torrent_with_an_unknown_edition_year_keeps_its_groups_year() -> N
 
 
 @pytest.mark.parametrize("group_year", [0, 1965])
+def test_an_edition_with_no_year_and_nothing_else_to_tell_it_by_is_refused(group_year: int) -> None:
+    # RED's own "Unknown Release" editions: no year, label, catalogue number or title.
+    response = _filed_with_unknown_years(group_year)
+    response["torrent"].update(remasterRecordLabel="", remasterCatalogueNumber="", remasterTitle="")
+
+    with pytest.raises(CrossUploadRefused, match="has no year, record label, catalogue number or title"):
+        compile_data(response, RedApi(), RedApi())
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [{"remasterRecordLabel": "KM Records"}, {"remasterCatalogueNumber": "KMR 2049-2"}, {"remasterTitle": "Live"}],
+)
+def test_an_edition_with_no_year_but_a_label_catalogue_number_or_title_goes_through(kept: dict[str, str]) -> None:
+    response = _filed_with_unknown_years()
+    response["torrent"].update({"remasterRecordLabel": "", "remasterCatalogueNumber": "", "remasterTitle": "", **kept})
+
+    assert compile_data(response, RedApi(), RedApi())["unknown_edition_year"] is True
+
+
+@pytest.mark.parametrize("group_year", [0, 1965])
 def test_a_red_torrent_filed_with_an_unknown_year_is_refused_where_the_form_needs_one(group_year: int) -> None:
     # Not the group's year, nor a 0, sent as the edition's: OPS's form has no mark for a year nobody knows.
     with pytest.raises(CrossUploadRefused, match="OPS's upload form needs a year"):
