@@ -21,6 +21,7 @@ import msgspec
 import pytest
 from aiohttp import web
 from asyncclick.testing import CliRunner
+from helpers.album_files import hybrid_mp3s
 from helpers.checks_do_not_upload import write_lists
 from helpers.cross_upload import (
     API_KEYS,
@@ -1967,6 +1968,41 @@ def test_a_dry_run_prints_the_lossy_report_it_would_send(monkeypatch, dirs) -> N
     assert "Dry run: not reporting the torrent to RED for lossy master approval. The report:" in run.output
     page = f"{run.source.url}/torrents.php?torrentid=600011"
     assert f"  {SPECTRALS_COMMENT}\n\n  Approved as lossy on OPS: {page}" in run.output
+
+
+@pytest.mark.parametrize("approved", [False, True], ids=["not-lossy", "lossy"])
+def test_a_hybrid_web_flac_cross_uploaded_to_ops_is_reported_only_as_lossy(monkeypatch, dirs, approved: bool) -> None:
+    name = "red-torrent-web-lossy-web-approved.json"
+    album = _red_album(name, dirs.downloads)
+    _write_flac(sorted(album.glob("*.flac"))[0], rate=48000, title="One", artist="Artist")
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_red_fixture_answer(name))(source, target)
+        source.torrents[TORRENT_ID]["torrent"].update(lossyWebApproved=approved)
+
+    run = _cross_upload(
+        monkeypatch,
+        dirs,
+        [str(TORRENT_ID), "-yyy", "--transcode", "320"],
+        input="\n",
+        source="RED",
+        target="OPS",
+        prepare=prepare,
+        transcode=hybrid_mp3s(_transcode),
+    )
+
+    assert run.result.exit_code == 0, run.output
+    posts = ["POST ajax.php?action=upload"]
+    if approved:
+        posts.append("POST reportsv2.php?action=takereport")
+    # The FLAC, then its transcode.
+    assert [sent.step for sent in run.target.posts()] == posts * 2
+    assert f"and {len(posts) * 2} POST to OPS" in run.output
+    assert "approval report" not in run.output
+    if approved:
+        flac, _mp3 = run.target.reports()
+        page = f"{run.source.url}/torrents.php?torrentid={TORRENT_ID}"
+        assert flac.fields["extra"][0].rstrip() == f"{SPECTRALS_COMMENT}\n\nApproved as lossy on RED: {page}"
 
 
 def _source_has_id(torrent_id: int, album: Path):

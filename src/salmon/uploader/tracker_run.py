@@ -23,7 +23,6 @@ from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
-from salmon.uploader.hybrid_report import folder_hybrid_note
 from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
@@ -308,9 +307,6 @@ async def upload_to_tracker(
             group_link = f"{gazelle_site.base_url}/torrents.php?id={group_id}" if group_id else release.source_url
             if (folder := await _placed_album(gazelle_site, release, run)) is None:
                 return Turn.SKIPPED
-            # Read before the upload. With the spectrals checked after it, its report waits for that check's: one
-            # report for the torrent.
-            hybrid_note = folder_hybrid_note(rules, release.source, folder)
             torrent_id, group_id, torrent_path, torrent_content, url = await upload_and_report(
                 gazelle_site,
                 folder,
@@ -329,7 +325,6 @@ async def upload_to_tracker(
                 source=release.source,
                 conversion=converted_from(release.conversion, group_link),
                 torrent_notes=release.torrent_notes,
-                hybrid_note=None if run.spectrals_after else hybrid_note,
             )
 
             run.request_id = None
@@ -381,7 +376,6 @@ async def upload_to_tracker(
                     release.source_url,
                     format=release.rls_data["format"],
                     uploads=run.spectral_uploads,
-                    hybrid_note=hybrid_note,
                 )
 
         # Nothing to convert (an MP3 upload) asks nothing, nor does an upload whose group is not known.
@@ -410,8 +404,6 @@ async def upload_to_tracker(
 
                 # Execute downconversion tasks
                 before = len(run.uploaded)
-                # The user reports the FLAC by hand once its spectrals are up, and its conversions with it.
-                reports_held = run.lossy_master and run.spectral_uploads.declined(gazelle_site.site_code)
                 await execute_downconversion_tasks(
                     selected_tasks,
                     release.path,
@@ -422,7 +414,7 @@ async def upload_to_tracker(
                     release.track_data,
                     release.hybrid,
                     # Not reported without the spectrals the user would not report the FLAC without.
-                    run.lossy_master and not reports_held,
+                    run.lossy_master and not run.spectral_uploads.declined(gazelle_site.site_code),
                     run.spectral_urls,
                     run.spectral_ids,
                     run.lossy_comment,
@@ -435,7 +427,6 @@ async def upload_to_tracker(
                     max_path_length=release.max_path_length,
                     torrent_notes=release.torrent_notes,
                     placed=run.placed,
-                    reports_held=reports_held,
                 )
                 if len(run.uploaded) - before < len(selected_tasks):
                     run.failed_trackers.append(gazelle_site.site_string)

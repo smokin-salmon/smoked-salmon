@@ -11,6 +11,7 @@ from typing import Any
 
 import anyio
 import pytest
+from helpers.album_files import hybrid_mp3s, write_flac
 from helpers.uploader_dry_run import (
     RENAMED,
     _album,
@@ -19,6 +20,7 @@ from helpers.uploader_dry_run import (
     _returning_async,
     _run_up,
     _torrent_lines,
+    _transcode,
 )
 from helpers.uploader_fakes import stub_uploader
 
@@ -28,6 +30,8 @@ import salmon.uploader
 from salmon import cfg, dryrun
 from salmon.config.validations import ImageUploader, TrackerImageSettings
 from salmon.images.base import BaseImageUploader
+from salmon.tagger.audio_info import gather_audio_info
+from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader import spectrals as spectrals_module
 from salmon.uploader import tracker_run
 from salmon.uploader.spectrals import SpectralUploads, get_spectrals_path, specs_hosts_text
@@ -416,3 +420,48 @@ def test_an_albums_own_spectrals_folder_survives_the_upload_and_goes_into_the_re
     assert len(images_at_upload) == 6 and not any(images_at_upload)
     assert _left_behind(downloads, scratch) == []
     assert list(downloads.glob("spectrals_*")) == []
+
+
+# Hybrid WEB releases (#1304): reported as lossy masters only, like any other.
+
+
+@pytest.mark.parametrize(
+    ("check", "args", "answers", "reports"),
+    [
+        (_returning_async((False, None)), (), "\n", []),
+        (_returning_async((False, None)), ("-a",), "\n", []),
+        (_lossy_with_spectrals, (), "\n", ["Sourced from: "] * 3),
+        # Their comment is asked for only when the check comes after the upload.
+        (_lossy_with_spectrals, ("-a",), "\nMine\n", ["Mine\n\nSourced from: ", "Transcode of ", "Transcode of "]),
+    ],
+    ids=["not-lossy", "not-lossy-spectrals-after", "lossy", "lossy-spectrals-after"],
+)
+def test_a_hybrid_web_release_on_ops_is_reported_only_as_a_lossy_master(
+    monkeypatch, tmp_path, dirs, hosts, check, args: tuple[str, ...], answers: str, reports: list[str]
+) -> None:
+    _library, _downloads, torrents = dirs
+    _image_settings(monkeypatch)
+    monkeypatch.setattr(salmon.trackers, "tracker_list", ["OPS"])
+    monkeypatch.setattr(spectrals_module, "check_spectrals", check)  # The check after the upload
+    monkeypatch.setattr(BaseGazelleApi, "append_to_torrent_description", _returning_async())
+    album = _album(tmp_path / "seeding" / "Album")
+    write_flac(album / "02 - two.flac", rate=48000, title="Two", artist="Artist", year="2020")
+
+    run = _run_up(
+        monkeypatch,
+        album,
+        torrents,
+        args=args,
+        input=answers,
+        trackers=("OPS",),
+        check_spectrals=check,
+        gather_audio_info=gather_audio_info,
+        transcode_folder=hybrid_mp3s(_transcode),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    assert [upload["format"] for upload in _uploads(run)] == ["FLAC", "MP3", "MP3"]
+    filed = _reports(run)
+    assert len(filed) == len(reports), filed
+    assert [text[: len(start)] for text, start in zip(filed, reports, strict=True)] == reports
+    assert not any("Hybrid" in text for text in filed)

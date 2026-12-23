@@ -21,7 +21,6 @@ from salmon.trackers.base import RetryableError
 from salmon.uploader import record
 from salmon.uploader.description import generate_description, generate_t_description, with_notes
 from salmon.uploader.description_context import Conversion
-from salmon.uploader.hybrid_report import approval_comment
 from salmon.uploader.seedbox import UploadManager, warn_unmatched_normalization
 from salmon.uploader.spectrals import report_lossy_master
 
@@ -507,11 +506,8 @@ async def upload_and_report(
     override_lossy_comment: str | None = None,
     conversion: Conversion | None = None,
     torrent_notes: str | None = None,
-    *,
-    hybrid_note: str | None,
 ) -> tuple[int, int, str, Any, str]:
-    """Upload torrent and report it for approval if needed: a lossy master, or a hybrid WEB torrent the tracker
-    wants approved (hybrid_report).
+    """Upload torrent and report lossy master if needed.
 
     Args:
         gazelle_site: The tracker API instance.
@@ -532,9 +528,6 @@ async def upload_and_report(
         override_lossy_comment: Override lossy comment.
         conversion: How the folder was made from another torrent's FLAC, if it was, for its description.
         torrent_notes: The user's notes, put on top of the torrent description.
-        hybrid_note: The note of the approval report the tracker wants for the torrent as a hybrid WEB release, from
-            its own files (hybrid_report); None for none. The caller reads them, where a folder it cannot read is
-            said and skipped, and decides whether the report goes with the upload.
 
     Returns:
         Tuple of (torrent_id, group_id, torrent_path, torrent_content, url). In a dry run, what
@@ -562,15 +555,15 @@ async def upload_and_report(
     # Execute upload
     torrent_id, group_id, torrent_path, torrent_content = await prepare_and_upload(**upload_kwargs)
 
-    # One report for both reasons: a lossy master, and a hybrid WEB torrent the tracker wants approved.
-    if lossy_master or hybrid_note:
+    # Handle lossy master reporting
+    if lossy_master:
         await report_lossy_master(
             gazelle_site,
             torrent_id,
             spectral_urls,
             spectral_ids,
             source,
-            approval_comment(hybrid_note, (override_lossy_comment or lossy_comment) if lossy_master else None),
+            override_lossy_comment if override_lossy_comment else lossy_comment,
             source_url=source_url,
         )
 

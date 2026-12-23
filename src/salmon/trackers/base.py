@@ -55,9 +55,6 @@ class TagRules:
     sixteen_bit_above_48khz: Literal["", "trumpable", "refused"] = ""
     # Whether the tracker takes DSD (.dsf, .dff) as it is, as the format DSD: None when not known, and then refused.
     takes_dsd: bool | None = None
-    # Whether a WEB torrent whose files differ in bit depth or sample rate needs a lossy master approval report after
-    # its upload, saying so.
-    hybrid_web_report: bool = False
     # Whether the tracker takes a conversion whose files differ in bit depth or sample rate, as a WEB release
     # delivered so gives (#1282): None when not known, and then none is offered.
     hybrid_conversions: bool | None = None

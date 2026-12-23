@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from helpers.album_files import SILENT_MP3
+from helpers.album_files import hybrid_mp3s
 from helpers.cross_upload import (
     FOLDER,
     SESSIONS,
@@ -183,9 +183,8 @@ def test_one_torrent_id_sends_its_reads_then_one_upload_per_missing_format(
         *(f"{FOLDER} [{bitrate}]" for bitrate in uploaded),
     ]
     if uploaded:
-        # Two GETs for an upload whose answer is lost, then the run stops. A WEB release's conversion whose files
-        # differ in rate is reported on OPS: a report after each, and the two pages it redirects to.
-        assert f"at most {2 + 2 * len(uploaded)} GET and {2 * len(uploaded)} POST to OPS" in run.output
+        # Two GETs for an upload whose answer is lost, then the run stops.
+        assert f"at most 2 GET and {len(uploaded)} POST to OPS" in run.output
         assert CONFIRM in run.output
     else:
         # Nothing to upload: no question, and no failure.
@@ -361,7 +360,7 @@ def test_a_file_the_torrent_does_not_list_is_left_out_of_its_conversion_and_left
 
     async def encode(items: list[Any], bitrate: str) -> None:
         for item in items:
-            Path(item.dst).write_bytes(SILENT_MP3 + bitrate.encode() * 100)
+            Path(item.dst).write_bytes(bitrate.encode() * 100)
 
     monkeypatch.setattr(tc, "_transcode_audio_files", encode)
     run = _same_tracker(monkeypatch, dirs, [str(TORRENT_ID), "--conversions", "V0"], prepare=prepare, transcode=None)
@@ -446,6 +445,36 @@ def test_each_conversion_of_a_lossy_approved_flac_is_reported_once_quoting_it(mo
 
 
 @pytest.mark.parametrize(
+    ("torrent_id", "posts"),
+    [
+        (TORRENT_ID, ["POST ajax.php?action=upload"]),
+        # The fixture's group page labels torrent 600011 Lossy Master Approved.
+        (600011, ["POST ajax.php?action=upload", "POST reportsv2.php?action=takereport"]),
+    ],
+    ids=["not-lossy", "lossy"],
+)
+def test_a_hybrid_conversion_is_reported_only_when_its_flac_is_lossy(monkeypatch, dirs, torrent_id, posts) -> None:
+    album = _album(dirs.downloads / FOLDER, 44100, 48000)
+
+    def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
+        _put(tracker, album, torrent_id, ())
+
+    run = _same_tracker(
+        monkeypatch,
+        dirs,
+        [str(torrent_id), "-yyy", "--transcode", "320"],
+        prepare=prepare,
+        transcode=hybrid_mp3s(_transcode),
+    )
+
+    assert run.result.exit_code == 0, run.output
+    assert [sent.step for sent in run.target.posts()] == posts
+    assert f"and {len(posts)} POST to OPS" in run.output
+    assert "approval report" not in run.output
+    assert not any("Hybrid" in report.fields["extra"][0] for report in run.target.reports())
+
+
+@pytest.mark.parametrize(
     ("args", "input", "reports"),
     [(["-yyy"], "", 0), ([], "\n\n", 0), ([], "y\n\n", 1)],
     ids=["yyy", "default-no", "yes"],
@@ -519,39 +548,34 @@ def test_a_library_album_is_read_where_it_is_and_never_written(monkeypatch, dirs
     assert run.seeded == [("/seed", f"{FOLDER} [V0]")]
 
 
-def _release(tasks: int, *, lossy: bool = False, media: str = "CD") -> Release:
-    release = Release(label="1", response={}, path=Path(), data={"media": media})
+def _release(tasks: int, *, lossy: bool = False) -> Release:
+    release = Release(label="1", response={}, path=Path(), data={})
     release.tasks = [{"name": f"task {number}"} for number in range(tasks)]
     release.lossy_report = "Approved as lossy on OPS" if lossy else None
     return release
 
 
 @pytest.mark.parametrize(
-    ("site", "api_key", "tasks", "lossy", "media", "requests"),
+    ("site", "api_key", "tasks", "lossy", "requests"),
     [
         # A lost upload's lookup, then the run stops.
-        (OpsApi, "key", 2, False, "CD", (2, 2)),
+        (OpsApi, "key", 2, False, (2, 2)),
         # Each upload through the upload page, which redirects to the new torrent.
-        (OpsApi, "", 2, False, "CD", (2 + 2, 2)),
+        (OpsApi, "", 2, False, (2 + 2, 2)),
         # On RED, the upload page an upload into an existing group fills its form from, too.
-        (RedApi, "", 2, False, "CD", (2 + 2 + 2, 2)),
+        (RedApi, "", 2, False, (2 + 2 + 2, 2)),
         # A lossy report after each upload, and the two pages it redirects to.
-        (OpsApi, "key", 2, True, "CD", (2 + 2 * 2, 2 + 2)),
-        # A WEB release's conversion whose files differ in rate is reported on OPS, the same.
-        (OpsApi, "key", 2, False, "WEB", (2 + 2 * 2, 2 + 2)),
-        (RedApi, "key", 2, False, "WEB", (2, 2)),
+        (OpsApi, "key", 2, True, (2 + 2 * 2, 2 + 2)),
         # Nothing missing: nothing more is sent.
-        (OpsApi, "key", 0, False, "CD", (0, 0)),
+        (OpsApi, "key", 0, False, (0, 0)),
     ],
-    ids=["api-key", "upload-page", "red-upload-page", "lossy-report", "web-on-ops", "web-on-red", "nothing-missing"],
+    ids=["api-key", "upload-page", "red-upload-page", "lossy-report", "nothing-missing"],
 )
-def test_the_plan_counts_what_the_uploads_can_still_send(
-    site, api_key: str, tasks: int, lossy: bool, media: str, requests
-) -> None:
+def test_the_plan_counts_what_the_uploads_can_still_send(site, api_key: str, tasks: int, lossy: bool, requests) -> None:
     tracker = site()
     tracker.api_key = api_key
 
-    assert most_requests(_release(tasks, lossy=lossy, media=media), tracker) == requests
+    assert most_requests(_release(tasks, lossy=lossy), tracker) == requests
 
 
 # The user's scripts (#1225, ADR 0010)
