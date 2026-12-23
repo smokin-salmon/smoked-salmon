@@ -9,6 +9,7 @@ from urllib import parse
 
 import anyio
 import asyncclick as click
+import humanfriendly
 
 from salmon import cfg, interaction
 from salmon.common import RE_FEAT, make_searchstrs, normalize_accents, re_strip
@@ -1042,7 +1043,7 @@ def _catno_note(torrent: dict, group: dict, release: dict) -> str:
     return ""
 
 
-async def choose_source_flac(group: dict, release: dict) -> dict | None:
+async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict | None:
     """Choose the FLAC in the release's edition of an existing group that the transcodes are made from.
 
     With several matching FLACs the user picks one; -yyy stops instead of guessing.
@@ -1050,6 +1051,7 @@ async def choose_source_flac(group: dict, release: dict) -> dict | None:
     Args:
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
+        base_url: The tracker's address, for the link to each FLAC.
 
     Returns:
         The chosen torrent, or None to stop.
@@ -1069,8 +1071,21 @@ async def choose_source_flac(group: dict, release: dict) -> dict | None:
 
     click.secho(f"\nGroup {group_id} has several {wanted} torrents in this edition:", fg="yellow", bold=True)
     group_info = group.get("group") or {}
+    options = []
     for i, t in enumerate(flacs, 1):
-        click.echo(f"{i:02d} >> {describe_torrent(t, group_info)}")
+        described = describe_torrent(t, group_info)
+        url = f"{base_url}/torrents.php?torrentid={t['id']}"
+        fields = [("Torrent ID", str(t["id"]))]
+        size_text = ""
+        # Rips of one edition are described alike: the id, size and link tell them apart (#1298).
+        # Past 64 bits it is no file size, and format_size overflows on a big enough one.
+        if (size := numeric_id(t.get("size"))) and size < 2**64:
+            shown = humanfriendly.format_size(size, binary=True)
+            fields.append(("Size", shown))
+            size_text = f" ({shown})"
+        click.echo(f"{i:02d} >> {described}{size_text}: {url}")
+        card = interaction.Card(tuple(fields), link=url)
+        options.append(interaction.Option(str(i), html.unescape(described), card=card))
     if await interaction.assume_defaults():
         click.secho(
             "Not picking the FLAC the transcodes are made from with -yyy (upload.yes_all). Run without it to choose.",
@@ -1082,6 +1097,7 @@ async def choose_source_flac(group: dict, release: dict) -> dict | None:
         choice = await interaction.prompt(
             click.style(f"\nWhich one are these transcodes made from? [1-{len(flacs)}] or [a]bort", fg="magenta"),
             default="",
+            options=interaction.Options((*options, interaction.Option("a", "Abort", action=True))),
         )
         choice = choice.strip().lower()
         if choice.startswith("a"):

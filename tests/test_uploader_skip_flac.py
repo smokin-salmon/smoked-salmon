@@ -6,10 +6,13 @@ import anyio
 import pytest
 from asyncclick.testing import CliRunner
 from helpers.uploader_fakes import stub_uploader
+from helpers.webui_interaction import Browser
 
 import salmon.trackers
 import salmon.uploader
+from salmon import interaction
 from salmon.uploader import dupe_checker
+from salmon.webui.interaction import Picked, WebInteraction
 
 
 @pytest.fixture(autouse=True)
@@ -116,7 +119,7 @@ def _no_prompt(monkeypatch) -> None:
 
 
 def _choose(group: dict[str, Any], **release: Any) -> int | None:
-    chosen = anyio.run(dupe_checker.choose_source_flac, group, _release(**release))
+    chosen = anyio.run(dupe_checker.choose_source_flac, group, _release(**release), FakeSite.base_url)
     return chosen["id"] if chosen else None
 
 
@@ -137,6 +140,57 @@ def test_one_matching_flac_needs_no_prompt_with_yes_all(monkeypatch) -> None:
     monkeypatch.setattr(salmon.uploader.cfg.upload, "yes_all", True)
 
     assert _choose(_group(_torrent(13))) == 13
+
+
+def _rips() -> dict[str, Any]:
+    """Two rips of one edition, described alike; the second has no size."""
+    return _group({**_torrent(11, title="Vinyl &amp; Rip"), "size": 3 * 1024**2}, _torrent(12, title="Vinyl &amp; Rip"))
+
+
+def test_flacs_described_alike_are_told_apart_by_id_size_and_link(monkeypatch, capsys) -> None:
+    _answers(monkeypatch, "2")
+
+    chosen = _choose(_rips(), edition_title="Vinyl & Rip")
+
+    assert chosen == 12
+    lines = [line for line in capsys.readouterr().out.splitlines() if " >> " in line]
+    described = "2020 / Vinyl &amp; Rip / Label / CAT1 / WEB / FLAC / Lossless"
+    assert lines == [
+        f"01 >> {described} (3 MiB): https://tracker.test/torrents.php?torrentid=11",
+        f"02 >> {described}: https://tracker.test/torrents.php?torrentid=12",
+    ]
+
+
+@pytest.mark.parametrize("size", [None, 0, -1, "", "big", True, pytest.param(10**400, id="past format_size")])
+def test_a_flac_with_no_usable_size_is_listed_without_one(monkeypatch, capsys, size: object) -> None:
+    _answers(monkeypatch, "1")
+
+    chosen = _choose(_group({**_torrent(11), "size": size}, _torrent(12)))
+
+    assert chosen == 11
+    assert "/ Lossless: https://tracker.test/torrents.php?torrentid=11" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("pick", "chosen_id"), [("2", 12), ("a", None)])
+def test_a_salmon_web_job_is_given_each_flac_as_a_card(pick: str, chosen_id: int | None) -> None:
+    browser = Browser([Picked(picks=[pick])])
+
+    async def run() -> dict[str, Any] | None:
+        with interaction.using(WebInteraction(browser)):
+            release = _release(edition_title="Vinyl & Rip")
+            return await dupe_checker.choose_source_flac(_rips(), release, FakeSite.base_url)
+
+    chosen = anyio.run(run)
+
+    assert (chosen["id"] if chosen else None) == chosen_id
+    first, second, abort = browser.questions[0]["options"]["items"]
+    described = "2020 / Vinyl & Rip / Label / CAT1 / WEB / FLAC / Lossless"
+    assert (first["key"], first["label"], second["key"], second["label"]) == ("1", described, "2", described)
+    assert first["card"]["fields"] == [["Torrent ID", "11"], ["Size", "3 MiB"]]
+    assert first["card"]["link"] == "https://tracker.test/torrents.php?torrentid=11"
+    assert second["card"]["fields"] == [["Torrent ID", "12"]]
+    assert second["card"]["link"] == "https://tracker.test/torrents.php?torrentid=12"
+    assert (abort["key"], abort["label"], abort["action"]) == ("a", "Abort", True)
 
 
 def test_24bit_release_is_a_transcode_of_the_24bit_flac() -> None:

@@ -261,7 +261,7 @@ def test_conversions_filed_under_our_edition_are_weighed_against_it(monkeypatch,
     # (CAT1), which holds the 320.
     cat2_flac = {**WEB_FLAC, "id": 15, "remasterCatalogueNumber": "CAT2"}
 
-    async def pick_cat2(_group: dict[str, Any], _metadata: dict[str, Any]) -> dict[str, Any]:
+    async def pick_cat2(_group: dict[str, Any], _metadata: dict[str, Any], _base_url: str) -> dict[str, Any]:
         return cat2_flac
 
     async def declined(_site: Any, _source: Any, metadata: dict[str, Any]) -> dict[str, Any]:
