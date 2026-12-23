@@ -274,7 +274,7 @@ def metadata_validator_base(metadata):
                 ", ".join(i for i in artist_importances.difference(ARTIST_IMPORTANCES.values()))
             )
         )
-    # An empty year is one the release does not print: it goes up with the tracker's Unknown Year marks, not a guess.
+    # An empty year is unknown: the upload asks whether the release prints none (confirm_unknown_years), never guesses.
     if metadata["year"] in (None, ""):
         metadata["year"] = None
     else:
