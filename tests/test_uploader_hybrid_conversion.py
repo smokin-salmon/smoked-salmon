@@ -9,18 +9,31 @@ import asyncclick as click
 import pytest
 from helpers.album_files import write_flac
 from helpers.interaction_typed_sites import ask
+from helpers.uploader_dry_run import (
+    METADATA,
+    RLS_DATA,
+    _returning,
+    _returning_async,
+    _run_up,
+    _track,
+)
+from test_uploader_dry_run import (
+    image_uploads,  # noqa: F401 (a fixture)
+)
+from torf import Torrent
 
+import salmon.trackers
 from salmon import cfg, interaction
 from salmon.converter import downconverting as dc
 from salmon.converter.downconverting import BitDepth
 from salmon.converter.tiers import TierPlan
 from salmon.errors import UploadError
+from salmon.tagger import audio_info
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.trackers.ops import OpsApi
 from salmon.uploader import conversion_choice, conversion_upload
 from salmon.uploader.description import generate_t_description, upload_footer
 from salmon.uploader.description_context import downconversion
-from salmon.uploader.hybrid_report import HEAD
 
 if TYPE_CHECKING:
     from salmon.uploader.seedbox import UploadManager
@@ -119,7 +132,6 @@ def test_a_hybrid_conversion_is_made_by_its_plan_and_uploaded_as_a_hybrid(monkey
         "03. 24-192.flac": 96000,
     }
     assert upload["conversion"].sample_rates == (96000,)
-    assert upload["hybrid_note"].startswith(f"{HEAD}\n24 bit / 96 kHz: 02. 24-96.flac, 03. 24-192.flac\n")
     assert [(hybrid, conversion.sample_rates) for hybrid, conversion in described] == [(True, (96000,))]
     output = click.unstyle(capsys.readouterr().out)
     assert f"Processing: {HYBRID}\n" + "".join(f"  {line}\n" for line in LINES) in output
@@ -233,3 +245,69 @@ def test_a_hybrid_conversion_is_described_by_its_highest_resolution_and_each_tra
         f"02. Track [i](2:00)[/i] [{two_bits} bit / {two_rate / 1000} kHz]\n\n"
         f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]{commands}[/code]\n{upload_footer()}"
     )
+
+
+@pytest.mark.usefixtures("image_uploads")  # The cover goes to the fake image host
+def test_on_ops_a_hybrid_web_release_and_its_hybrid_conversion_go_up(monkeypatch, tmp_path) -> None:
+    downloads, torrents = tmp_path / "downloads", tmp_path / "torrents"
+    downloads.mkdir()
+    torrents.mkdir()
+    monkeypatch.setattr(cfg.directory, "download_directory", str(downloads))
+    monkeypatch.setattr(cfg.directory, "tmp_dir", None)
+    monkeypatch.setattr(cfg.directory, "library_dirs", [])
+    album = tmp_path / "Album"
+    formats = {"one": 88200, "two": 96000, "three": 192000}
+    for number, (title, rate) in enumerate(formats.items(), 1):
+        write_flac(album / f"0{number} - {title}.flac", bits=24, rate=rate, title=title, artist="Artist", year="2020")
+    (album / "cover.jpg").write_bytes(b"jpeg")
+    tracks = {
+        f"0{number}. {title}.flac": {**_track(number, title), "precision": 24, "sample rate": rate}
+        for number, (title, rate) in enumerate(formats.items(), 1)
+    }
+
+    async def sox(items: list[Any], bit_depth: int) -> None:
+        for item in items:
+            write_flac(Path(item.dst), bits=bit_depth, rate=item.target_rate, title="t", artist="Artist")
+
+    metadata = {**METADATA, "encoding": "24bit Lossless"}
+    monkeypatch.setattr(salmon.trackers, "tracker_list", ["OPS"])
+    monkeypatch.setattr(cfg.upload, "conversions", ["24bit", "16bit"])
+    monkeypatch.setattr(dc, "_convert_audio_files", sox)
+    run = _run_up(
+        monkeypatch,
+        album,
+        torrents,
+        input="\n",
+        trackers=("OPS",),
+        check_spectrals=_returning_async((False, None)),
+        gather_audio_info=audio_info.gather_audio_info,
+        construct_rls_data=_returning_async({**RLS_DATA, "encoding": "24bit Lossless", "source": "WEB"}),
+        get_metadata=_returning_async((metadata, None)),
+        review_metadata_with_ai=_returning_async(metadata),
+        concat_track_data=_returning(tracks),
+    )
+
+    assert run.result.exit_code == 0, run.result.output
+    # The fake group holds a 16-bit WEB FLAC in this edition: the 16-bit conversion, all at 48 kHz and so named
+    # without "(hybrid)", is a dupe risk and not made.
+    assert "DUPE RISK: this edition already has 16bit 48.0 kHz;" in run.result.output
+    # Both differ in rate, and OPS gets their two uploads and nothing more (#1304).
+    posts = [sent for sent in run.tracker.sent if sent.method == "POST"]
+    assert [sent.query.get("action") for sent in posts] == ["upload", "upload"]
+    uploads = [dict(sent.fields) for sent in posts]
+    assert [(str(Torrent.read_stream(form["file_input"][1]).source), form["bitrate"]) for form in uploads] == [
+        ("OPS", "24bit Lossless"),
+        ("OPS", "24bit Lossless"),
+    ]
+    # The conversion's own files: the faked FLACs hold no audio, so no length.
+    assert uploads[1]["release_desc"].startswith(
+        "Encode Specifics: 24 bit 96.0 kHz\n01. one [i](0:00)[/i] [24 bit / 88.2 kHz]\n"
+        "02. two [i](0:00)[/i] [24 bit / 96.0 kHz]\n03. three [i](0:00)[/i] [24 bit / 96.0 kHz]\n\n[b]Source:[/b] "
+    )
+    output = click.unstyle(run.result.output)
+    assert (
+        "Processing: 24bit 96.0 kHz (hybrid)\n"
+        "  already at 88.2 kHz, left as it is: 01. one.flac\n"
+        "  already at 96 kHz, left as it is: 02. two.flac\n"
+        "  192 kHz to 96 kHz, its own family's rate in the 88.2/96 kHz tier: 03. three.flac\n"
+    ) in output

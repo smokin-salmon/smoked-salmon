@@ -20,7 +20,6 @@ class OpsApi(BaseGazelleApi):
         max_path_length=255,
         sixteen_bit_above_48khz="refused",
         takes_dsd=False,
-        hybrid_web_report=True,
         hybrid_conversions=True,
     )
     # knowledge/tracker-rules.md (2026-12-07): the average shift over every track, peaks within 1% (the relative
