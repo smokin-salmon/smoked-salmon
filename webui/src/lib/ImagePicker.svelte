@@ -21,6 +21,7 @@
     folders: Folder[]
     images: Picture[]
     truncated: boolean
+    partial: boolean
     roots: { path: string; name: string; library: boolean }[]
   }
 
@@ -130,7 +131,7 @@
           <li class="muted">No folders or images here.</li>
         {/if}
       </ul>
-      {#if listing.truncated}
+      {#if listing.truncated || listing.partial}
         <p class="muted small">Only the first entries are listed: this folder holds more.</p>
       {/if}
     </div>

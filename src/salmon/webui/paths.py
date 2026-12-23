@@ -13,6 +13,7 @@ Ported from the fork's ``webui/validation.py`` and ``routers/browse.py``: the co
 import os
 import shutil
 import stat
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -509,6 +510,27 @@ def _changed(entry: os.DirEntry[str]) -> float:
     return max(found.st_mtime, found.st_ctime)
 
 
+def _fold(text: str) -> str:
+    """`text` as the folder browser's filter compares it: decomposed (NFD), its marks (accents) dropped, lower case.
+
+    The picker's ``fold()`` in ``webui/src/lib/FolderPicker.svelte``, step for step, so the server finds what the
+    picker would have found in the folders it was sent.
+    """
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(char for char in decomposed if not unicodedata.category(char).startswith("M")).lower()
+
+
+def filter_words(text: str) -> list[str]:
+    """The words of the folder browser's filter, folded (``_fold``); none for a blank one."""
+    return _fold(text).split()
+
+
+def matches_filter(name: str, words: list[str]) -> bool:
+    """Whether a folder's name holds every word of the filter, folded, in any order (#1292)."""
+    folded = _fold(name)
+    return all(word in folded for word in words)
+
+
 def browsable_folder(raw: str) -> str:
     """`raw` resolved, confined and checked as the folder browser does (same errors); a folder to read, not to work on.
 
@@ -523,7 +545,7 @@ def browsable_folder(raw: str) -> str:
     return path
 
 
-def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict[str, Any]:
+def listing(raw: str | None, images: bool = False, sort: str = "newest", name_filter: str = "") -> dict[str, Any]:
     """What the folder browser shows: the roots, or the folders inside one folder of a root. Changes nothing.
 
     A path in a root that is not a folder (an album an upload has removed since) lists the nearest folder above it,
@@ -536,9 +558,14 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
     folder listed says why it is not offered (``refused``) when it holds audio all the same, else null.
     At most ``MAX_LISTED`` folders are listed, out of the first
     ``MAX_SCANNED`` entries (in the order the disk gives them: a folder of more entries is not read past them);
-    ``truncated`` says when the folder holds more. The folders are sorted before that cut: ``sort`` is
+    ``truncated`` says when more were found than are listed, and ``partial`` when the folder was not read to its end, so
+    that one in it may be missed by any sort or filter. The folders are sorted before that cut: ``sort`` is
     ``"newest"`` (the default: the most recently changed or copied in first, ties by name) or ``"name"``, and
     the answer says which. The roots keep the order they are configured in, and the image files go by name.
+
+    With `name_filter`, only the folders (or roots) whose name holds each of its words (``matches_filter``) are listed,
+    picked before the sort and the cut out of all the entries scanned: a folder past the cut is found by its name
+    (#1292). A blank one lists all. The image files are not filtered.
 
     With `images`, the folder's image files are listed too (``images``, at most ``MAX_LISTED``, with their sizes):
     the regular files, not symlinks, whose name says JPEG, PNG, GIF or WebP, in no folder of .torrent files or a
@@ -551,7 +578,9 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
         raise PathRefused(400, f"Unknown sort: use one of {', '.join(SORTS)}.")
     found = roots()
     shown_roots = [root.shown() for root in found]
+    words = filter_words(name_filter)
     if not raw:
+        listed = [root for root in found if matches_filter(root.shown()["name"], words)]
         return {
             "path": None,
             "missing": None,
@@ -559,8 +588,9 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
             "library": False,
             "audio": False,
             "refused": None,
-            "folders": [{**root.shown(), "audio": False} for root in found],
+            "folders": [{**root.shown(), "audio": False} for root in listed],
             "truncated": False,
+            "partial": False,
             "sort": sort,
             "roots": shown_roots,
             **({"images": []} if images else {}),
@@ -579,7 +609,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
         raise PathRefused(404, "No such folder.")
     names: list[tuple[str, str, float]] = []
     pictures: list[tuple[str, str, int]] = []
-    truncated = False
+    partial = False
     audio = False
     # An image in a folder of .torrent files is never offered.
     offered = images and not _is_withheld(path)
@@ -587,11 +617,13 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
         with os.scandir(path) as entries:
             for seen, entry in enumerate(entries):
                 if seen >= MAX_SCANNED:
-                    truncated = True
+                    partial = True
                     break
                 if entry.name.startswith("."):
                     continue
                 if entry.is_dir(follow_symlinks=False):
+                    if words and not matches_filter(entry.name, words):
+                        continue
                     names.append((entry.name, entry.path, _changed(entry) if sort == "newest" else 0.0))
                 elif entry.is_file(follow_symlinks=False):
                     if not audio and _is_audio(entry.name):
@@ -603,10 +635,9 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
     # Sorted before the cut, so the newest folders are always inside it.
     names.sort(key=lambda item: (-item[2], item[0].lower()) if sort == "newest" else item[0].lower())
     pictures.sort(key=lambda item: item[0].lower())
-    if len(names) > MAX_LISTED or len(pictures) > MAX_LISTED:
-        truncated = True
-        names = names[:MAX_LISTED]
-        pictures = pictures[:MAX_LISTED]
+    truncated = len(names) > MAX_LISTED or len(pictures) > MAX_LISTED
+    names = names[:MAX_LISTED]
+    pictures = pictures[:MAX_LISTED]
     parent = os.path.dirname(path)
     offers = _Offers(found, path)
     selectable, refused = offers.here(path, audio)
@@ -619,6 +650,7 @@ def listing(raw: str | None, images: bool = False, sort: str = "newest") -> dict
         "refused": refused,
         "folders": [{"name": name, "path": full, "audio": offers(full)} for name, full, _ in names],
         "truncated": truncated,
+        "partial": partial,
         "sort": sort,
         "roots": shown_roots,
     }
