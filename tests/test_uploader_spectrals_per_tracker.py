@@ -11,7 +11,7 @@ from typing import Any
 
 import anyio
 import pytest
-from helpers.album_files import write_flac
+from helpers.album_files import hybrid_mp3s, write_flac
 from helpers.uploader_dry_run import (
     RENAMED,
     _album,
@@ -20,6 +20,7 @@ from helpers.uploader_dry_run import (
     _returning_async,
     _run_up,
     _torrent_lines,
+    _transcode,
 )
 from helpers.uploader_fakes import stub_uploader
 
@@ -424,16 +425,6 @@ def test_an_albums_own_spectrals_folder_survives_the_upload_and_goes_into_the_re
 # Hybrid WEB releases (#1304): reported as lossy masters only, like any other.
 
 
-async def _hybrid_transcode(path: str, bitrate: str, *_args: Any, output_dir: str | None = None, **_kw: Any) -> str:
-    """Stands in for transcode_folder: readable MP3s at the two rates LAME keeps for 44.1 and 48 kHz FLACs."""
-    folder = Path(output_dir or os.path.dirname(path), f"{os.path.basename(path)} [{bitrate}]")
-    folder.mkdir(exist_ok=True)
-    for name, header, size in (("01. one.mp3", 0x90, 417), ("02. two.mp3", 0x94, 384)):
-        frame = bytes([0xFF, 0xFB, header, 0x00]) + bytes(size - 4)
-        (folder / name).write_bytes(frame * 3 + bitrate.encode() * 100)
-    return str(folder)
-
-
 @pytest.mark.parametrize(
     ("check", "args", "answers", "reports"),
     [
@@ -465,7 +456,7 @@ def test_a_hybrid_web_release_on_ops_is_reported_only_as_a_lossy_master(
         trackers=("OPS",),
         check_spectrals=check,
         gather_audio_info=gather_audio_info,
-        transcode_folder=_hybrid_transcode,
+        transcode_folder=hybrid_mp3s(_transcode),
     )
 
     assert run.result.exit_code == 0, run.result.output

@@ -1,6 +1,7 @@
 """Small audio files and albums for tests: FLACs with no audio, written byte for byte, and silent MP3s."""
 
 import struct
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -55,3 +56,17 @@ def write_mp3(path: Path, *frames: Frame, v2_version: int = 4) -> Path:
             tags.add(frame)
         tags.save(path, v2_version=v2_version)
     return path
+
+
+def hybrid_mp3s(transcode: Callable[..., Awaitable[str]]) -> Callable[..., Awaitable[str]]:
+    """The fake transcode, its two MP3s made readable, at the 44.1 and 48 kHz LAME keeps for FLACs at those rates."""
+
+    async def transcoded(path: str, bitrate: str, *args: Any, **kwargs: Any) -> str:
+        folder = await transcode(path, bitrate, *args, **kwargs)
+        # The header and size of a silent 128 kbps frame at each rate.
+        rates = ((MP3_FRAME_HEADER, MP3_FRAME_SIZE), (bytes([0xFF, 0xFB, 0x94, 0x00]), 384))
+        for mp3, (header, size) in zip(sorted(Path(folder).glob("*.mp3")), rates, strict=True):
+            mp3.write_bytes((header + bytes(size - len(header))) * 3 + bitrate.encode() * 100)
+        return folder
+
+    return transcoded

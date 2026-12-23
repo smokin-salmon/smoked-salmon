@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from helpers.album_files import hybrid_mp3s
 from helpers.cross_upload import (
     FOLDER,
     SESSIONS,
@@ -458,19 +459,12 @@ def test_a_hybrid_conversion_is_reported_only_when_its_flac_is_lossy(monkeypatch
     def prepare(tracker: FakeTracker, _same: FakeTracker) -> None:
         _put(tracker, album, torrent_id, ())
 
-    async def transcode(path: str, bitrate: str, *args: Any, **kwargs: Any) -> str:
-        """The fake transcode, its MP3s at the two rates LAME keeps for these FLACs."""
-        folder = await _transcode(path, bitrate, *args, **kwargs)
-        frame = bytes([0xFF, 0xFB, 0x94, 0x00]) + bytes(380)
-        (Path(folder) / "02. BRAVO.mp3").write_bytes(frame * 3 + bitrate.encode() * 100)
-        return folder
-
     run = _same_tracker(
         monkeypatch,
         dirs,
         [str(torrent_id), "-yyy", "--transcode", "320"],
         prepare=prepare,
-        transcode=transcode,
+        transcode=hybrid_mp3s(_transcode),
     )
 
     assert run.result.exit_code == 0, run.output
