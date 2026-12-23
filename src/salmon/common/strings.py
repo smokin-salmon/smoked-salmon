@@ -280,18 +280,35 @@ def split_type_marker(title: object, bare: bool = True) -> TypeMarker:
     return TypeMarker(text[: match.start()], "Single" if match["type"].lower() == "single" else "EP", reason)
 
 
-def make_searchstrs(artists, album, normalize=False) -> list[str]:
+def _comparable_parts(name: str) -> tuple[str, ...]:
+    """comparable() of each re_split piece, so a joined credit ("Ann & Lee") does not match "Ann Lee"; () if empty."""
+    parts = tuple(comparable(part) for part in re_split(name))
+    return parts if parts and all(parts) else ()
+
+
+def make_searchstrs(artists, album, normalize=False, album_artist=None) -> list[str]:
     """Generate search strings from artists and album name.
 
     Args:
         artists: List of (artist_name, importance) tuples.
         album: Album name.
         normalize: Whether to normalize accents.
+        album_artist: The files' ALBUMARTIST tag, when they carry one. For a release with more
+            than three main artists, a single-name album artist matching one of them replaces
+            the album-only search.
 
     Returns:
         List of search strings.
     """
     main_artists = [a for a, i in artists if i == "main"]
+    if len(main_artists) > 3 and isinstance(album_artist, str):
+        name = album_artist.strip()
+        if (
+            ";" not in name
+            and (key := _comparable_parts(name))
+            and key in {_comparable_parts(main) for main in main_artists if isinstance(main, str)}
+        ):
+            main_artists = [name]
     album = album or ""
     # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
     album = split_type_marker(album).title
@@ -302,7 +319,11 @@ def make_searchstrs(artists, album, normalize=False) -> list[str]:
     # various_artist_threshold, which is about how a credit is written and can be set to anything. "Various" stays a
     # substring test, not names_no_artist: a wider search mostly costs noise, a narrower one can miss a group listed
     # under Various Artists.
-    if len(main_artists) > 3 or (main_artists and any("Various" in a for a in main_artists)) or len(main_artists) == 0:
+    if (
+        len(main_artists) > 3
+        or (main_artists and any("various" in a.lower() for a in main_artists))
+        or len(main_artists) == 0
+    ):
         search = re_strip(album, filter_nonscrape=False)
     elif len(main_artists) == 1:
         search = re_strip(main_artists[0], album, filter_nonscrape=False)
