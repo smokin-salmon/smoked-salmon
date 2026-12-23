@@ -26,8 +26,9 @@ from salmon.webui.jobs import JobError
 
 # The files the picker offers as images; what a file really is, the upload checks (``image_file``).
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp"})
-# Entries of one folder looked at, and folders listed, at most: a listing past them says it was cut.
-MAX_SCANNED = 5000
+# Entries of one folder looked at, and folders listed, at most: a listing past them says it was cut. A download folder
+# can hold thousands of albums, and one past the scan is never seen, whatever the sort or filter (#1292).
+MAX_SCANNED = 50_000
 MAX_LISTED = 500
 # The orders the folder browser lists folders in: the most recently changed or copied in first, or by name.
 SORTS = ("newest", "name")

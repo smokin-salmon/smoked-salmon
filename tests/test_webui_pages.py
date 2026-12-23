@@ -10,7 +10,8 @@ import os
 import shutil
 import stat
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -915,6 +916,28 @@ def test_a_folder_not_read_to_its_end_says_so(roots: Roots, monkeypatch: pytest.
         assert (await (await _browse(client)).json())["partial"] is False
 
     _with_app(test)
+
+
+def test_a_folder_past_the_five_thousandth_entry_is_listed_and_found(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #1292: the scan stopped at 5,000 entries, so a folder the disk gave after them was never seen.
+    for number in range(5001):
+        (roots.downloads / f"file {number}").touch()
+    _make(roots, "zz album")
+    real = os.scandir
+
+    @contextmanager
+    def folder_last(path: str) -> Iterator[list[os.DirEntry[str]]]:
+        # The disk's order is not ours to choose: give the folder after every file.
+        with real(path) as entries:
+            yield sorted(entries, key=lambda entry: entry.name == "zz album")
+
+    monkeypatch.setattr(paths.os, "scandir", folder_last)
+    for name_filter in ("", "album"):
+        answer = paths.listing(str(roots.downloads), name_filter=name_filter)
+        assert [f["name"] for f in answer["folders"]] == ["zz album"], name_filter
+        assert answer["partial"] is False
 
 
 @pytest.mark.parametrize(
