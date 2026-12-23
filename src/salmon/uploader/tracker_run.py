@@ -21,7 +21,7 @@ from salmon.uploader.conversion_choice import (
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
-from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
+from salmon.uploader.dupe_checker import choose_source_flac, print_torrents, year_unsure
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
 from salmon.uploader.hybrid_report import folder_hybrid_note
 from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
@@ -139,13 +139,12 @@ async def _only_missing(
     files them, and cite it as their source unless our files are not its (see same_rip).
     """
     site = gazelle_site.site_string
-    # Several held sources are asked about first: what else the edition holds is read in the one picked.
+    # Several held sources, or one that may be another edition (our release has no year), are asked about first:
+    # what else the edition holds is read in the one picked.
     sources = held_sources(group, release.metadata)
-    held_source = sources[0] if len(sources) == 1 else None
-    if (
-        len(sources) > 1
-        and (held_source := await choose_source_flac(group, release.metadata, gazelle_site.base_url)) is None
-    ):
+    ask = len(sources) > 1 or year_unsure(list(sources), group, release.metadata)
+    held_source = sources[0] if len(sources) == 1 and not ask else None
+    if ask and (held_source := await choose_source_flac(group, release.metadata, gazelle_site.base_url)) is None:
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
         return Turn.SKIPPED

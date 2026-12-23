@@ -1018,13 +1018,11 @@ def matching_torrents(group: dict, release: dict) -> list[dict]:
         return []
     year = str(release.get("year") or "")
     edition_title = comparable(release.get("edition_title"))
-    group_year = (group.get("group") or {}).get("year")
     matches = []
     for torrent in group.get("torrents") or []:
         if (torrent.get("media"), torrent.get("format"), torrent.get("encoding")) != wanted:
             continue
-        # Only an original release takes the group's year; a remaster with no year of its own matches any.
-        edition_year = str((torrent.get("remasterYear") if _is_remaster(torrent) else group_year) or "")
+        edition_year = _held_edition_year(torrent, group)
         if year and edition_year and edition_year != year:
             continue
         held_title = comparable(torrent.get("remasterTitle"))
@@ -1032,6 +1030,20 @@ def matching_torrents(group: dict, release: dict) -> list[dict]:
             continue
         matches.append(torrent)
     return matches
+
+
+def _held_edition_year(torrent: dict, group: dict) -> str:
+    """The year of a torrent's edition, "" for none. Only an original release takes the group's year."""
+    group_year = (group.get("group") or {}).get("year")
+    return str((torrent.get("remasterYear") if _is_remaster(torrent) else group_year) or "")
+
+
+def year_unsure(torrents: list[dict], group: dict, release: dict) -> bool:
+    """Whether our release has no year while one of these matching torrents' editions has one.
+
+    A release with no year matches an edition of any year, so such a match may be another edition.
+    """
+    return not release.get("year") and any(_held_edition_year(torrent, group) for torrent in torrents)
 
 
 def _catno_note(torrent: dict, group: dict, release: dict) -> str:
@@ -1046,7 +1058,8 @@ def _catno_note(torrent: dict, group: dict, release: dict) -> str:
 async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict | None:
     """Choose the FLAC in the release's edition of an existing group that the transcodes are made from.
 
-    With several matching FLACs the user picks one; -yyy stops instead of guessing.
+    With several matching FLACs, or a release with no year matching a FLAC of an edition with one, the user picks
+    one; -yyy stops instead of guessing.
 
     Args:
         group: The group, as the tracker's torrentgroup API returns it.
@@ -1066,12 +1079,20 @@ async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict 
             bold=True,
         )
         return None
-    if len(flacs) == 1:
+    if len(flacs) == 1 and not year_unsure(flacs, group, release):
         return flacs[0]
 
-    click.secho(f"\nGroup {group_id} has several {wanted} torrents in this edition:", fg="yellow", bold=True)
     group_info = group.get("group") or {}
     options = []
+    if year_unsure(flacs, group, release):
+        # With no year of ours, a FLAC of any year matches: it may be another edition, so the user says which.
+        click.secho(
+            f"\nThis release has no year, so it matches group {group_id}'s {wanted} torrents of any year:",
+            fg="yellow",
+            bold=True,
+        )
+    else:
+        click.secho(f"\nGroup {group_id} has several {wanted} torrents in this edition:", fg="yellow", bold=True)
     for i, t in enumerate(flacs, 1):
         described = describe_torrent(t, group_info)
         url = f"{base_url}/torrents.php?torrentid={t['id']}"
