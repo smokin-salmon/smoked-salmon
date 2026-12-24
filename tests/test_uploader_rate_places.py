@@ -121,7 +121,11 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("", "Artist - Converted from vinyl [24-96]", "", "lower", 96000),
         ("", "Artist - Where I'm Coming From [24-96]", "", "lower", 96000),
         ("", "Artist - Where I'm Coming From [24-192]", "", "upper", 192000),
+        # A bracket within what is said of the source, its rate still to come.
+        ("", "Artist - Album", "Resampled from WEB (2020) 24bit/96kHz", None, None),
+        ("", "Artist - Album (Resampled from WEB [2020] 24bit/96kHz)", "", None, None),
         # Its own rate, after a bracket that says what it was made from.
+        ("", "Artist - Album [Resampled from WEB (2020)] 24bit 96kHz", "", "lower", 96000),
         ("", "Artist - Album (Downsampled from DSD) 24bit 48kHz", "", "lower", 48000),
         ("", "Artist - Album (Resampled from DSD) 24bit 96kHz", "", "lower", 96000),
         # Words of an album's title that only look like it.

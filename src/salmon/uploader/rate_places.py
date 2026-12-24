@@ -173,7 +173,9 @@ _JUST_BEFORE_A_SOURCES_RATE = re.compile(rf"(?:\bfrom|{_CONVERSION}\s+of|\bsourc
 _JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
     rf"(?:{_MADE}\s+from|{_CONVERSION}\s+of|\bsources?\s*:){_FILLERS}", re.IGNORECASE
 )
-_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
+# Up to the rate, whole brackets included ("from WEB (2020)"), but not past the end of the bracket it is said in.
+_TO_THE_END = r"(?:[^][(){}]|\([^()]*\)|\[[^][]*\]|\{[^{}]*\})*$"
+_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b){_TO_THE_END}", re.IGNORECASE)
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
