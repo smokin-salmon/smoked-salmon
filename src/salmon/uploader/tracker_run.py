@@ -67,6 +67,8 @@ class ReleaseToUpload:
     torrent_notes: str | None = None  # The user's notes for the top of every torrent description
     # The audio files of the folder the user gave, as given (see given_files.given_audio_files): None if unreadable.
     given_files: dict[str, int] | None = None
+    # The same, for the sample rate: None when the user's script changed them (see given_files.still_as_given).
+    files_at_our_rate: dict[str, int] | None = None
     # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
     own_source: bool = False
 
@@ -146,7 +148,7 @@ async def _only_missing(
     """
     site = gazelle_site.site_string
     rules = tag_rules(gazelle_site)
-    ours = at_rate(release.metadata, release.track_data, release.given_files)
+    ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
     # Asks nothing on the first tracker, where the album's own format was settled before the user's script.
     group = await settle_rates(gazelle_site, group, ours, [own_format(ours)])
     # Several held sources are asked about first: what else the edition holds is read in the one picked.

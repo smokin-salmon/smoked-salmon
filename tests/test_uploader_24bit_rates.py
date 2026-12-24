@@ -320,6 +320,47 @@ def test_a_full_group_with_our_very_files_is_a_dupe_whatever_rate_it_names(monke
     assert "Not a dupe" not in output
 
 
+def test_our_very_files_are_named_after_the_review_when_the_search_row_could_not_tell(monkeypatch, tmp_path) -> None:
+    # The row lists no files, so its title alone counts, and the pick is no answer about our own files.
+    ours = flac24(11, "[24-96]", remasterTitle="24-96", fileList=album_file_list())
+    tracker = TwoSites({"RED": [ours]})
+    run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED",), yes_all=False, input="1\n" + "\n" * 20)
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    before, asked_again, after = output.partition("The reviewed edition is already in group")
+    assert "Not a dupe: this edition's" in before
+    assert asked_again
+    assert "DUPE RISK: this edition already has 2020" in after
+
+
+@pytest.mark.parametrize(
+    ("trackers", "found"),
+    [(("RED",), False), (("RED",), True), (("RED", "OPS"), True)],
+    ids=["group typed", "only what is missing", "only what is missing, later"],
+)
+def test_a_torrent_of_the_files_a_script_then_resampled_is_not_at_our_rate(
+    monkeypatch, tmp_path, trackers: tuple[str, ...], found: bool
+) -> None:
+    # Ours is the 24/96 that pre_upload made of the 24/192 the edition holds.
+    script = Script(
+        tmp_path / "resample.py", "for flac in folder.rglob('*.flac'): flac.write_bytes(flac.read_bytes() + b'96')"
+    )
+    configure(monkeypatch, pre_upload=script.command)
+    tracker = TwoSites({trackers[-1]: [flac24(12, "[24-192]", fileList=album_file_list())]})
+    tracker._found = found
+    picked = "1" if found else str(GROUP_ID)
+    run = up_24bit(
+        monkeypatch, tmp_path, tracker, trackers=trackers, rate=96000, yes_all=False, input=picked + "\n" * 30
+    )
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert len(script.runs) == 1
+    assert found or "DUPE RISK: this edition already has 2020" not in output  # A search row can't tell
+    assert _uploads(run.tracker, trackers[-1]) == [HI_RES, *THE_REST]
+
+
 def test_a_full_group_names_the_flac_at_another_rate_as_no_dupe(monkeypatch, tmp_path) -> None:
     tracker = TwoSites({"RED": [AT_96]})
     # A group id typed at the search: its question is asked from the group itself.

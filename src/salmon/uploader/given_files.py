@@ -34,6 +34,12 @@ def given_audio_files(path: str) -> dict[str, int] | None:
     return given
 
 
+def still_as_given(given: dict[str, int] | None, path: str) -> dict[str, int] | None:
+    """The files given, when the audio at path is still theirs; None when the user's pre_upload script changed it: it
+    may have resampled them, and a torrent of the files as given is then not at the rate of ours."""
+    return given if given is not None and given_audio_files(path) == given else None
+
+
 def rip_differences(given: dict[str, int] | None, torrent: dict[str, Any]) -> list[str]:
     """How the given audio files differ from the torrent's: none when they are its files.
 

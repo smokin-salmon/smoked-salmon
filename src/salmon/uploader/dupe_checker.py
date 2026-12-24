@@ -853,8 +853,10 @@ async def recheck_edition(
         )
         return group_id, {}
     rules = tag_rules(gazelle_site)
-    group = with_our_files_settled(group, release, rules)
+    # As the pick's search row gave them: it lists no files, so it can't have named a torrent of our very files that
+    # gives another rate.
     named = {torrent.get("id") for torrent in held_in_group(group, weighed_against, rules=rules)}
+    group = with_our_files_settled(group, release, rules)
     held = held_in_group(group, release, rules=rules)
     # The fetched group's own id, so the row is found and not fetched again.
     group_id_fetched = group["groupId"]

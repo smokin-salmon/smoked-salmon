@@ -87,6 +87,9 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # So may a name's, when it speaks of a conversion. "From" or "Original" alone is any album's title.
         ("", "Artist - Album", "Downconverted from 24bit/192kHz", None, None),
         ("", "Artist - Album", "Remastered from the 24bit/192kHz transfer", None, None),
+        ("", "Artist - Album", "Remastered from the 192kHz/24bit transfer", None, None),
+        ("", "Artist - Album", "24bit/192kHz downconversion", None, None),
+        ("", "Artist - Album", "SRC of 24bit/192kHz", None, None),
         ("", "Artist - Album (resampled, 24bit 192kHz) [FLAC]", "", None, None),
         ("", "Artist - Album", "Source: 24bit/192kHz", None, None),
         ("", "Artist - Album (Downsampled) [24-96]", "", "lower", 96000),

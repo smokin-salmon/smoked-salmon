@@ -56,6 +56,7 @@ def at_rate(
 ) -> dict[str, Any]:
     """The release with the highest rate of its files as sample_rate, for the checks of what an edition holds, and with
     the audio files the user gave (given_files.given_audio_files): a held torrent that lists the same is at that rate.
+    None when they are no longer the files the rate was read from (given_files.still_as_given).
 
     Added where the release is handed to a check, not kept in its metadata: the manual metadata editor shows that as
     JSON, where a rate could be changed or dropped.
@@ -152,8 +153,8 @@ _SPEAKS_OF_A_SOURCE = re.compile(
 
 # The same of a name, where "from", "original" and "source" are also any album's words.
 _NAMES_A_SOURCE = re.compile(
-    r"(?:down|up|re)-?\s?sampl|convert|\bsox\b|r8brain|dither|\bsources?\s*:"
-    r"|\bfrom\s+(?:(?:the|an?|original)\s+)*(?=(?:24|32|176|192)\b|(?:24|32)[- ]?bit)",
+    r"(?:down|up|re)-?\s?sampl|convert|conversion|\bsrc\b|\bsox\b|r8brain|dither|\bsources?\s*:"
+    r"|\bfrom\s+(?:(?:the|an?|original)\s+)*(?:24|32|176|192)(?!\d)",
     re.IGNORECASE,
 )
 

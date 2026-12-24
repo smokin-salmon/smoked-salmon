@@ -61,7 +61,7 @@ from salmon.uploader.dupe_checker import (
     recheck_edition,
     resolve_existing_group,
 )
-from salmon.uploader.given_files import given_audio_files
+from salmon.uploader.given_files import given_audio_files, still_as_given
 from salmon.uploader.given_images import parse_spectral_urls, track_refusal, url_refusal
 from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for, rip_logs_after_script
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
@@ -819,6 +819,7 @@ async def _upload_staged(  # noqa: C901
     if not source:
         source = await _prompt_source(detect_source(path))
     audio_info = gather_audio_info(path)
+    files_at_our_rate = still_as_given(given_files, path)
     hybrid = check_hybrid(audio_info)
     # Before any tag is rewritten: standardize_tags saves a file whose tags use an alias. Printed further down.
     # A salmon conversion carries its source's tags, which describe the source's audio, not its own: no news.
@@ -901,7 +902,7 @@ async def _upload_staged(  # noqa: C901
                         group_fetch,
                         group_id,
                         dupe_searchstrs,
-                        at_rate(rls_data, audio_info, given_files),
+                        at_rate(rls_data, audio_info, files_at_our_rate),
                         flac_group=flac_group,
                         reachable=reachable,
                         rip_logs=rip_logs,
@@ -946,7 +947,7 @@ async def _upload_staged(  # noqa: C901
             )
 
             # The release as an edition's formats are weighed against it: with its files and their sample rate (#1300).
-            ours = at_rate(metadata, audio_info, given_files)
+            ours = at_rate(metadata, audio_info, files_at_our_rate)
             # Before anything is made or sent for the first tracker: its group, spectrals, cover and upload.
             first_listed = (
                 search_failed
@@ -1090,6 +1091,7 @@ async def _upload_staged(  # noqa: C901
             remove_downloaded_cover_image=remove_downloaded_cover_image,
             torrent_notes=torrent_notes,
             given_files=given_files,
+            files_at_our_rate=files_at_our_rate,
             own_source=own_source,
         )
         # Where the first tracker refused it: it follows the upload into a later tracker's folder (album_follows).
