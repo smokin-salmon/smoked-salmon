@@ -272,6 +272,25 @@ def test_transcodes_only_asks_which_flac_when_each_is_another_edition(monkeypatc
     assert _uploads(run.tracker, "RED") == []
 
 
+def test_a_rate_still_rules_out_a_flac_within_its_edition(monkeypatch, tmp_path) -> None:
+    held = [AT_96, AT_192, flac24(14, "[24-192]", remasterCatalogueNumber="CAT2")]
+    run = _transcodes_only(monkeypatch, tmp_path, *held, yes_all=False, input="\n\n\na\n")
+
+    output = run.result.output
+    assert "Which one are these transcodes made from? [1-2]" in output
+    choices = [line for line in output.splitlines() if ">> 2020" in line]
+    assert [line.rpartition("=")[2] for line in choices] == ["12", "14"]
+
+
+def test_a_torrent_of_our_very_files_settles_the_edition_too(monkeypatch, tmp_path) -> None:
+    ours = flac24(11, "[24-192]", fileList=album_file_list())
+    run = _transcodes_only(monkeypatch, tmp_path, ours, CAT2_AT_96, yes_all=True)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert "Not picking the FLAC" not in run.result.output
+    assert "torrentid=11" in run.result.output.split("Not uploading the FLAC: transcoding from")[1].splitlines()[0]
+
+
 def test_a_flac_at_another_rate_is_never_called_the_same_rip(monkeypatch, tmp_path) -> None:
     run = _transcodes_only(monkeypatch, tmp_path, AT_96, yes_all=False, input="\n" * 20)
 

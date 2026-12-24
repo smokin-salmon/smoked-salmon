@@ -165,12 +165,15 @@ _CONVERTED = re.compile(
 _UPSAMPLED = re.compile(r"\bup-?\s?(?:sampl|conver)", re.IGNORECASE)
 _DOWNSAMPLED = re.compile(r"\bdown-?\s?(?:sampl|conver)", re.IGNORECASE)
 # What leads to the rate of a source: "Remastered from the", "Source:", "Conversion of"; within the same words also
-# "Resampled from WEB", not "Converted from DSD to".
+# "Resampled from WEB", not "Converted from DSD to". Before a bracket "from" alone may end an album's title.
 _CONVERSION = r"\b(?:(?:re|up|down)-?\s?sampl(?:ed|ing)|(?:(?:up|down)-?\s?)?conver(?:ted|ting|sion)|src)"
-_JUST_BEFORE_A_SOURCES_RATE = re.compile(
-    rf"(?:\bfrom|{_CONVERSION}\s+of|\bsources?\s*:)\s*(?:(?:the|an?|original)\s+)*$", re.IGNORECASE
+_MADE = rf"(?:{_CONVERSION}|\b(?:made|taken|sourced|ripped|rips?|(?:re)?mastered|transfer(?:red|s)?))"
+_FILLERS = r"\s*(?:(?:the|an?|original)\s+)*$"
+_JUST_BEFORE_A_SOURCES_RATE = re.compile(rf"(?:\bfrom|{_CONVERSION}\s+of|\bsources?\s*:){_FILLERS}", re.IGNORECASE)
+_JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
+    rf"(?:{_MADE}\s+from|{_CONVERSION}\s+of|\bsources?\s*:){_FILLERS}", re.IGNORECASE
 )
-_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)", re.IGNORECASE)
+_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
@@ -234,7 +237,7 @@ def _is_a_sources(match: re.Match[str]) -> bool:
     before, _after, bracketed = _around(match)
     if bracketed and not before.strip():
         line, _rest = _line_around(match)
-        return bool(_JUST_BEFORE_A_SOURCES_RATE.search(line.rstrip()[:-1]))
+        return bool(_JUST_BEFORE_A_SOURCES_BRACKET.search(line.rstrip()[:-1]))
     return bool(_JUST_BEFORE_A_SOURCES_RATE.search(before) or _CONVERSION_FROM.search(before))
 
 
@@ -342,5 +345,5 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
     if _may_be_its_sources(mentions) or (not mentions and _SPEAKS_OF_A_SOURCE.search(description)):
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     if mentions and all(map(_is_a_sources, mentions)):
-        return Reading(place_of_rate(max(own)), None, f"it was downsampled from {_listed(own)} kHz")
+        return Reading(place_of_rate(max(own)), None, f"it says it was downsampled, and names {_listed(own)} kHz")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

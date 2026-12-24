@@ -12,9 +12,15 @@ import asyncclick as click
 
 from salmon import interaction
 from salmon.trackers.base import TagRules
-from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent, filed_edition, matching_torrents
+from salmon.uploader.dupe_checker import (
+    choose_source_flac,
+    describe_torrent,
+    filed_edition,
+    held_in_group,
+    matching_torrents,
+)
 from salmon.uploader.given_files import rip_differences, with_our_files_settled
-from salmon.uploader.rate_places import our_place, read_place
+from salmon.uploader.rate_places import is_settled, our_place, read_place
 
 # How many differences are named; the rest are counted.
 SHOWN_DIFFERENCES = 3
@@ -66,6 +72,21 @@ async def cites_held_flac(
     return same
 
 
+def _to_choose_from(group: dict[str, Any], release: dict[str, Any], rules: TagRules | None) -> dict[str, Any]:
+    """The group with the FLACs the user may pick from.
+
+    The transcodes are filed in the edition of the one picked, so a FLAC at another rate than ours is left out only
+    when its own edition, as the site files it, has one that can be ours, or when a torrent of our very files tells the
+    edition. A group with no FLAC that can be ours keeps them all.
+    """
+    can_be_ours = held_in_group(group, release, rules=rules)
+    if any(is_settled(torrent) for torrent in can_be_ours):
+        return {**group, "torrents": can_be_ours}
+    editions = {filed_edition(torrent, group) for torrent in can_be_ours}
+    others = [t for t in matching_torrents(group, release) if filed_edition(t, group) not in editions]
+    return {**group, "torrents": [t for t in group.get("torrents") or [] if t in can_be_ours or t in others]}
+
+
 async def source_flac_to_cite(
     group: dict[str, Any],
     release: dict[str, Any],
@@ -80,9 +101,8 @@ async def source_flac_to_cite(
     """
     # Before the choice, which leaves out a FLAC at another rate: one of our very files stays in it.
     group = with_our_files_settled(group, release, rules)
-    # The transcodes are filed in the edition of the FLAC picked: a rate rules out one of that edition, never another.
-    editions = {filed_edition(torrent, group) for torrent in matching_torrents(group, release)}
-    torrent = await choose_source_flac(group, release, base_url, rules=rules if len(editions) == 1 else None)
+    # Without the rules: the rates have ruled out what they can.
+    torrent = await choose_source_flac(_to_choose_from(group, release, rules), release, base_url, rules=None)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"
