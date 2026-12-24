@@ -18,6 +18,7 @@ from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.file_list import file_list
 from salmon.common.files import get_audio_files, is_apple_double
 from salmon.errors import UploadError
+from salmon.trackers.base import TagRules
 from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent
 
 # How many differences are named; the rest are counted.
@@ -105,13 +106,18 @@ async def cites_held_flac(
 
 
 async def source_flac_to_cite(
-    group: dict[str, Any], release: dict[str, Any], given: dict[str, int] | None, base_url: str
+    group: dict[str, Any],
+    release: dict[str, Any],
+    given: dict[str, int] | None,
+    base_url: str,
+    *,
+    rules: TagRules | None = None,
 ) -> tuple[dict[str, Any], bool] | None:
     """The FLAC of the edition the transcodes are filed against (see choose_source_flac), and whether they cite it.
 
     None to stop: no FLAC was picked.
     """
-    torrent = await choose_source_flac(group, release, base_url)
+    torrent = await choose_source_flac(group, release, base_url, rules=rules)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"

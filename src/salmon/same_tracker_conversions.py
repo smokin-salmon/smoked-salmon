@@ -39,7 +39,7 @@ from salmon.cross_upload import (
 from salmon.cross_upload_files import SourceFiles, left_out_note
 from salmon.placement import PlacedFolders
 from salmon.trackers.base import BaseGazelleApi
-from salmon.uploader.conversion_choice import downconversion_format
+from salmon.uploader.conversion_choice import downconversion_format, upload_format
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.dupe_checker import filed_edition
 from salmon.uploader.held_edition import site_edition
@@ -203,9 +203,14 @@ async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGaze
     each held one; a release with none missing says so here.
     """
     group = await site.torrentgroup(int(release.group["id"]))
-    formats = {task["name"]: downconversion_format(task) for task in tasks}
+    formats = {task["name"]: upload_format(task) for task in tasks}
     holdings = edition_holdings(
-        group, _edition(release), formats, source={"id": release.torrent["id"]}, same_edition=True
+        group,
+        _edition(release),
+        formats,
+        source={"id": release.torrent["id"]},
+        same_edition=True,
+        rules=site.TAG_RULES,
     )
     held = {holding.name: holding.torrent for holding in holdings.conversions if holding.torrent is not None}
     missing = [task for task in tasks if task["name"] not in held]

@@ -25,6 +25,9 @@ _PLACES: dict[int, Place] = {
 }
 
 
+PLACE_NAMES: dict[Place, str] = {"lower": "96 kHz or below", "upper": "176.4 or 192 kHz"}
+
+
 def place_of_rate(rate: int | None) -> Place | None:
     """The place of a 24-bit FLAC at this rate (Hz); None for a rate no place names."""
     return _PLACES.get(rate or 0)
@@ -76,6 +79,21 @@ def could_replace(ours: int, held: int | None, media: str | None) -> bool:
     if held in (44100, 48000) and ours in (88200, 96000):
         return True
     return media in _BETTER_IN_PLACE.get((held or 0, ours), ())
+
+
+def rate_note(torrent: Mapping[str, Any], release: Mapping[str, Any], rules: TagRules | None) -> str:
+    """What to add after a torrent named as holding our release's format: its rate, and whether ours could replace it,
+    or why it counts although its rate is not known. "" when rates make no difference."""
+    if our_place(release, rules) is None:
+        return ""
+    place, rate, reason = read_place(torrent)
+    if place is None:
+        return f", which counts as the same format: {reason}"
+    note = f", at {rate / 1000:g} kHz" if rate else f", at {PLACE_NAMES[place]}"
+    if not could_replace(release["sample_rate"], rate, media := torrent.get("media")):
+        return note
+    official = " if the store sells it so" if media == "WEB" else ""
+    return f"{note} (yours could replace it{official}; salmon doesn't do that)"
 
 
 # Not a field of any tracker's: the reading the user, or their own files, gave of a torrent.

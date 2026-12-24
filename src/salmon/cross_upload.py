@@ -70,8 +70,8 @@ from salmon.uploader import (
 )
 from salmon.uploader.conversion_choice import (
     conversion_kind,
-    downconversion_format,
     get_downconversion_options,
+    upload_format,
     validate_conversions,
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
@@ -1714,8 +1714,10 @@ async def _upload_conversions(
     tasks = release.tasks
     if existing_group:
         group = await target.torrentgroup(group_id)
-        formats = {task["name"]: downconversion_format(task) for task in tasks}
-        held = held_formats(group, edition, {"id": torrent_id}, formats, same_edition=flac_uploaded)
+        formats = {task["name"]: upload_format(task) for task in tasks}
+        held = held_formats(
+            group, edition, {"id": torrent_id}, formats, same_edition=flac_uploaded, rules=target.TAG_RULES
+        )
         for name in sorted(held):
             click.secho(f"Not uploading {name}: the group already has it in this edition.", fg="yellow")
         tasks = [task for task in tasks if task["name"] not in held]

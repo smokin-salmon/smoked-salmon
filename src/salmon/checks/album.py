@@ -255,7 +255,7 @@ async def _dupe_row(tracker: str, release: dict[str, Any]) -> Row:
     finally:
         await site.close()
     try:
-        return verdicts.dupe_row(tracker, release, results)
+        return verdicts.dupe_row(tracker, release, results, rules=site.TAG_RULES)
     except (AttributeError, KeyError, TypeError) as e:
         # A result that is not a group as a search gives one, such as null or a group whose torrents are not a list.
         return verdicts.dupe_error_row(tracker, f"unexpected answer ({e!r})")

@@ -63,6 +63,11 @@ class TagRules:
     splits_24bit_by_rate: bool = False
 
 
+def tag_rules(site: Any) -> TagRules:
+    """The tracker's rules: those of a stand-in site that has none are the defaults."""
+    return getattr(site, "TAG_RULES", TagRules())
+
+
 # What _request prints goes here instead while hold_request_messages() is active: a request
 # sent in the background must not print over a prompt the user is answering meanwhile.
 _held_request_messages: ContextVar[list[tuple[str, dict[str, Any]]] | None] = ContextVar(

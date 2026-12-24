@@ -1,13 +1,15 @@
 """Upload only what a tracker's edition is missing (#1169): which of our formats the edition already holds."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Any
 
 import asyncclick as click
 
 from salmon.trackers.base import TagRules
-from salmon.uploader.conversion_choice import downconversion_format, get_downconversion_options, wanted_conversions
+from salmon.uploader.conversion_choice import get_downconversion_options, upload_format, wanted_conversions
 from salmon.uploader.dupe_checker import describe_torrent, filed_edition, held_in_group
+from salmon.uploader.rate_places import PLACE_NAMES, UploadFormat, at_rate, our_place, rate_note, read_place
 
 
 @dataclass(frozen=True)
@@ -17,6 +19,8 @@ class Holding:
     name: str
     torrents: tuple[dict[str, Any], ...]
     reason: str
+    # It counts as held only for want of a sample rate: no torrent holding it is known to be at a rate like ours.
+    unsure: bool = False
 
     @property
     def torrent(self) -> dict[str, Any] | None:
@@ -54,33 +58,42 @@ def _torrent_id(torrent: dict[str, Any]) -> str | None:
     return str(torrent["id"]) if torrent.get("id") is not None else None
 
 
-def _source_reason(shown: dict[str, Any], source_id: str | None, group_info: dict[str, Any]) -> str:
-    """Why the source's format is held: the source as listed, or as given when the listing lacks it."""
-    if all(shown.get(key) for key in ("media", "format", "encoding")):
-        return f"this edition has {describe_torrent(shown, group_info)}"
-    # held_formats' callers may pass an id alone, of a torrent the listing given does not have.
-    return f"torrent {source_id} is the source"
+def _held_by(
+    name: str,
+    torrents: tuple[dict[str, Any], ...],
+    release: dict[str, Any],
+    group_info: dict[str, Any],
+    rules: TagRules | None,
+) -> Holding:
+    """The holding of a format these torrents hold, named by one known to be at a rate like ours when there is one."""
+    known = next((torrent for torrent in torrents if read_place(torrent).place is not None), None)
+    shown = known or torrents[0]
+    reason = f"this edition has {describe_torrent(shown, group_info)}{rate_note(shown, release, rules)}"
+    return Holding(name, torrents, reason, unsure=known is None and our_place(release, rules) is not None)
 
 
 def edition_holdings(
     rset: dict[str, Any],
     release: dict[str, Any],
-    conversions: dict[str, tuple[str, str]],
+    conversions: Mapping[str, tuple[str, str] | UploadFormat],
     wanted: frozenset[str] | None = None,
     source: dict[str, Any] | None = None,
     *,
     same_edition: bool = True,
+    rules: TagRules | None = None,
+    source_is_ours: bool = True,
 ) -> EditionHoldings:
     """Decide, for the source and each conversion, whether the release's edition in the group already holds it.
 
     The one place that decides it, for uploading only what is missing, --skip-flac-upload and cross-upload's
     conversions (held_formats). It reads only the group listing given and sends no request. The match is
-    held_in_group's: the edition's year and edition title, media, format and encoding.
+    held_in_group's: the edition's year and edition title, media, format and encoding, and for a 24-bit FLAC its
+    sample rate where the tracker's rules tell them apart (#1300).
 
     Args:
         rset: The group listing, a search row or a torrentgroup response.
-        release: Our release, with its source, format, encoding, year and edition title.
-        conversions: The format and encoding of each conversion offered, by name.
+        release: Our release, with its source, format, encoding, year and edition title, and its sample rate (at_rate).
+        conversions: The format and encoding of each conversion offered, by name, and its sample rate when known.
         wanted: The names of the conversions the run makes by default; None: all of them.
         source: The FLAC the conversions are made from and filed as transcodes of: the held torrent picked among
             several, our FLAC just uploaded, or the one --skip-flac-upload transcodes. It is the source, and never
@@ -88,6 +101,9 @@ def edition_holdings(
             site files it (catalogue number included). None, or not in the group: every match counts.
         same_edition: Whether the conversions are filed under the source's edition. False: every match counts,
             the source's own torrent aside.
+        rules: The tracker's rules. None: any 24-bit FLAC is the same format.
+        source_is_ours: Whether the source is our own rip. One that is not can hold the 24-bit FLAC we would make: the
+            edition's 24/96, when ours is a 24/192. Only where rates are told apart: elsewhere the source never does.
 
     Returns:
         Each decision with its reason, the source's first.
@@ -98,32 +114,89 @@ def edition_holdings(
     placed = next((t for t in rset.get("torrents") or [] if _torrent_id(t) == source_id), None) if source_id else None
     filed_under = filed_edition(placed, rset) if placed is not None and same_edition else None
 
-    def decide(name: str, fmt: str, encoding: str) -> Holding:
+    def decide(name: str, target: UploadFormat) -> Holding:
+        ours = {**release, **target._asdict()}
+        source_may_hold = not source_is_ours and our_place(ours, rules) is not None
         held = tuple(
             torrent
-            for torrent in held_in_group(rset, {**release, "format": fmt, "encoding": encoding})
-            if (source_id is None or _torrent_id(torrent) != source_id)
+            for torrent in held_in_group(rset, ours, rules=rules)
+            if (source_id is None or _torrent_id(torrent) != source_id or source_may_hold)
             and (filed_under is None or filed_edition(torrent, rset) == filed_under)
         )
         if held:
-            return Holding(name, held, f"this edition has {describe_torrent(held[0], group_info)}")
-        return Holding(name, (), f"no torrent of this edition is {release.get('source')} / {fmt} / {encoding}")
+            return _held_by(name, held, ours, group_info, rules)
+        wanted_format = f"{release.get('source')} / {target.format} / {target.encoding}"
+        at = f" at {PLACE_NAMES[place]}" if (place := our_place(ours, rules)) else ""
+        return Holding(name, (), f"no torrent of this edition is {wanted_format}{at}")
+
+    def decide_source() -> Holding:
+        if source is None:
+            fmt, encoding = release.get("format") or "", release.get("encoding") or ""
+            return decide("source", UploadFormat(fmt, encoding, release.get("sample_rate")))
+        shown = placed or source
+        if all(shown.get(key) for key in ("media", "format", "encoding")):
+            return replace(_held_by("source", (shown,), release, group_info, rules), torrents=(source,))
+        # held_formats' callers may pass an id alone, of a torrent the listing given does not have.
+        return Holding("source", (source,), f"torrent {source_id} is the source")
 
     return EditionHoldings(
-        source=(
-            decide("source", release.get("format") or "", release.get("encoding") or "")
-            if source is None
-            else Holding("source", (source,), _source_reason(placed or source, source_id, group_info))
+        source=decide_source(),
+        conversions=tuple(
+            decide(name, target if isinstance(target, UploadFormat) else UploadFormat(*target))
+            for name, target in conversions.items()
         ),
-        conversions=tuple(decide(name, fmt, encoding) for name, (fmt, encoding) in conversions.items()),
         wanted=wanted,
     )
 
 
-def held_sources(group: dict[str, Any], release: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+def held_sources(
+    group: dict[str, Any], release: dict[str, Any], rules: TagRules | None = None
+) -> tuple[dict[str, Any], ...]:
     """The torrents of the release's edition in the group that hold its format. With any, uploading only what is missing
     leaves the album itself out."""
-    return edition_holdings(group, release, {}).source.torrents
+    return edition_holdings(group, release, {}, rules=rules).source.torrents
+
+
+def _held_conversions(
+    group: dict[str, Any],
+    release: dict[str, Any],
+    source_flac: dict[str, Any],
+    rls_data: dict[str, Any],
+    track_data: dict[str, Any],
+    *,
+    same_edition: bool = False,
+    rules: TagRules | None = None,
+    source_is_ours: bool = True,
+) -> set[str]:
+    """The names of the conversions offered for this release that its edition in the group already holds.
+
+    One that counts as held only for want of a sample rate is said, with the reason.
+
+    Args:
+        group: The group, as the tracker's torrentgroup API returns it.
+        release: The reviewed release metadata.
+        source_flac: The FLAC the conversions are made from (the torrent just uploaded, or the one
+            --skip-flac-upload transcodes), which never counts as held when it is our own rip.
+        rls_data: The release data the conversions are offered for.
+        track_data: The tracks' audio info.
+        same_edition: Whether the source FLAC is filed under the conversions' edition (see held_formats).
+        rules: The tracker's rules, for the conversions it takes and whether it tells 24-bit FLACs apart by rate.
+        source_is_ours: Whether source_flac is our own rip (see edition_holdings).
+    """
+    options = get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
+    holdings = edition_holdings(
+        group,
+        release,
+        {option["name"]: upload_format(option) for option in options},
+        source=source_flac,
+        same_edition=same_edition,
+        rules=rules,
+        source_is_ours=source_is_ours,
+    )
+    for holding in holdings.conversions:
+        if holding.unsure:
+            click.secho(f"\n{holding.name}: {holding.reason}.", fg="yellow")
+    return holdings.held_conversions
 
 
 def holdings_for_turn(
@@ -150,12 +223,15 @@ def holdings_for_turn(
         track_data: The tracks' audio info.
         conversions: The conversion kinds selected for the run (--conversions), or None for upload.conversions.
         source: The held torrent picked among several, if any (see edition_holdings).
-        rules: The tracker's rules, for the conversions it takes.
+        rules: The tracker's rules, for the conversions it takes and whether it tells 24-bit FLACs apart by rate.
     """
     options = get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
     wanted = frozenset(option["name"] for option in wanted_conversions(options, set(), conversions))
-    offered = {option["name"]: downconversion_format(option) for option in options}
-    holdings = edition_holdings(group, metadata, offered, wanted, source)
+    offered = {option["name"]: upload_format(option) for option in options}
+    # The held source is judged by its own rate, as any other torrent: it may not be our rip.
+    holdings = edition_holdings(
+        group, at_rate(metadata, track_data), offered, wanted, source, rules=rules, source_is_ours=False
+    )
     ours = f"{metadata.get('source')} / {metadata.get('format')} / {metadata.get('encoding')}"
     for holding in (holdings.source, *holdings.wanted_conversions):
         if holding.torrents:

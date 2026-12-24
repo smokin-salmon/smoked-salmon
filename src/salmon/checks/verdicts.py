@@ -18,6 +18,7 @@ from salmon.checks.integrity import IntegrityResult, md5_unset_summary
 from salmon.checks.source import DetectedSource
 from salmon.common.dsd import dsd_refusal, track_dsd_encoding
 from salmon.common.strings import named_with_more
+from salmon.trackers.base import TagRules
 from salmon.uploader.dupe_checker import describe_torrent, held_in_group
 from salmon.uploader.spectrals import FREQUENCY_HEADINGS
 
@@ -312,10 +313,13 @@ def _group_name(group: dict[str, Any]) -> str:
     return f"{artist} - {name}{year}" if artist else f"{name}{year}"
 
 
-def dupe_row(tracker: str, release: dict[str, Any], results: list[dict[str, Any]]) -> Row:
+def dupe_row(
+    tracker: str, release: dict[str, Any], results: list[dict[str, Any]], rules: TagRules | None = None
+) -> Row:
     """results: the tracker's browse results for the release's search strings.
 
-    release: as up's rls_data: source, format, encoding, year and edition_title name its edition.
+    release: as up's rls_data: source, format, encoding, year and edition_title name its edition, and sample_rate its
+    place there when the tracker's rules tell 24-bit FLACs apart by rate.
     """
     check = f"Dupe ({tracker})"
     if not results:
@@ -333,7 +337,7 @@ def dupe_row(tracker: str, release: dict[str, Any], results: list[dict[str, Any]
     held = [
         f"{_group_name(group)}: {describe_torrent(torrent, group.get('group') or {})}"
         for group in results
-        for torrent in held_in_group(group, release)
+        for torrent in held_in_group(group, release, rules=rules)
     ]
     if held:
         return Row("WARN", check, f"{tracker} already has this edition's {' '.join(wanted)}.", _notes(held))

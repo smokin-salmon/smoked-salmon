@@ -43,6 +43,7 @@ from salmon.tagger.pre_data import construct_rls_data
 from salmon.tagger.review import suggest_release_type
 from salmon.tagger.sources import without_tracking
 from salmon.tagger.tags import gather_tags, standardize_tags
+from salmon.trackers.base import tag_rules
 from salmon.trackers.connection import print_certificate_hint
 from salmon.uploader import record
 from salmon.uploader.album_follows import follow_upload, left_unseeded, say_unseeded
@@ -65,6 +66,7 @@ from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for, rip_l
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
 from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
+from salmon.uploader.rate_places import at_rate
 from salmon.uploader.same_rip import given_audio_files, source_flac_to_cite
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
@@ -95,7 +97,7 @@ from salmon.uploader.user_scripts import check_programs, run_pre_torrent, run_pr
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
-    from salmon.trackers.base import BaseGazelleApi
+    from salmon.trackers.base import BaseGazelleApi, TagRules
     from salmon.uploader.dupe_checker import GroupCandidatesFetch
     from salmon.uploader.spectrals import SpectralsInBackground
 
@@ -722,6 +724,7 @@ def _album_may_go_up(
     missing_group: dict[str, Any] | None,
     *,
     first_skipped: bool,
+    rules: "TagRules",
 ) -> bool:
     """Whether a tracker may still get the album's own torrent, as known once the first tracker's group is settled.
 
@@ -729,13 +732,15 @@ def _album_may_go_up(
 
     Args:
         missing_group: The first tracker's group, when only what its edition is missing goes up there.
+        metadata: The reviewed release, with its sample rate (rate_places.at_rate).
         first_skipped: Whether the first tracker gets nothing.
+        rules: The first tracker's rules.
     """
     if flac_group is not None:
         return False
     if _another_can_follow(first_tracker, flac_group, reachable):
         return True
-    return not first_skipped and (missing_group is None or not held_sources(missing_group, metadata))
+    return not first_skipped and (missing_group is None or not held_sources(missing_group, metadata, rules=rules))
 
 
 def _reachable_trackers(trackers: list[str] | None, offer_others: bool) -> list[str] | None:
@@ -894,7 +899,7 @@ async def _upload_staged(  # noqa: C901
                         group_fetch,
                         group_id,
                         dupe_searchstrs,
-                        rls_data,
+                        at_rate(rls_data, audio_info),
                         flac_group=flac_group,
                         reachable=reachable,
                         rip_logs=rip_logs,
@@ -938,6 +943,8 @@ async def _upload_staged(  # noqa: C901
                 prepare_pictures=not scene,
             )
 
+            # The release as an edition's formats are weighed against it: with its files' sample rate (#1300).
+            ours = at_rate(metadata, audio_info)
             # Before anything is made or sent for the first tracker: its group, spectrals, cover and upload.
             first_listed = (
                 search_failed
@@ -950,7 +957,7 @@ async def _upload_staged(  # noqa: C901
                     gazelle_site,
                     group_id,
                     searchstrs,
-                    metadata,
+                    ours,
                     weighed_against,
                     missing_group,
                     can_skip=_another_can_follow(gazelle_site.site_code, flac_group, reachable),
@@ -964,7 +971,9 @@ async def _upload_staged(  # noqa: C901
             await try_user_templates(track_data, metadata, hybrid, source_url)
             if flac_group is not None:
                 # Matched on the reviewed metadata, so an edited year or edition title moves the pick.
-                cited = await source_flac_to_cite(flac_group, metadata, given_files, gazelle_site.base_url)
+                cited = await source_flac_to_cite(
+                    flac_group, ours, given_files, gazelle_site.base_url, rules=tag_rules(gazelle_site)
+                )
                 if cited is None:
                     raise click.Abort
                 source_flac, own_source = cited[0], not cited[1]
@@ -987,7 +996,13 @@ async def _upload_staged(  # noqa: C901
             source_folder=source_folder,
             original=original,
             gets_torrent=_album_may_go_up(
-                gazelle_site.site_code, flac_group, reachable, metadata, missing_group, first_skipped=first_listed
+                gazelle_site.site_code,
+                flac_group,
+                reachable,
+                ours,
+                missing_group,
+                first_skipped=first_listed,
+                rules=tag_rules(gazelle_site),
             ),
             keep_cover=not remove_downloaded_cover_image,
             essential_only=essential_only,
@@ -1139,7 +1154,7 @@ async def _upload_staged(  # noqa: C901
                             searchstrs,
                             offer_deletion=False,
                             our_title=our_title,
-                            release=metadata,
+                            release=ours,
                             offer_skip=bool(run.uploaded),
                             offer_missing=True,
                             rip_logs=rip_logs,

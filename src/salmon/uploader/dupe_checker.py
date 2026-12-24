@@ -1,7 +1,7 @@
 import asyncio
 import html
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any
@@ -22,8 +22,9 @@ from salmon.common.strings import (
     split_type_marker,
 )
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
-from salmon.trackers.base import hold_request_messages
+from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
+from salmon.uploader.rate_places import UploadFormat, our_place, read_place
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -850,8 +851,9 @@ async def recheck_edition(
             bold=True,
         )
         return group_id, {}
-    named = {torrent.get("id") for torrent in held_in_group(group, weighed_against)}
-    held = held_in_group(group, release)
+    rules = tag_rules(gazelle_site)
+    named = {torrent.get("id") for torrent in held_in_group(group, weighed_against, rules=rules)}
+    held = held_in_group(group, release, rules=rules)
     # The fetched group's own id, so the row is found and not fetched again.
     group_id_fetched = group["groupId"]
     if all(torrent.get("id") in named for torrent in held):
@@ -1043,21 +1045,24 @@ def _catno_note(torrent: dict, group: dict, release: dict) -> str:
     return ""
 
 
-async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict | None:
+async def choose_source_flac(group: dict, release: dict, base_url: str, rules: TagRules | None = None) -> dict | None:
     """Choose the FLAC in the release's edition of an existing group that the transcodes are made from.
 
-    With several matching FLACs the user picks one; -yyy stops instead of guessing.
+    With several matching FLACs the user picks one; -yyy stops instead of guessing. Those known to be at another rate
+    than ours, where rates are told apart, are only offered when there is no other: the transcodes are then filed
+    beside it, and never cite it (same_rip).
 
     Args:
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
         base_url: The tracker's address, for the link to each FLAC.
+        rules: The tracker's rules, for whether it tells 24-bit FLACs apart by sample rate.
 
     Returns:
         The chosen torrent, or None to stop.
     """
     group_id = (group.get("group") or {}).get("id")
-    flacs = matching_torrents(group, release)
+    flacs = held_in_group(group, release, rules=rules) or matching_torrents(group, release)
     wanted = f"{release.get('source')} FLAC {release.get('encoding')}"
     if not flacs:
         click.secho(
@@ -1112,9 +1117,10 @@ def held_formats(
     group: dict,
     release: dict,
     source_flac: dict,
-    formats: dict[str, tuple[str, str]],
+    formats: Mapping[str, tuple[str, str] | UploadFormat],
     *,
     same_edition: bool = False,
+    rules: TagRules | None = None,
 ) -> set[str]:
     """Find the formats that the release's edition in the group already holds, the source FLAC aside.
 
@@ -1124,28 +1130,35 @@ def held_formats(
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
         source_flac: The FLAC the transcodes are made from, which never counts as held.
-        formats: The format and encoding of each candidate, by name.
+        formats: The format and encoding of each candidate, by name, and its sample rate when known.
         same_edition: Whether the source FLAC is filed under the transcodes' edition (catno included): only that
             edition's torrents count, once the group is fetched. False, or the FLAC missing from the group: the
             year and edition title decide.
+        rules: The tracker's rules, for whether it tells 24-bit FLACs apart by sample rate.
 
     Returns:
         The names of the candidates the edition already has.
     """
     from salmon.uploader.missing_formats import edition_holdings  # missing_formats imports this module
 
-    return edition_holdings(group, release, formats, source=source_flac, same_edition=same_edition).held_conversions
+    return edition_holdings(
+        group, release, formats, source=source_flac, same_edition=same_edition, rules=rules
+    ).held_conversions
 
 
-def held_in_group(rset: dict, release: dict[str, Any] | None) -> list[dict]:
+def held_in_group(rset: dict, release: dict[str, Any] | None, rules: TagRules | None = None) -> list[dict]:
     """The torrents of a printed group that already hold our release's edition, media, format and encoding.
 
-    rset is a search result or a fetched group: a search result has the group's year as groupYear.
+    rset is a search result or a fetched group: a search result has the group's year as groupYear. With rules that tell
+    24-bit FLACs apart by sample rate, and the release's rate (rate_places.at_rate), one known to be at a rate of the
+    edition's other place does not hold it; one whose rate is not known does (#1300).
     """
     if not release:
         return []
     group = rset if "group" in rset else {**rset, "group": {"year": rset.get("groupYear")}}
-    return matching_torrents(group, release)
+    held = matching_torrents(group, release)
+    ours = our_place(release, rules)
+    return held if ours is None else [torrent for torrent in held if read_place(torrent).place in (None, ours)]
 
 
 # The fields of a search row that print_torrents indexes directly (a missing one is a KeyError);
@@ -1234,7 +1247,7 @@ async def _confirm_group_id(
 
     # The match reads the group just printed: it sends no request of its own.
     rset = await print_torrents(gazelle_site, group_id, rset)
-    held = held_in_group(rset, release)
+    held = held_in_group(rset, release, rules=tag_rules(gazelle_site))
     for torrent in held:
         note = _catno_note(torrent, rset, release or {})
         click.secho(

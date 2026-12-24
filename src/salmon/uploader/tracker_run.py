@@ -9,12 +9,11 @@ import asyncclick as click
 from salmon import cfg, dryrun
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
-from salmon.trackers.base import TagRules
+from salmon.trackers.base import tag_rules
 from salmon.trackers.connection import print_certificate_hint
 from salmon.uploader import record
 from salmon.uploader.conversion_choice import (
     _applicable_conversions,
-    _held_conversions,
     choose_conversions,
     get_downconversion_options,
 )
@@ -23,7 +22,8 @@ from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
-from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
+from salmon.uploader.missing_formats import EditionHoldings, _held_conversions, held_sources, holdings_for_turn
+from salmon.uploader.rate_places import at_rate
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
@@ -138,12 +138,14 @@ async def _only_missing(
     files them, and cite it as their source unless our files are not its (see same_rip).
     """
     site = gazelle_site.site_string
+    rules = tag_rules(gazelle_site)
+    ours = at_rate(release.metadata, release.track_data)
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
-    sources = held_sources(group, release.metadata)
+    sources = held_sources(group, ours, rules=rules)
     held_source = sources[0] if len(sources) == 1 else None
     if (
         len(sources) > 1
-        and (held_source := await choose_source_flac(group, release.metadata, gazelle_site.base_url)) is None
+        and (held_source := await choose_source_flac(group, ours, gazelle_site.base_url, rules=rules)) is None
     ):
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
@@ -156,7 +158,7 @@ async def _only_missing(
         release.track_data,
         release.conversions,
         held_source,
-        rules=_rules(gazelle_site),
+        rules=rules,
     )
     if holdings.nothing_missing:
         click.secho(f"\n{site} has every format of this upload: skipping it.", fg="yellow", bold=True)
@@ -184,15 +186,10 @@ async def _only_missing(
     )
 
 
-def _rules(gazelle_site: "BaseGazelleApi") -> TagRules:
-    """The tracker's rules: those of a stand-in site that has none are the defaults."""
-    return getattr(gazelle_site, "TAG_RULES", TagRules())
-
-
 def _conversions_lost(run: TrackerRun, gazelle_site: "BaseGazelleApi", release: ReleaseToUpload) -> None:
     """Count the tracker as failed when conversions were wanted and cannot be offered for it."""
     if _applicable_conversions(
-        get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=_rules(gazelle_site)),
+        get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=tag_rules(gazelle_site)),
         release.conversions,
     ):
         run.failed_trackers.append(gazelle_site.site_string)
@@ -238,7 +235,7 @@ async def upload_to_tracker(
     torrent, as --skip-flac-upload does; a held conversion is not made.
     """
     holdings = None
-    rules = _rules(gazelle_site)
+    rules = tag_rules(gazelle_site)
     if only_missing is not None:
         only = await _only_missing(release, gazelle_site, run, only_missing)
         if isinstance(only, Turn):
@@ -301,6 +298,7 @@ async def upload_to_tracker(
                     release.track_data,
                     same_edition=same_edition,
                     rules=rules,
+                    source_is_ours=not release.own_source,
                 )
             )
         else:
