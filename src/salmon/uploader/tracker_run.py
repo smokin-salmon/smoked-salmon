@@ -21,7 +21,7 @@ from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
-from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
+from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of, read_group
 from salmon.uploader.missing_formats import (
     EditionHoldings,
     _held_conversions,
@@ -30,7 +30,7 @@ from salmon.uploader.missing_formats import (
     wanted_formats,
 )
 from salmon.uploader.rate_places import at_rate, own_format
-from salmon.uploader.rate_question import settle_rates
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
@@ -127,10 +127,17 @@ def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
 async def _upload_edition(
     gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The metadata to upload under on this tracker (see held_edition); None when its list forbids that edition."""
+    """The metadata to upload under on this tracker (see held_edition); None when its list forbids that edition, or when
+    the group holds the album after all and the user does not go on (confirm_read_in_full)."""
     if release.flac_url and release.source_flac is not None:
         metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata)
     else:
+        if group_id and fetched_group is None:
+            fetched_group = await read_group(gazelle_site, group_id, release.metadata)
+            ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
+            if not await confirm_read_in_full(gazelle_site, fetched_group, ours):
+                click.secho(f"\nSkipping upload to {gazelle_site.site_string}.", fg="red", bold=True)
+                return None
         metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)
     # The reviewed fields passed the list; the site's wording (its edition title, a label's words) may not.
     if metadata is not release.metadata and _do_not_upload_refusal(gazelle_site.site_code, metadata) is not None:

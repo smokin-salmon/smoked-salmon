@@ -1,4 +1,5 @@
-"""Asking for the sample rate of a held 24-bit FLAC that does not say it, where the rate decides (#1300).
+"""Asking about a held 24-bit FLAC where its sample rate decides (#1300): for the rate when it does not say it, and
+whether to go on when the group says more of it than the search did.
 
 On RED and OPS an edition's 24-bit FLAC at up to 96 kHz and the one at 176.4 or 192 kHz are two formats
 (rate_places). A torrent whose rate can't be read counts as held, which can keep out an upload the tracker wants: the
@@ -14,10 +15,10 @@ import asyncclick as click
 
 from salmon import interaction
 from salmon.trackers.base import tag_rules
-from salmon.uploader.dupe_checker import describe_torrent, shown_size
+from salmon.uploader.dupe_checker import describe_torrent, held_in_group, say_held, shown_size
 from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.missing_formats import edition_holdings
-from salmon.uploader.rate_places import PLACE_NAMES, Place, UploadFormat, is_settled, read_place, settled
+from salmon.uploader.rate_places import PLACE_NAMES, Place, UploadFormat, as_searched, is_settled, read_place, settled
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -120,3 +121,30 @@ async def _ask_place(
         if (key := answer.strip().lower()) in _ANSWERS:
             return _ANSWERS[key]
         click.secho("Enter 1, 2 or u.", fg="red")
+
+
+async def confirm_read_in_full(gazelle_site: "BaseGazelleApi", group: dict[str, Any], release: dict[str, Any]) -> bool:
+    """Whether the album goes up into a group picked from a search row, now that the group is read in full.
+
+    A row gives a torrent's sample rate only by its edition title, and lists no files. When the group shows that a
+    torrent the row put at another rate holds our format, or may, it is named and the user asked, no by default; -yyy
+    takes that default. Asks nothing about a torrent the question named already, nor when the group could not be read.
+
+    Args:
+        gazelle_site: The tracker.
+        group: The group, as its torrentgroup response gives it, fetched for its editions; {} when that failed.
+        release: Our release, with its edition, its sample rate and its files (rate_places.at_rate).
+    """
+    rules = tag_rules(gazelle_site)
+    named = {torrent.get("id") for torrent in held_in_group(as_searched(group), release, rules=rules)}
+    group = with_our_files_settled(group, release, rules)
+    if all(torrent.get("id") in named for torrent in held_in_group(group, release, rules=rules)):
+        return True
+    click.secho(
+        f"\nRead in full, the group on {gazelle_site.site_string} says more than the search did:", fg="red", bold=True
+    )
+    say_held(group, release, rules)
+    if await interaction.assume_defaults():
+        click.secho("Not uploading to this group with -yyy (upload.yes_all).", fg="red", bold=True)
+        return False
+    return await interaction.confirm(click.style("Upload to this group anyway?", fg="magenta"), default=False)

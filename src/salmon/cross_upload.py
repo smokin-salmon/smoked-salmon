@@ -85,11 +85,11 @@ from salmon.uploader.dupe_checker import (
     generate_dupe_check_searchstrs,
 )
 from salmon.uploader.given_files import given_audio_files
-from salmon.uploader.held_edition import edition_in_group
+from salmon.uploader.held_edition import edition_in_group, read_group
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.rate_places import at_rate
-from salmon.uploader.rate_question import settle_rates
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import report_lossy_master
 from salmon.uploader.staging import run_directory
@@ -1475,6 +1475,7 @@ async def _upload(
     media, fmt = torrent.get("media"), torrent.get("format")
     rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
     weighed = _with_sample_rate(release, edition, target.TAG_RULES)
+    searched = group_id is None  # --group-id's question reads the group itself, not a search row
     if group_id is not None:
         confirmed = await _confirm_group_id(
             target, group_id, [], offer_deletion=False, release=weighed, rip_logs=rip_logs
@@ -1486,7 +1487,10 @@ async def _upload(
         )
     existing_group = group_id is not None
     if group_id is not None:
-        edition = await _held_edition(target, group_id, edition, data)
+        group = await read_group(target, group_id, edition)
+        if searched and not await confirm_read_in_full(target, group, weighed):
+            raise click.Abort
+        edition = await _held_edition(target, group_id, edition, data, group)
 
     await _rehost_images(data, release.rehost, source, target)
     _refuse_secrets(data, source)
@@ -1690,14 +1694,14 @@ def _refuse_secrets(data: dict[str, Any], source: "BaseGazelleApi") -> None:
 
 
 async def _held_edition(
-    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any]
+    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any], group: dict[str, Any]
 ) -> dict[str, Any]:
-    """edition, or TARGET's wording of it in group_id written into data, for the FLAC and its conversions.
+    """edition, or TARGET's wording of it in the group read written into data, for the FLAC and its conversions.
 
     Raises:
         CrossUploadRefused: If TARGET's Do-Not-Upload list forbids its wording.
     """
-    held = await edition_in_group(target, group_id, edition)
+    held = await edition_in_group(target, group_id, edition, group)
     if held is edition:
         return edition
     data.update(

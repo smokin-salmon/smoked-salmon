@@ -39,6 +39,20 @@ def tracks(rate: int, bits: int = 24) -> dict[str, dict[str, Any]]:
     return {"01. one.flac": track(1, "One"), "02. two.flac": track(2, "Two")}
 
 
+def answering(monkeypatch, question: str, answer: bool) -> list[str]:
+    """Answer the yes or no question that has `question` in it, any other with its default; the times it was asked."""
+    asked: list[str] = []
+
+    async def confirm(_self: Any, text: str, *, default: bool | None = False, **_kwargs: Any) -> bool:
+        if question not in text:
+            return bool(default)
+        asked.append(text)
+        return answer
+
+    monkeypatch.setattr("salmon.interaction.TerminalInteraction.confirm", confirm)
+    return asked
+
+
 def up_24bit(monkeypatch, tmp_path: Path, tracker: Any, *args: str, rate: int = 192000, **kwargs: Any):
     """Run `salmon up` on a 24-bit album whose files are all at `rate`; its conversions are written, not converted."""
     (tmp_path / "torrents").mkdir(parents=True)

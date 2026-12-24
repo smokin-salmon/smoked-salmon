@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from helpers.uploader_24bit import flac24, up_24bit
+from helpers.uploader_24bit import answering, flac24, up_24bit
 from helpers.uploader_dry_run import GROUP_ID, RENAMED, album_file_list
 from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
@@ -320,10 +320,20 @@ def test_a_full_group_with_our_very_files_is_a_dupe_whatever_rate_it_names(monke
     assert "Not a dupe" not in output
 
 
-def test_our_very_files_are_named_after_the_review_when_the_search_row_could_not_tell(monkeypatch, tmp_path) -> None:
-    # The row lists no files, so its title alone counts, and the pick is no answer about our own files.
-    ours = flac24(11, "[24-96]", remasterTitle="24-96", fileList=album_file_list())
-    tracker = TwoSites({"RED": [ours]})
+# The search row gives only the edition title: "24-96", so ours is said to go beside it. The group has more to say.
+MORE_THAN_ITS_ROW = pytest.mark.parametrize(
+    "held",
+    [
+        flac24(11, "[24-96]", remasterTitle="24-96", fileList=album_file_list()),
+        flac24(11, "[24-192]", remasterTitle="24-96"),
+    ],
+    ids=["our very files", "a folder that disagrees"],
+)
+
+
+@MORE_THAN_ITS_ROW
+def test_what_the_search_row_could_not_tell_is_named_after_the_review(monkeypatch, tmp_path, held) -> None:
+    tracker = TwoSites({"RED": [held]})
     run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED",), yes_all=False, input="1\n" + "\n" * 20)
 
     output = run.result.output
@@ -332,6 +342,32 @@ def test_our_very_files_are_named_after_the_review_when_the_search_row_could_not
     assert "Not a dupe: this edition's" in before
     assert asked_again
     assert "DUPE RISK: this edition already has 2020" in after
+
+
+@MORE_THAN_ITS_ROW
+@pytest.mark.parametrize(
+    ("yes_all", "answer", "questions"),
+    [(True, False, 0), (False, False, 1), (False, True, 1)],
+    ids=["-yyy", "no", "yes"],
+)
+def test_what_the_search_row_could_not_tell_is_asked_on_a_later_tracker(
+    monkeypatch, tmp_path, held, yes_all: bool, answer: bool, questions: int
+) -> None:
+    asked = answering(monkeypatch, "Upload to this group anyway?", answer)
+    tracker = TwoSites({"OPS": [held]})
+    run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED", "OPS"), yes_all=yes_all, input="\n" * 30)
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert ("Skipping upload to OPS." in output) is not answer
+    no_dupe, _, dupe = output.partition("DUPE RISK: this edition already has 2020")
+    assert "Not a dupe: this edition's" in no_dupe
+    assert dupe
+    assert len(asked) == questions
+    assert _uploads(run.tracker, "RED")[0] == HI_RES
+    assert _uploads(run.tracker, "OPS")[:1] == ([HI_RES] if answer else [])
+    # Its editions are read once before the album goes up, as any group's, and what it holds once after.
+    assert _requests(run.tracker)[("OPS", "GET", "torrentgroup")] == (2 if answer else 1)
 
 
 @pytest.mark.parametrize(

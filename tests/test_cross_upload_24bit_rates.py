@@ -14,6 +14,7 @@ from helpers.cross_upload import (
     _cross_upload,
     _ops_answer,
 )
+from helpers.uploader_24bit import answering
 from helpers.uploader_fakes import stub_uploader
 from test_cross_upload import TARGET_GROUP_ID, _filed_group, _result, _source_has
 from test_cross_upload import dirs as dirs  # A fixture
@@ -150,21 +151,60 @@ def test_the_group_question_knows_the_albums_own_rate(monkeypatch, dirs) -> None
     assert _formats(run) == [HI_RES]
 
 
-def test_the_group_question_finds_the_very_files_of_the_source_torrent(monkeypatch, dirs) -> None:
+@pytest.mark.parametrize(("answer", "sent"), [("", []), ("y", [HI_RES])], ids=["abort, the default", "yes"])
+def test_the_group_question_finds_the_very_files_of_the_source_torrent(monkeypatch, dirs, answer, sent) -> None:
     album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+    asked = answering(monkeypatch, "Upload to this group anyway?", False)
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _source_has(album, answer=_hi_res_answer)(source, target)
         files = source.torrents[TORRENT_ID]["torrent"]["fileList"]
         group = _filed_group()
-        group["torrents"] = [{**group["torrents"][0], **AT_96, "encoding": "24bit Lossless", "fileList": files}]
+        ours = {**AT_96, "encoding": "24bit Lossless", "remasterTitle": "24-96", "fileList": files}
+        group["torrents"] = [{**group["torrents"][0], **ours}]
         info = {"name": "Album", "musicInfo": {"artists": [{"name": "Artist"}]}}
         target.groups[TARGET_GROUP_ID] = {**group, "group": {**group["group"], **info}}
 
     run = _cross_upload(
-        monkeypatch, dirs, [str(TORRENT_ID), "--group-id", str(TARGET_GROUP_ID)], input="\n" * 10, prepare=prepare
+        monkeypatch, dirs, [str(TORRENT_ID), "--group-id", str(TARGET_GROUP_ID)], input=f"\n{answer}\n", prepare=prepare
     )
 
-    assert "DUPE RISK: this edition already has 2023 / Label / CAT-1 / WEB / FLAC / 24bit Lossless" in run.output
+    assert (
+        "DUPE RISK: this edition already has 2023 / 24-96 / Label / CAT-1 / WEB / FLAC / 24bit Lossless" in run.output
+    )
     assert "Not a dupe" not in run.output
-    assert _formats(run) == []  # The question's default is then to abort
+    assert asked == []  # That question read the group in full
+    assert _formats(run) == sent
+
+
+@pytest.mark.parametrize(
+    ("args", "answer", "questions"),
+    [(("-yyy",), False, 0), ((), False, 1), ((), True, 1)],
+    ids=["-yyy", "no", "yes"],
+)
+@pytest.mark.parametrize("our_files", [True, False], ids=["our very files", "a folder that disagrees"])
+def test_a_group_picked_from_the_search_is_read_in_full_before_the_upload(
+    monkeypatch, dirs, our_files: bool, args: tuple[str, ...], answer: bool, questions: int
+) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+    asked = answering(monkeypatch, "Upload to this group anyway?", answer)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        group = _filed_group()
+        # The search row gives the edition title alone, which says ours can go beside it.
+        row = {**group["torrents"][0], "id": 700002, "encoding": "24bit Lossless", "remasterTitle": "24-96"}
+        files = source.torrents[TORRENT_ID]["torrent"]["fileList"] if our_files else ""
+        folder = AT_96["filePath"] if our_files else AT_192["filePath"]
+        target.results = [_result([row])]
+        group["torrents"] = [{**row, "description": "", "filePath": folder, "fileList": files}]
+        target.groups[TARGET_GROUP_ID] = group
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), *args], input="\n" * 10, prepare=prepare)
+
+    no_dupe, _, dupe = run.output.partition("DUPE RISK: this edition already has 2023")
+    assert "Not a dupe: this edition's" in no_dupe
+    assert dupe, run.output
+    assert len(asked) == questions
+    assert _formats(run) == ([HI_RES] if answer else [])
+    assert run.target.steps()["GET ajax.php?action=torrentgroup"] == 1

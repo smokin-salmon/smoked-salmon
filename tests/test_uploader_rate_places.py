@@ -92,7 +92,12 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("", "Artist - Album", "SRC of 24bit/192kHz", None, None),
         ("", "Artist - Album (resampled, 24bit 192kHz) [FLAC]", "", None, None),
         ("", "Artist - Album", "Source: 24bit/192kHz", None, None),
+        ("", "Artist - Album", "Upsampled from 24bit/96kHz", None, None),
+        ("24bit 192kHz", "Artist - Album", "Downconverted from 24bit/192kHz", None, None),
+        ("", "Artist - Album [24-192]", "Downconverted from 24bit/192kHz", None, None),
+        # The part that gives the format says what the files are, whatever the rest of the name speaks of.
         ("", "Artist - Album (Downsampled) [24-96]", "", "lower", 96000),
+        ("", "Artist - Conversion [24-192]", "", "upper", 192000),
         ("", "Artist - Songs From The Source (Original Recording) [24-192]", "", "upper", 192000),
         # Written short: 44, 88 and 176 are 44.1, 88.2 and 176.4.
         ("", "Artist - Album [24-44]", "", "lower", 44100),

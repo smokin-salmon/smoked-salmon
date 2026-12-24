@@ -126,6 +126,14 @@ def is_settled(torrent: Mapping[str, Any]) -> bool:
     return _SETTLED in torrent
 
 
+def as_searched(group: dict[str, Any]) -> dict[str, Any]:
+    """The group with only what a search row says of its torrents' rates: their edition titles. What a question asked
+    from one can have named; the folder, the description and the files are read once the group is fetched."""
+    in_full = ("description", "filePath", "fileList", _SETTLED)
+    torrents = [{key: value for key, value in t.items() if key not in in_full} for t in group.get("torrents") or []]
+    return {**group, "torrents": torrents}
+
+
 # 44.1, 88.2 and 176.4 are also written 44, 88 and 176.
 _RATE = r"(?P<rate>44(?:[.,]1)?|48|88(?:[.,]2)?|96|176(?:[.,]4)?|192)(?:[.,]0(?!\d))?(?![.,]?\d)(?!\s*kb)"
 _SHORT = {"44": 44100, "88": 88200, "176": 176400}
@@ -187,20 +195,34 @@ def _hz(khz: str) -> int:
     return _SHORT.get(khz) or round(float(khz.replace(",", ".")) * 1000)
 
 
-def _in_the_format_part(match: re.Match[str]) -> bool:
-    """Whether a bare pair of numbers in a name ("24-96") is where the name gives its format, not a range of numbers:
-    all of the name, or of a bracket; in a bracket with a format's word; or beside one."""
+def _around(match: re.Match[str]) -> tuple[str, str, bool]:
+    """The text before and after a match in a name: in its bracket when it is in one (True), else in its line."""
     line_start = match.string.rfind("\n", 0, match.start()) + 1
     line_end = match.string.find("\n", match.end())
     before = match.string[line_start : match.start()]
     after = match.string[match.end() : line_end if line_end >= 0 else None]
     opened = max(before.rfind(bracket) for bracket in "[({")
     if opened > max(before.rfind(bracket) for bracket in "])}"):
-        around = f"{before[opened + 1 :]} {re.split(r'[])}]', after, maxsplit=1)[0]}"
-        return not around.strip() or bool(_NAMES_A_FORMAT.search(around))
+        return before[opened + 1 :], re.split(r"[])}]", after, maxsplit=1)[0], True
+    return before, after, False
+
+
+def _in_the_format_part(match: re.Match[str]) -> bool:
+    """Whether a bare pair of numbers in a name ("24-96") is where the name gives its format, not a range of numbers:
+    all of the name, or of a bracket; in a bracket with a format's word; or beside one."""
+    before, after, bracketed = _around(match)
     if not before.strip() and not after.strip():
         return True
+    if bracketed:
+        return bool(_NAMES_A_FORMAT.search(f"{before} {after}"))
     return bool(_FORMAT_BEFORE.search(before) or _FORMAT_AFTER.search(after))
+
+
+def _of_a_source(match: re.Match[str]) -> bool:
+    """Whether a name gives a rate as its source's: "Downconverted from 24bit/192kHz", and not "(Downsampled) [24-96]",
+    whose bracket gives the format."""
+    before, after, _bracketed = _around(match)
+    return bool(_NAMES_A_SOURCE.search(f"{before}{match[0]}{after}"))
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
@@ -223,12 +245,12 @@ def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
     return _in_the_format_part(match) if in_name else sep == "/" and match["rate"] not in (*_SHORT, "48")
 
 
-def _own_rates(text: str, *, in_name: bool) -> Iterator[int]:
-    """The rates a text gives with their bit depth: those that may be the torrent's own."""
+def _own_rates(text: str, *, in_name: bool) -> Iterator[tuple[int, re.Match[str]]]:
+    """The rates a text gives with their bit depth, which may be the torrent's own, and where."""
     for pattern in (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH):
         for match in pattern.finditer(text):
             if _says_its_rate(match, in_name=in_name):
-                yield _hz(match["rate"])
+                yield _hz(match["rate"]), match
 
 
 def _named_rates(text: str) -> set[int]:
@@ -267,9 +289,10 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         return torrent[_SETTLED]
     description, folder, title = (_plain(torrent.get(key)) for key in ("description", "filePath", "remasterTitle"))
     names = f"{folder}\n{title}"
+    by_name = {rate for rate, _match in _own_rates(names, in_name=True)}
     if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
         rest = _SALMON_TRACK.sub("", _SALMON_LINE.sub("", description))
-        others = {*_named_rates(names), *_own_rates(names, in_name=True), *_own_rates(rest, in_name=False)}
+        others = {*_named_rates(names), *by_name, *(own for own, _match in _own_rates(rest, in_name=False))}
         if place == "upper":
             # A lower rate named in any way may be what this torrent was made at, and the line its source's. The other
             # way round, a higher rate in the notes above a 24/96's own line is its capture's.
@@ -277,20 +300,14 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         if all(place_of_rate(other) in (None, place) for other in others):
             return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     named = {rate for rate in _named_rates(description) | _named_rates(names) if place_of_rate(rate)}
-    by_name = set(_own_rates(names, in_name=True))
-    own = by_name | set(_own_rates(description, in_name=False))
+    own = by_name | {rate for rate, _match in _own_rates(description, in_name=False)}
     if len({place_of_rate(rate) for rate in named | own}) > 1:
         return Reading(None, None, f"it names several sample rates ({_listed(named | own)} kHz)")
     if not own:
         if "description" not in torrent and "filePath" not in torrent:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
-    # A source's rate is no lower than the torrent's: only a name's higher one is in doubt.
-    of_a_source = (
-        place_of_rate(max(own)) == "upper" and _NAMES_A_SOURCE.search(names)
-        if by_name
-        else _SPEAKS_OF_A_SOURCE.search(description)
-    )
-    if of_a_source:
+    named_as_a_source = any(_of_a_source(match) for _rate, match in _own_rates(names, in_name=True))
+    if named_as_a_source or (not by_name and _SPEAKS_OF_A_SOURCE.search(description)):
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

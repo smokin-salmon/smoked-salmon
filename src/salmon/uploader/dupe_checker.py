@@ -25,7 +25,7 @@ from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, Uploa
 from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
 from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
-from salmon.uploader.rate_places import our_place, rate_note, read_place, shown_rate
+from salmon.uploader.rate_places import as_searched, our_place, rate_note, read_place, shown_rate
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -853,9 +853,8 @@ async def recheck_edition(
         )
         return group_id, {}
     rules = tag_rules(gazelle_site)
-    # As the pick's search row gave them: it lists no files, so it can't have named a torrent of our very files that
-    # gives another rate.
-    named = {torrent.get("id") for torrent in held_in_group(group, weighed_against, rules=rules)}
+    # The pick's question was asked from a search row: what only the group read in full tells, it can't have named.
+    named = {torrent.get("id") for torrent in held_in_group(as_searched(group), weighed_against, rules=rules)}
     group = with_our_files_settled(group, release, rules)
     held = held_in_group(group, release, rules=rules)
     # The fetched group's own id, so the row is found and not fetched again.
@@ -1171,7 +1170,7 @@ async def _fetched_group(gazelle_site: "BaseGazelleApi", group_id: int, rset: di
     return _group_as_result(await gazelle_site.torrentgroup(group_id))
 
 
-def _say_held(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> list[dict]:
+def say_held(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> list[dict]:
     """Say which torrents of the printed group already hold our release's format, and which 24-bit FLACs of its
     edition don't, being at another sample rate. Returns those that hold it."""
     group_info = rset.get("group") or {}
@@ -1248,7 +1247,7 @@ async def _confirm_group_id(
     # The match reads the group just printed: it sends no request of its own.
     rules = tag_rules(gazelle_site)
     rset = with_our_files_settled(await print_torrents(gazelle_site, group_id, rset), release, rules)
-    held = _say_held(rset, release, rules)
+    held = say_held(rset, release, rules)
     said_no = await rip_log_answer(
         rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )
