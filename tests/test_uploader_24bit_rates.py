@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from helpers.uploader_24bit import flac24, up_24bit
-from helpers.uploader_dry_run import GROUP_ID
+from helpers.uploader_dry_run import GROUP_ID, RENAMED, album_file_list
 from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
     image_uploads,  # noqa: F401 (a fixture: see pytestmark)
@@ -153,16 +153,40 @@ def test_everything_held_is_said_only_when_every_rate_is_known(monkeypatch, tmp_
     assert "RED may already have every format of this upload" in unknown.result.output
 
 
-def test_the_users_script_runs_for_an_album_the_answer_lets_up(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize(
+    ("held", "answers", "goes_up"),
+    [(AT_96, "", True), (UNKNOWN, "1\n", True), (UNKNOWN, "2\n", False), (AT_192, "", False)],
+)
+def test_the_users_script_runs_on_the_album_when_it_goes_up(monkeypatch, tmp_path, held, answers, goes_up) -> None:
     script = Script(tmp_path / "mine.py")
     configure(monkeypatch, pre_torrent=script.command)
 
-    run = _only_missing(monkeypatch, tmp_path, UNKNOWN, answers="1\n")
+    run = _only_missing(monkeypatch, tmp_path, held, answers=answers)
 
     assert run.result.exit_code == 0, run.result.output
-    assert _uploads(run.tracker, "RED")[0] == HI_RES
-    # On the album's own folder first, before anything is asked or sent for its upload.
-    assert script.folders and "[24-" not in script.folders[0]
+    # Whether the album goes up is known before its script would run: the question comes first.
+    assert (RENAMED in script.folders) is goes_up
+    assert ("Not uploading WEB / FLAC / 24bit Lossless to RED" not in run.result.output) is goes_up
+
+
+# A torrent with the user's own files
+
+
+@pytest.mark.parametrize("says", ["", "[24-96]"], ids=["no rate named", "another rate named"])
+@pytest.mark.parametrize("trackers", [("RED",), ("RED", "OPS")], ids=["first", "later"])
+def test_a_torrent_of_our_very_files_holds_the_album_and_not_its_24_96(
+    monkeypatch, tmp_path, says: str, trackers: tuple[str, ...]
+) -> None:
+    ours = flac24(13, says, fileList=album_file_list())
+    # Nothing on RED when OPS is the one looked at. No question: -yyy or not, the files are the answer.
+    tracker = TwoSites({trackers[-1]: [ours]})
+    run = up_24bit(monkeypatch, tmp_path, tracker, trackers=trackers, yes_all=False, input="1\n" + "\n" * 30)
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert ASKED not in output
+    assert "Not uploading WEB / FLAC / 24bit Lossless to " + trackers[-1] in output
+    assert _uploads(run.tracker, trackers[-1]) == [HI_RES, *THE_REST]
 
 
 def test_telling_the_rates_apart_sends_no_other_request(monkeypatch, tmp_path) -> None:
@@ -207,7 +231,25 @@ def test_a_flac_at_another_rate_is_never_called_the_same_rip(monkeypatch, tmp_pa
     assert "transcoding from your own FLAC" in output
 
 
+def test_transcodes_only_cites_a_torrent_of_our_very_files_whatever_rate_it_names(monkeypatch, tmp_path) -> None:
+    ours = flac24(11, "[24-96]", fileList=album_file_list())
+    run = _transcodes_only(monkeypatch, tmp_path, ours)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert "transcoding from http://" in run.result.output
+    # It is our 24/192: the 24/96 is missing.
+    assert _uploads(run.tracker, "RED") == [HI_RES, *THE_REST]
+
+
 # The group question's lines
+
+
+def test_a_later_trackers_group_question_knows_our_rate(monkeypatch, tmp_path) -> None:
+    tracker = TwoSites({"OPS": [UNKNOWN]})
+    run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED", "OPS"), input="\n" * 30)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert "counts as the same format: the search result does not give its sample rate" in run.result.output
 
 
 def test_the_group_question_says_what_it_knows_of_each_24bit_flac(monkeypatch, tmp_path) -> None:
