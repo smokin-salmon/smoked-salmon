@@ -1737,9 +1737,11 @@ async def _upload_conversions(
         formats = {task["name"]: upload_format(task) for task in tasks}
         group = await target.torrentgroup(group_id)
         flac = {"id": torrent_id}
-        group = await settle_rates(target, group, edition, formats.values(), source=flac, same_edition=flac_uploaded)
+        # With its files: another torrent of the very same ones is at the FLAC's rate, whatever its text says.
+        ours = _with_sample_rate(release, edition, target.TAG_RULES)
+        group = await settle_rates(target, group, ours, formats.values(), source=flac, same_edition=flac_uploaded)
         holdings = edition_holdings(
-            group, edition, formats, source=flac, same_edition=flac_uploaded, rules=target.TAG_RULES
+            group, ours, formats, source=flac, same_edition=flac_uploaded, rules=target.TAG_RULES
         )
         for holding in holdings.conversions:
             if holding.torrents:

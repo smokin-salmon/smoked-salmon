@@ -159,6 +159,22 @@ def test_an_unknown_rate_is_asked_once(monkeypatch, dirs, into, flac, place: str
     assert _formats(run) == [*flac, *([HI_RES] if goes_up else [])]
 
 
+def test_a_torrent_of_our_very_files_leaves_the_24_96_missing_whatever_rate_it_names(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        ours = {**AT_96, "fileList": source.torrents[TORRENT_ID]["torrent"]["fileList"]}
+        target.results = [_result([])]
+        target.groups = Successive(_group_of(), _group_of({"id": 700001}, ours))
+
+    given = [str(TORRENT_ID), "--conversions", "24bit", "-yyy"]
+    run = _cross_upload(monkeypatch, dirs, given, input="\n" * 10, prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert _formats(run) == [HI_RES, HI_RES]
+
+
 def test_the_group_question_knows_the_albums_own_rate(monkeypatch, dirs) -> None:
     album = _album(dirs.downloads / FOLDER, 192000, bits=24)
 

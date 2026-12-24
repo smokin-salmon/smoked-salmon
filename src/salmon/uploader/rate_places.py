@@ -164,13 +164,13 @@ _CONVERTED = re.compile(
 )
 _UPSAMPLED = re.compile(r"\bup-?\s?(?:sampl|conver)", re.IGNORECASE)
 _DOWNSAMPLED = re.compile(r"\bdown-?\s?(?:sampl|conver)", re.IGNORECASE)
-# What comes before the rate of a source: "Remastered from the", "Source:", "Resampled from WEB"; not "Converted to",
-# nor "Converted from DSD to".
-_BEFORE_A_SOURCES_RATE = re.compile(
-    r"(?:\bfrom|\bsources?\s*:)\s*(?:(?:the|an?|original)\s+)*$"
-    r"|\b(?:(?:re|up)-?\s?sampl(?:ed|ing)|(?:up-?\s?)?conver(?:ted|ting|sion))\s+(?:from|of)\b(?!.*\bto\b).*$",
-    re.IGNORECASE,
+# What leads to the rate of a source: "Remastered from the", "Source:", "Conversion of"; within the same words also
+# "Resampled from WEB", not "Converted from DSD to".
+_CONVERSION = r"\b(?:(?:re|up|down)-?\s?sampl(?:ed|ing)|(?:(?:up|down)-?\s?)?conver(?:ted|ting|sion)|src)"
+_JUST_BEFORE_A_SOURCES_RATE = re.compile(
+    rf"(?:\bfrom|{_CONVERSION}\s+of|\bsources?\s*:)\s*(?:(?:the|an?|original)\s+)*$", re.IGNORECASE
 )
+_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)", re.IGNORECASE)
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
@@ -201,12 +201,16 @@ def _hz(khz: str) -> int:
     return _SHORT.get(khz) or round(float(khz.replace(",", ".")) * 1000)
 
 
-def _around(match: re.Match[str]) -> tuple[str, str, bool]:
-    """The text before and after a match in a name: in its bracket when it is in one (True), else in its line."""
+def _line_around(match: re.Match[str]) -> tuple[str, str]:
+    """The text before and after a match in its line."""
     line_start = match.string.rfind("\n", 0, match.start()) + 1
     line_end = match.string.find("\n", match.end())
-    before = match.string[line_start : match.start()]
-    after = match.string[match.end() : line_end if line_end >= 0 else None]
+    return match.string[line_start : match.start()], match.string[match.end() : line_end if line_end >= 0 else None]
+
+
+def _around(match: re.Match[str]) -> tuple[str, str, bool]:
+    """The text before and after a match in a name: in its bracket when it is in one (True), else in its line."""
+    before, after = _line_around(match)
     opened = max(before.rfind(bracket) for bracket in "[({")
     if opened > max(before.rfind(bracket) for bracket in "])}"):
         return before[opened + 1 :], re.split(r"[])}]", after, maxsplit=1)[0], True
@@ -224,22 +228,32 @@ def _in_the_format_part(match: re.Match[str]) -> bool:
     return bool(_FORMAT_BEFORE.search(before) or _FORMAT_AFTER.search(after))
 
 
+def _is_a_sources(match: re.Match[str]) -> bool:
+    """Whether the words that lead to a rate in a name say it is a source's: those before it, or, when it starts a
+    bracket, right before that ("Resampled from (24bit/96kHz)", not "Converted from vinyl [24-96]")."""
+    before, _after, bracketed = _around(match)
+    if bracketed and not before.strip():
+        line, _rest = _line_around(match)
+        return bool(_JUST_BEFORE_A_SOURCES_RATE.search(line.rstrip()[:-1]))
+    return bool(_JUST_BEFORE_A_SOURCES_RATE.search(before) or _CONVERSION_FROM.search(before))
+
+
 def _may_be_its_sources(mentions: list[re.Match[str]]) -> bool:
-    """Whether the rate a name gives, once or more, may be that of what the torrent was made from.
+    """Whether the rate a name gives, once or more, may be that of what the torrent was made from, and not its own.
 
     A lower rate may when every mention is said to be the source's, as the files may have been upsampled, or when one
     says they were; not when they were downsampled, as the torrent's is then no higher. A higher one may by the words
     around a mention ("Transfer from 24bit/192kHz", not the album "Conversion [24-192]"), or when any part of the names
     says the files were converted.
     """
-    around = [(before, f"{before}{match[0]}{after}") for match in mentions for before, after, _ in [_around(match)]]
+    phrases = [f"{before}{match[0]}{after}" for match in mentions for before, after, _ in [_around(match)]]
     if any(place_of_rate(_hz(match["rate"])) == "upper" for match in mentions):
-        converted = any(_CONVERTED.search(match.string) for match in mentions)
-        return converted or any(_NAMES_A_SOURCE.search(phrase) for _before, phrase in around)
-    if any(_UPSAMPLED.search(phrase) for _before, phrase in around):
+        said = any(map(_NAMES_A_SOURCE.search, phrases)) or any(map(_is_a_sources, mentions))
+        return said or any(_CONVERTED.search(match.string) for match in mentions)
+    if any(map(_UPSAMPLED.search, phrases)):
         return True
-    of_a_source = [_BEFORE_A_SOURCES_RATE.search(b) and not _DOWNSAMPLED.search(phrase) for b, phrase in around]
-    return bool(mentions) and all(of_a_source)
+    downsampled = any(_DOWNSAMPLED.search("".join(_line_around(match))) for match in mentions)
+    return bool(mentions) and all(map(_is_a_sources, mentions)) and not downsampled
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
@@ -324,8 +338,9 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         if "description" not in torrent and "filePath" not in torrent:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
-    if _may_be_its_sources([match for _rate, match in _own_rates(names, in_name=True)]) or (
-        not by_name and _SPEAKS_OF_A_SOURCE.search(description)
-    ):
+    mentions = [match for _rate, match in _own_rates(names, in_name=True)]
+    if _may_be_its_sources(mentions) or (not mentions and _SPEAKS_OF_A_SOURCE.search(description)):
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
+    if mentions and all(map(_is_a_sources, mentions)):
+        return Reading(place_of_rate(max(own)), None, f"it was downsampled from {_listed(own)} kHz")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

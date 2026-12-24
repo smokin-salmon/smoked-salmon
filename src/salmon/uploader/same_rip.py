@@ -12,7 +12,7 @@ import asyncclick as click
 
 from salmon import interaction
 from salmon.trackers.base import TagRules
-from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent
+from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent, filed_edition, matching_torrents
 from salmon.uploader.given_files import rip_differences, with_our_files_settled
 from salmon.uploader.rate_places import our_place, read_place
 
@@ -80,7 +80,9 @@ async def source_flac_to_cite(
     """
     # Before the choice, which leaves out a FLAC at another rate: one of our very files stays in it.
     group = with_our_files_settled(group, release, rules)
-    torrent = await choose_source_flac(group, release, base_url, rules=rules)
+    # The transcodes are filed in the edition of the FLAC picked: a rate rules out one of that edition, never another.
+    editions = {filed_edition(torrent, group) for torrent in matching_torrents(group, release)}
+    torrent = await choose_source_flac(group, release, base_url, rules=rules if len(editions) == 1 else None)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"

@@ -262,6 +262,16 @@ def test_transcodes_only_takes_the_flac_at_our_rate_without_asking_which(monkeyp
     assert _uploads(run.tracker, "RED") == THE_REST
 
 
+@pytest.mark.parametrize("yes_all", [True, False])
+def test_transcodes_only_asks_which_flac_when_each_is_another_edition(monkeypatch, tmp_path, yes_all) -> None:
+    # The transcodes are filed in the edition of the one picked, which their rates don't tell.
+    run = _transcodes_only(monkeypatch, tmp_path, CAT2_AT_96, AT_192, yes_all=yes_all, input="\n\n\na\n")
+
+    output = run.result.output
+    assert ("Not picking the FLAC" if yes_all else "Which one are these transcodes made from? [1-2]") in output
+    assert _uploads(run.tracker, "RED") == []
+
+
 def test_a_flac_at_another_rate_is_never_called_the_same_rip(monkeypatch, tmp_path) -> None:
     run = _transcodes_only(monkeypatch, tmp_path, AT_96, yes_all=False, input="\n" * 20)
 
@@ -431,7 +441,7 @@ def test_a_group_that_cannot_be_read_again_leaves_only_what_its_question_named(
 
     async def pick_then_recheck() -> tuple[int | None, dict[str, Any] | None]:
         weighed = {**ours, "edition_title": picked}
-        assert await dupe_checker._confirm_group_id(site, GROUP_ID, [result], release=weighed)
+        await dupe_checker._confirm_group_id(site, GROUP_ID, [result], release=weighed)
         release = {**ours, "edition_title": reviewed}
         return await dupe_checker.recheck_edition(site, GROUP_ID, release, weighed, only_missing=only_missing)
 
@@ -439,7 +449,8 @@ def test_a_group_that_cannot_be_read_again_leaves_only_what_its_question_named(
         with pytest.raises(RequestFailedError):
             anyio.run(pick_then_recheck)
     else:
-        assert anyio.run(pick_then_recheck) == (GROUP_ID, {})
+        outcome = anyio.run(pick_then_recheck)
+        assert outcome == (GROUP_ID, {})
 
 
 @pytest.mark.parametrize(

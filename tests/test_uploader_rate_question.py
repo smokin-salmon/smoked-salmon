@@ -223,4 +223,5 @@ def test_the_group_given_is_left_as_it_was(monkeypatch) -> None:
     ],
 )
 def test_a_group_of_another_shape_stops_nothing(group, ours) -> None:
-    assert anyio.run(confirm_read_in_full, Site(), 7, group, ours)  # pyright: ignore[reportArgumentType]
+    goes_on = anyio.run(confirm_read_in_full, Site(), 7, group, ours)  # pyright: ignore[reportArgumentType]
+    assert goes_on
