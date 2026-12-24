@@ -173,9 +173,8 @@ _JUST_BEFORE_A_SOURCES_RATE = re.compile(rf"(?:\bfrom|{_CONVERSION}\s+of|\bsourc
 _JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
     rf"(?:{_MADE}\s+from|{_CONVERSION}\s+of|\bsources?\s*:){_FILLERS}", re.IGNORECASE
 )
-# Up to the rate, whole brackets included ("from WEB (2020)"), but not past the end of the bracket it is said in.
-_TO_THE_END = r"(?:[^][(){}]|\([^()]*\)|\[[^][]*\]|\{[^{}]*\})*$"
-_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b){_TO_THE_END}", re.IGNORECASE)
+_CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
+_WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
@@ -240,6 +239,10 @@ def _is_a_sources(match: re.Match[str]) -> bool:
     if bracketed and not before.strip():
         line, _rest = _line_around(match)
         return bool(_JUST_BEFORE_A_SOURCES_BRACKET.search(line.rstrip()[:-1]))
+    if "\n" in match.string[: match.start()]:
+        # In the edition title (read_place puts it under the folder name) a bracket is part of what is said, as in
+        # "Resampled from WEB (2020) 24/96". In the folder name, the year's or the format's ends the album's title.
+        before = _WHOLE_BRACKET.sub("", before)
     return bool(_JUST_BEFORE_A_SOURCES_RATE.search(before) or _CONVERSION_FROM.search(before))
 
 
