@@ -372,6 +372,13 @@ it is the same mastering, your logged rip would likely trump it. It only warns: 
 most 4 of these requests to a tracker per upload, and one more for the group when the search result lists no files.
 `salmon up --skip-log-check` skips it, and `compare_rip_logs = false` under `[upload]` turns it off for both commands.
 
+On RED and OPS, salmon treats a 24-bit FLAC at up to 96 kHz and one at 176.4 or 192 kHz as two formats: having one
+does not stop the other going up, and a 24/192 gets its 24/96 conversion only when the edition has none at up to
+96 kHz. The trackers do not give a torrent's sample rate, so salmon reads it from the torrent's description, folder
+name and edition title. When those don't settle it and it decides what to upload, salmon shows the torrent and asks
+which it is, once. With `-yyy`, or if you don't know, it counts as already there, and salmon says so. This sends no
+request of its own.
+
 If the FLAC torrent is already in an existing group, skip re-uploading it and
 select the lower formats to transcode and upload:
 ```bash
@@ -385,7 +392,8 @@ own one when it has one.
 The transcode descriptions link to the group's FLAC in this release's edition (same media, encoding,
 year and edition title, as reviewed; the catalogue number is not compared, since sites and uploaders
 write it in different conventions); if there are several, salmon asks which one (with `-yyy` it
-stops). Formats the edition already has are flagged as a dupe risk and left out unless you pick them
+stops). When the only 24-bit FLAC there is known to be at the other sample rate (see above), the transcodes still go
+into its edition, but say they were made from your own FLAC. Formats the edition already has are flagged as a dupe risk and left out unless you pick them
 by number.
 
 The link is only made when your audio files are that FLAC's: the same names and exact sizes as its file list,
@@ -465,7 +473,8 @@ It prints one row per check (integrity, MQA, upconvert, rip logs, tags, sample r
 frequency analysis, the Do-Not-Upload lists, and with `-t` a dupe search): `OK`, `WARN`, `BLOCK`, or `INFO` when
 the check does not apply. It exits with 1 when a row is `BLOCK`, so it can be scripted. It only reads: nothing in
 the folder is changed, even in `library_dirs`. Without `-t` it contacts no tracker and applies RED's and OPS's
-rules; with `-t`, each named tracker gets the dupe search `up` sends. `--report` adds a plain-text summary to paste
+rules; with `-t`, each named tracker gets the dupe search `up` sends (a search gives no sample rate, so a 24-bit FLAC
+found on RED or OPS is a `WARN` that it may be the same one). `--report` adds a plain-text summary to paste
 into a tracker help thread; it names the album folder and no other path. It is advisory: `up` runs its own checks.
 
 `salmon up` exits with 0 when everything it set out to upload went up, 1 when no tracker can have taken an upload (a
