@@ -22,8 +22,15 @@ from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
-from salmon.uploader.missing_formats import EditionHoldings, _held_conversions, held_sources, holdings_for_turn
+from salmon.uploader.missing_formats import (
+    EditionHoldings,
+    _held_conversions,
+    formats_to_upload,
+    held_sources,
+    holdings_for_turn,
+)
 from salmon.uploader.rate_places import at_rate
+from salmon.uploader.rate_question import settle_rates
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
@@ -140,6 +147,9 @@ async def _only_missing(
     site = gazelle_site.site_string
     rules = tag_rules(gazelle_site)
     ours = at_rate(release.metadata, release.track_data)
+    # What the rest reads the edition's 24-bit FLACs from. A first tracker's own format was settled before the scripts.
+    formats = formats_to_upload(ours, release.rls_data, release.track_data, release.conversions, rules)
+    group = await settle_rates(gazelle_site, group, ours, formats, given_files=release.given_files)
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
     sources = held_sources(group, ours, rules=rules)
     held_source = sources[0] if len(sources) == 1 else None
@@ -161,7 +171,9 @@ async def _only_missing(
         rules=rules,
     )
     if holdings.nothing_missing:
-        click.secho(f"\n{site} has every format of this upload: skipping it.", fg="yellow", bold=True)
+        # Not sure: the lines above say which torrent's sample rate is not known.
+        has = "may already have" if holdings.unsure else "has"
+        click.secho(f"\n{site} {has} every format of this upload: skipping it.", fg="yellow", bold=True)
         run.failed_trackers.append(site)
         return Turn.NOTHING_MISSING
     if held_source is None:

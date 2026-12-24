@@ -59,6 +59,11 @@ def at_rate(release: Mapping[str, Any], audio_info: Mapping[str, Mapping[str, An
     return {**release, "sample_rate": max(rates, default=None)}
 
 
+def own_format(release: Mapping[str, Any]) -> UploadFormat:
+    """The format of the release itself, with its sample rate when it has one (at_rate)."""
+    return UploadFormat(release.get("format") or "", release.get("encoding") or "", release.get("sample_rate"))
+
+
 def our_place(release: Mapping[str, Any], rules: TagRules | None) -> Place | None:
     """The place our release (see at_rate) takes in an edition; None when its rate makes no difference there: not a
     24-bit FLAC, a rate not known or that no place names, or a tracker without the two places."""
@@ -81,6 +86,12 @@ def could_replace(ours: int, held: int | None, media: str | None) -> bool:
     return media in _BETTER_IN_PLACE.get((held or 0, ours), ())
 
 
+def shown_rate(torrent: Mapping[str, Any], place: Place) -> str:
+    """The rate read for the torrent, or its place's rates when it named none or several of them."""
+    rate = read_place(torrent).rate
+    return f"{rate / 1000:g} kHz" if rate else PLACE_NAMES[place]
+
+
 def rate_note(torrent: Mapping[str, Any], release: Mapping[str, Any], rules: TagRules | None) -> str:
     """What to add after a torrent named as holding our release's format: its rate, and whether ours could replace it,
     or why it counts although its rate is not known. "" when rates make no difference."""
@@ -89,7 +100,7 @@ def rate_note(torrent: Mapping[str, Any], release: Mapping[str, Any], rules: Tag
     place, rate, reason = read_place(torrent)
     if place is None:
         return f", which counts as the same format: {reason}"
-    note = f", at {rate / 1000:g} kHz" if rate else f", at {PLACE_NAMES[place]}"
+    note = f", at {shown_rate(torrent, place)}"
     if not could_replace(release["sample_rate"], rate, media := torrent.get("media")):
         return note
     official = " if the store sells it so" if media == "WEB" else ""

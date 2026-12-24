@@ -24,7 +24,7 @@ from salmon.common.strings import (
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
-from salmon.uploader.rate_places import UploadFormat, our_place, read_place
+from salmon.uploader.rate_places import UploadFormat, our_place, rate_note, read_place, shown_rate
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -1045,6 +1045,14 @@ def _catno_note(torrent: dict, group: dict, release: dict) -> str:
     return ""
 
 
+def shown_size(torrent: dict) -> str | None:
+    """The torrent's size as shown to the user; None when the site gave none."""
+    # Past 64 bits it is no file size, and format_size overflows on a big enough one.
+    if (size := numeric_id(torrent.get("size"))) and size < 2**64:
+        return humanfriendly.format_size(size, binary=True)
+    return None
+
+
 async def choose_source_flac(group: dict, release: dict, base_url: str, rules: TagRules | None = None) -> dict | None:
     """Choose the FLAC in the release's edition of an existing group that the transcodes are made from.
 
@@ -1083,9 +1091,7 @@ async def choose_source_flac(group: dict, release: dict, base_url: str, rules: T
         fields = [("Torrent ID", str(t["id"]))]
         size_text = ""
         # Rips of one edition are described alike: the id, size and link tell them apart (#1298).
-        # Past 64 bits it is no file size, and format_size overflows on a big enough one.
-        if (size := numeric_id(t.get("size"))) and size < 2**64:
-            shown = humanfriendly.format_size(size, binary=True)
+        if shown := shown_size(t):
             fields.append(("Size", shown))
             size_text = f" ({shown})"
         click.echo(f"{i:02d} >> {described}{size_text}: {url}")
@@ -1194,6 +1200,29 @@ async def _fetched_group(gazelle_site: "BaseGazelleApi", group_id: int, rset: di
     return _group_as_result(await gazelle_site.torrentgroup(group_id))
 
 
+def _say_held(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> list[dict]:
+    """Say which torrents of the printed group already hold our release's format, and which 24-bit FLACs of its
+    edition don't, being at another sample rate. Returns those that hold it."""
+    group_info = rset.get("group") or {}
+    held = held_in_group(rset, release, rules=rules)
+    for torrent in held:
+        note = _catno_note(torrent, rset, release or {})
+        rate = rate_note(torrent, release or {}, rules)
+        click.secho(
+            f"\nDUPE RISK: this edition already has {describe_torrent(torrent, group_info)}{note}{rate}; "
+            "the site removes exact duplicates unless this upload trumps it.",
+            fg="red",
+            bold=True,
+        )
+    if release is not None and (ours := our_place(release, rules)) is not None:
+        yours = f"yours at {release['sample_rate'] / 1000:g} kHz can be beside it"
+        for torrent in matching_torrents(rset, release):
+            if (place := read_place(torrent).place) not in (None, ours):
+                described = f"{describe_torrent(torrent, group_info)} is at {shown_rate(torrent, place)}"
+                click.secho(f"\nNot a dupe: this edition's {described}, and {yours}.", fg="green")
+    return held
+
+
 def _group_question_default(held: bool, missing: bool, abort: bool) -> str:
     """The group question's default: abort when asked to; else, with the edition held, upload only what it is
     missing (when offered) or abort; else yes."""
@@ -1247,15 +1276,7 @@ async def _confirm_group_id(
 
     # The match reads the group just printed: it sends no request of its own.
     rset = await print_torrents(gazelle_site, group_id, rset)
-    held = held_in_group(rset, release, rules=tag_rules(gazelle_site))
-    for torrent in held:
-        note = _catno_note(torrent, rset, release or {})
-        click.secho(
-            f"\nDUPE RISK: this edition already has {describe_torrent(torrent, rset.get('group') or {})}{note}; "
-            "the site removes exact duplicates unless this upload trumps it.",
-            fg="red",
-            bold=True,
-        )
+    held = _say_held(rset, release, tag_rules(gazelle_site))
     said_no = await rip_log_answer(
         rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )

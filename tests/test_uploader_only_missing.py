@@ -31,8 +31,12 @@ WEB_V0 = _torrent(14, fmt="MP3", encoding="V0 (VBR)")
 FULL = ["FLAC Lossless", "MP3 320", "MP3 V0 (VBR)"]
 
 
+# What a search result does not give of a torrent, and its group does.
+_NOT_IN_A_ROW = ("id", "remasterRecordLabel", "description", "filePath", "fileList")
+
+
 def _as_search_row(torrent: dict[str, Any]) -> dict[str, Any]:
-    row = {key: value for key, value in torrent.items() if key not in ("id", "remasterRecordLabel")}
+    row = {key: value for key, value in torrent.items() if key not in _NOT_IN_A_ROW}
     return {**row, "torrentId": torrent["id"]}
 
 

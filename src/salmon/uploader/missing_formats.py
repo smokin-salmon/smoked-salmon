@@ -9,7 +9,7 @@ import asyncclick as click
 from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import get_downconversion_options, upload_format, wanted_conversions
 from salmon.uploader.dupe_checker import describe_torrent, filed_edition, held_in_group
-from salmon.uploader.rate_places import PLACE_NAMES, UploadFormat, at_rate, our_place, rate_note, read_place
+from salmon.uploader.rate_places import PLACE_NAMES, UploadFormat, at_rate, our_place, own_format, rate_note, read_place
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,11 @@ class EditionHoldings:
     def nothing_missing(self) -> bool:
         """Whether the edition holds the source's format and every conversion made by default: nothing is left."""
         return bool(self.source.torrents) and all(holding.torrents for holding in self.wanted_conversions)
+
+    @property
+    def unsure(self) -> bool:
+        """Whether the source's format or a conversion made by default counts as held only for want of a sample rate."""
+        return any(holding.unsure for holding in (self.source, *self.wanted_conversions))
 
 
 def _torrent_id(torrent: dict[str, Any]) -> str | None:
@@ -131,8 +136,7 @@ def edition_holdings(
 
     def decide_source() -> Holding:
         if source is None:
-            fmt, encoding = release.get("format") or "", release.get("encoding") or ""
-            return decide("source", UploadFormat(fmt, encoding, release.get("sample_rate")))
+            return decide("source", own_format(release))
         shown = placed or source
         if all(shown.get(key) for key in ("media", "format", "encoding")):
             return replace(_held_by("source", (shown,), release, group_info, rules), torrents=(source,))
@@ -197,6 +201,18 @@ def _held_conversions(
         if holding.unsure:
             click.secho(f"\n{holding.name}: {holding.reason}.", fg="yellow")
     return holdings.held_conversions
+
+
+def formats_to_upload(
+    release: dict[str, Any],
+    rls_data: dict[str, Any],
+    track_data: dict[str, Any],
+    conversions: tuple[str, ...] | None,
+    rules: TagRules | None,
+) -> list[UploadFormat]:
+    """The release's own format (see at_rate), then those of the conversions the run makes by default."""
+    options = get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
+    return [own_format(release), *map(upload_format, wanted_conversions(options, conversions=conversions))]
 
 
 def holdings_for_turn(

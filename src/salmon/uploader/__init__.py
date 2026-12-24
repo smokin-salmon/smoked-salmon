@@ -66,7 +66,8 @@ from salmon.uploader.log_dupe_check import RipLogCheck, rip_log_check_for, rip_l
 from salmon.uploader.metadata_review import edit_metadata, last_min_dupe_check, recheck_dupe
 from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
-from salmon.uploader.rate_places import at_rate
+from salmon.uploader.rate_places import at_rate, own_format
+from salmon.uploader.rate_question import settle_rates
 from salmon.uploader.same_rip import given_audio_files, source_flac_to_cite
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
@@ -962,6 +963,7 @@ async def _upload_staged(  # noqa: C901
                     missing_group,
                     can_skip=_another_can_follow(gazelle_site.site_code, flac_group, reachable),
                     rip_logs=rip_logs,
+                    given_files=given_files,
                 )
             # From here on, the review may have changed the artists, title or catno, so search strings and
             # our title come from the reviewed metadata, not the pre-review rls_data.
@@ -1342,6 +1344,7 @@ async def _recheck_group(
     *,
     can_skip: bool,
     rip_logs: RipLogCheck | None,
+    given_files: dict[str, int] | None,
 ) -> tuple[int | None, dict[str, Any] | None, dict[str, Any] | None, bool]:
     """Weigh the first tracker's group against the reviewed release: recheck_dupe, or recheck_edition for a group.
 
@@ -1352,6 +1355,7 @@ async def _recheck_group(
         can_skip: Whether another tracker can follow: a failed search or group fetch then skips this one, as a
             failed search before the review does (_take_group_search); otherwise the error goes up, as before.
         rip_logs: The run's rip log comparison, shown at the group question either asks.
+        given_files: The audio files the user gave, for a held torrent that has the very same.
 
     Returns:
         The group (None: a new group), the group as recheck_edition fetched it ({} when that failed), the group as
@@ -1372,8 +1376,12 @@ async def _recheck_group(
             rip_logs=rip_logs,
         )
     except UploadOnlyMissing as chosen:
-        # The group as fetched for the answer: the turn reads its editions from it.
-        return chosen.group_id, chosen.group, chosen.group, False
+        # The group as fetched for the answer: the turn reads its editions from it. Whether it holds the album itself
+        # is settled here, before the user's script, which runs only on an album that may go up (_album_may_go_up).
+        group = await settle_rates(
+            gazelle_site, chosen.group, metadata, [own_format(metadata)], given_files=given_files
+        )
+        return chosen.group_id, group, group, False
     except RequestError as e:
         site = gazelle_site.site_string
         if not can_skip:

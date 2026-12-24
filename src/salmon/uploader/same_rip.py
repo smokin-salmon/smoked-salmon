@@ -20,6 +20,7 @@ from salmon.common.files import get_audio_files, is_apple_double
 from salmon.errors import UploadError
 from salmon.trackers.base import TagRules
 from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent
+from salmon.uploader.rate_places import our_place, read_place
 
 # How many differences are named; the rest are counted.
 SHOWN_DIFFERENCES = 3
@@ -115,10 +116,18 @@ async def source_flac_to_cite(
 ) -> tuple[dict[str, Any], bool] | None:
     """The FLAC of the edition the transcodes are filed against (see choose_source_flac), and whether they cite it.
 
-    None to stop: no FLAC was picked.
+    None to stop: no FLAC was picked. One known to be at another sample rate than ours is not our rip: nothing to ask,
+    unless its files are ours.
     """
     torrent = await choose_source_flac(group, release, base_url, rules=rules)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"
+    ours, place = our_place(release, rules), read_place(torrent).place
+    if None not in (ours, place) and ours != place and rip_differences(given, torrent):
+        click.secho(
+            f"\nYour FLAC is not at the sample rate of {url}: the transcodes are described as made from your own FLAC.",
+            fg="yellow",
+        )
+        return torrent, False
     return torrent, await cites_held_flac(given, torrent, group.get("group") or {}, url)
