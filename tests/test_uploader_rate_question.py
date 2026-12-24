@@ -11,7 +11,7 @@ from salmon import interaction
 from salmon.trackers.base import TagRules
 from salmon.trackers.red import RedApi
 from salmon.uploader.rate_places import UploadFormat, read_place
-from salmon.uploader.rate_question import settle_rates
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 
 OURS = {"source": "WEB", **HI_RES, "year": 2020, "edition_title": None, "sample_rate": 192000}
 FLAC_192 = UploadFormat("FLAC", "24bit Lossless", 192000)
@@ -211,3 +211,16 @@ def test_the_group_given_is_left_as_it_was(monkeypatch) -> None:
 
     assert given["torrents"] == [UNKNOWN]
     assert read_place(UNKNOWN).place is None
+
+
+@pytest.mark.parametrize(
+    ("group", "ours"),
+    [
+        ({}, OURS),  # It could not be read
+        ({"torrents": {"0": UNKNOWN}}, OURS),
+        ({"torrents": [None, "", UNKNOWN]}, OURS),
+        ({"torrents": {"0": UNKNOWN}}, {**OURS, "encoding": "Lossless"}),
+    ],
+)
+def test_a_group_of_another_shape_stops_nothing(group, ours) -> None:
+    assert anyio.run(confirm_read_in_full, Site(), group, ours)  # pyright: ignore[reportArgumentType]

@@ -166,7 +166,7 @@ def test_the_group_question_finds_the_very_files_of_the_source_torrent(monkeypat
         target.groups[TARGET_GROUP_ID] = {**group, "group": {**group["group"], **info}}
 
     run = _cross_upload(
-        monkeypatch, dirs, [str(TORRENT_ID), "--group-id", str(TARGET_GROUP_ID)], input=f"\n{answer}\n", prepare=prepare
+        monkeypatch, dirs, [str(TORRENT_ID), "--group-id", str(TARGET_GROUP_ID)], input=f"{answer}\n", prepare=prepare
     )
 
     assert (

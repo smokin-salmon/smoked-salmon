@@ -14,6 +14,7 @@ from test_uploader_dry_run import (
 from test_uploader_only_missing import TwoSites, _requests, _uploads
 
 from salmon.trackers.red import RedApi
+from salmon.uploader.record import recording
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
 
@@ -355,11 +356,14 @@ def test_what_the_search_row_could_not_tell_is_asked_on_a_later_tracker(
 ) -> None:
     asked = answering(monkeypatch, "Upload to this group anyway?", answer)
     tracker = TwoSites({"OPS": [held]})
-    run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED", "OPS"), yes_all=yes_all, input="\n" * 30)
+    with recording() as record:
+        run = up_24bit(monkeypatch, tmp_path, tracker, trackers=("RED", "OPS"), yes_all=yes_all, input="\n" * 30)
 
     output = run.result.output
     assert run.result.exit_code == 0, output
     assert ("Skipping upload to OPS." in output) is not answer
+    # A no is the user's choice, as a skip at the group question; -yyy's is not.
+    assert record.complete is not yes_all
     no_dupe, _, dupe = output.partition("DUPE RISK: this edition already has 2020")
     assert "Not a dupe: this edition's" in no_dupe
     assert dupe

@@ -166,6 +166,12 @@ _NAMES_A_SOURCE = re.compile(
     re.IGNORECASE,
 )
 
+# Said anywhere in a name, that the files were converted: its rate may be left from what they were made of.
+_CONVERTED = re.compile(
+    r"(?:down|up|re)-?\s?sampl|(?:down|up)-?\s?conver|\bconverted\b|\bsox\b|r8brain|dither", re.IGNORECASE
+)
+_UPSAMPLED = re.compile(r"\bup-?\s?(?:sampl|conver)", re.IGNORECASE)
+
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
 _NAMES_A_FORMAT = re.compile(rf"\b{_FORMAT_WORD}\b", re.IGNORECASE)
@@ -219,10 +225,17 @@ def _in_the_format_part(match: re.Match[str]) -> bool:
 
 
 def _of_a_source(match: re.Match[str]) -> bool:
-    """Whether a name gives a rate as its source's: "Downconverted from 24bit/192kHz", and not "(Downsampled) [24-96]",
-    whose bracket gives the format."""
+    """Whether the rate a name gives may be that of what the torrent was made from.
+
+    A source's rate is no lower than the torrent's, so only an upsampled one's leaves a lower rate in doubt. A higher
+    one is, by the words around it ("Transfer from 24bit/192kHz", not the album "Conversion [24-192]"), or when any part
+    of the names says the files were converted.
+    """
     before, after, _bracketed = _around(match)
-    return bool(_NAMES_A_SOURCE.search(f"{before}{match[0]}{after}"))
+    phrase = f"{before}{match[0]}{after}"
+    if place_of_rate(_hz(match["rate"])) == "lower":
+        return bool(_UPSAMPLED.search(phrase))
+    return bool(_NAMES_A_SOURCE.search(phrase) or _CONVERTED.search(match.string))
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:

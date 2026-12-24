@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import asyncclick as click
 
-from salmon import cfg, dryrun
+from salmon import cfg, dryrun, interaction
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
 from salmon.trackers.base import tag_rules
@@ -102,6 +102,8 @@ class Turn(enum.Enum):
     # The user chose to upload only what the edition is missing, and it holds everything: skipped as the user's
     # choice, as at the group question, and nothing was sent (#1169)
     NOTHING_MISSING = enum.auto()
+    # The group, read in full, may hold the album already, and the user does not go on: skipped as the user's choice
+    DECLINED = enum.auto()
 
 
 def converted_from(conversion: dict[str, Any] | None, url: str | None) -> Conversion | None:
@@ -126,9 +128,9 @@ def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
 
 async def _upload_edition(
     gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
-) -> dict[str, Any] | None:
-    """The metadata to upload under on this tracker (see held_edition); None when its list forbids that edition, or when
-    the group holds the album after all and the user does not go on (confirm_read_in_full)."""
+) -> dict[str, Any] | Turn:
+    """The metadata to upload under on this tracker (see held_edition); the turn's end when its list forbids that
+    edition, or when the group may hold the album after all and it does not go up (confirm_read_in_full)."""
     if release.flac_url and release.source_flac is not None:
         metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata)
     else:
@@ -137,11 +139,11 @@ async def _upload_edition(
             ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
             if not await confirm_read_in_full(gazelle_site, fetched_group, ours):
                 click.secho(f"\nSkipping upload to {gazelle_site.site_string}.", fg="red", bold=True)
-                return None
+                return Turn.SKIPPED if await interaction.assume_defaults() else Turn.DECLINED
         metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)
     # The reviewed fields passed the list; the site's wording (its edition title, a label's words) may not.
     if metadata is not release.metadata and _do_not_upload_refusal(gazelle_site.site_code, metadata) is not None:
-        return None
+        return Turn.SKIPPED
     return metadata
 
 
@@ -302,9 +304,9 @@ async def upload_to_tracker(
             run.request_id = await check_requests(gazelle_site, release.searchstrs)
 
         metadata = await _upload_edition(gazelle_site, release, group_id, fetched_group)
-        if metadata is None:
+        if isinstance(metadata, Turn):
             run.failed_trackers.append(gazelle_site.site_string)
-            return Turn.SKIPPED
+            return metadata
         # What the edition holds, as said already; recomputed from the group printed after the upload.
         held: set[str] = holdings.held_conversions if holdings is not None else set()
         if release.flac_url and release.source_flac is not None:

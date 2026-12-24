@@ -98,6 +98,13 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # The part that gives the format says what the files are, whatever the rest of the name speaks of.
         ("", "Artist - Album (Downsampled) [24-96]", "", "lower", 96000),
         ("", "Artist - Conversion [24-192]", "", "upper", 192000),
+        # Not when it says the files were converted: a [24-192] may be left from what they were made of.
+        ("", "Artist - Album [24-192] (downsampled)", "", None, None),
+        ("", "Artist - Album [24-192]", "Downconverted", None, None),
+        # A source's rate is no lower than the torrent's, unless it was upsampled.
+        ("", "Artist - Album (Downsampled to 24bit 96kHz)", "", "lower", 96000),
+        ("", "Artist - Album [24bit 96kHz, SoX]", "", "lower", 96000),
+        ("", "Artist - Album (Upsampled) [24-96]", "", "lower", 96000),
         ("", "Artist - Songs From The Source (Original Recording) [24-192]", "", "upper", 192000),
         # Written short: 44, 88 and 176 are 44.1, 88.2 and 176.4.
         ("", "Artist - Album [24-44]", "", "lower", 44100),

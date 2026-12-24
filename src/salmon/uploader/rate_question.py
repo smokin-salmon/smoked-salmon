@@ -18,7 +18,16 @@ from salmon.trackers.base import tag_rules
 from salmon.uploader.dupe_checker import describe_torrent, held_in_group, say_held, shown_size
 from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.missing_formats import edition_holdings
-from salmon.uploader.rate_places import PLACE_NAMES, Place, UploadFormat, as_searched, is_settled, read_place, settled
+from salmon.uploader.rate_places import (
+    PLACE_NAMES,
+    Place,
+    UploadFormat,
+    as_searched,
+    is_settled,
+    our_place,
+    read_place,
+    settled,
+)
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -136,12 +145,17 @@ async def confirm_read_in_full(gazelle_site: "BaseGazelleApi", group: dict[str, 
         release: Our release, with its edition, its sample rate and its files (rate_places.at_rate).
     """
     rules = tag_rules(gazelle_site)
+    torrents = group.get("torrents")
+    # As held_editions, which reads the same response: one of another shape stops nothing.
+    if our_place(release, rules) is None or not isinstance(torrents, list):
+        return True
+    group = {**group, "torrents": [torrent for torrent in torrents if isinstance(torrent, dict)]}
     named = {torrent.get("id") for torrent in held_in_group(as_searched(group), release, rules=rules)}
     group = with_our_files_settled(group, release, rules)
     if all(torrent.get("id") in named for torrent in held_in_group(group, release, rules=rules)):
         return True
     click.secho(
-        f"\nRead in full, the group on {gazelle_site.site_string} says more than the search did:", fg="red", bold=True
+        f"\nThe group on {gazelle_site.site_string}, read in full, may hold this upload already:", fg="red", bold=True
     )
     say_held(group, release, rules)
     if await interaction.assume_defaults():

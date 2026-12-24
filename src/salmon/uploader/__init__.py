@@ -1191,7 +1191,7 @@ async def _upload_staged(  # noqa: C901
                 # The first tracker's, and that tracker's choice: a later tracker's group is another
                 rechecked = missing_group = None
                 tracker = None
-                if turn is Turn.NOTHING_MISSING:
+                if turn in (Turn.NOTHING_MISSING, Turn.DECLINED):
                     chose_to_skip += 1  # As a tracker skipped at its group question: the run still finishes
                 if turn is not Turn.ENDED:
                     if not remaining_gazelle_sites or not go_on:
