@@ -1,7 +1,7 @@
 import asyncio
 import html
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any
@@ -24,7 +24,7 @@ from salmon.common.strings import (
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
-from salmon.uploader.rate_places import UploadFormat, our_place, rate_note, read_place, shown_rate
+from salmon.uploader.rate_places import our_place, rate_note, read_place, shown_rate
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -1117,39 +1117,6 @@ async def choose_source_flac(group: dict, release: dict, base_url: str, rules: T
         if number is not None and 1 <= number <= len(flacs):
             return flacs[number - 1]
         click.secho(f"Enter a number from 1 to {len(flacs)}, or a to abort.", fg="red")
-
-
-def held_formats(
-    group: dict,
-    release: dict,
-    source_flac: dict,
-    formats: Mapping[str, tuple[str, str] | UploadFormat],
-    *,
-    same_edition: bool = False,
-    rules: TagRules | None = None,
-) -> set[str]:
-    """Find the formats that the release's edition in the group already holds, the source FLAC aside.
-
-    missing_formats.edition_holdings decides it, as it does for uploading only what is missing (#1192).
-
-    Args:
-        group: The group, as the tracker's torrentgroup API returns it.
-        release: The reviewed release metadata.
-        source_flac: The FLAC the transcodes are made from, which never counts as held.
-        formats: The format and encoding of each candidate, by name, and its sample rate when known.
-        same_edition: Whether the source FLAC is filed under the transcodes' edition (catno included): only that
-            edition's torrents count, once the group is fetched. False, or the FLAC missing from the group: the
-            year and edition title decide.
-        rules: The tracker's rules, for whether it tells 24-bit FLACs apart by sample rate.
-
-    Returns:
-        The names of the candidates the edition already has.
-    """
-    from salmon.uploader.missing_formats import edition_holdings  # missing_formats imports this module
-
-    return edition_holdings(
-        group, release, formats, source=source_flac, same_edition=same_edition, rules=rules
-    ).held_conversions
 
 
 def held_in_group(rset: dict, release: dict[str, Any] | None, rules: TagRules | None = None) -> list[dict]:

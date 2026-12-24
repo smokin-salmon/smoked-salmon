@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import anyio
 import asyncclick as click
@@ -16,6 +16,7 @@ from salmon.uploader.dupe_checker import (
     generate_dupe_check_searchstrs,
     print_search_results,
 )
+from salmon.uploader.missing_formats import edition_holdings
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -251,10 +252,15 @@ def test_held_formats_count_only_the_edition_the_site_filed_the_flac_under() -> 
     group = {"group": {"year": 2024}, "torrents": [flac, other, same, titled]}
     formats = {"16bit": ("FLAC", "Lossless"), "MP3 320": ("MP3", "320"), "MP3 V0": ("MP3", "V0 (VBR)")}
 
-    filed = dupe_checker.held_formats(group, _HELD_RELEASE, flac, formats, same_edition=True)
+    def held(source: dict[str, Any], same_edition: bool) -> set[str]:
+        return edition_holdings(
+            group, _HELD_RELEASE, formats, source=source, same_edition=same_edition
+        ).held_conversions
+
+    filed = held(flac, same_edition=True)
     # Not in the group, or not sent by this run: the transcodes' edition is unknown, so every match counts.
-    unfiled = dupe_checker.held_formats(group, _HELD_RELEASE, {"id": 99}, formats, same_edition=True)
-    existing = dupe_checker.held_formats(group, _HELD_RELEASE, flac, formats)
+    unfiled = held({"id": 99}, same_edition=True)
+    existing = held(flac, same_edition=False)
 
     assert filed == {"MP3 320"}
     assert unfiled == existing == {"16bit", "MP3 320", "MP3 V0"}
@@ -287,9 +293,9 @@ def test_held_formats_tell_editions_apart_by_their_fields(flac_fields, mp3_field
     mp3 = {**flac, "id": 2, "format": "MP3", "encoding": "320", **mp3_fields}
     group = {"group": {"year": 2024, "recordLabel": "Label", "catalogueNumber": "CAT-2"}, "torrents": [flac, mp3]}
 
-    found = dupe_checker.held_formats(group, _HELD_RELEASE, {"id": 1}, {"MP3 320": ("MP3", "320")}, same_edition=True)
+    found = edition_holdings(group, _HELD_RELEASE, {"MP3 320": ("MP3", "320")}, source={"id": 1})
 
-    assert found == held
+    assert found.held_conversions == held
 
 
 def test_the_recent_upload_prompt_offers_to_skip_the_tracker_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:

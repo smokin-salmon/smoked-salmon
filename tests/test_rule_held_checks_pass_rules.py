@@ -11,7 +11,6 @@ SOURCE = Path(__file__).parents[1] / "src" / "salmon"
 CHECKS = {
     "held_in_group",
     "edition_holdings",
-    "held_formats",
     "held_sources",
     "holdings_for_turn",
     "_held_conversions",
@@ -41,6 +40,6 @@ def test_every_call_of_a_held_check_passes_the_trackers_rules() -> None:
 
 
 def test_a_call_without_rules_is_found() -> None:
-    calls = "held_in_group(group, release)\nx.held_formats(a, b, rules=r)"
+    calls = "held_in_group(group, release)\nx.held_sources(a, b, rules=r)"
 
     assert _calls_without_rules(calls) == [(1, "held_in_group")]

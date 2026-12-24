@@ -44,6 +44,7 @@ from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.dupe_checker import filed_edition
 from salmon.uploader.held_edition import site_edition
 from salmon.uploader.missing_formats import edition_holdings
+from salmon.uploader.rate_question import settle_rates
 from salmon.uploader.seedbox import UploadManager
 
 
@@ -199,11 +200,13 @@ def _as_filed(torrent: dict[str, Any]) -> dict[str, Any]:
 async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGazelleApi) -> list[dict[str, Any]]:
     """The tasks whose conversion the source's edition does not hold, from one read of its group.
 
-    Only the torrents filed under the source's own edition count (missing_formats.edition_holdings). The plan notes
-    each held one; a release with none missing says so here.
+    Only the torrents filed under the source's own edition count (missing_formats.edition_holdings), and a 24-bit FLAC
+    whose sample rate can't be read is asked about (settle_rates). The plan notes each held one; a release with none
+    missing says so here.
     """
-    group = await site.torrentgroup(int(release.group["id"]))
     formats = {task["name"]: upload_format(task) for task in tasks}
+    group = await site.torrentgroup(int(release.group["id"]))
+    group = await settle_rates(site, group, _edition(release), formats.values(), own_id=release.torrent["id"])
     holdings = edition_holdings(
         group,
         _edition(release),
@@ -212,13 +215,18 @@ async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGaze
         same_edition=True,
         rules=site.TAG_RULES,
     )
-    held = {holding.name: holding.torrent for holding in holdings.conversions if holding.torrent is not None}
-    missing = [task for task in tasks if task["name"] not in held]
+    held = [holding for holding in holdings.conversions if holding.torrent is not None]
+    missing = [task for task in tasks if task["name"] not in holdings.held_conversions]
     if not missing:
-        click.secho(
-            f"{site.site_string} already has {_listed(list(held))} in this edition: nothing to upload.", fg="yellow"
-        )
-    release.notes.extend(f"already up: {name} (torrentid={torrent.get('id')})" for name, torrent in held.items())
+        has = "may already have" if holdings.unsure else "already has"
+        names = _listed([holding.name for holding in held])
+        click.secho(f"{site.site_string} {has} {names} in this edition: nothing to upload.", fg="yellow")
+        for holding in held:
+            if holding.unsure:
+                click.secho(f"  {holding.name}: {holding.reason}.", fg="yellow")
+    for holding in held:
+        up = f"{holding.name} (torrentid={(holding.torrent or {}).get('id')})"
+        release.notes.append(f"counts as up: {up}: {holding.reason}" if holding.unsure else f"already up: {up}")
     return missing
 
 

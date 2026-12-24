@@ -3,6 +3,8 @@
 from salmon.checks import verdicts
 from salmon.checks.integrity import IntegrityResult
 from salmon.checks.source import DetectedSource
+from salmon.trackers.dic import DICApi
+from salmon.trackers.red import RedApi
 
 
 def _flac(rate: int, precision: int = 16) -> dict:
@@ -262,6 +264,31 @@ def test_groups_found_for_a_release_of_unknown_source_warn():
     row = verdicts.dupe_row("OPS", {**RELEASE, "source": None}, [_group(_torrent())])
     assert row.verdict == "WARN"
     assert "by hand" in row.detail
+
+
+HI_RES = {**RELEASE, "encoding": "24bit Lossless", "sample_rate": 192000}
+
+
+def test_a_24bit_flac_whose_rate_the_search_leaves_out_may_be_this_one():
+    row = verdicts.dupe_row("RED", HI_RES, [_group(_torrent(encoding="24bit Lossless"))], rules=RedApi.TAG_RULES)
+    assert row.verdict == "WARN"
+    assert row.detail == (
+        "RED may already have this edition's WEB FLAC 24bit Lossless at 192 kHz: a search gives no sample rate."
+    )
+
+
+def test_a_24bit_flac_at_another_rate_passes():
+    other = _torrent(encoding="24bit Lossless", remasterTitle="24-96")
+    release = {**HI_RES, "edition_title": "24-96"}
+    row = verdicts.dupe_row("RED", release, [_group(other)], rules=RedApi.TAG_RULES)
+    assert row.verdict == "OK"
+    assert "none with this edition's WEB FLAC 24bit Lossless at 192 kHz" in row.detail
+
+
+def test_a_tracker_that_does_not_tell_rates_apart_has_any_24bit_flac():
+    row = verdicts.dupe_row("DIC", HI_RES, [_group(_torrent(encoding="24bit Lossless"))], rules=DICApi.TAG_RULES)
+    assert row.verdict == "WARN"
+    assert row.detail == "DIC already has this edition's WEB FLAC 24bit Lossless."
 
 
 def test_no_group_found_passes():

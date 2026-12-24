@@ -91,7 +91,7 @@ def edition_holdings(
     """Decide, for the source and each conversion, whether the release's edition in the group already holds it.
 
     The one place that decides it, for uploading only what is missing, --skip-flac-upload and cross-upload's
-    conversions (held_formats). It reads only the group listing given and sends no request. The match is
+    conversions. It reads only the group listing given and sends no request. The match is
     held_in_group's: the edition's year and edition title, media, format and encoding, and for a 24-bit FLAC its
     sample rate where the tracker's rules tell them apart (#1300).
 
@@ -140,7 +140,7 @@ def edition_holdings(
         shown = placed or source
         if all(shown.get(key) for key in ("media", "format", "encoding")):
             return replace(_held_by("source", (shown,), release, group_info, rules), torrents=(source,))
-        # held_formats' callers may pass an id alone, of a torrent the listing given does not have.
+        # A caller may pass an id alone, of a torrent the listing given does not have.
         return Holding("source", (source,), f"torrent {source_id} is the source")
 
     return EditionHoldings(
@@ -183,7 +183,7 @@ def _held_conversions(
             --skip-flac-upload transcodes), which never counts as held when it is our own rip.
         rls_data: The release data the conversions are offered for.
         track_data: The tracks' audio info.
-        same_edition: Whether the source FLAC is filed under the conversions' edition (see held_formats).
+        same_edition: Whether the source FLAC is filed under the conversions' edition (see edition_holdings).
         rules: The tracker's rules, for the conversions it takes and whether it tells 24-bit FLACs apart by rate.
         source_is_ours: Whether source_flac is our own rip (see edition_holdings).
     """

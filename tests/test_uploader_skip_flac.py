@@ -12,6 +12,7 @@ import salmon.trackers
 import salmon.uploader
 from salmon import interaction
 from salmon.uploader import dupe_checker
+from salmon.uploader.missing_formats import edition_holdings
 from salmon.webui.interaction import Picked, WebInteraction
 
 
@@ -736,7 +737,9 @@ def test_a_held_format_with_another_catalogue_number_is_held() -> None:
     group = _group(_torrent(11), _torrent(12, format_="MP3", encoding="320", catno="0123456789012"))
     formats = {"MP3 320": ("MP3", "320"), "MP3 V0": ("MP3", "V0 (VBR)")}
 
-    assert dupe_checker.held_formats(group, _release(), group["torrents"][0], formats) == {"MP3 320"}
+    holdings = edition_holdings(group, _release(), formats, source=group["torrents"][0], same_edition=False)
+
+    assert holdings.held_conversions == {"MP3 320"}
 
 
 def test_the_16bit_flac_of_the_edition_is_held_for_a_24bit_source(monkeypatch) -> None:
