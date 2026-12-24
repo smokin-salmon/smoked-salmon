@@ -74,3 +74,39 @@ def test_a_known_year_goes_on_with_yes_all(monkeypatch, tmp_path) -> None:
     anyio.run(_edit_metadata, str(tmp_path), 2012)
 
     assert tagged == [str(tmp_path)]
+
+
+def test_a_cd_year_before_1982_typed_after_the_no_year_question_never_reaches_the_files(monkeypatch, tmp_path) -> None:
+    tagged = _stubs(monkeypatch)
+    monkeypatch.setattr(uploader.cfg.upload, "yes_all", False)
+    metadata = {
+        "artists": [("Example Artist", "main")],
+        "tracks": {"1": {"1": {"artists": [("Example Artist", "main")]}}},
+        "rls_type": "Album",
+        "genres": ["pop"],
+        "source": "CD",
+        "label": None,
+        "catno": None,
+        "format": "FLAC",
+        "encoding": "Lossless",
+        "scene": False,
+        "year": None,
+        "group_year": None,
+    }
+
+    def confirm(text, *_args, **_kwargs):
+        if "Revisit metadata step?" in text:
+            raise click.Abort
+        # No to "does the release print none?", yes to anything after it.
+        return "No year" not in text
+
+    async def edit(_text, **_kwargs):
+        return "Year      : 1975\nGroup Year: 1975\n"
+
+    monkeypatch.setattr(review.click, "confirm", confirm)
+    monkeypatch.setattr(review.interaction, "edit", edit)
+
+    with pytest.raises(click.Abort):
+        anyio.run(uploader.edit_metadata, str(tmp_path), {}, metadata, None, "CD", {}, False, False, None, True)
+
+    assert tagged == []

@@ -119,7 +119,7 @@ async def edit_metadata(
             apply_suggestions=apply_ai_suggestions,
         )
         # An empty year goes up as one the release does not print: only when the user said so.
-        if not await confirm_unknown_years(metadata):
+        if not await confirm_unknown_years(metadata, metadata_validator):
             raise click.exceptions.Exit(1)
         tracks_by_file = None
         if not metadata["scene"]:

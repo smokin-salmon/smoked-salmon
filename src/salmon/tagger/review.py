@@ -531,10 +531,11 @@ def unchosen_unknown_years(metadata) -> list[str]:
     return [key for key in _YEAR_KEYS if key in metadata and not metadata[key] and key not in chosen]
 
 
-async def confirm_unknown_years(metadata) -> bool:
+async def confirm_unknown_years(metadata, validator) -> bool:
     """Make sure every empty year is one the user chose, before it goes up as unknown.
 
-    The user chose it by leaving it empty in the years editor, or by answering yes here. A no opens the editor.
+    The user chose it by leaving it empty in the years editor, or by answering yes here. A no opens the editor, again
+    until the validator takes what was typed.
 
     Returns:
         False to stop: -yyy (upload.yes_all) cannot ask.
@@ -556,6 +557,18 @@ async def confirm_unknown_years(metadata) -> bool:
             metadata[CHOSEN_UNKNOWN_YEARS] = [*(metadata.get(CHOSEN_UNKNOWN_YEARS) or ()), *missing]
             return True
         await _edit_years(metadata)
+        # The review validated the metadata before this editor: what was typed here needs it too.
+        while True:
+            try:
+                validator(metadata)
+                break
+            except InvalidMetadataError as e:
+                await interaction.confirm(
+                    click.style(str(e) + " Revisit metadata step?", fg="magenta"),
+                    default=True,
+                    abort=True,
+                )
+                await _edit_years(metadata)
     return True
 
 
