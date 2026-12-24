@@ -13,18 +13,11 @@ from typing import TYPE_CHECKING, Any
 import asyncclick as click
 
 from salmon import interaction
-from salmon.trackers.base import TagRules, tag_rules
-from salmon.uploader.dupe_checker import describe_torrent, held_in_group, matching_torrents, shown_size
-from salmon.uploader.rate_places import (
-    PLACE_NAMES,
-    Place,
-    UploadFormat,
-    is_settled,
-    our_place,
-    read_place,
-    settled,
-)
-from salmon.uploader.same_rip import rip_differences
+from salmon.trackers.base import tag_rules
+from salmon.uploader.dupe_checker import describe_torrent, shown_size
+from salmon.uploader.missing_formats import edition_holdings
+from salmon.uploader.rate_places import PLACE_NAMES, Place, UploadFormat, is_settled, read_place, settled
+from salmon.uploader.same_rip import with_our_files_settled, with_torrent
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -39,7 +32,9 @@ async def settle_rates(
     formats: Iterable[UploadFormat],
     *,
     given_files: dict[str, int] | None = None,
-    own_id: Any = None,
+    source: dict[str, Any] | None = None,
+    same_edition: bool = True,
+    source_is_ours: bool = True,
 ) -> dict[str, Any]:
     """The group, with the place of each 24-bit FLAC that decides whether the edition holds one of our formats.
 
@@ -51,59 +46,41 @@ async def settle_rates(
         gazelle_site: The tracker, for its rules, its name and the link to the torrent.
         group: The group, as its torrentgroup response gives it: a search row has no text to read.
         release: Our release, with its edition and its sample rate (rate_places.at_rate).
-        formats: What we would upload: the release's own format, its conversions', or both.
+        formats: What we would upload: the release's own format, or its conversions'.
         given_files: The audio files the user gave (same_rip.given_audio_files); None: not compared.
-        own_id: A torrent of our own in the group, never asked about: its rate is known.
+        source, same_edition, source_is_ours: As edition_holdings takes them, which decides what an answer changes:
+            only a torrent it counts as held for want of a rate is asked about.
 
     Returns:
         The group: a copy when a torrent in it was settled.
     """
     rules = tag_rules(gazelle_site)
-    group = _with_our_files_settled(group, release, rules, given_files)
+    group = with_our_files_settled(group, release, given_files, rules)
+    if await interaction.assume_defaults():
+        return group
+
+    def undecided(target: UploadFormat) -> dict[str, Any] | None:
+        """The next torrent to ask about for this format, if its rate decides."""
+        [holding] = edition_holdings(
+            group,
+            release,
+            {"": target},
+            source=source,
+            same_edition=same_edition,
+            rules=rules,
+            source_is_ours=source_is_ours,
+        ).conversions
+        return next((t for t in holding.torrents if not is_settled(t)), None) if holding.unsure else None
+
     for target in formats:
-        ours = {**release, **target._asdict()}
-        while (torrent := _undecided(group, ours, rules, own_id)) is not None:
-            if await interaction.assume_defaults():
-                break
+        while (torrent := undecided(target)) is not None:
             place = await _ask_place(gazelle_site, torrent, group.get("group") or {})
-            group = _replaced(group, settled(torrent, place, _answer_reason(place)))
+            group = with_torrent(group, settled(torrent, place, _answer_reason(place)))
     return group
 
 
 def _answer_reason(place: Place | None) -> str:
     return "you did not know its sample rate" if place is None else f"you said it is at {PLACE_NAMES[place]}"
-
-
-def _replaced(group: dict[str, Any], torrent: dict[str, Any]) -> dict[str, Any]:
-    """A copy of the group with this torrent in the place of the one with its id."""
-    torrents = [torrent if listed.get("id") == torrent.get("id") else listed for listed in group["torrents"]]
-    return {**group, "torrents": torrents}
-
-
-def _with_our_files_settled(
-    group: dict[str, Any], release: dict[str, Any], rules: TagRules, given_files: dict[str, int] | None
-) -> dict[str, Any]:
-    """The group, with our own rate for a torrent whose audio files are exactly ours."""
-    if (place := our_place(release, rules)) is None or given_files is None:
-        return group
-    for torrent in matching_torrents(group, release):
-        if not rip_differences(given_files, torrent):
-            group = _replaced(group, settled(torrent, place, "its files are yours"))
-    return group
-
-
-def _undecided(group: dict[str, Any], ours: dict[str, Any], rules: TagRules, own_id: Any) -> dict[str, Any] | None:
-    """The next torrent to ask about: it holds our format only for want of its rate, and none does for certain."""
-    if our_place(ours, rules) is None:
-        return None
-    held = [
-        torrent
-        for torrent in held_in_group(group, ours, rules=rules)
-        if own_id is None or str(torrent.get("id")) != str(own_id)
-    ]
-    if any(read_place(torrent).place is not None for torrent in held):
-        return None
-    return next((torrent for torrent in held if not is_settled(torrent)), None)
 
 
 async def _ask_place(
@@ -123,11 +100,10 @@ async def _ask_place(
     if folder:
         click.echo(f"  Folder: {folder}")
     click.echo(f"  Why: {reason}.")
-    fields = (("Torrent ID", str(torrent["id"])), *((("Size", size),) if size else ()), ("Folder", folder))
-    card = interaction.Card(fields=fields, link=url, note=reason)
+    # No card: the web makes one a button that answers at once, and the torrent is not any one answer's.
     options = interaction.Options(
         (
-            interaction.Option("1", PLACE_NAMES["lower"], card=card),
+            interaction.Option("1", PLACE_NAMES["lower"]),
             interaction.Option("2", PLACE_NAMES["upper"]),
             interaction.Option("u", "I don't know: count it as held"),
         )

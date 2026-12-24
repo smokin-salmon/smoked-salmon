@@ -104,6 +104,27 @@ def test_an_unknown_rate_is_asked_once_and_decides_both_24bit_flacs(
     assert ("Not uploading WEB / FLAC / 24bit Lossless to RED" not in output) is album_sent
 
 
+CAT2_AT_96 = {**AT_96, "remasterCatalogueNumber": "CAT2"}
+
+
+@pytest.mark.parametrize("picked", [AT_192, UNKNOWN], ids=["known picked", "unknown picked"])
+@pytest.mark.parametrize("beside", [(), (CAT2_AT_96,)], ids=["alone", "beside another edition's 24-96"])
+@pytest.mark.parametrize(("answer", "made"), [("1", []), ("2", [HI_RES])], ids=["at 96", "at 192"])
+def test_an_unknown_rate_beside_a_held_24_192_is_asked_for_the_24_96(
+    monkeypatch, tmp_path, picked: dict[str, Any], beside: tuple[dict[str, Any], ...], answer: str, made: list[str]
+) -> None:
+    # The 24/192 settles that ours is held, not whether its 24/96 is: that one goes into the edition of the FLAC picked,
+    # which may itself be the 24/96. What another edition holds settles nothing.
+    held = (AT_192, UNKNOWN, *beside)
+    pick = held.index(picked) + 1
+    run = _only_missing(monkeypatch, tmp_path, *held, answers=f"{pick}\n{answer}\n")
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert output.count(ASKED) == 1
+    assert _uploads(run.tracker, "RED") == [*made, *THE_REST]
+
+
 def test_yyy_counts_an_unknown_rate_as_held_and_says_why(monkeypatch, tmp_path) -> None:
     run = _only_missing(monkeypatch, tmp_path, UNKNOWN, yes_all=True)
 
@@ -239,6 +260,17 @@ def test_transcodes_only_cites_a_torrent_of_our_very_files_whatever_rate_it_name
     assert "transcoding from http://" in run.result.output
     # It is our 24/192: the 24/96 is missing.
     assert _uploads(run.tracker, "RED") == [HI_RES, *THE_REST]
+
+
+def test_a_torrent_of_our_very_files_stays_in_the_choice_beside_an_unknown_one(monkeypatch, tmp_path) -> None:
+    ours = flac24(11, "[24-96]", fileList=album_file_list())
+    # The group's, the rename's and the review's defaults, then the first FLAC of the two.
+    run = _transcodes_only(monkeypatch, tmp_path, ours, UNKNOWN, yes_all=False, input="\n\n\n1\n" + "\n" * 20)
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert "Which one are these transcodes made from?" in output
+    assert "torrentid=11" in output.split("Not uploading the FLAC: transcoding from")[1].splitlines()[0]
 
 
 # The group question's lines

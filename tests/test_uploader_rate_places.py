@@ -76,6 +76,28 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("24/192 resampled in RX", "Artist - Album", "", None, None),
         # Resampled, but the folder says to what.
         ("Downsampled with SoX", "Artist - Album [24-96]", "", "lower", 96000),
+        # A description that speaks of a source, however it says so: the one rate it names may be that one's.
+        ("Downconverted from 24/192 with SoX", "Artist - Album [WEB FLAC]", "", None, None),
+        ("Converted from the 24bit/192kHz release", "Artist - Album", "", None, None),
+        ("Source: 24/192 files", "Artist - Album", "", None, None),
+        ("Made from the 24bit 192kHz version", "Artist - Album", "", None, None),
+        ("Mastered at 24/192", "Artist - Album", "", None, None),
+        ("Original: 24bit/192kHz", "Artist - Album", "", None, None),
+        ("Converted from the 24bit/192kHz release", "Artist - Album [24-96]", "", None, None),
+        # Written short: 44, 88 and 176 are 44.1, 88.2 and 176.4.
+        ("", "Artist - Album [24-44]", "", "lower", 44100),
+        ("", "Artist - Album [WEB FLAC 24-88]", "", "lower", 88200),
+        ("24bit 176kHz", "Artist - Album", "", "upper", 176400),
+        ("Captured at 24/192", "Artist - Album [24-88]", "", None, None),
+        ("Mastered at 24/96", "Artist - Album [24-176]", "", None, None),
+        # A range of numbers is no format: a bare pair counts in the part of a name that gives the format.
+        ("", "Etudes Nos. 24-48 [FLAC 24bit]", "", None, None),
+        ("", "Etudes (Nos. 24-96) [FLAC 24bit]", "", None, None),
+        ("24bit 192kHz", "Etudes Nos. 24-48 [FLAC]", "", None, None),
+        ("Tracks 24/48", "Artist - Album", "", None, None),
+        ("", "Artist - Album (24-96)", "", "lower", 96000),
+        ("", "Artist - Album - WEB FLAC 24-192", "", "upper", 192000),
+        ("", "Artist - Album", "24-96", "lower", 96000),
         # The parts disagree, however each says it.
         ("24/96", "Artist - Album [24-192]", "", None, None),
         ("Captured at 96000 Hz", "Artist - Album [24-192]", "", None, None),
@@ -104,13 +126,37 @@ def test_the_reason_names_the_rates_that_disagree() -> None:
 
 
 @pytest.mark.parametrize("icons", [True, False])
-@pytest.mark.parametrize("rate", [44100, 96000, 176400, 192000])
-def test_salmons_own_line_is_read_whatever_the_notes_above_it_name(monkeypatch, icons: bool, rate: int) -> None:
+@pytest.mark.parametrize("rate", [44100, 96000])
+def test_salmons_own_line_is_read_under_notes_that_name_its_source(monkeypatch, icons: bool, rate: int) -> None:
     monkeypatch.setattr(cfg.upload.description, "icons_in_descriptions", icons)
     written = generate_t_description({}, _tracks(rate, rate), False, [], None, None, None, None)
     notes = "Lineage: Technics SL-1200 > 32/192 > 24/96, downsampled"
 
     assert read_place(_torrent(f"{notes}\n\n{written}", folder="Artist - Album"))[:2] == (place_of_rate(rate), rate)
+
+
+@pytest.mark.parametrize("icons", [True, False])
+@pytest.mark.parametrize("rate", [44100, 96000, 176400, 192000])
+def test_salmons_own_line_alone_gives_the_rate(monkeypatch, icons: bool, rate: int) -> None:
+    monkeypatch.setattr(cfg.upload.description, "icons_in_descriptions", icons)
+    written = generate_t_description({}, _tracks(rate, rate), False, [], None, None, None, None)
+
+    assert read_place(_torrent(written))[:2] == (place_of_rate(rate), rate)
+
+
+@pytest.mark.parametrize(
+    ("above", "folder", "title"),
+    [
+        ("Downsampled to 24/96 from this one:", "Artist - Album [24-96]", ""),
+        ("Downsampled to 24/96 from this one:", "Artist - Album", ""),
+        ("", "Artist - Album [24-96]", ""),
+        ("", "Artist - Album", "24bit/96kHz"),
+    ],
+)
+def test_salmons_description_of_the_source_quoted_on_another_torrent_decides_nothing(above, folder, title) -> None:
+    source = generate_t_description({}, _tracks(192000), False, [], None, None, None, None)
+
+    assert read_place(_torrent(f"{above}\n\n{source}", folder, title)).place is None
 
 
 def test_salmons_conversion_is_read_at_the_rate_it_was_made_at() -> None:

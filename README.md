@@ -375,9 +375,11 @@ most 4 of these requests to a tracker per upload, and one more for the group whe
 On RED and OPS, salmon treats a 24-bit FLAC at up to 96 kHz and one at 176.4 or 192 kHz as two formats: having one
 does not stop the other going up, and a 24/192 gets its 24/96 conversion only when the edition has none at up to
 96 kHz. The trackers do not give a torrent's sample rate, so salmon reads it from the torrent's description, folder
-name and edition title. When those don't settle it and it decides what to upload, salmon shows the torrent and asks
-which it is, once. With `-yyy`, or if you don't know, it counts as already there, and salmon says so. This sends no
-request of its own.
+name and edition title. When those don't settle it and you upload only the missing formats (`m`), or cross-upload
+conversions, salmon shows the torrent and asks which it is, once. With `-yyy`, or if you don't know, it counts as
+already there, and salmon says so. So it does for the conversions offered after a FLAC upload or with
+`--skip-flac-upload`, without a question: the picker leaves the 24/96 out, and you can still pick it by number. This
+sends no request of its own.
 
 If the FLAC torrent is already in an existing group, skip re-uploading it and
 select the lower formats to transcode and upload:

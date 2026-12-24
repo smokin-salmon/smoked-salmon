@@ -203,16 +203,15 @@ def _held_conversions(
     return holdings.held_conversions
 
 
-def formats_to_upload(
-    release: dict[str, Any],
+def wanted_formats(
     rls_data: dict[str, Any],
     track_data: dict[str, Any],
     conversions: tuple[str, ...] | None,
     rules: TagRules | None,
 ) -> list[UploadFormat]:
-    """The release's own format (see at_rate), then those of the conversions the run makes by default."""
+    """The formats of the conversions the run makes by default."""
     options = get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
-    return [own_format(release), *map(upload_format, wanted_conversions(options, conversions=conversions))]
+    return [upload_format(option) for option in wanted_conversions(options, conversions=conversions)]
 
 
 def holdings_for_turn(

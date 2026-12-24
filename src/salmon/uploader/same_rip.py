@@ -19,8 +19,8 @@ from salmon.common.file_list import file_list
 from salmon.common.files import get_audio_files, is_apple_double
 from salmon.errors import UploadError
 from salmon.trackers.base import TagRules
-from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent
-from salmon.uploader.rate_places import our_place, read_place
+from salmon.uploader.dupe_checker import choose_source_flac, describe_torrent, matching_torrents
+from salmon.uploader.rate_places import our_place, read_place, settled
 
 # How many differences are named; the rest are counted.
 SHOWN_DIFFERENCES = 3
@@ -74,6 +74,25 @@ def rip_differences(given: dict[str, int] | None, torrent: dict[str, Any]) -> li
     return differences
 
 
+def with_torrent(group: dict[str, Any], torrent: dict[str, Any]) -> dict[str, Any]:
+    """A copy of the group with this torrent in the place of the one with its id."""
+    torrents = [torrent if listed.get("id") == torrent.get("id") else listed for listed in group["torrents"]]
+    return {**group, "torrents": torrents}
+
+
+def with_our_files_settled(
+    group: dict[str, Any], release: dict[str, Any], given: dict[str, int] | None, rules: TagRules | None
+) -> dict[str, Any]:
+    """The group, with our own sample rate for a 24-bit FLAC whose audio files are exactly ours, whatever its text
+    says; the group itself when rates make no difference (rate_places.our_place)."""
+    if (place := our_place(release, rules)) is None or given is None:
+        return group
+    for torrent in matching_torrents(group, release):
+        if not rip_differences(given, torrent):
+            group = with_torrent(group, settled(torrent, place, "its files are yours"))
+    return group
+
+
 async def cites_held_flac(
     given: dict[str, int] | None, torrent: dict[str, Any], group_info: dict[str, Any], url: str
 ) -> bool:
@@ -119,12 +138,14 @@ async def source_flac_to_cite(
     None to stop: no FLAC was picked. One known to be at another sample rate than ours is not our rip: nothing to ask,
     unless its files are ours.
     """
+    # Before the choice, which leaves out a FLAC at another rate: one of our very files stays in it.
+    group = with_our_files_settled(group, release, given, rules)
     torrent = await choose_source_flac(group, release, base_url, rules=rules)
     if torrent is None:
         return None
     url = f"{base_url}/torrents.php?torrentid={torrent['id']}"
     ours, place = our_place(release, rules), read_place(torrent).place
-    if None not in (ours, place) and ours != place and rip_differences(given, torrent):
+    if None not in (ours, place) and ours != place:
         click.secho(
             f"\nYour FLAC is not at the sample rate of {url}: the transcodes are described as made from your own FLAC.",
             fg="yellow",

@@ -153,9 +153,52 @@ def test_a_torrent_with_our_very_files_has_our_rate(monkeypatch, held, yes_all) 
 
 
 def test_our_own_torrent_is_not_asked_about(monkeypatch) -> None:
-    _group, asked = _settle(monkeypatch, UNKNOWN, formats=(FLAC_96,), own_id="13")
+    _group, asked = _settle(monkeypatch, UNKNOWN, formats=(FLAC_96,), source={"id": "13"})
 
     assert asked == []
+
+
+@pytest.mark.parametrize(
+    ("beside", "same_edition", "questions"),
+    [
+        # Our 24/192 is filed under CAT1, and so will its 24/96 be: what CAT2 holds settles nothing there.
+        ((UNKNOWN, {**AT_96, "remasterCatalogueNumber": "CAT2"}), True, 1),
+        (({**UNKNOWN, "remasterCatalogueNumber": "CAT2"},), True, 0),
+        ((UNKNOWN, AT_96), True, 0),
+        # Filed under another edition than the source: every match counts.
+        ((UNKNOWN, {**AT_96, "remasterCatalogueNumber": "CAT2"}), False, 0),
+    ],
+)
+def test_only_the_edition_the_conversion_goes_into_is_asked_about(monkeypatch, beside, same_edition, questions) -> None:
+    _group, asked = _settle(
+        monkeypatch,
+        flac24(20),
+        *beside,
+        formats=(FLAC_96,),
+        answers=("u",) * questions,
+        source={"id": 20},
+        same_edition=same_edition,
+    )
+
+    assert len(asked) == questions
+
+
+def test_no_answer_is_drawn_as_the_torrent_itself(monkeypatch) -> None:
+    # The web makes a card one button that answers at once: the torrent's details on "1" read as a card to look at.
+    offered: list[interaction.Options] = []
+
+    async def prompt(_text: str, *, options: interaction.Options, **_kwargs: Any) -> str:
+        offered.append(options)
+        return "u"
+
+    with pytest.MonkeyPatch.context() as patch:
+        _settle(patch, UNKNOWN, answers=("u",))
+        patch.setattr(interaction, "prompt", prompt)
+        group = {"group": {"id": 7, "year": 2020}, "torrents": [UNKNOWN]}
+        anyio.run(lambda: settle_rates(Site(), group, OURS, (FLAC_192,)))  # pyright: ignore[reportArgumentType]
+
+    assert [option.key for option in offered[0].items] == ["1", "2", "u"]
+    assert not any(option.card for option in offered[0].items)
 
 
 def test_the_group_given_is_left_as_it_was(monkeypatch) -> None:

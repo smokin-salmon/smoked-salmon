@@ -206,12 +206,13 @@ async def _missing(release: Release, tasks: list[dict[str, Any]], site: BaseGaze
     """
     formats = {task["name"]: upload_format(task) for task in tasks}
     group = await site.torrentgroup(int(release.group["id"]))
-    group = await settle_rates(site, group, _edition(release), formats.values(), own_id=release.torrent["id"])
+    source = {"id": release.torrent["id"]}
+    group = await settle_rates(site, group, _edition(release), formats.values(), source=source)
     holdings = edition_holdings(
         group,
         _edition(release),
         formats,
-        source={"id": release.torrent["id"]},
+        source=source,
         same_edition=True,
         rules=site.TAG_RULES,
     )

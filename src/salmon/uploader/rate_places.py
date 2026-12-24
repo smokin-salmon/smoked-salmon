@@ -120,7 +120,9 @@ def is_settled(torrent: Mapping[str, Any]) -> bool:
     return _SETTLED in torrent
 
 
-_RATE = r"(?P<rate>44[.,]1|48|88[.,]2|96|176[.,]4|192)(?:[.,]0(?!\d))?(?![.,]?\d)(?!\s*kb)"
+# 44.1, 88.2 and 176.4 are also written 44, 88 and 176.
+_RATE = r"(?P<rate>44(?:[.,]1)?|48|88(?:[.,]2)?|96|176(?:[.,]4)?|192)(?:[.,]0(?!\d))?(?![.,]?\d)(?!\s*kb)"
+_SHORT = {"44": 44100, "88": 88200, "176": 176400}
 _DASH = "\u2010-\u2015"
 _BIT = rf"(?P<bit>\s*[-{_DASH}]?\s*(?:bits?|b)(?![a-z]))?"
 _SEPARATOR = rf"(?P<sep>\s*[-{_DASH}/_,|:@]?\s*)"
@@ -135,7 +137,19 @@ _RATE_IN_HZ = re.compile(r"(?<![\d.,])(44[.,]?100|48[.,]?000|88[.,]?200|96[.,]?0
 # A pair of numbers that may name a rate: enough to doubt another, where a date or a track range is let through.
 _LOOSE_PAIR = re.compile(rf"(?<!\d)(?:16|24|32)[-{_DASH}/_]{_RATE}", re.IGNORECASE)
 
-_RESAMPLED = re.compile(r"(?:down|up|re)-?\s?sampl|sample[- ]?rate conver|\bsrc\b|r8brain", re.IGNORECASE)
+# What a description says when the rate it names may be that of what the torrent was made from.
+_SPEAKS_OF_A_SOURCE = re.compile(
+    r"(?:down|up|re)-?\s?sampl|convert|conversion|\bsrc\b|\bsox\b|r8brain|dither"
+    r"|\bsources?\b|\boriginal|\bfrom\b|\bmasters?\b|\b(?:re)?master(?:ed|ing)\b"
+    r"|\b(?:captur|record|transferr?|digiti[sz])(?:e|ed|ing)?\b",
+    re.IGNORECASE,
+)
+
+# In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
+_FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
+_NAMES_A_FORMAT = re.compile(rf"\b{_FORMAT_WORD}\b", re.IGNORECASE)
+_FORMAT_BEFORE = re.compile(rf"\b{_FORMAT_WORD}[\s._-]*$", re.IGNORECASE)
+_FORMAT_AFTER = re.compile(rf"^[\s._-]*{_FORMAT_WORD}\b", re.IGNORECASE)
 
 _IMAGE = re.compile(r"\[img[^\]]*\].*?\[/img\]", re.IGNORECASE | re.DOTALL)
 _BBCODE = re.compile(r"\[/?[a-z*]+(?:=[^\]]*)?\]", re.IGNORECASE)
@@ -156,14 +170,31 @@ def _plain(text: Any) -> str:
 
 
 def _hz(khz: str) -> int:
-    return round(float(khz.replace(",", ".")) * 1000)
+    return _SHORT.get(khz) or round(float(khz.replace(",", ".")) * 1000)
+
+
+def _in_the_format_part(match: re.Match[str]) -> bool:
+    """Whether a bare pair of numbers in a name ("24-96") is where the name gives its format, not a range of numbers:
+    all of the name, or of a bracket; in a bracket with a format's word; or beside one."""
+    line_start = match.string.rfind("\n", 0, match.start()) + 1
+    line_end = match.string.find("\n", match.end())
+    before = match.string[line_start : match.start()]
+    after = match.string[match.end() : line_end if line_end >= 0 else None]
+    opened = max(before.rfind(bracket) for bracket in "[({")
+    if opened > max(before.rfind(bracket) for bracket in "])}"):
+        around = f"{before[opened + 1 :]} {re.split(r'[])}]', after, maxsplit=1)[0]}"
+        return not around.strip() or bool(_NAMES_A_FORMAT.search(around))
+    if not before.strip() and not after.strip():
+        return True
+    return bool(_FORMAT_BEFORE.search(before) or _FORMAT_AFTER.search(after))
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
     """Whether a bit depth and a number are written as a torrent's own format.
 
-    A name (the folder's, the edition's) is short and about the files; a description also has track numbers and
-    ranges ("24 - 48 Hours", "24-bit, 48 tracks"), so it takes a unit or a slash.
+    A name (the folder's, the edition's) is short and about the files, but may hold a range of numbers. A description
+    also has track numbers ("24 - 48 Hours", "24-bit, 48 tracks", "24/48"), so it takes a unit, or a slash and a rate
+    that is hardly anything else.
     """
     if match["depth"] != "24":
         return False
@@ -173,7 +204,9 @@ def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
         return bool(match["bit"]) or tight or match.re is _DEPTH_THEN_RATE
     if match["bit"]:
         return tight or in_name
-    return tight and match.re is _DEPTH_THEN_RATE and (in_name or sep == "/")
+    if not tight or match.re is not _DEPTH_THEN_RATE:
+        return False
+    return _in_the_format_part(match) if in_name else sep == "/" and match["rate"] not in (*_SHORT, "48")
 
 
 def _own_rates(text: str, *, in_name: bool) -> Iterator[int]:
@@ -210,17 +243,21 @@ def _listed(rates: set[int]) -> str:
 def read_place(torrent: Mapping[str, Any]) -> Reading:
     """The place of a listed 24-bit FLAC, from what it says of its own sample rate, with the reason.
 
-    An answer already given comes first (settled), then the line salmon writes in its own descriptions. Otherwise its
-    description, folder name and edition title must agree: a rate given with its bit depth ("24/96"), and none named
-    anywhere in the other place. One naming its source's rate as well as its own is left unknown, as is a description
-    that speaks of resampling when nothing else gives the rate.
+    An answer already given comes first (settled), then the line salmon writes in its own descriptions, unless the
+    torrent gives a rate in the other place too: the line may be quoted from its source. Otherwise its description,
+    folder name and edition title must agree: a rate given with its bit depth ("24/96"), and none named anywhere in the
+    other place. One naming its source's rate as well as its own is left unknown, as is a description that speaks of a
+    source or a conversion when nothing else gives the rate.
     """
     if is_settled(torrent):
         return torrent[_SETTLED]
     description, folder, title = (_plain(torrent.get(key)) for key in ("description", "filePath", "remasterTitle"))
-    if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
-        return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     names = f"{folder}\n{title}"
+    if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
+        rest = _SALMON_TRACK.sub("", _SALMON_LINE.sub("", description))
+        others = {*_named_rates(names), *_own_rates(names, in_name=True), *_own_rates(rest, in_name=False)}
+        if all(place_of_rate(other) in (None, place) for other in others):
+            return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     named = {rate for rate in _named_rates(description) | _named_rates(names) if place_of_rate(rate)}
     by_name = set(_own_rates(names, in_name=True))
     own = by_name | set(_own_rates(description, in_name=False))
@@ -230,6 +267,6 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         if "description" not in torrent and "filePath" not in torrent:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
-    if not by_name and _RESAMPLED.search(description):
-        return Reading(None, None, f"it was resampled, so {_listed(own)} kHz may be its source's sample rate")
+    if not by_name and _SPEAKS_OF_A_SOURCE.search(description):
+        return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

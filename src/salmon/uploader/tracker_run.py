@@ -25,11 +25,11 @@ from salmon.uploader.held_edition import edition_in_group, edition_of_source, in
 from salmon.uploader.missing_formats import (
     EditionHoldings,
     _held_conversions,
-    formats_to_upload,
     held_sources,
     holdings_for_turn,
+    wanted_formats,
 )
-from salmon.uploader.rate_places import at_rate
+from salmon.uploader.rate_places import at_rate, own_format
 from salmon.uploader.rate_question import settle_rates
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
@@ -147,9 +147,8 @@ async def _only_missing(
     site = gazelle_site.site_string
     rules = tag_rules(gazelle_site)
     ours = at_rate(release.metadata, release.track_data)
-    # What the rest reads the edition's 24-bit FLACs from. A first tracker's own format was settled before the scripts.
-    formats = formats_to_upload(ours, release.rls_data, release.track_data, release.conversions, rules)
-    group = await settle_rates(gazelle_site, group, ours, formats, given_files=release.given_files)
+    # Asks nothing on the first tracker, where the album's own format was settled before the user's script.
+    group = await settle_rates(gazelle_site, group, ours, [own_format(ours)], given_files=release.given_files)
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
     sources = held_sources(group, ours, rules=rules)
     held_source = sources[0] if len(sources) == 1 else None
@@ -160,6 +159,9 @@ async def _only_missing(
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
         return Turn.SKIPPED
+    # In the edition of the source picked, as holdings_for_turn weighs them.
+    conversions = wanted_formats(release.rls_data, release.track_data, release.conversions, rules)
+    group = await settle_rates(gazelle_site, group, ours, conversions, source=held_source, source_is_ours=False)
     holdings = holdings_for_turn(
         site,
         group,
