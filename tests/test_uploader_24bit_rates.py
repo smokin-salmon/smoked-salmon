@@ -125,6 +125,16 @@ def test_an_unknown_rate_beside_a_held_24_192_is_asked_for_the_24_96(
     assert _uploads(run.tracker, "RED") == [*made, *THE_REST]
 
 
+def test_a_flac_picked_and_then_said_to_be_at_another_rate_is_not_cited(monkeypatch, tmp_path) -> None:
+    run = _only_missing(monkeypatch, tmp_path, AT_192, UNKNOWN, answers="2\n1\n")
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert output.count(ASKED) == 1
+    assert "Are your files the same rip as that torrent?" not in output
+    assert "Your FLAC is not at the sample rate of http://" in output
+
+
 def test_yyy_counts_an_unknown_rate_as_held_and_says_why(monkeypatch, tmp_path) -> None:
     run = _only_missing(monkeypatch, tmp_path, UNKNOWN, yes_all=True)
 
@@ -221,13 +231,16 @@ def test_telling_the_rates_apart_sends_no_other_request(monkeypatch, tmp_path) -
         return Counter({request: count for request, count in requests.items() if request[1] == "GET"})
 
     same_place = reads("same", AT_192)
-    assert reads("asked", UNKNOWN, "2\n") == same_place
+    asked = reads("asked", UNKNOWN, "2\n")
+    assert asked == same_place
     # Another place: the album goes up, which reads what any album's upload reads.
     other_place = reads("other", AT_96)
-    assert reads("answered", UNKNOWN, "1\n") == other_place
+    answered = reads("answered", UNKNOWN, "1\n")
+    assert answered == other_place
     with monkeypatch.context() as without:
         without.setattr(RedApi, "TAG_RULES", replace(RedApi.TAG_RULES, splits_24bit_by_rate=False))
-        assert reads("before", AT_192) == same_place
+        before = reads("before", AT_192)
+    assert before == same_place
 
 
 # The FLAC transcodes are made from
@@ -291,6 +304,20 @@ def test_the_group_question_says_what_it_knows_of_each_24bit_flac(monkeypatch, t
     # The search gives no rate, so the question before the group is read can only say so.
     assert "DUPE RISK: this edition already has 2020 / " in output
     assert "counts as the same format: the search result does not give its sample rate" in output
+
+
+@pytest.mark.parametrize("given", [True, False], ids=["--group-id", "typed at the search"])
+def test_a_full_group_with_our_very_files_is_a_dupe_whatever_rate_it_names(monkeypatch, tmp_path, given) -> None:
+    tracker = TwoSites({"RED": [flac24(11, "[24-96]", fileList=album_file_list())]})
+    tracker._found = False
+    args = ("-g", str(GROUP_ID)) if given else ()
+    typed = "" if given else f"{GROUP_ID}\n"
+    run = up_24bit(monkeypatch, tmp_path, tracker, *args, trackers=("RED",), yes_all=False, input=typed + "\n" * 20)
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert "DUPE RISK: this edition already has 2020" in output
+    assert "Not a dupe" not in output
 
 
 def test_a_full_group_names_the_flac_at_another_rate_as_no_dupe(monkeypatch, tmp_path) -> None:

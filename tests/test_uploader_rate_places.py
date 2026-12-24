@@ -84,6 +84,13 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("Mastered at 24/192", "Artist - Album", "", None, None),
         ("Original: 24bit/192kHz", "Artist - Album", "", None, None),
         ("Converted from the 24bit/192kHz release", "Artist - Album [24-96]", "", None, None),
+        # So may a name's, when it speaks of a conversion. "From" or "Original" alone is any album's title.
+        ("", "Artist - Album", "Downconverted from 24bit/192kHz", None, None),
+        ("", "Artist - Album", "Remastered from the 24bit/192kHz transfer", None, None),
+        ("", "Artist - Album (resampled, 24bit 192kHz) [FLAC]", "", None, None),
+        ("", "Artist - Album", "Source: 24bit/192kHz", None, None),
+        ("", "Artist - Album (Downsampled) [24-96]", "", "lower", 96000),
+        ("", "Artist - Songs From The Source (Original Recording) [24-192]", "", "upper", 192000),
         # Written short: 44, 88 and 176 are 44.1, 88.2 and 176.4.
         ("", "Artist - Album [24-44]", "", "lower", 44100),
         ("", "Artist - Album [WEB FLAC 24-88]", "", "lower", 88200),
@@ -149,6 +156,8 @@ def test_salmons_own_line_alone_gives_the_rate(monkeypatch, icons: bool, rate: i
     [
         ("Downsampled to 24/96 from this one:", "Artist - Album [24-96]", ""),
         ("Downsampled to 24/96 from this one:", "Artist - Album", ""),
+        ("Downsampled to 96 kHz from this one:", "Artist - Album", ""),
+        ("Downsampled to 96000 Hz from this one:", "Artist - Album", ""),
         ("", "Artist - Album [24-96]", ""),
         ("", "Artist - Album", "24bit/96kHz"),
     ],
@@ -157,6 +166,19 @@ def test_salmons_description_of_the_source_quoted_on_another_torrent_decides_not
     source = generate_t_description({}, _tracks(192000), False, [], None, None, None, None)
 
     assert read_place(_torrent(f"{above}\n\n{source}", folder, title)).place is None
+
+
+@pytest.mark.parametrize("note", ["Captured at 192 kHz", "Lineage: 32bit/192kHz > SoX", "Captured at 192000 Hz"])
+def test_salmons_line_on_a_24_96_stands_under_a_note_of_its_capture(note: str) -> None:
+    written = generate_t_description({}, _tracks(96000), False, [], None, None, None, None)
+
+    assert read_place(_torrent(f"{note}\n\n{written}"))[:2] == ("lower", 96000)
+
+
+@pytest.mark.parametrize("rate", ["96.0.0", "96.", "1.2.3 / 96", "9" * 400])
+@pytest.mark.parametrize("line", ["Encode Specifics: 24 bit {} kHz", "01. One (3:00) [24 bit / {} kHz]"])
+def test_a_line_like_salmons_with_no_number_for_a_rate_decides_nothing(line: str, rate: str) -> None:
+    assert read_place(_torrent(f"{line.format(rate)}\nUploaded with smoked-salmon")).place is None
 
 
 def test_salmons_conversion_is_read_at_the_rate_it_was_made_at() -> None:

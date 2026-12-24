@@ -125,7 +125,8 @@ def test_an_unknown_rate_is_asked_once(monkeypatch, dirs, into, flac, place: str
     monkeypatch.setattr("salmon.interaction.TerminalInteraction.prompt", prompt)
     run = into(monkeypatch, dirs, UNKNOWN)
 
-    assert next(answers, None) is None  # Asked
+    left = next(answers, None)
+    assert left is None  # Asked
     assert _formats(run) == [*flac, *([HI_RES] if goes_up else [])]
 
 
@@ -147,3 +148,23 @@ def test_the_group_question_knows_the_albums_own_rate(monkeypatch, dirs) -> None
     assert "DUPE RISK" not in run.output
     assert "Not a dupe: this edition's 2023 / Label / CAT-1 / WEB / FLAC / 24bit Lossless is at 96 kHz" in run.output
     assert _formats(run) == [HI_RES]
+
+
+def test_the_group_question_finds_the_very_files_of_the_source_torrent(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        files = source.torrents[TORRENT_ID]["torrent"]["fileList"]
+        group = _filed_group()
+        group["torrents"] = [{**group["torrents"][0], **AT_96, "encoding": "24bit Lossless", "fileList": files}]
+        info = {"name": "Album", "musicInfo": {"artists": [{"name": "Artist"}]}}
+        target.groups[TARGET_GROUP_ID] = {**group, "group": {**group["group"], **info}}
+
+    run = _cross_upload(
+        monkeypatch, dirs, [str(TORRENT_ID), "--group-id", str(TARGET_GROUP_ID)], input="\n" * 10, prepare=prepare
+    )
+
+    assert "DUPE RISK: this edition already has 2023 / Label / CAT-1 / WEB / FLAC / 24bit Lossless" in run.output
+    assert "Not a dupe" not in run.output
+    assert _formats(run) == []  # The question's default is then to abort

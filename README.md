@@ -475,9 +475,10 @@ It prints one row per check (integrity, MQA, upconvert, rip logs, tags, sample r
 frequency analysis, the Do-Not-Upload lists, and with `-t` a dupe search): `OK`, `WARN`, `BLOCK`, or `INFO` when
 the check does not apply. It exits with 1 when a row is `BLOCK`, so it can be scripted. It only reads: nothing in
 the folder is changed, even in `library_dirs`. Without `-t` it contacts no tracker and applies RED's and OPS's
-rules; with `-t`, each named tracker gets the dupe search `up` sends (a search gives no sample rate, so a 24-bit FLAC
-found on RED or OPS is a `WARN` that it may be the same one). `--report` adds a plain-text summary to paste
-into a tracker help thread; it names the album folder and no other path. It is advisory: `up` runs its own checks.
+rules; with `-t`, each named tracker gets the dupe search `up` sends (a search gives a sample rate only when the
+edition title names it, so any other 24-bit FLAC found on RED or OPS is a `WARN` that it may be the same one).
+`--report` adds a plain-text summary to paste into a tracker help thread; it names the album folder and no other
+path. It is advisory: `up` runs its own checks.
 
 `salmon up` exits with 0 when everything it set out to upload went up, 1 when no tracker can have taken an upload (a
 retry is safe, keep the album), 2 on a usage error, and 3 when a tracker may have taken one, or refused one (a torrent

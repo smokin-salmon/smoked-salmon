@@ -84,6 +84,7 @@ from salmon.uploader.dupe_checker import (
     check_existing_group,
     generate_dupe_check_searchstrs,
 )
+from salmon.uploader.given_files import given_audio_files
 from salmon.uploader.held_edition import edition_in_group
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
 from salmon.uploader.missing_formats import edition_holdings
@@ -1558,7 +1559,7 @@ def _edition(release: Release) -> dict[str, Any]:
 
 
 def _with_sample_rate(release: Release, edition: dict[str, Any], rules: TagRules) -> dict[str, Any]:
-    """The edition with its files' sample rate, where TARGET's editions tell 24-bit FLACs apart by it (#1300).
+    """The edition with its files and their sample rate, where TARGET's editions tell 24-bit FLACs apart by it (#1300).
 
     The files are read for it there only. When they can't be, the rate stays out: any 24-bit FLAC of the edition then
     counts as the same format, and the release is not refused for it.
@@ -1566,7 +1567,7 @@ def _with_sample_rate(release: Release, edition: dict[str, Any], rules: TagRules
     if not rules.splits_24bit_by_rate or edition["encoding"] != "24bit Lossless":
         return edition
     try:
-        return at_rate(edition, _track_data(release))
+        return at_rate(edition, _track_data(release), given_audio_files(str(release.path)))
     except CrossUploadRefused:
         return edition
 

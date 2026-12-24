@@ -49,14 +49,19 @@ class UploadFormat(NamedTuple):
     sample_rate: int | None = None
 
 
-def at_rate(release: Mapping[str, Any], audio_info: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The release with the highest rate of its files as sample_rate, for the checks of what an edition holds.
+def at_rate(
+    release: Mapping[str, Any],
+    audio_info: Mapping[str, Mapping[str, Any]],
+    given_files: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """The release with the highest rate of its files as sample_rate, for the checks of what an edition holds, and with
+    the audio files the user gave (given_files.given_audio_files): a held torrent that lists the same is at that rate.
 
     Added where the release is handed to a check, not kept in its metadata: the manual metadata editor shows that as
     JSON, where a rate could be changed or dropped.
     """
     rates = [rate for info in audio_info.values() if (rate := info.get("sample rate"))]
-    return {**release, "sample_rate": max(rates, default=None)}
+    return {**release, "sample_rate": max(rates, default=None), "given_files": given_files}
 
 
 def own_format(release: Mapping[str, Any]) -> UploadFormat:
@@ -145,6 +150,13 @@ _SPEAKS_OF_A_SOURCE = re.compile(
     re.IGNORECASE,
 )
 
+# The same of a name, where "from", "original" and "source" are also any album's words.
+_NAMES_A_SOURCE = re.compile(
+    r"(?:down|up|re)-?\s?sampl|convert|\bsox\b|r8brain|dither|\bsources?\s*:"
+    r"|\bfrom\s+(?:(?:the|an?|original)\s+)*(?=(?:24|32|176|192)\b|(?:24|32)[- ]?bit)",
+    re.IGNORECASE,
+)
+
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
 _NAMES_A_FORMAT = re.compile(rf"\b{_FORMAT_WORD}\b", re.IGNORECASE)
@@ -157,8 +169,9 @@ _URL = re.compile(r"https?://\S+", re.IGNORECASE)
 
 # What salmon's torrent description template writes, once its BBCode is gone (an icon leaves the space after it).
 _SALMON_FOOTER = "Uploaded with smoked-salmon"
-_SALMON_LINE = re.compile(r"^ ?(?:Encode Specifics: )?24 bit (\d[\d.]*(?: / \d[\d.]*)*) kHz$", re.MULTILINE)
-_SALMON_TRACK = re.compile(r"\(\d+:\d\d\)(?: \[[\d.]+kbps\])? \[\d+ bit / (\d[\d.]*) kHz\]$", re.MULTILINE)
+_KHZ = r"\d{1,3}(?:\.\d{1,3})?"
+_SALMON_LINE = re.compile(rf"^ ?(?:Encode Specifics: )?24 bit ({_KHZ}(?: / {_KHZ})*) kHz$", re.MULTILINE)
+_SALMON_TRACK = re.compile(rf"\(\d+:\d\d\)(?: \[[\d.]+kbps\])? \[\d+ bit / ({_KHZ}) kHz\]$", re.MULTILINE)
 
 
 def _plain(text: Any) -> str:
@@ -246,8 +259,8 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
     An answer already given comes first (settled), then the line salmon writes in its own descriptions, unless the
     torrent gives a rate in the other place too: the line may be quoted from its source. Otherwise its description,
     folder name and edition title must agree: a rate given with its bit depth ("24/96"), and none named anywhere in the
-    other place. One naming its source's rate as well as its own is left unknown, as is a description that speaks of a
-    source or a conversion when nothing else gives the rate.
+    other place. One naming its source's rate as well as its own is left unknown, as is a text that speaks of a source
+    or a conversion when nothing else gives the rate.
     """
     if is_settled(torrent):
         return torrent[_SETTLED]
@@ -256,6 +269,10 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
     if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
         rest = _SALMON_TRACK.sub("", _SALMON_LINE.sub("", description))
         others = {*_named_rates(names), *_own_rates(names, in_name=True), *_own_rates(rest, in_name=False)}
+        if place == "upper":
+            # A lower rate named in any way may be what this torrent was made at, and the line its source's. The other
+            # way round, a higher rate in the notes above a 24/96's own line is its capture's.
+            others |= _named_rates(rest)
         if all(place_of_rate(other) in (None, place) for other in others):
             return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     named = {rate for rate in _named_rates(description) | _named_rates(names) if place_of_rate(rate)}
@@ -267,6 +284,12 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         if "description" not in torrent and "filePath" not in torrent:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
-    if not by_name and _SPEAKS_OF_A_SOURCE.search(description):
+    # A source's rate is no lower than the torrent's: only a name's higher one is in doubt.
+    of_a_source = (
+        place_of_rate(max(own)) == "upper" and _NAMES_A_SOURCE.search(names)
+        if by_name
+        else _SPEAKS_OF_A_SOURCE.search(description)
+    )
+    if of_a_source:
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

@@ -15,9 +15,9 @@ import asyncclick as click
 from salmon import interaction
 from salmon.trackers.base import tag_rules
 from salmon.uploader.dupe_checker import describe_torrent, shown_size
+from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.rate_places import PLACE_NAMES, Place, UploadFormat, is_settled, read_place, settled
-from salmon.uploader.same_rip import with_our_files_settled, with_torrent
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -31,7 +31,6 @@ async def settle_rates(
     release: dict[str, Any],
     formats: Iterable[UploadFormat],
     *,
-    given_files: dict[str, int] | None = None,
     source: dict[str, Any] | None = None,
     same_edition: bool = True,
     source_is_ours: bool = True,
@@ -45,9 +44,8 @@ async def settle_rates(
     Args:
         gazelle_site: The tracker, for its rules, its name and the link to the torrent.
         group: The group, as its torrentgroup response gives it: a search row has no text to read.
-        release: Our release, with its edition and its sample rate (rate_places.at_rate).
+        release: Our release, with its edition, its sample rate and its files (rate_places.at_rate).
         formats: What we would upload: the release's own format, or its conversions'.
-        given_files: The audio files the user gave (same_rip.given_audio_files); None: not compared.
         source, same_edition, source_is_ours: As edition_holdings takes them, which decides what an answer changes:
             only a torrent it counts as held for want of a rate is asked about.
 
@@ -55,7 +53,7 @@ async def settle_rates(
         The group: a copy when a torrent in it was settled.
     """
     rules = tag_rules(gazelle_site)
-    group = with_our_files_settled(group, release, given_files, rules)
+    group = with_our_files_settled(group, release, rules)
     if await interaction.assume_defaults():
         return group
 
@@ -75,7 +73,8 @@ async def settle_rates(
     for target in formats:
         while (torrent := undecided(target)) is not None:
             place = await _ask_place(gazelle_site, torrent, group.get("group") or {})
-            group = with_torrent(group, settled(torrent, place, _answer_reason(place)))
+            answered = settled(torrent, place, _answer_reason(place))
+            group = {**group, "torrents": [answered if t is torrent else t for t in group["torrents"]]}
     return group
 
 

@@ -23,6 +23,7 @@ from salmon.common.strings import (
 )
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
+from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
 from salmon.uploader.rate_places import our_place, rate_note, read_place, shown_rate
 from salmon.uploader.upload import generate_catno
@@ -852,6 +853,7 @@ async def recheck_edition(
         )
         return group_id, {}
     rules = tag_rules(gazelle_site)
+    group = with_our_files_settled(group, release, rules)
     named = {torrent.get("id") for torrent in held_in_group(group, weighed_against, rules=rules)}
     held = held_in_group(group, release, rules=rules)
     # The fetched group's own id, so the row is found and not fetched again.
@@ -1242,8 +1244,9 @@ async def _confirm_group_id(
             break
 
     # The match reads the group just printed: it sends no request of its own.
-    rset = await print_torrents(gazelle_site, group_id, rset)
-    held = _say_held(rset, release, tag_rules(gazelle_site))
+    rules = tag_rules(gazelle_site)
+    rset = with_our_files_settled(await print_torrents(gazelle_site, group_id, rset), release, rules)
+    held = _say_held(rset, release, rules)
     said_no = await rip_log_answer(
         rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )

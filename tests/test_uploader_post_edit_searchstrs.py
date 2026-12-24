@@ -186,8 +186,9 @@ def test_post_review_dupe_checks_use_the_edited_metadata_not_the_pre_review_rls_
     assert len(recorder.recheck_dupe_calls) == 1
     _, searchstrs, md = recorder.recheck_dupe_calls[0]
     assert searchstrs == old_searchstrs
-    # The edited metadata, with the files' sample rate (#1300): the stubbed files have none.
-    assert md == {**metadata, "sample_rate": None}
+    # The edited metadata, with the files and their sample rate (#1300): the stubbed files have none.
+    assert {key: md[key] for key in metadata} == metadata
+    assert md["sample_rate"] is None
 
     # The last-minute dupe check, the request search (both trackers) and the second tracker's
     # group search must all use the edited title, not the pre-review one.

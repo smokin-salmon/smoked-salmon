@@ -20,7 +20,7 @@ from salmon.common.dsd import dsd_refusal, track_dsd_encoding
 from salmon.common.strings import named_with_more
 from salmon.trackers.base import TagRules
 from salmon.uploader.dupe_checker import describe_torrent, held_in_group
-from salmon.uploader.rate_places import our_place, read_place
+from salmon.uploader.rate_places import PLACE_NAMES, our_place, read_place
 from salmon.uploader.spectrals import FREQUENCY_HEADINGS
 
 Verdict = Literal["OK", "WARN", "BLOCK", "INFO"]
@@ -336,14 +336,15 @@ def dupe_row(
             _notes(groups),
         )
     ours = " ".join(wanted)
-    if splits := our_place(release, rules) is not None:
-        ours += f" at {release['sample_rate'] / 1000:g} kHz"
+    if place := our_place(release, rules):
+        ours += f" at {PLACE_NAMES[place]}"
     held = [(group, torrent) for group in results for torrent in held_in_group(group, release, rules=rules)]
     if held:
         named = _notes([f"{_group_name(g)}: {describe_torrent(torrent, g.get('group') or {})}" for g, torrent in held])
-        if splits and all(read_place(torrent).place is None for _group, torrent in held):
-            detail = f"{tracker} may already have this edition's {ours}: a search gives no sample rate."
-            return Row("WARN", check, detail, named)
+        readings = [read_place(torrent) for _group, torrent in held]
+        if place and all(reading.place is None for reading in readings):
+            why = "; ".join(dict.fromkeys(reading.reason for reading in readings))
+            return Row("WARN", check, f"{tracker} may already have this edition's {ours}: {why}.", named)
         return Row("WARN", check, f"{tracker} already has this edition's {ours}.", named)
     return Row(
         "OK",

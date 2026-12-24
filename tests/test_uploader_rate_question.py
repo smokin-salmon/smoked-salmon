@@ -40,6 +40,7 @@ def _settle(
     yes_all: bool = False,
     site: type[Site] = Site,
     group: dict[str, Any] | None = None,
+    given_files: dict[str, int] | None = None,
     **kwargs: Any,
 ) -> tuple[dict[str, Any], list[str]]:
     """The group once settled, and the questions asked; one more than `answers` fails the test."""
@@ -53,9 +54,11 @@ def _settle(
     monkeypatch.setattr(interaction, "prompt", prompt)
     group = group or {"group": {"id": 7, "year": 2020}, "torrents": list(held)}
 
+    ours = {**OURS, "given_files": given_files}
+
     async def settle() -> dict[str, Any]:
         with interaction.assuming_defaults(yes_all):
-            return await settle_rates(site(), group, OURS, formats, **kwargs)  # pyright: ignore[reportArgumentType]
+            return await settle_rates(site(), group, ours, formats, **kwargs)  # pyright: ignore[reportArgumentType]
 
     return anyio.run(settle), asked
 

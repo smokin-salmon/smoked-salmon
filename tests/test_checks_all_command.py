@@ -858,8 +858,8 @@ def test_the_links_and_files_are_in_name_order_whatever_order_the_walk_finds_the
 @pytest.mark.parametrize(
     ("title", "verdict", "said"),
     [
-        ("", "WARN", "RED may already have this edition's WEB FLAC 24bit Lossless at 192 kHz"),
-        ("24-96", "OK", "none with this edition's WEB FLAC 24bit Lossless at 192 kHz"),
+        ("", "WARN", "RED may already have this edition's WEB FLAC 24bit Lossless at 176.4 or 192 kHz"),
+        ("24-96", "OK", "none with this edition's WEB FLAC 24bit Lossless at 176.4 or 192 kHz"),
     ],
 )
 def test_the_dupe_row_weighs_the_files_sample_rate(album, monkeypatch, tmp_path, title, verdict, said):

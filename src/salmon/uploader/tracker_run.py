@@ -65,7 +65,7 @@ class ReleaseToUpload:
     given_cover_url: str | None
     remove_downloaded_cover_image: bool
     torrent_notes: str | None = None  # The user's notes for the top of every torrent description
-    # The audio files of the folder the user gave, as given (see same_rip.given_audio_files): None if unreadable.
+    # The audio files of the folder the user gave, as given (see given_files.given_audio_files): None if unreadable.
     given_files: dict[str, int] | None = None
     # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
     own_source: bool = False
@@ -146,9 +146,9 @@ async def _only_missing(
     """
     site = gazelle_site.site_string
     rules = tag_rules(gazelle_site)
-    ours = at_rate(release.metadata, release.track_data)
+    ours = at_rate(release.metadata, release.track_data, release.given_files)
     # Asks nothing on the first tracker, where the album's own format was settled before the user's script.
-    group = await settle_rates(gazelle_site, group, ours, [own_format(ours)], given_files=release.given_files)
+    group = await settle_rates(gazelle_site, group, ours, [own_format(ours)])
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
     sources = held_sources(group, ours, rules=rules)
     held_source = sources[0] if len(sources) == 1 else None
@@ -162,6 +162,9 @@ async def _only_missing(
     # In the edition of the source picked, as holdings_for_turn weighs them.
     conversions = wanted_formats(release.rls_data, release.track_data, release.conversions, rules)
     group = await settle_rates(gazelle_site, group, ours, conversions, source=held_source, source_is_ours=False)
+    if held_source is not None:
+        # As the answer left it: the FLAC picked may be the one asked about.
+        held_source = next((t for t in group["torrents"] if t.get("id") == held_source["id"]), held_source)
     holdings = holdings_for_turn(
         site,
         group,
@@ -193,7 +196,9 @@ async def _only_missing(
     flac_url = f"{gazelle_site.base_url}/torrents.php?torrentid={held_source['id']}"
     # Last of what this function decides, so a skip above asks nothing. Nothing has been sent to the tracker yet;
     # its cover, spectrals and edition wording may still skip it after the answer.
-    cites = await cites_held_flac(release.given_files, held_source, group.get("group") or {}, flac_url)
+    cites = await cites_held_flac(
+        release.given_files, held_source, group.get("group") or {}, flac_url, release=ours, rules=rules
+    )
     return (
         replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group, own_source=not cites),
         holdings,

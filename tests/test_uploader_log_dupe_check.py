@@ -981,9 +981,7 @@ def test_the_group_picked_after_the_review_is_compared(
 
     async def run() -> tuple[int | None, list[str]]:
         async with serving(FakeOps, group=group_of(1, listed=True), browse=[ROW]) as (site, hits):
-            picked = await _recheck_group(
-                site, None, before, reviewed, None, None, can_skip=False, rip_logs=check, given_files=None
-            )
+            picked = await _recheck_group(site, None, before, reviewed, None, None, can_skip=False, rip_logs=check)
             return picked[0], hits
 
     group_id, hits = anyio.run(run)
