@@ -1,0 +1,227 @@
+"""Which of an edition's two places a 24-bit FLAC takes, by sample rate (#1300): what a listed torrent says of its rate.
+
+A wrong place lets a duplicate up, so the reader only decides what the torrent's own text settles. The cases are
+wordings a torrent may use; the properties say what no wording may get past.
+"""
+
+import random
+from typing import Any
+
+import pytest
+
+from salmon import cfg
+from salmon.trackers.base import TagRules
+from salmon.trackers.dic import DICApi
+from salmon.trackers.ops import OpsApi
+from salmon.trackers.red import RedApi
+from salmon.uploader.description import generate_t_description
+from salmon.uploader.description_context import downconversion
+from salmon.uploader.rate_places import (
+    at_rate,
+    could_replace,
+    our_place,
+    place_of_rate,
+    read_place,
+    settled,
+)
+
+SPLIT = TagRules(splits_24bit_by_rate=True)
+OURS = {"source": "Vinyl", "format": "FLAC", "encoding": "24bit Lossless"}
+
+
+def _torrent(description: Any = "", folder: Any = "Artist - Album (2020)", title: Any = "") -> dict[str, Any]:
+    return {"id": 1, "description": description, "filePath": folder, "remasterTitle": title}
+
+
+def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
+    return {
+        f"{number:02d}.flac": {"sample rate": rate, "precision": bits, "bit rate": 3_000_000, "duration": 200}
+        for number, rate in enumerate(rates, 1)
+    }
+
+
+@pytest.mark.parametrize(
+    ("description", "folder", "title", "place", "rate"),
+    [
+        # As a store or a rip says it: with its bit depth, in any order and with any separator.
+        ("24bit 192kHz\r\n\r\nhttps://store.test/album/1", "Example Album [192kHz-24bit]", "", "upper", 192000),
+        ("", "Artist - Album (2020) [WEB 24-96 FLAC]", "", "lower", 96000),
+        ("", "Artist - Album (2020) [Vinyl FLAC 24_192]", "", "upper", 192000),
+        ("", "Artist - Album [24B-88.2kHz]", "", "lower", 88200),
+        ("", "Artist - Album [24bit 96]", "", "lower", 96000),
+        ("", "Artist - Album", "24-bit/176.4kHz Remaster", "upper", 176400),
+        ("Vinyl rip, 24/192.", "Artist - Album", "", "upper", 192000),
+        ("Format: 24 bit / 44.1 kHz", "Artist - Album", "", "lower", 44100),
+        ("96 kHz / 24 bit", "Artist - Album", "", "lower", 96000),
+        ("24&#8209;bit 96&nbsp;kHz", "Artist &amp; Album", "", "lower", 96000),
+        ("[b]24[/b] bit [color=#f00]192[/color] kHz", "Artist - Album", "", "upper", 192000),
+        # Two rates in one place settle the place, not the rate.
+        ("Some tracks 24/88.2, some 24/96", "Artist - Album", "", "lower", None),
+        # No rate of its own, or none that is said to be.
+        ("", "Artist - Album (2020) [Vinyl FLAC]", "", None, None),
+        ("The spectrum reaches 48 kHz", "Artist - Album", "", None, None),
+        ("Bitrate 192 kbps, 24bit 192kbps", "Artist - Album", "", None, None),
+        ("", "Artist - Album [24bit 192kbps]", "", None, None),
+        ("Captured at 32/192", "Artist - Album [16bit-96kHz]", "", None, None),
+        ("Captured at 32bit 192kHz", "Artist - Album", "", None, None),
+        ("Ripped on 12/24/96", "Artist - Album", "", None, None),
+        ("24 - 48 Hours (3:10)\n24-bit, 48 tracks", "Artist - Album", "", None, None),
+        ("https://store.test/24-96/24bit-96kHz", "Artist - Album", "", None, None),
+        ("24/352.8", "Artist - Album", "", None, None),
+        # The source's rate as well as its own, or the source's alone.
+        ("24/192 downsampled to 24/96", "Artist - Album", "", None, None),
+        ("24/192 downsampled to 24/96", "Artist - Album [24-96]", "", None, None),
+        ("Technics SL-1200 > 32/192 capture > 24/96", "Artist - Album", "", None, None),
+        ("Recorded at 24/192, then downsampled", "Artist - Album", "", None, None),
+        ("24/192 resampled in RX", "Artist - Album", "", None, None),
+        # Resampled, but the folder says to what.
+        ("Downsampled with SoX", "Artist - Album [24-96]", "", "lower", 96000),
+        # The parts disagree, however each says it.
+        ("24/96", "Artist - Album [24-192]", "", None, None),
+        ("Captured at 96000 Hz", "Artist - Album [24-192]", "", None, None),
+        ("16/44.1 made from it too", "Artist - Album [24-192]", "", None, None),
+        ("", "Artist - Album [24-192]", "24bit/96kHz", None, None),
+        # Anything the tracker may leave out or null.
+        (None, None, None, None, None),
+        (["24/96"], 24, {}, None, None),
+    ],
+)
+def test_a_torrents_place_is_the_one_its_text_settles(description, folder, title, place, rate) -> None:
+    reading = read_place(_torrent(description, folder, title))
+
+    assert (reading.place, reading.rate) == (place, rate), reading.reason
+    assert reading.reason
+
+
+def test_a_torrent_without_any_of_the_fields_says_the_search_does_not_give_its_rate() -> None:
+    # A search row: neither its description nor its folder name.
+    assert read_place({"torrentId": 1, "remasterTitle": ""}).reason == "the search result does not give its sample rate"
+    assert read_place({"torrentId": 1, "remasterTitle": "24bit/96kHz"}).place == "lower"
+
+
+def test_the_reason_names_the_rates_that_disagree() -> None:
+    assert "96 and 192 kHz" in read_place(_torrent("24/192 downsampled to 24/96")).reason
+
+
+@pytest.mark.parametrize("icons", [True, False])
+@pytest.mark.parametrize("rate", [44100, 96000, 176400, 192000])
+def test_salmons_own_line_is_read_whatever_the_notes_above_it_name(monkeypatch, icons: bool, rate: int) -> None:
+    monkeypatch.setattr(cfg.upload.description, "icons_in_descriptions", icons)
+    written = generate_t_description({}, _tracks(rate, rate), False, [], None, None, None, None)
+    notes = "Lineage: Technics SL-1200 > 32/192 > 24/96, downsampled"
+
+    assert read_place(_torrent(f"{notes}\n\n{written}", folder="Artist - Album"))[:2] == (place_of_rate(rate), rate)
+
+
+def test_salmons_conversion_is_read_at_the_rate_it_was_made_at() -> None:
+    conversion = downconversion("https://tracker.test/torrents.php?torrentid=9", 96000, 24, with_source=True)
+    written = generate_t_description({}, _tracks(96000), False, [], None, None, None, None, conversion)
+
+    assert read_place(_torrent(written))[:2] == ("lower", 96000)
+
+
+def test_salmons_hybrid_goes_by_its_highest_rate() -> None:
+    written = generate_t_description({}, _tracks(96000, 192000, 44100), True, [], None, None, None, None)
+
+    assert read_place(_torrent(written))[:2] == ("upper", 192000)
+
+
+def test_salmons_line_quoted_twice_with_two_rates_decides_nothing() -> None:
+    ours = generate_t_description({}, _tracks(96000), False, [], None, None, None, None)
+    source = generate_t_description({}, _tracks(192000), False, [], None, None, None, None)
+
+    assert read_place(_torrent(f"{source}\n\n{ours}")).place is None
+
+
+# Every way a rate is written, whichever of them may decide.
+_MENTIONS = (
+    *("{0} kHz", "{0}kHz", "24/{0}", "24-{0}", "24bit {0}kHz", "24 bit {0} kHz"),
+    *("32/{0}", "16/{0}", "{0}khz/24bit"),
+)
+_LOWER, _UPPER = ("44.1", "48", "88.2", "96"), ("176.4", "192")
+_WORDS = ("Vinyl", "rip", "Technics", "FLAC", "side A", "->", "ADC", "at", "(2020)", "\n", "[b]", "[/b]")
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_a_rate_named_in_each_place_never_decides(seed: int) -> None:
+    rng = random.Random(seed)
+    named = [rng.choice(_MENTIONS).format(rng.choice(rates)) for rates in (_LOWER, _UPPER)]
+    words = [*named, *rng.choices(_WORDS, k=rng.randrange(8))]
+    rng.shuffle(words)
+    cut = rng.randrange(len(words) + 1)
+    torrent = _torrent(" ".join(words[:cut]), " ".join(words[cut:]))
+
+    assert read_place(torrent).place is None, torrent
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_a_place_is_only_read_when_a_rate_of_it_is_named(seed: int) -> None:
+    rng = random.Random(seed)
+    rates = rng.choice((_LOWER, _UPPER, ()))
+    named = [rng.choice(_MENTIONS).format(rng.choice(rates)) for _ in range(3)] if rates else []
+    words = [*named, *rng.choices(_WORDS, k=6)]
+    rng.shuffle(words)
+
+    expected = {None, "lower"} if rates is _LOWER else {None, "upper"} if rates is _UPPER else {None}
+    assert read_place(_torrent(" ".join(words))).place in expected
+
+
+def test_an_answer_settles_the_place_over_what_the_text_says() -> None:
+    torrent = _torrent("24/192 downsampled to 24/96")
+    answered = settled(torrent, "lower", "as you said")
+
+    assert (read_place(answered).place, read_place(answered).reason) == ("lower", "as you said")
+    assert read_place(torrent).place is None  # The group as fetched is left as it was
+    assert read_place(settled(answered, None, "you can't tell")).place is None
+
+
+@pytest.mark.parametrize(
+    ("rate", "place"),
+    [
+        *((rate, "lower") for rate in (44100, 48000, 88200, 96000)),
+        *((rate, "upper") for rate in (176400, 192000)),
+        *((rate, None) for rate in (None, 0, 32000, 64000, 352800, 384000)),
+    ],
+)
+def test_the_places_and_the_rates_outside_them(rate: int | None, place: str | None) -> None:
+    assert place_of_rate(rate) == place
+
+
+def test_our_release_goes_by_its_highest_rate_and_only_a_24bit_flac_has_a_place() -> None:
+    ours = at_rate(OURS, _tracks(96000, 192000))
+
+    assert "sample_rate" not in OURS
+    assert our_place(ours, SPLIT) == "upper"
+    assert our_place(at_rate(OURS, _tracks(96000)), SPLIT) == "lower"
+    assert our_place({**ours, "encoding": "Lossless"}, SPLIT) is None
+    assert our_place({**ours, "format": "MP3", "encoding": "320"}, SPLIT) is None
+    assert our_place(OURS, SPLIT) is None
+    assert our_place(at_rate(OURS, {}), SPLIT) is None
+
+
+def test_only_red_and_ops_have_two_places() -> None:
+    ours = at_rate(OURS, _tracks(192000))
+
+    assert [our_place(ours, site.TAG_RULES) for site in (RedApi, OpsApi, DICApi)] == ["upper", "upper", None]
+    assert our_place(ours, None) is None
+
+
+@pytest.mark.parametrize(
+    ("ours", "held", "media", "replaces"),
+    [
+        (96000, 48000, "WEB", True),
+        (88200, 44100, "Vinyl", True),
+        (96000, 88200, "Vinyl", True),
+        (96000, 88200, "Cassette", True),
+        (96000, 88200, "WEB", False),
+        (96000, 88200, "Soundboard", False),
+        (192000, 176400, "Vinyl", True),
+        (192000, 176400, "Cassette", False),
+        (48000, 44100, "Vinyl", False),
+        (88200, 96000, "Vinyl", False),
+        (96000, 96000, "Vinyl", False),
+        (96000, None, "Vinyl", False),
+    ],
+)
+def test_a_better_rate_in_the_same_place_could_replace_the_held_one(ours, held, media, replaces) -> None:
+    assert could_replace(ours, held, media) is replaces
