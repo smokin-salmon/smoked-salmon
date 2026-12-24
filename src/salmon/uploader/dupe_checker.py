@@ -844,12 +844,13 @@ async def recheck_edition(
         RequestError: The fetch failed, and the user went on because a torrent's edition title put it at another
             sample rate than ours, which only the group read in full can bear out: as a failed search after the review.
     """
+    rules = tag_rules(gazelle_site)
     shown = shown_group(gazelle_site, group_id)
     try:
         group = _group_as_result(await gazelle_site.torrentgroup(group_id))
     except RequestError as err:
         # With only_missing, the group was read in full for that answer, and its rates are read there.
-        if shown.beside_by_title and not only_missing:
+        if not only_missing and beside_ours(shown.row, release, rules):
             raise
         click.secho(
             f"\nCould not re-check group {group_id} on {gazelle_site.site_string} against the reviewed edition "
@@ -859,7 +860,6 @@ async def recheck_edition(
             bold=True,
         )
         return group_id, {}
-    rules = tag_rules(gazelle_site)
     group = with_our_files_settled(group, release, rules)
     held = held_in_group(group, release, rules=rules)
     if our_place(release, rules) is None:
@@ -1153,9 +1153,9 @@ def _of_our_format(rset: dict, release: dict[str, Any] | None) -> list[dict]:
     return matching_torrents(group, release)
 
 
-def _beside_ours(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> list[tuple[dict, Place]]:
+def beside_ours(rset: dict | None, release: dict[str, Any] | None, rules: TagRules) -> list[tuple[dict, Place]]:
     """The 24-bit FLACs of our edition known to be at a rate of its other place, which ours can be beside, with it."""
-    if release is None or (ours := our_place(release, rules)) is None:
+    if rset is None or release is None or (ours := our_place(release, rules)) is None:
         return []
     matching = _of_our_format(rset, release)
     return [(torrent, place) for torrent in matching if (place := read_place(torrent).place) and place != ours]
@@ -1208,7 +1208,7 @@ def say_held(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> lis
             fg="red",
             bold=True,
         )
-    for torrent, place in _beside_ours(rset, release, rules):
+    for torrent, place in beside_ours(rset, release, rules):
         yours = f"yours at {(release or {})['sample_rate'] / 1000:g} kHz can be beside it"
         described = f"{describe_torrent(torrent, group_info)} is at {shown_rate(torrent, place)}"
         click.secho(f"\nNot a dupe: this edition's {described}, and {yours}.", fg="green")
@@ -1271,8 +1271,8 @@ async def _confirm_group_id(
     rset = with_our_files_settled(await print_torrents(gazelle_site, group_id, rset), release, rules)
     held = say_held(rset, release, rules)
     if release and our_place(release, rules) is not None:
-        by_title = "group" not in rset and bool(_beside_ours(rset, release, rules))
-        note_shown(gazelle_site, group_id, ShownGroup(frozenset(held_ids(held)), beside_by_title=by_title))
+        row = None if "group" in rset else rset
+        note_shown(gazelle_site, group_id, ShownGroup(frozenset(held_ids(held)), row))
     said_no = await rip_log_answer(
         rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )

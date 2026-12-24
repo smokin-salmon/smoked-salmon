@@ -108,7 +108,15 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("", "Artist - Album", "Resampled from WEB 24bit/96kHz", None, None),
         ("", "Artist - Album", "Remastered from the 24bit/96kHz transfer", None, None),
         ("", "Artist - Album", "Source: 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Conversion of the WEB release, 24bit/96kHz", None, None),
         ("", "Artist - Album", "Downsampled from 24bit/96kHz", "lower", 96000),
+        # Words of an album's title that only look like it.
+        ("", "Artist - The Conversation of Birds WEB FLAC 24-96", "", "lower", 96000),
+        ("", "Artist - A Sampler of Jazz 2020 WEB 24bit 96kHz", "", "lower", 96000),
+        # It gives its own beside its source's, the same one; not where it was upsampled from it.
+        ("", "Artist - Album (Remastered from the 24bit/96kHz transfer) [24bit 96kHz]", "", "lower", 96000),
+        ("", "Artist - Album [24-96]", "Upsampled from 24bit/96kHz", None, None),
+        ("", "Artist - Album [24bit 192kHz]", "Remastered from the 24bit/192kHz transfer", None, None),
         ("", "Artist - Album", "Converted from DSD to 24bit/96kHz", "lower", 96000),
         ("", "Artist - Songs From The Source 24bit 96kHz", "", "lower", 96000),
         ("", "Artist - Album (Downsampled to 24bit 96kHz)", "", "lower", 96000),

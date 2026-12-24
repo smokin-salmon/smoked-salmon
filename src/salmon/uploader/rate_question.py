@@ -15,7 +15,7 @@ import asyncclick as click
 
 from salmon import interaction
 from salmon.trackers.base import tag_rules
-from salmon.uploader.dupe_checker import describe_torrent, held_in_group, say_held, shown_size
+from salmon.uploader.dupe_checker import beside_ours, describe_torrent, held_in_group, say_held, shown_size
 from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.rate_places import (
@@ -155,7 +155,7 @@ async def confirm_read_in_full(
     shown = shown_group(gazelle_site, group_id)
     if not isinstance(torrents := group.get("torrents"), list):
         # As held_editions, which reads the same response, takes one of another shape: as not read.
-        if not shown.beside_by_title:
+        if not beside_ours(shown.row, release, rules):
             return True
         click.secho(
             f"\nThe group on {site} could not be read, and only an edition title says that a 24-bit FLAC in it is at "

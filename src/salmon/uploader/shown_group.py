@@ -20,8 +20,9 @@ if TYPE_CHECKING:
 class ShownGroup:
     # The ids of the torrents it named as holding our format.
     named: frozenset[int] = frozenset()
-    # It said a torrent can be beside ours by its edition title alone, as a search row says no more of its rate.
-    beside_by_title: bool = False
+    # The search row it was asked from, None when it read the group in full. What the row puts beside ours, it does by
+    # an edition title alone; kept whole, as the review may change our edition.
+    row: dict[str, Any] | None = None
 
     def named_all(self, held: Iterable[Mapping[str, Any]]) -> bool:
         """Whether it named every one of these torrents of the fetched group. One with no id was not named."""

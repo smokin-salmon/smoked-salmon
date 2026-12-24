@@ -396,12 +396,19 @@ def test_a_group_its_question_read_in_full_is_not_asked_about_again(monkeypatch,
 
 
 @pytest.mark.parametrize(
-    ("title", "only_missing", "stops"),
-    [("24-96", False, True), ("24-96", True, False), ("", False, False)],
-    ids=["beside ours", "only the missing formats", "named already"],
+    ("title", "picked", "reviewed", "only_missing", "stops"),
+    [
+        ("24-96", "", "", False, True),
+        ("24-96", "", "", True, False),
+        ("", "", "", False, False),
+        # The review moved ours out of the torrent's edition, or into it.
+        ("24-96", "", "Deluxe Edition", False, False),
+        ("24-96", "Deluxe Edition", "", False, True),
+    ],
+    ids=["beside ours", "only the missing formats", "named already", "reviewed out of it", "reviewed into it"],
 )
 def test_a_group_that_cannot_be_read_again_leaves_only_what_its_question_named(
-    monkeypatch, title, only_missing, stops
+    monkeypatch, title, picked, reviewed, only_missing, stops
 ) -> None:
     """What the row's title alone put beside ours is not known to be, when the group can't be read after the review."""
     row = {key: value for key, value in flac24(11, remasterTitle=title).items() if key != "fileList"}
@@ -423,8 +430,10 @@ def test_a_group_that_cannot_be_read_again_leaves_only_what_its_question_named(
     site.TAG_RULES = RedApi.TAG_RULES
 
     async def pick_then_recheck() -> tuple[int | None, dict[str, Any] | None]:
-        assert await dupe_checker._confirm_group_id(site, GROUP_ID, [result], release=ours)
-        return await dupe_checker.recheck_edition(site, GROUP_ID, ours, ours, only_missing=only_missing)
+        weighed = {**ours, "edition_title": picked}
+        assert await dupe_checker._confirm_group_id(site, GROUP_ID, [result], release=weighed)
+        release = {**ours, "edition_title": reviewed}
+        return await dupe_checker.recheck_edition(site, GROUP_ID, release, weighed, only_missing=only_missing)
 
     if stops:
         with pytest.raises(RequestFailedError):

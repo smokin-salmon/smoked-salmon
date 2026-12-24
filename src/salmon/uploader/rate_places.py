@@ -168,7 +168,7 @@ _DOWNSAMPLED = re.compile(r"\bdown-?\s?(?:sampl|conver)", re.IGNORECASE)
 # nor "Converted from DSD to".
 _BEFORE_A_SOURCES_RATE = re.compile(
     r"(?:\bfrom|\bsources?\s*:)\s*(?:(?:the|an?|original)\s+)*$"
-    r"|(?:sampl|conver)\w*\s+(?:from|of)\b(?!.*\bto\b).*$",
+    r"|\b(?:(?:re|up)-?\s?sampl(?:ed|ing)|(?:up-?\s?)?conver(?:ted|ting|sion))\s+(?:from|of)\b(?!.*\bto\b).*$",
     re.IGNORECASE,
 )
 
@@ -224,19 +224,22 @@ def _in_the_format_part(match: re.Match[str]) -> bool:
     return bool(_FORMAT_BEFORE.search(before) or _FORMAT_AFTER.search(after))
 
 
-def _of_a_source(match: re.Match[str]) -> bool:
-    """Whether the rate a name gives may be that of what the torrent was made from.
+def _may_be_its_sources(mentions: list[re.Match[str]]) -> bool:
+    """Whether the rate a name gives, once or more, may be that of what the torrent was made from.
 
-    A lower rate is in doubt when it is said to be the source's, as the files may have been upsampled; not when they
-    were downsampled, as the torrent's is then no higher. A higher one is, by the words around it ("Transfer from
-    24bit/192kHz", not the album "Conversion [24-192]"), or when any part of the names says the files were converted.
+    A lower rate may when every mention is said to be the source's, as the files may have been upsampled, or when one
+    says they were; not when they were downsampled, as the torrent's is then no higher. A higher one may by the words
+    around a mention ("Transfer from 24bit/192kHz", not the album "Conversion [24-192]"), or when any part of the names
+    says the files were converted.
     """
-    before, after, _bracketed = _around(match)
-    phrase = f"{before}{match[0]}{after}"
-    if place_of_rate(_hz(match["rate"])) == "lower":
-        said_of_a_source = _BEFORE_A_SOURCES_RATE.search(before) and not _DOWNSAMPLED.search(phrase)
-        return bool(_UPSAMPLED.search(phrase) or said_of_a_source)
-    return bool(_NAMES_A_SOURCE.search(phrase) or _CONVERTED.search(match.string))
+    around = [(before, f"{before}{match[0]}{after}") for match in mentions for before, after, _ in [_around(match)]]
+    if any(place_of_rate(_hz(match["rate"])) == "upper" for match in mentions):
+        converted = any(_CONVERTED.search(match.string) for match in mentions)
+        return converted or any(_NAMES_A_SOURCE.search(phrase) for _before, phrase in around)
+    if any(_UPSAMPLED.search(phrase) for _before, phrase in around):
+        return True
+    of_a_source = [_BEFORE_A_SOURCES_RATE.search(b) and not _DOWNSAMPLED.search(phrase) for b, phrase in around]
+    return bool(mentions) and all(of_a_source)
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
@@ -321,7 +324,8 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         if "description" not in torrent and "filePath" not in torrent:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
-    named_as_a_source = any(_of_a_source(match) for _rate, match in _own_rates(names, in_name=True))
-    if named_as_a_source or (not by_name and _SPEAKS_OF_A_SOURCE.search(description)):
+    if _may_be_its_sources([match for _rate, match in _own_rates(names, in_name=True)]) or (
+        not by_name and _SPEAKS_OF_A_SOURCE.search(description)
+    ):
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")
