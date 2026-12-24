@@ -137,7 +137,7 @@ async def _upload_edition(
         if group_id and fetched_group is None:
             fetched_group = await read_group(gazelle_site, group_id, release.metadata)
             ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
-            if not await confirm_read_in_full(gazelle_site, fetched_group, ours):
+            if not await confirm_read_in_full(gazelle_site, group_id, fetched_group, ours):
                 click.secho(f"\nSkipping upload to {gazelle_site.site_string}.", fg="red", bold=True)
                 return Turn.SKIPPED if await interaction.assume_defaults() else Turn.DECLINED
         metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)

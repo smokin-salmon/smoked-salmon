@@ -47,17 +47,41 @@ def _hi_res_answer(folder, torrent_id: int = TORRENT_ID) -> dict[str, Any]:
     return answer
 
 
+class Successive(dict[int, dict[str, Any]]):
+    """TARGET's groups, whose one group is answered differently each time: the last answer from then on. None: an
+    error."""
+
+    def __init__(self, *answers: dict[str, Any] | None) -> None:
+        super().__init__({TARGET_GROUP_ID: {}})
+        self._answers = list(answers)
+
+    def get(self, _group_id: int, _default: Any = None) -> Any:
+        return self._answers.pop(0) if len(self._answers) > 1 else self._answers[0]
+
+
+def _group_of(*torrents: dict[str, Any]) -> dict[str, Any]:
+    """The group as TARGET gives it, holding these: each a 24-bit FLAC of the edition cross-uploaded."""
+    group = _filed_group()
+    info = {"name": "Album", "musicInfo": {"artists": [{"name": "Artist"}]}}
+    listed = [{**group["torrents"][0], "encoding": "24bit Lossless", **torrent} for torrent in torrents]
+    return {"group": {**group["group"], **info}, "torrents": listed}
+
+
+def _row_of(torrent: dict[str, Any]) -> dict[str, Any]:
+    """The torrent as a search gives it, with no more of its rate than its edition title."""
+    [listed] = _group_of(torrent)["torrents"]
+    return {key: value for key, value in listed.items() if key not in ("description", "filePath", "fileList")}
+
+
 def _into_another_tracker(monkeypatch, dirs, held: dict[str, Any], *args: str, input: str = "\n" * 10) -> Run:
-    """Cross-upload a 24/192 and its 24/96 into a group that has `held` in the edition."""
+    """Cross-upload a 24/192 and its 24/96 into a group whose edition has `held` by the time the 24/192 is up."""
     album = _album(dirs.downloads / FOLDER, 192000, bits=24)
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _source_has(album, answer=_hi_res_answer)(source, target)
         target.results = [_result([])]
-        # The FLAC sent, as filed, beside the held one: neither row says more than a tracker does.
-        group = _filed_group({"encoding": "24bit Lossless", **held})
-        group["torrents"][0]["encoding"] = "24bit Lossless"
-        target.groups[TARGET_GROUP_ID] = group
+        # Before the FLAC is sent, holding nothing its own question would stop at, then with both.
+        target.groups = Successive(_group_of(), _group_of({"id": 700001}, held))
 
     run = _cross_upload(
         monkeypatch, dirs, [str(TORRENT_ID), "--conversions", "24bit", *args], input=input, prepare=prepare
@@ -84,6 +108,10 @@ def _into_its_own_group(monkeypatch, dirs, held: dict[str, Any], *args: str, inp
     assert run.result.exit_code == 0, run.output
     assert run.target.steps()["GET ajax.php?action=torrentgroup"] == 1
     return run
+
+
+# Its title says 96 kHz, and its folder 192.
+DISAGREES = {**AT_192, "remasterTitle": "24-96"}
 
 
 RUNS = pytest.mark.parametrize(
@@ -191,14 +219,11 @@ def test_a_group_picked_from_the_search_is_read_in_full_before_the_upload(
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _source_has(album, answer=_hi_res_answer)(source, target)
-        group = _filed_group()
         # The search row gives the edition title alone, which says ours can go beside it.
-        row = {**group["torrents"][0], "id": 700002, "encoding": "24bit Lossless", "remasterTitle": "24-96"}
-        files = source.torrents[TORRENT_ID]["torrent"]["fileList"] if our_files else ""
-        folder = AT_96["filePath"] if our_files else AT_192["filePath"]
-        target.results = [_result([row])]
-        group["torrents"] = [{**row, "description": "", "filePath": folder, "fileList": files}]
-        target.groups[TARGET_GROUP_ID] = group
+        files = source.torrents[TORRENT_ID]["torrent"]["fileList"]
+        held = {**AT_96, "remasterTitle": "24-96", "fileList": files} if our_files else DISAGREES
+        target.results = [_result([_row_of(held)])]
+        target.groups = Successive(_group_of(held))
 
     run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), *args], input="\n" * 10, prepare=prepare)
 
@@ -208,3 +233,77 @@ def test_a_group_picked_from_the_search_is_read_in_full_before_the_upload(
     assert len(asked) == questions
     assert _formats(run) == ([HI_RES] if answer else [])
     assert run.target.steps()["GET ajax.php?action=torrentgroup"] == 1
+
+
+def test_a_group_typed_at_the_search_is_asked_about_once(monkeypatch, dirs) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+    asked = answering(monkeypatch, "Upload to this group anyway?", False)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        target.groups = Successive(_group_of(DISAGREES))
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID)], input=f"{TARGET_GROUP_ID}\ny\n", prepare=prepare)
+
+    assert run.output.count("DUPE RISK: this edition already has 2023") == 1, run.output
+    assert asked == []
+    assert _formats(run) == [HI_RES]
+
+
+BESIDE = {**AT_96, "remasterTitle": "24-96"}
+NEW = {**AT_192, "id": 700003, "remasterTitle": "24-192"}
+
+
+@pytest.mark.parametrize(
+    ("answers", "args", "says"),
+    [
+        # Uploaded by another between the search and the read: the question can't have named it.
+        ((_group_of(BESIDE, NEW),), (), "may hold this upload already"),
+        ((_group_of(BESIDE), _group_of(BESIDE, NEW)), ("--group-id", str(TARGET_GROUP_ID)), "may hold this upload"),
+        # The title alone put it beside ours, and nothing more can be read.
+        ((None,), (), "could not be read"),
+    ],
+    ids=["new since the search", "new since --group-id's question", "not readable"],
+)
+@pytest.mark.parametrize("yes_all", [True, False])
+def test_a_group_that_changed_or_cannot_be_read_since_its_question_is_asked_about(
+    monkeypatch, dirs, answers, args: tuple[str, ...], says: str, yes_all: bool
+) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+    asked = answering(monkeypatch, "Upload to this group anyway?", False)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        target.results = [_result([_row_of(BESIDE)])]
+        target.groups = Successive(*answers)
+
+    given = [str(TORRENT_ID), *args, *(["-yyy"] if yes_all else [])]
+    run = _cross_upload(monkeypatch, dirs, given, input="\n" * 10, prepare=prepare)
+
+    assert "Not a dupe: this edition's" in run.output
+    assert says in run.output
+    assert len(asked) == (0 if yes_all else 1)
+    assert _formats(run) == []
+
+
+@pytest.mark.parametrize(
+    ("answers", "args"),
+    [
+        ((None,), ()),  # The search row lists no torrent of our format
+        ((_group_of(BESIDE), None), ("--group-id", str(TARGET_GROUP_ID))),  # Read in full by its question
+    ],
+    ids=["none in the row", "read by its question"],
+)
+def test_a_group_that_cannot_be_read_stops_nothing_its_question_was_sure_of(monkeypatch, dirs, answers, args) -> None:
+    album = _album(dirs.downloads / FOLDER, 192000, bits=24)
+
+    def prepare(source: FakeTracker, target: FakeTracker) -> None:
+        _source_has(album, answer=_hi_res_answer)(source, target)
+        target.results = [_result([])]
+        target.groups = Successive(*answers)
+
+    run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), *args, "-yyy"], input="\n" * 10, prepare=prepare)
+
+    assert run.result.exit_code == 0, run.output
+    assert "Could not read the editions of group" in run.output
+    assert _formats(run) == [HI_RES]

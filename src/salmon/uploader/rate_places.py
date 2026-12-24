@@ -126,14 +126,6 @@ def is_settled(torrent: Mapping[str, Any]) -> bool:
     return _SETTLED in torrent
 
 
-def as_searched(group: dict[str, Any]) -> dict[str, Any]:
-    """The group with only what a search row says of its torrents' rates: their edition titles. What a question asked
-    from one can have named; the folder, the description and the files are read once the group is fetched."""
-    in_full = ("description", "filePath", "fileList", _SETTLED)
-    torrents = [{key: value for key, value in t.items() if key not in in_full} for t in group.get("torrents") or []]
-    return {**group, "torrents": torrents}
-
-
 # 44.1, 88.2 and 176.4 are also written 44, 88 and 176.
 _RATE = r"(?P<rate>44(?:[.,]1)?|48|88(?:[.,]2)?|96|176(?:[.,]4)?|192)(?:[.,]0(?!\d))?(?![.,]?\d)(?!\s*kb)"
 _SHORT = {"44": 44100, "88": 88200, "176": 176400}
@@ -171,6 +163,14 @@ _CONVERTED = re.compile(
     r"(?:down|up|re)-?\s?sampl|(?:down|up)-?\s?conver|\bconverted\b|\bsox\b|r8brain|dither", re.IGNORECASE
 )
 _UPSAMPLED = re.compile(r"\bup-?\s?(?:sampl|conver)", re.IGNORECASE)
+_DOWNSAMPLED = re.compile(r"\bdown-?\s?(?:sampl|conver)", re.IGNORECASE)
+# What comes before the rate of a source: "Remastered from the", "Source:", "Resampled from WEB"; not "Converted to",
+# nor "Converted from DSD to".
+_BEFORE_A_SOURCES_RATE = re.compile(
+    r"(?:\bfrom|\bsources?\s*:)\s*(?:(?:the|an?|original)\s+)*$"
+    r"|(?:sampl|conver)\w*\s+(?:from|of)\b(?!.*\bto\b).*$",
+    re.IGNORECASE,
+)
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
@@ -227,14 +227,15 @@ def _in_the_format_part(match: re.Match[str]) -> bool:
 def _of_a_source(match: re.Match[str]) -> bool:
     """Whether the rate a name gives may be that of what the torrent was made from.
 
-    A source's rate is no lower than the torrent's, so only an upsampled one's leaves a lower rate in doubt. A higher
-    one is, by the words around it ("Transfer from 24bit/192kHz", not the album "Conversion [24-192]"), or when any part
-    of the names says the files were converted.
+    A lower rate is in doubt when it is said to be the source's, as the files may have been upsampled; not when they
+    were downsampled, as the torrent's is then no higher. A higher one is, by the words around it ("Transfer from
+    24bit/192kHz", not the album "Conversion [24-192]"), or when any part of the names says the files were converted.
     """
     before, after, _bracketed = _around(match)
     phrase = f"{before}{match[0]}{after}"
     if place_of_rate(_hz(match["rate"])) == "lower":
-        return bool(_UPSAMPLED.search(phrase))
+        said_of_a_source = _BEFORE_A_SOURCES_RATE.search(before) and not _DOWNSAMPLED.search(phrase)
+        return bool(_UPSAMPLED.search(phrase) or said_of_a_source)
     return bool(_NAMES_A_SOURCE.search(phrase) or _CONVERTED.search(match.string))
 
 

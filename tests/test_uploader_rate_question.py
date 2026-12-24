@@ -23,7 +23,7 @@ OUR_FILES = {"01 - another rip.flac": 123456789}  # The files flac24 lists
 
 
 class Site:
-    site_string = "RED"
+    site_string = site_code = "RED"
     base_url = "https://tracker.test"
     TAG_RULES = RedApi.TAG_RULES
 
@@ -218,9 +218,9 @@ def test_the_group_given_is_left_as_it_was(monkeypatch) -> None:
     [
         ({}, OURS),  # It could not be read
         ({"torrents": {"0": UNKNOWN}}, OURS),
-        ({"torrents": [None, "", UNKNOWN]}, OURS),
+        ({"torrents": [None, "", AT_96]}, OURS),
         ({"torrents": {"0": UNKNOWN}}, {**OURS, "encoding": "Lossless"}),
     ],
 )
 def test_a_group_of_another_shape_stops_nothing(group, ours) -> None:
-    assert anyio.run(confirm_read_in_full, Site(), group, ours)  # pyright: ignore[reportArgumentType]
+    assert anyio.run(confirm_read_in_full, Site(), 7, group, ours)  # pyright: ignore[reportArgumentType]

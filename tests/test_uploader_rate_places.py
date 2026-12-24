@@ -101,7 +101,16 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # Not when it says the files were converted: a [24-192] may be left from what they were made of.
         ("", "Artist - Album [24-192] (downsampled)", "", None, None),
         ("", "Artist - Album [24-192]", "Downconverted", None, None),
-        # A source's rate is no lower than the torrent's, unless it was upsampled.
+        # A lower rate is in doubt when it is said to be the source's: the files may have been upsampled.
+        ("", "Artist - Album", "Resampled from 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Converted from the 96kHz/24bit transfer", None, None),
+        ("", "Artist - Album", "Conversion of 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Resampled from WEB 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Remastered from the 24bit/96kHz transfer", None, None),
+        ("", "Artist - Album", "Source: 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Downsampled from 24bit/96kHz", "lower", 96000),
+        ("", "Artist - Album", "Converted from DSD to 24bit/96kHz", "lower", 96000),
+        ("", "Artist - Songs From The Source 24bit 96kHz", "", "lower", 96000),
         ("", "Artist - Album (Downsampled to 24bit 96kHz)", "", "lower", 96000),
         ("", "Artist - Album [24bit 96kHz, SoX]", "", "lower", 96000),
         ("", "Artist - Album (Upsampled) [24-96]", "", "lower", 96000),

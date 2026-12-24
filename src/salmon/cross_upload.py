@@ -1475,7 +1475,6 @@ async def _upload(
     media, fmt = torrent.get("media"), torrent.get("format")
     rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
     weighed = _with_sample_rate(release, edition, target.TAG_RULES)
-    searched = group_id is None  # --group-id's question reads the group itself, not a search row
     if group_id is not None:
         confirmed = await _confirm_group_id(
             target, group_id, [], offer_deletion=False, release=weighed, rip_logs=rip_logs
@@ -1488,7 +1487,7 @@ async def _upload(
     existing_group = group_id is not None
     if group_id is not None:
         group = await read_group(target, group_id, edition)
-        if searched and not await confirm_read_in_full(target, group, weighed):
+        if not await confirm_read_in_full(target, group_id, group, weighed):
             raise click.Abort
         edition = await _held_edition(target, group_id, edition, data, group)
 

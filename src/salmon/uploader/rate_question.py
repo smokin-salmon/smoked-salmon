@@ -22,12 +22,12 @@ from salmon.uploader.rate_places import (
     PLACE_NAMES,
     Place,
     UploadFormat,
-    as_searched,
     is_settled,
     our_place,
     read_place,
     settled,
 )
+from salmon.uploader.shown_group import shown_group
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -132,32 +132,44 @@ async def _ask_place(
         click.secho("Enter 1, 2 or u.", fg="red")
 
 
-async def confirm_read_in_full(gazelle_site: "BaseGazelleApi", group: dict[str, Any], release: dict[str, Any]) -> bool:
-    """Whether the album goes up into a group picked from a search row, now that the group is read in full.
+async def confirm_read_in_full(
+    gazelle_site: "BaseGazelleApi", group_id: int, group: dict[str, Any], release: dict[str, Any]
+) -> bool:
+    """Whether the album goes up into the group its question picked, now that the group is read for its editions.
 
-    A row gives a torrent's sample rate only by its edition title, and lists no files. When the group shows that a
-    torrent the row put at another rate holds our format, or may, it is named and the user asked, no by default; -yyy
-    takes that default. Asks nothing about a torrent the question named already, nor when the group could not be read.
+    The question may have been asked from a search row, which gives a torrent's sample rate only by its edition title
+    and lists no files, or before another upload into the group. When the group shows a torrent the question did not
+    name that holds our format, or may, it is named and the user asked, no by default; -yyy takes that default. So it
+    is when the group could not be read, and the question put a torrent at another rate than ours by its title alone.
 
     Args:
         gazelle_site: The tracker.
-        group: The group, as its torrentgroup response gives it, fetched for its editions; {} when that failed.
+        group_id: The group, as the question picked it.
+        group: The group, as its torrentgroup response gives it; {} when that failed, which is said already.
         release: Our release, with its edition, its sample rate and its files (rate_places.at_rate).
     """
     rules = tag_rules(gazelle_site)
-    torrents = group.get("torrents")
-    # As held_editions, which reads the same response: one of another shape stops nothing.
-    if our_place(release, rules) is None or not isinstance(torrents, list):
+    if our_place(release, rules) is None:
         return True
-    group = {**group, "torrents": [torrent for torrent in torrents if isinstance(torrent, dict)]}
-    named = {torrent.get("id") for torrent in held_in_group(as_searched(group), release, rules=rules)}
-    group = with_our_files_settled(group, release, rules)
-    if all(torrent.get("id") in named for torrent in held_in_group(group, release, rules=rules)):
-        return True
-    click.secho(
-        f"\nThe group on {gazelle_site.site_string}, read in full, may hold this upload already:", fg="red", bold=True
-    )
-    say_held(group, release, rules)
+    site = gazelle_site.site_string
+    shown = shown_group(gazelle_site, group_id)
+    if not isinstance(torrents := group.get("torrents"), list):
+        # As held_editions, which reads the same response, takes one of another shape: as not read.
+        if not shown.beside_by_title:
+            return True
+        click.secho(
+            f"\nThe group on {site} could not be read, and only an edition title says that a 24-bit FLAC in it is at "
+            "another sample rate than yours: it may hold this upload already.",
+            fg="red",
+            bold=True,
+        )
+    else:
+        group = {**group, "torrents": [torrent for torrent in torrents if isinstance(torrent, dict)]}
+        group = with_our_files_settled(group, release, rules)
+        if shown.named_all(held_in_group(group, release, rules=rules)):
+            return True
+        click.secho(f"\nThe group on {site}, read in full, may hold this upload already:", fg="red", bold=True)
+        say_held(group, release, rules)
     if await interaction.assume_defaults():
         click.secho("Not uploading to this group with -yyy (upload.yes_all).", fg="red", bold=True)
         return False

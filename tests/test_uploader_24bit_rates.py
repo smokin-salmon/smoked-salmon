@@ -2,10 +2,12 @@
 
 from collections import Counter
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import pytest
-from helpers.uploader_24bit import answering, flac24, up_24bit
+from helpers.uploader_24bit import answering, flac24, tracks, up_24bit
 from helpers.uploader_dry_run import GROUP_ID, RENAMED, album_file_list
 from helpers.user_scripts import Script, configure
 from test_uploader_dry_run import (
@@ -13,7 +15,11 @@ from test_uploader_dry_run import (
 )
 from test_uploader_only_missing import TwoSites, _requests, _uploads
 
+from salmon import interaction
+from salmon.errors import RequestFailedError
 from salmon.trackers.red import RedApi
+from salmon.uploader import dupe_checker
+from salmon.uploader.rate_places import at_rate
 from salmon.uploader.record import recording
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
@@ -372,6 +378,59 @@ def test_what_the_search_row_could_not_tell_is_asked_on_a_later_tracker(
     assert _uploads(run.tracker, "OPS")[:1] == ([HI_RES] if answer else [])
     # Its editions are read once before the album goes up, as any group's, and what it holds once after.
     assert _requests(run.tracker)[("OPS", "GET", "torrentgroup")] == (2 if answer else 1)
+
+
+@MORE_THAN_ITS_ROW
+def test_a_group_its_question_read_in_full_is_not_asked_about_again(monkeypatch, tmp_path, held) -> None:
+    tracker = TwoSites({"RED": [held]})
+    # The search finds nothing: the group is typed, and its question asked from the group itself.
+    tracker._found = False
+    run = up_24bit(
+        monkeypatch, tmp_path, tracker, trackers=("RED",), yes_all=False, input=f"{GROUP_ID}\ny\n" + "\n" * 20
+    )
+
+    output = run.result.output
+    assert run.result.exit_code == 0, output
+    assert output.count("DUPE RISK: this edition already has 2020") == 1
+    assert _uploads(run.tracker, "RED")[0] == HI_RES
+
+
+@pytest.mark.parametrize(
+    ("title", "only_missing", "stops"),
+    [("24-96", False, True), ("24-96", True, False), ("", False, False)],
+    ids=["beside ours", "only the missing formats", "named already"],
+)
+def test_a_group_that_cannot_be_read_again_leaves_only_what_its_question_named(
+    monkeypatch, title, only_missing, stops
+) -> None:
+    """What the row's title alone put beside ours is not known to be, when the group can't be read after the review."""
+    row = {key: value for key, value in flac24(11, remasterTitle=title).items() if key != "fileList"}
+    for field in ("description", "filePath"):
+        del row[field]
+    result = {"groupId": GROUP_ID, "groupName": "Album", "artist": "Artist", "groupYear": 2020, "torrents": [row]}
+    ours = at_rate({"source": "WEB", "format": "FLAC", "encoding": "24bit Lossless", "year": 2020}, tracks(192000))
+
+    async def torrentgroup(_group_id: Any) -> dict[str, Any]:
+        raise RequestFailedError("down")
+
+    async def prompt(_text: str, **_kwargs: Any) -> str:
+        return "y"
+
+    monkeypatch.setattr(interaction, "prompt", prompt)
+    site: Any = SimpleNamespace(
+        base_url="https://tracker.test", site_string="RED", site_code="RED", torrentgroup=torrentgroup
+    )
+    site.TAG_RULES = RedApi.TAG_RULES
+
+    async def pick_then_recheck() -> tuple[int | None, dict[str, Any] | None]:
+        assert await dupe_checker._confirm_group_id(site, GROUP_ID, [result], release=ours)
+        return await dupe_checker.recheck_edition(site, GROUP_ID, ours, ours, only_missing=only_missing)
+
+    if stops:
+        with pytest.raises(RequestFailedError):
+            anyio.run(pick_then_recheck)
+    else:
+        assert anyio.run(pick_then_recheck) == (GROUP_ID, {})
 
 
 @pytest.mark.parametrize(
