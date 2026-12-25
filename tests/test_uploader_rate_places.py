@@ -124,6 +124,9 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # In an edition title, a bracket belongs to what is said of the source, its rate still to come.
         ("", "Artist - Album", "Resampled from WEB (2020) 24bit/96kHz", None, None),
         ("", "Artist - Album", "Remaster (resampled from WEB [2020] 24bit/96kHz)", None, None),
+        ("", "Artist - Album", "Remaster(2020)Resampled from WEB 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Resampled(2020)from WEB 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Resampled from WEB (2020 (JP)) 24bit/96kHz", None, None),
         # In a folder name, it ends the album's title.
         ("", "Artist - Conversion of Saint Paul (2020) [WEB] 24bit 96kHz", "", "lower", 96000),
         ("", "Artist - Album - Downsampled from DSD (2020) 24bit 48kHz", "", "lower", 48000),

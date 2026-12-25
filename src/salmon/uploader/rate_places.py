@@ -221,6 +221,13 @@ def _around(match: re.Match[str]) -> tuple[str, str, bool]:
     return before, after, False
 
 
+def _without_brackets(text: str) -> str:
+    """A text with a space for each of its brackets, those inside another included, so the words around stay apart."""
+    while (shorter := _WHOLE_BRACKET.sub(" ", text)) != text:
+        text = shorter
+    return text
+
+
 def _in_the_format_part(match: re.Match[str]) -> bool:
     """Whether a bare pair of numbers in a name ("24-96") is where the name gives its format, not a range of numbers:
     all of the name, or of a bracket; in a bracket with a format's word; or beside one."""
@@ -242,7 +249,7 @@ def _is_a_sources(match: re.Match[str]) -> bool:
     if "\n" in match.string[: match.start()]:
         # In the edition title (read_place puts it under the folder name) a bracket is part of what is said, as in
         # "Resampled from WEB (2020) 24/96". In the folder name, the year's or the format's ends the album's title.
-        before = _WHOLE_BRACKET.sub("", before)
+        before = _without_brackets(before)
     return bool(_JUST_BEFORE_A_SOURCES_RATE.search(before) or _CONVERSION_FROM.search(before))
 
 
