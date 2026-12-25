@@ -517,20 +517,78 @@ async def _edit_title(metadata):
         metadata["title"] = title.strip()
 
 
+_YEAR_KEYS = ("year", "group_year")
+# The metadata key listing the years the user chose to leave empty: the release prints none.
+CHOSEN_UNKNOWN_YEARS = "chosen_unknown_years"
+
+
+def unchosen_unknown_years(metadata) -> list[str]:
+    """The empty years of the metadata that the user has not said the release leaves out.
+
+    An empty year can also be one no metadata source found, such as a store's date its scraper could not read.
+    """
+    chosen = metadata.get(CHOSEN_UNKNOWN_YEARS) or ()
+    return [key for key in _YEAR_KEYS if key in metadata and not metadata[key] and key not in chosen]
+
+
+async def confirm_unknown_years(metadata, validator) -> bool:
+    """Make sure every empty year is one the user chose, before it goes up as unknown.
+
+    The user chose it by leaving it empty in the years editor, or by answering yes here. A no opens the editor, again
+    until the validator takes what was typed.
+
+    Returns:
+        False to stop: -yyy (upload.yes_all) cannot ask.
+    """
+    while missing := unchosen_unknown_years(metadata):
+        if await interaction.assume_defaults():
+            click.secho(
+                "\nNo year was found for this release. Not uploading it as one that prints no year with -yyy "
+                "(upload.yes_all): run without -yyy to enter the year or confirm there is none.",
+                fg="red",
+                bold=True,
+            )
+            return False
+        if await interaction.confirm(
+            click.style("\nNo year: does the release print none?", fg="magenta"),
+            default=False,
+            labels=("It prints none", "Enter the year"),
+        ):
+            metadata[CHOSEN_UNKNOWN_YEARS] = [*(metadata.get(CHOSEN_UNKNOWN_YEARS) or ()), *missing]
+            return True
+        await _edit_years(metadata)
+        # The review validated the metadata before this editor: what was typed here needs it too.
+        while True:
+            try:
+                validator(metadata)
+                break
+            except InvalidMetadataError as e:
+                await interaction.confirm(
+                    click.style(str(e) + " Revisit metadata step?", fg="magenta"),
+                    default=True,
+                    abort=True,
+                )
+                await _edit_years(metadata)
+    return True
+
+
 async def _edit_years(metadata):
     while True:
-        text = f"Year      : {metadata['year']}\nGroup Year: {metadata['group_year']}"
+        text = f"Year      : {metadata['year'] or ''}\nGroup Year: {metadata['group_year'] or ''}"
         text = await interaction.edit(text, editor=cfg.upload.default_editor)
         try:
             if not text:
                 return
             year_line, group_year_line = (line.strip() for line in text.strip().split("\n", 1))
-            year_match = re.match(r"Year *: *(\d{4})", year_line)
-            group_year_match = re.match(r"Group Year *: *(\d{4})", group_year_line)
+            # An empty year is one nobody knows: the tracker gets its Unknown Year mark instead.
+            year_match = re.fullmatch(r"Year *: *(\d{4})?", year_line)
+            group_year_match = re.fullmatch(r"Group Year *: *(\d{4})?", group_year_line)
             if not year_match or not group_year_match:
                 raise ValueError("Invalid year format")
             metadata["year"] = year_match[1]
             metadata["group_year"] = group_year_match[1]
+            # Left empty here, a year is one the user says the release does not print (see confirm_unknown_years).
+            metadata[CHOSEN_UNKNOWN_YEARS] = [key for key in _YEAR_KEYS if not metadata[key]]
             return
         except (TypeError, KeyError, ValueError):
             await interaction.confirm(

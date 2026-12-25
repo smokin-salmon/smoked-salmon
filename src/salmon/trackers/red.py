@@ -125,6 +125,8 @@ class RedApi(BaseGazelleApi):
     # RED's image host (/i/) serves an image only on a URL carrying the key, expiry and user id that
     # ajax.php?action=imgauth gives. Neither the API key nor the session cookie alone gets one (#695).
     SIGNED_IMAGES = True
+    # Its form has Unknown Initial Year and Unknown Edition Year: a release that prints no year goes up with them.
+    TAKES_UNKNOWN_YEARS = True
 
     def __init__(self):
         self.site_code = "RED"

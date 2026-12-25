@@ -95,6 +95,8 @@ from salmon.uploader.upload import (
     concat_track_data,
     finish_upload,
     generate_torrent,
+    unknown_year_marks,
+    year_fields,
 )
 from salmon.uploader.upload_checks import _check_logs
 from salmon.uploader.user_scripts import check_programs
@@ -761,12 +763,7 @@ def compile_data(response: dict[str, Any], source: "BaseGazelleApi", target: "Ba
         raise CrossUploadRefused(
             f"{target.site_string} has no release type {release_type or group.get('releaseType')!r}"
         )
-    if not group.get("year"):
-        raise CrossUploadRefused(f"the group has no year on {source.site_string}")
-    # An original release (RED says so with remastered: false) takes the group's year. Without a year
-    # otherwise, the edition is unknown, which the form cannot say.
-    if not torrent.get("remasterYear") and torrent.get("remastered") is not False:
-        raise CrossUploadRefused(f"its edition is unknown on {source.site_string}")
+    years = _years(group, torrent, source, target)
 
     sites = (source, target)
     description = without_tracker_links(_as_written(torrent.get("description") or "", source), sites).strip()
@@ -783,12 +780,12 @@ def compile_data(response: dict[str, Any], source: "BaseGazelleApi", target: "Ba
         "title": html.unescape(group["name"]),
         "artists[]": [name for name, _ in artists],
         "importance[]": [ARTIST_IMPORTANCES[role] for _, role in artists],
-        "year": group["year"],
+        "year": years["year"],
         "record_label": html.unescape(group.get("recordLabel") or ""),
         "catalogue_number": html.unescape(group.get("catalogueNumber") or ""),
         "releasetype": target.release_types[release_type],
         "remaster": True,
-        "remaster_year": torrent.get("remasterYear") or group["year"],
+        "remaster_year": years["remaster_year"],
         "remaster_title": html.unescape(torrent.get("remasterTitle") or ""),
         "remaster_record_label": html.unescape(edition_label),
         "remaster_catalogue_number": html.unescape(edition_catno),
@@ -803,7 +800,41 @@ def compile_data(response: dict[str, Any], source: "BaseGazelleApi", target: "Ba
         # One blank line between the parts, and none for an empty description.
         "release_desc": "\n\n".join(part for part in (_source_header(torrent, source, target), description) if part),
         **({"scene": True} if torrent.get("scene") else {}),
+        **unknown_year_marks(years),
     }
+
+
+def _years(
+    group: dict[str, Any], torrent: dict[str, Any], source: "BaseGazelleApi", target: "BaseGazelleApi"
+) -> dict[str, Any]:
+    """TARGET's year fields for SOURCE's torrent: the group's and the edition's year, or a mark for each unknown one.
+
+    An original release (RED says so with remastered: false) takes the group's year. A year of 0 is one SOURCE files
+    as unknown only when its form has the marks for it: elsewhere it is a year missing, and the release is refused.
+
+    Raises:
+        CrossUploadRefused: If a year is missing on SOURCE, or unknown and TARGET's form has no mark for it, or the
+            edition has no year and no record label, catalogue number or title to tell it by.
+    """
+    group_year = group.get("year") or None
+    edition_year = torrent.get("remasterYear") or (group_year if torrent.get("remastered") is False else None)
+    if not source.TAKES_UNKNOWN_YEARS:
+        if group_year is None:
+            raise CrossUploadRefused(f"the group has no year on {source.site_string}")
+        if edition_year is None:
+            raise CrossUploadRefused(f"its edition is unknown on {source.site_string}")
+    # An edition with no year and nothing else to tell it by (no label, catalogue number or title) is one nobody has
+    # confirmed the tracker files a new upload in: refused, until someone does.
+    if edition_year is None and not any(
+        torrent.get(field) for field in ("remasterRecordLabel", "remasterCatalogueNumber", "remasterTitle")
+    ):
+        raise CrossUploadRefused(
+            f"its edition on {source.site_string} has no year, record label, catalogue number or title"
+        )
+    try:
+        return year_fields(target, {"year": edition_year, "group_year": group_year}, new_group=True)
+    except UploadRefusedError as error:
+        raise CrossUploadRefused(str(error)) from None
 
 
 def _as_written(description: str, source: "BaseGazelleApi") -> str:
@@ -1380,6 +1411,11 @@ def _searchstrs(data: dict[str, Any]) -> list[str]:
     return generate_dupe_check_searchstrs(main, data["title"], data["remaster_catalogue_number"])
 
 
+def shown_year(year: Any) -> str:
+    """A year as the plan shows it: an unknown one (none, or RED's 0) as "unknown"."""
+    return str(year) if year else "unknown"
+
+
 def _print_plan(
     releases: list[Release], source: "BaseGazelleApi", target: "BaseGazelleApi", group_id: int | None
 ) -> None:
@@ -1389,9 +1425,9 @@ def _print_plan(
         artists = ", ".join(data["artists[]"][:3]) + (" ..." if len(data["artists[]"]) > 3 else "")
         formats = [f"{data['format']} {data['bitrate']}", *(task["name"] for task in release.tasks)]
         # The dupe check finds the group on the group's year: say it when the edition's differs.
-        years = data["remaster_year"]
-        if str(data["year"]) != str(data["remaster_year"]):
-            years = f"group {data['year']}, edition {data['remaster_year']}"
+        years = shown_year(data["remaster_year"])
+        if str(data["year"] or "") != str(data["remaster_year"] or ""):
+            years = f"group {shown_year(data['year'])}, edition {shown_year(data['remaster_year'])}"
         click.echo(f"{number}. {artists} - {data['title']} ({years}), {data['media']}")
         click.echo(f"   from {source.base_url}/torrents.php?torrentid={torrent['id']}")
         click.echo(f"   files: {release.path}")

@@ -179,6 +179,44 @@ def _filter_unsupported_artists(
     return kept
 
 
+def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_group: bool) -> dict[str, Any]:
+    """Give the year fields of the upload form: the years, or the Unknown Year marks for a year nobody knows.
+
+    RED's API takes Unknown Initial Year and Unknown Edition Year only with a remaster_year, so 0 goes with the
+    second; RED then stores the edition year as unknown, not as 0, and keeps its label and catalogue number.
+
+    Args:
+        gazelle_site: The tracker API instance.
+        metadata: Release metadata; an empty year or group_year is one nobody knows.
+        new_group: Whether the form also makes the group, and so has the year of the original release.
+
+    Returns:
+        year (for a new group; None, so not sent, if unknown), remaster_year, and a mark for each unknown year.
+
+    Raises:
+        UploadRefusedError: If a year is unknown and the tracker's form has no mark for it.
+    """
+    marks: list[str] = []
+    fields: dict[str, Any] = {}
+    if new_group:
+        fields["year"] = metadata["group_year"] or None
+        if not metadata["group_year"]:
+            marks.append("unknown_year")
+    fields["remaster_year"] = metadata["year"] or 0
+    if not metadata["year"]:
+        marks.append("unknown_edition_year")
+    if marks and not gazelle_site.TAKES_UNKNOWN_YEARS:
+        raise UploadRefusedError(
+            f"{gazelle_site.site_string}'s upload form needs a year, and this release has none: not uploading it there."
+        )
+    return {**fields, **dict.fromkeys(marks, True)}
+
+
+def unknown_year_marks(years: dict[str, Any]) -> dict[str, Any]:
+    """The Unknown Year marks among the year fields, sent after the other fields."""
+    return {name: value for name, value in years.items() if name.startswith("unknown_")}
+
+
 def compile_data_new_group(
     gazelle_site: "BaseGazelleApi",
     path: str,
@@ -216,18 +254,19 @@ def compile_data_new_group(
     """
     tracker_fields = gazelle_site.upload_form_fields(metadata, track_data)
     artists = _filter_unsupported_artists(gazelle_site, metadata["artists"])
+    years = year_fields(gazelle_site, metadata, new_group=True)
     return {
         "submit": True,
         "type": 0,
         "title": metadata["title"],
         "artists[]": [a[0] for a in artists],
         "importance[]": [ARTIST_IMPORTANCES[a[1]] for a in artists],
-        "year": metadata["group_year"],
+        "year": years["year"],
         "record_label": metadata["label"],
         "catalogue_number": generate_catno(metadata),
         "releasetype": gazelle_site.release_types[metadata["rls_type"]],
         "remaster": True,
-        "remaster_year": metadata["year"],
+        "remaster_year": years["remaster_year"],
         "remaster_title": metadata["edition_title"],
         "remaster_record_label": metadata["label"],
         "remaster_catalogue_number": generate_catno(metadata),
@@ -256,6 +295,7 @@ def compile_data_new_group(
             torrent_notes,
         ),
         "requestid": request_id,
+        **unknown_year_marks(years),
     }
 
 
@@ -295,12 +335,13 @@ def compile_data_existing_group(
         Data dict for upload POST.
     """
     tracker_fields = gazelle_site.upload_form_fields(metadata, track_data)
+    years = year_fields(gazelle_site, metadata, new_group=False)
     return {
         "submit": True,
         "type": 0,
         "groupid": group_id,
         "remaster": True,
-        "remaster_year": metadata["year"],
+        "remaster_year": years["remaster_year"],
         "remaster_title": metadata["edition_title"],
         "remaster_record_label": metadata["label"],
         "remaster_catalogue_number": generate_catno(metadata),
@@ -326,6 +367,7 @@ def compile_data_existing_group(
             torrent_notes,
         ),
         "requestid": request_id,
+        **unknown_year_marks(years),
     }
 
 

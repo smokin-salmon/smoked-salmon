@@ -32,6 +32,7 @@ from salmon.cross_upload import (
     _verify_release_files,
     compile_data,
     read_each,
+    shown_year,
     standing_notes,
     upload_each,
     upload_requests,
@@ -189,7 +190,8 @@ def _as_filed(torrent: dict[str, Any]) -> dict[str, Any]:
     if (filed := site_edition(torrent)) is None:
         return {}
     return {
-        "remaster_year": filed["year"],
+        # An edition filed with an unknown year has none here, so it keeps compile_data's 0 and the tracker's mark.
+        "remaster_year": filed["year"] or 0,
         "remaster_title": filed["edition_title"],
         "remaster_record_label": filed["label"],
         "remaster_catalogue_number": filed["catno"],
@@ -274,7 +276,7 @@ def _print_plan(releases: list[Release], site: BaseGazelleApi) -> None:
     for number, release in enumerate(releases, 1):
         data = release.data
         artists = ", ".join(data["artists[]"][:3]) + (" ..." if len(data["artists[]"]) > 3 else "")
-        click.echo(f"{number}. {artists} - {data['title']} ({data['remaster_year']}), {data['media']}")
+        click.echo(f"{number}. {artists} - {data['title']} ({shown_year(data['remaster_year'])}), {data['media']}")
         click.echo(f"   from {_source_url(release, site)}")
         click.echo(f"   files: {release.path}")
         click.echo(f"   uploads: {', '.join(task['name'] for task in release.tasks)}")
