@@ -6,8 +6,14 @@ import pytest
 from helpers.conversion_descriptions import more_info
 
 from salmon import cfg
+from salmon.errors import UploadRefusedError
 from salmon.uploader.description import generate_description, generate_t_description
-from salmon.uploader.upload import collect_logfiles, compile_data_new_group
+from salmon.uploader.upload import (
+    collect_logfiles,
+    compile_data_existing_group,
+    compile_data_new_group,
+    year_fields,
+)
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -93,8 +99,14 @@ def test_upload_description_default_config_has_artist_tags_off() -> None:
 
 
 class _FakeGazelleSite:
-    def __init__(self, site_string: str, unsupported_artist_roles: frozenset[str] = frozenset()) -> None:
+    def __init__(
+        self,
+        site_string: str,
+        unsupported_artist_roles: frozenset[str] = frozenset(),
+        takes_unknown_years: bool = True,
+    ) -> None:
         self.site_string = site_string
+        self.TAKES_UNKNOWN_YEARS = takes_unknown_years
         self.release_types = {"Album": 1}
         self.unsupported_artist_roles = unsupported_artist_roles
 
@@ -175,6 +187,81 @@ def test_compile_data_new_group_drops_arranger_for_dic(monkeypatch, capsys) -> N
 
     captured = capsys.readouterr()
     assert "DICMusic has no Arranger role: not crediting Some Arranger" in captured.out
+
+
+def _site(**kwargs) -> "BaseGazelleApi":
+    return cast("BaseGazelleApi", cast("object", _FakeGazelleSite("RED", **kwargs)))
+
+
+def _new_group_data(metadata: dict[str, Any], **site) -> dict[str, Any]:
+    return compile_data_new_group(
+        gazelle_site=_site(**site),
+        path="/tmp/does-not-exist",
+        metadata=metadata,
+        track_data={},
+        hybrid=True,
+        cover_url=None,
+        spectral_urls=None,
+        spectral_ids=None,
+        lossy_comment=None,
+    )
+
+
+def test_known_years_are_sent_without_unknown_marks(monkeypatch) -> None:
+    monkeypatch.setattr(cfg.upload.compression, "use_upc_as_catno", False)
+    data = _new_group_data(_upload_group_metadata(group_year=1999, year=2020))
+
+    assert data["year"] == 1999
+    assert data["remaster_year"] == 2020
+    assert "unknown_year" not in data
+    assert "unknown_edition_year" not in data
+
+
+def test_unknown_years_are_sent_as_the_unknown_marks(monkeypatch) -> None:
+    monkeypatch.setattr(cfg.upload.compression, "use_upc_as_catno", False)
+    data = _new_group_data(_upload_group_metadata(group_year=None, year=None, label="Label", catno="CAT 1"))
+
+    assert data["year"] is None  # not sent
+    assert data["unknown_year"] is True
+    assert data["unknown_edition_year"] is True
+    # RED's API wants a remaster_year with the mark; it stores the year as unknown.
+    assert data["remaster_year"] == 0
+    # The rest of the edition stays: the mark is not Unknown Release.
+    assert data["remaster_record_label"] == "Label"
+    assert data["remaster_catalogue_number"] == "CAT 1"
+    assert "unknown" not in data
+
+
+def test_an_unknown_edition_year_keeps_a_known_group_year() -> None:
+    fields = year_fields(_site(), {"group_year": 1965, "year": ""}, new_group=True)
+
+    assert fields == {"year": 1965, "remaster_year": 0, "unknown_edition_year": True}
+
+
+def test_an_existing_group_gets_only_the_edition_year_mark(monkeypatch) -> None:
+    monkeypatch.setattr(cfg.upload.compression, "use_upc_as_catno", False)
+    data = compile_data_existing_group(
+        gazelle_site=_site(),
+        path="/tmp/does-not-exist",
+        group_id=1,
+        metadata=_upload_group_metadata(group_year=None, year=None),
+        track_data={},
+        hybrid=True,
+        spectral_urls=None,
+        spectral_ids=None,
+        lossy_comment=None,
+        request_id=None,
+    )
+
+    assert data["unknown_edition_year"] is True
+    assert data["remaster_year"] == 0
+    assert "unknown_year" not in data
+    assert "year" not in data
+
+
+def test_a_tracker_without_unknown_marks_refuses_a_release_with_no_year() -> None:
+    with pytest.raises(UploadRefusedError, match="needs a year"):
+        year_fields(_site(takes_unknown_years=False), {"group_year": None, "year": None}, new_group=True)
 
 
 def test_more_info_leaves_out_the_source_url() -> None:

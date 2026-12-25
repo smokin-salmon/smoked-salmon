@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,12 +16,14 @@ from test_uploader_dry_run import (
 )
 from test_uploader_only_missing import TwoSites, _requests, _uploads
 
+import salmon.uploader
 from salmon import interaction
 from salmon.errors import RequestFailedError
 from salmon.trackers.red import RedApi
-from salmon.uploader import dupe_checker
+from salmon.uploader import dupe_checker, tracker_run
 from salmon.uploader.rate_places import at_rate
 from salmon.uploader.record import recording
+from salmon.uploader.same_rip import source_flac_to_cite
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
 
@@ -289,6 +292,29 @@ def test_a_torrent_of_our_very_files_settles_the_edition_too(monkeypatch, tmp_pa
     assert run.result.exit_code == 0, run.result.output
     assert "Not picking the FLAC" not in run.result.output
     assert "torrentid=11" in run.result.output.split("Not uploading the FLAC: transcoding from")[1].splitlines()[0]
+
+
+@pytest.mark.parametrize("only_missing", [True, False])
+def test_the_one_flac_at_our_rate_may_be_another_edition_when_ours_has_no_year(monkeypatch, only_missing) -> None:
+    # The rates leave one FLAC of the two, but our release prints no year: whether it is our edition is asked.
+    monkeypatch.setattr(salmon.uploader.cfg.upload, "yes_all", True)
+    group = {"group": {"id": GROUP_ID, "year": 2020}, "torrents": [AT_96, AT_192]}
+    release: Any = SimpleNamespace(
+        metadata={"source": "WEB", "format": "FLAC", "encoding": "24bit Lossless", "year": None},
+        track_data=tracks(192000),
+        files_at_our_rate=None,
+    )
+    site: Any = SimpleNamespace(
+        base_url="https://tracker.test", site_string="RED", site_code="RED", TAG_RULES=RedApi.TAG_RULES
+    )
+    if only_missing:
+        run: Any = SimpleNamespace(failed_trackers=[])
+        assert anyio.run(tracker_run._only_missing, release, site, run, group) is tracker_run.Turn.SKIPPED
+        assert run.failed_trackers == ["RED"]
+    else:
+        ours = at_rate(release.metadata, release.track_data)
+        to_cite = partial(source_flac_to_cite, rules=RedApi.TAG_RULES)
+        assert anyio.run(to_cite, group, ours, None, site.base_url) is None
 
 
 def test_a_flac_at_another_rate_is_never_called_the_same_rip(monkeypatch, tmp_path) -> None:

@@ -18,7 +18,7 @@ from helpers.tagger_ai_review import make_metadata, make_review
 
 from salmon import cfg
 from salmon.errors import InvalidMetadataError
-from salmon.tagger import ai_review
+from salmon.tagger import ai_review, metadata_validator_base, review
 from salmon.tagger.ai_review import (
     SYSTEM_PROMPT,
     _ai_review_schema,
@@ -109,6 +109,41 @@ def test_apply_ai_metadata_result_can_clear_fields() -> None:
     assert updated["catno"] is None
     assert updated["genres"] == []
     assert updated["urls"] == []
+
+
+def _asked_about_years(monkeypatch, metadata) -> list[str]:
+    asked: list[str] = []
+
+    def confirm(text, *_args, **_kwargs):
+        asked.append(text)
+        return True
+
+    monkeypatch.setattr(cfg.upload, "yes_all", False)
+    monkeypatch.setattr(review.click, "confirm", confirm)
+    anyio.run(review.confirm_unknown_years, metadata, metadata_validator_base)
+    return asked
+
+
+def test_a_year_the_ai_result_fills_is_no_longer_one_the_user_chose_as_unknown(monkeypatch) -> None:
+    metadata = make_metadata()
+    metadata["year"] = None
+    metadata[review.CHOSEN_UNKNOWN_YEARS] = ["year"]
+
+    filled = apply_ai_metadata_result(metadata, make_review(year="2012"))
+    emptied = apply_ai_metadata_result(filled, make_review(year=None))
+
+    assert len(_asked_about_years(monkeypatch, emptied)) == 1
+    assert metadata[review.CHOSEN_UNKNOWN_YEARS] == ["year"]
+
+
+def test_a_year_the_ai_result_leaves_empty_stays_chosen_as_unknown(monkeypatch) -> None:
+    metadata = make_metadata()
+    metadata["year"] = None
+    metadata[review.CHOSEN_UNKNOWN_YEARS] = ["year"]
+
+    updated = apply_ai_metadata_result(metadata, make_review(year=None))
+
+    assert _asked_about_years(monkeypatch, updated) == []
 
 
 def test_build_ai_review_diff_reports_only_actual_changes() -> None:

@@ -31,7 +31,7 @@ from salmon.tagger.cover import (
 from salmon.tagger.foldername import rename_folder
 from salmon.tagger.folderstructure import check_folder_structure
 from salmon.tagger.retagger import collect_album_data, rename_files, tag_files
-from salmon.tagger.review import review_metadata
+from salmon.tagger.review import confirm_unknown_years, review_metadata
 from salmon.tagger.tag_review import keep_retag_artists, offer_tag_edit
 from salmon.tagger.tags import check_tags, gather_tags
 from salmon.uploader.dupe_checker import (
@@ -118,6 +118,9 @@ async def edit_metadata(
             skip_initial_review=skip_initial_review,
             apply_suggestions=apply_ai_suggestions,
         )
+        # An empty year goes up as one the release does not print: only when the user said so.
+        if not await confirm_unknown_years(metadata, metadata_validator):
+            raise click.exceptions.Exit(1)
         tracks_by_file = None
         if not metadata["scene"]:
             # The first pass removes nothing: only what an earlier pass wrote can go.

@@ -1,10 +1,15 @@
 from copy import deepcopy
 
 import anyio
+import asyncclick as click
 import pytest
+from helpers.webui_interaction import Browser
 
 import salmon.tagger.review as review_module
+from salmon import interaction
 from salmon.errors import InvalidMetadataError
+from salmon.tagger import metadata_validator_base
+from salmon.webui.interaction import WebInteraction
 
 
 def make_metadata() -> dict:
@@ -341,3 +346,161 @@ def test_an_empty_answer_at_the_review_prompt_edits_nothing(monkeypatch) -> None
 
     assert result is metadata
     assert result == before
+
+
+def _edit_years_with(monkeypatch, metadata, reply):
+    shown: list[str] = []
+
+    async def fake_edit(text, **_kwargs):
+        shown.append(text)
+        return reply
+
+    monkeypatch.setattr(review_module.interaction, "edit", fake_edit)
+    anyio.run(review_module._edit_years, metadata)
+    return shown
+
+
+def test_edit_years_takes_empty_years_as_unknown(monkeypatch) -> None:
+    metadata = make_metadata()
+    _edit_years_with(monkeypatch, metadata, "Year      :\nGroup Year:\n")
+
+    assert metadata["year"] is None
+    assert metadata["group_year"] is None
+
+
+def test_edit_years_shows_an_unknown_year_empty(monkeypatch) -> None:
+    metadata = make_metadata()
+    metadata["year"] = metadata["group_year"] = None
+    shown = _edit_years_with(monkeypatch, metadata, "Year      : 2011\nGroup Year: 2010\n")
+
+    assert "None" not in shown[0]
+    assert (metadata["year"], metadata["group_year"]) == ("2011", "2010")
+
+
+def test_the_web_years_editor_takes_empty_years_as_unknown() -> None:
+    # salmon web asks through the same text: an empty year there is one nobody knows, as in the terminal's editor.
+    metadata = make_metadata()
+    browser = Browser(["Year      :\nGroup Year:\n"])
+
+    async def edit() -> None:
+        with interaction.using(WebInteraction(browser)):
+            await review_module._edit_years(metadata)
+
+    anyio.run(edit)
+
+    assert (metadata["year"], metadata["group_year"]) == (None, None)
+    assert [question["kind"] for question in browser.questions] == ["edit"]
+
+
+def test_leaving_a_year_empty_in_the_years_editor_is_choosing_it_and_nothing_more_is_asked(monkeypatch) -> None:
+    metadata = make_metadata()
+    _edit_years_with(monkeypatch, metadata, "Year      :\nGroup Year: 1965\n")
+
+    def fail_confirm(*_args, **_kwargs):
+        raise AssertionError("asked although the user left the year empty in the years editor")
+
+    monkeypatch.setattr(review_module.click, "confirm", fail_confirm)
+
+    assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year"]
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert (metadata["year"], metadata["group_year"]) == (None, "1965")
+
+
+def _no_year_found() -> dict:
+    """Metadata whose year no source gave, as a store scraper that cannot read its date leaves it."""
+    metadata = make_metadata()
+    metadata["year"] = metadata["group_year"] = None
+    return metadata
+
+
+def _confirm_answers(monkeypatch, *answers: bool) -> list[str]:
+    asked: list[str] = []
+
+    def fake_confirm(text, *_args, **_kwargs):
+        asked.append(text)
+        return answers[len(asked) - 1]
+
+    monkeypatch.setattr(review_module.click, "confirm", fake_confirm)
+    return asked
+
+
+def test_a_year_no_source_found_is_asked_about_and_yes_files_it_as_printing_none(monkeypatch) -> None:
+    metadata = _no_year_found()
+    asked = _confirm_answers(monkeypatch, True)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert len(asked) == 1
+    assert "No year: does the release print none?" in asked[0]
+    assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year", "group_year"]
+    assert (metadata["year"], metadata["group_year"]) == (None, None)
+
+
+def test_no_at_the_no_year_question_opens_the_years_editor(monkeypatch) -> None:
+    metadata = _no_year_found()
+    asked = _confirm_answers(monkeypatch, False)
+    shown = _edit_years_with_reply(monkeypatch, "Year      : 2012\nGroup Year: 1965\n")
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert len(asked) == 1
+    assert len(shown) == 1
+    # The validator has made the year an int, as after the review.
+    assert (metadata["year"], metadata["group_year"]) == (2012, "1965")
+    assert not metadata[review_module.CHOSEN_UNKNOWN_YEARS]
+
+
+def test_a_year_typed_after_the_no_year_question_is_validated_and_the_editor_reopens(monkeypatch) -> None:
+    metadata = _no_year_found()
+    metadata["source"] = "CD"
+    asked = _confirm_answers(monkeypatch, False, True)
+    replies = ["Year      : 1975\nGroup Year: 1975\n", "Year      : 1995\nGroup Year: 1975\n"]
+
+    async def fake_edit(_text, **_kwargs):
+        return replies.pop(0)
+
+    monkeypatch.setattr(review_module.interaction, "edit", fake_edit)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert "You cannot have a CD upload from before 1982. Revisit metadata step?" in click.unstyle(asked[1])
+    assert len(asked) == 2
+    assert metadata["year"] == 1995
+    assert replies == []
+
+
+def test_the_no_year_question_comes_back_while_the_editor_leaves_the_year_unchanged(monkeypatch) -> None:
+    # Closing the editor without saving chooses nothing: the question is asked again.
+    metadata = _no_year_found()
+    asked = _confirm_answers(monkeypatch, False, True)
+    _edit_years_with_reply(monkeypatch, None)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert len(asked) == 2
+
+
+def test_a_year_no_source_found_stops_yes_all_without_asking(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(review_module.cfg.upload, "yes_all", True)
+    metadata = _no_year_found()
+    asked = _confirm_answers(monkeypatch)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is False
+    assert asked == []
+    assert review_module.CHOSEN_UNKNOWN_YEARS not in metadata
+    assert "Not uploading it as one that prints no year with -yyy" in capsys.readouterr().out
+
+
+def test_a_known_year_asks_nothing(monkeypatch) -> None:
+    monkeypatch.setattr(review_module.cfg.upload, "yes_all", True)
+    asked = _confirm_answers(monkeypatch)
+
+    assert anyio.run(review_module.confirm_unknown_years, make_metadata(), metadata_validator_base) is True
+    assert asked == []
+
+
+def _edit_years_with_reply(monkeypatch, reply) -> list[str]:
+    shown: list[str] = []
+
+    async def fake_edit(text, **_kwargs):
+        shown.append(text)
+        return reply
+
+    monkeypatch.setattr(review_module.interaction, "edit", fake_edit)
+    return shown

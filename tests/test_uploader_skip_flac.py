@@ -282,6 +282,42 @@ def test_several_matching_flacs_stop_with_yes_all(monkeypatch, capsys) -> None:
     assert "--yes-all" not in out
 
 
+def test_a_release_with_no_year_asks_before_taking_a_lone_flac_of_an_edition_with_one(monkeypatch, capsys) -> None:
+    # With no year of ours, the 1999 FLAC matches, but it may be another edition: it is shown and asked about.
+    asked = _answers(monkeypatch, "1")
+    group = _group(_torrent(11, year=1999, catno="OTHER-1"))
+
+    assert _choose(group, year=None) == 11
+    assert len(asked) == 1
+    assert "This release has no year, so it matches group 5's WEB FLAC Lossless torrents of any year" in (
+        capsys.readouterr().out
+    )
+
+
+def test_a_release_with_no_year_can_abort_at_a_lone_flac_of_an_edition_with_one(monkeypatch) -> None:
+    _answers(monkeypatch, "a")
+
+    assert _choose(_group(_torrent(11, year=1999)), year=None) is None
+
+
+def test_a_release_with_no_year_stops_yes_all_at_a_lone_flac_of_an_edition_with_one(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(salmon.uploader.cfg.upload, "yes_all", True)
+    asked = _answers(monkeypatch)
+
+    assert _choose(_group(_torrent(11, year=1999)), year=None) is None
+    assert asked == []
+    assert "Not picking the FLAC the transcodes are made from with -yyy" in capsys.readouterr().out
+
+
+def test_a_release_with_no_year_takes_a_lone_flac_of_an_edition_with_none_without_asking(monkeypatch) -> None:
+    asked = _answers(monkeypatch)
+    group = _group(_torrent(11, year=0))
+    group["group"]["year"] = 0
+
+    assert _choose(group, year=None) == 11
+    assert asked == []
+
+
 def _stub(monkeypatch, fakes: dict[str, Any]) -> None:
     stub_uploader(monkeypatch, fakes)
 

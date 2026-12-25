@@ -7,7 +7,8 @@ helpers.uploader_dry_run, never a real one; it serves both sites and tells them 
 """
 
 from collections import Counter
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import anyio
 import asyncclick as click
@@ -430,3 +431,34 @@ def test_a_failed_group_fetch_at_the_only_tracker_ends_the_run_naming_the_lookup
     assert run.result.exit_code == 1, output
     assert "Could not look up the group on RED: " in output
     assert "Could not search RED for dupes" not in output
+
+
+def test_a_lone_held_flac_of_another_year_is_not_taken_for_a_release_with_no_year_with_yyy(monkeypatch) -> None:
+    # Uploading only what is missing: the held FLAC names a year and ours has none, so it may be another edition.
+    monkeypatch.setattr(salmon.uploader.cfg.upload, "yes_all", True)
+    group = {"group": {"id": 7, "year": 1999}, "torrents": [{**WEB_FLAC, "remasterYear": 1999}]}
+    release = tracker_run.ReleaseToUpload(
+        path="",
+        metadata={"source": "WEB", "format": "FLAC", "encoding": "Lossless", "year": None, "edition_title": None},
+        rls_data={},
+        track_data={},
+        hybrid=False,
+        searchstrs=[],
+        source="WEB",
+        source_url=None,
+        conversion=None,
+        conversions=None,
+        max_path_length=180,
+        source_flac=None,
+        flac_url=None,
+        flac_group=None,
+        given_cover_url=None,
+        remove_downloaded_cover_image=False,
+    )
+    run = SimpleNamespace(failed_trackers=[])
+    site = SimpleNamespace(site_string="RED", base_url="https://tracker.test")
+
+    turn = anyio.run(tracker_run._only_missing, release, cast("Any", site), cast("Any", run), group)
+
+    assert turn is tracker_run.Turn.SKIPPED
+    assert run.failed_trackers == ["RED"]

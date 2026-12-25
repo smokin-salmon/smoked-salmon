@@ -16,6 +16,7 @@ from salmon import cfg, interaction
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
+from salmon.tagger.review import CHOSEN_UNKNOWN_YEARS
 from salmon.tagger.sources.base import standardize_genres
 
 # openai takes about 0.3 s to import, so it is imported where a review runs, not when salmon starts.
@@ -1048,6 +1049,10 @@ def apply_ai_metadata_result(
 
     for field, value in _iter_review_metadata(review):
         updated[field] = _resolve_review_metadata_value(field, updated.get(field), value, source_url)
+
+    # A year the result fills is no longer one the release prints none of: emptied again, it is asked about again.
+    if chosen := updated.get(CHOSEN_UNKNOWN_YEARS):
+        updated[CHOSEN_UNKNOWN_YEARS] = [key for key in chosen if not updated.get(key)]
 
     return updated
 
