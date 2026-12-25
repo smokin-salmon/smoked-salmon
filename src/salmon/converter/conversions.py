@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
@@ -303,6 +304,22 @@ class PlacedRecord:
         # Only one there: removing none fails where the record folder can't be made, which is what stopped the write.
         if self._writing and os.path.lexists(_sidecar(self._dest)):
             _remove_record(self._dest)
+
+
+@contextlib.contextmanager
+def removed_if_unfinished(folder: str) -> Iterator[None]:
+    """Remove folder, which the block starts to make, when the block fails or is cancelled: left half written, it
+    would stop the next tracker's conversion (#1097).
+    """
+    try:
+        yield
+    except BaseException:
+        if os.path.isdir(folder):
+            try:
+                shutil.rmtree(folder)
+            except OSError as error:
+                click.secho(f"{folder} is incomplete and was not removed ({error}). Remove it yourself.", fg="yellow")
+        raise
 
 
 def forget_conversion(folder: str) -> None:

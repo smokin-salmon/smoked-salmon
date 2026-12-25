@@ -247,6 +247,28 @@ def test_a_folder_whose_record_can_not_be_written_is_told_as_made(tmp_path, monk
     assert made == {str(flac), str(mp3)}
 
 
+@pytest.mark.parametrize("error", [UploadError("No space left on device"), KeyboardInterrupt()])
+def test_a_conversion_that_stops_half_way_leaves_no_folder(tmp_path, monkeypatch, error) -> None:
+    src = tmp_path / "Album"
+    src.mkdir()
+    flac, mp3 = tmp_path / "Album [FLAC]", tmp_path / "Album [V0]"
+    _stub_convert(monkeypatch, flac, [SimpleNamespace(src="01.flac", dst=str(flac / "01.flac"), target_rate=44100)])
+    _stub_transcode(monkeypatch, mp3, [SimpleNamespace(src=str(src / "01.flac"), dst=str(mp3 / "01.mp3"))])
+
+    async def stop(*_args) -> None:
+        raise error
+
+    for module, name in ((dc, "_convert_audio_files"), (tc, "_transcode_audio_files")):
+        monkeypatch.setattr(module, name, stop)
+        monkeypatch.setattr(module, "_copy_extra_files", lambda _path, new_path, *_a, **_kw: os.makedirs(new_path))
+
+    for convert in (partial(dc.convert_folder, str(src), 16, 44100), partial(tc.transcode_folder, str(src), "V0")):
+        with pytest.raises(type(error)):
+            anyio.run(convert)
+
+    assert not flac.exists() and not mp3.exists()
+
+
 def test_a_mixed_family_folder_records_every_target_rate(tmp_path, monkeypatch) -> None:
     src = tmp_path / "Album [WEB 24bit FLAC]"
     src.mkdir()

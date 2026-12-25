@@ -1,6 +1,7 @@
 """What the MP3 encoding step writes, and that a cancel stops it."""
 
 import asyncio
+import contextlib
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -162,7 +163,7 @@ def test_a_track_that_failed_to_encode_leaves_nothing(monkeypatch, tmp_path) -> 
     with pytest.raises(UploadError):
         _transcode(album, tmp_path)
 
-    assert _files_in(_output(album, tmp_path)) == ["01. one.mp3"]
+    assert not _output(album, tmp_path).exists()
 
 
 def test_a_track_whose_tags_failed_leaves_nothing(monkeypatch, tmp_path) -> None:
@@ -203,11 +204,18 @@ def test_a_cancelled_track_leaves_nothing(monkeypatch, tmp_path) -> None:
     assert _files_in(_output(album, tmp_path)) == []
 
 
+def _leave_partial_transcode(monkeypatch, album: Path, tmp_path: Path) -> None:
+    """A transcode stopped with no chance to tidy up, as when salmon is killed."""
+    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
+    with monkeypatch.context() as killed:
+        killed.setattr(transcoding, "removed_if_unfinished", lambda _folder: contextlib.nullcontext())
+        with pytest.raises(UploadError):
+            _transcode(album, tmp_path)
+
+
 def test_a_transcode_stopped_partway_is_made_again_not_reused(monkeypatch, tmp_path, capsys) -> None:
     album = _album(tmp_path)
-    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
-    with pytest.raises(UploadError):
-        _transcode(album, tmp_path)
+    _leave_partial_transcode(monkeypatch, album, tmp_path)
     encoded = _fake_lame(monkeypatch)
     asked: list[str] = []
     monkeypatch.setattr(click, "confirm", lambda text, **_kwargs: asked.append(text) or True)
@@ -223,9 +231,7 @@ def test_a_transcode_stopped_partway_is_made_again_not_reused(monkeypatch, tmp_p
 
 def test_a_transcode_stopped_partway_is_refused_with_yyy_not_reused(monkeypatch, tmp_path) -> None:
     album = _album(tmp_path)
-    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
-    with pytest.raises(UploadError):
-        _transcode(album, tmp_path)
+    _leave_partial_transcode(monkeypatch, album, tmp_path)
     encoded = _fake_lame(monkeypatch)
 
     async def run() -> str:
