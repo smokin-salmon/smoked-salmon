@@ -297,3 +297,44 @@ def test_a_complete_folder_with_no_record_is_reused(monkeypatch, tmp_path, capsy
     assert again == out
     assert encoded == []
     assert f"{out} already exists." in capsys.readouterr().out
+
+
+def test_a_folder_another_job_is_writing_is_not_offered_for_deletion(monkeypatch, tmp_path) -> None:
+    # Another salmon web job's: deleted and made again here, that job's clean-up would remove it when it failed.
+    album = _album(tmp_path)
+    _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    asked: list[str] = []
+    monkeypatch.setattr(click, "confirm", lambda text, **_kwargs: asked.append(text) or True)
+
+    with conversions.removed_if_unfinished(str(out)):
+        (out / "01. one.mp3").write_bytes(b"theirs")
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+        assert (out / "01. one.mp3").read_bytes() == b"theirs"
+
+    assert asked == []
+    _transcode(album, tmp_path)  # Theirs has finished: the question is asked as before.
+    assert len(asked) == 1
+    assert _files_in(out) == ["01. one.mp3", "02. two.mp3"]
+
+
+def test_a_folder_another_job_takes_during_the_question_is_not_deleted(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    out.mkdir()
+
+    with contextlib.ExitStack() as theirs:
+
+        def taken_then_yes(_text: str, **_kwargs: Any) -> bool:
+            # The other job was asked first: it deleted the folder and is writing its own.
+            out.rmdir()
+            theirs.enter_context(conversions.removed_if_unfinished(str(out)))
+            (out / "01. one.mp3").write_bytes(b"theirs")
+            return True
+
+        monkeypatch.setattr(click, "confirm", taken_then_yes)
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+        assert (out / "01. one.mp3").read_bytes() == b"theirs"
