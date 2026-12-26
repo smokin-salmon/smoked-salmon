@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 import anyio
 import asyncclick as click
 import pytest
-from helpers.uploader_dry_run import API_KEYS, GROUP_ID, _album, _retag, _run_up
+from helpers.uploader_dry_run import GROUP_ID, _album, _retag, _run_up
 
 import salmon.uploader as uploader
 from salmon.tagger import review
@@ -124,13 +124,12 @@ def test_a_cd_year_before_1982_typed_after_the_no_year_question_never_reaches_th
 
 @pytest.fixture(autouse=True)
 def world(monkeypatch, tmp_path) -> None:
-    """A download_directory of the test's own, and a key for DIC, which the upload helpers give none."""
+    """A download_directory of the test's own."""
     (tmp_path / "downloads").mkdir()
     (tmp_path / "torrents").mkdir()
     monkeypatch.setattr(uploader.cfg.directory, "download_directory", str(tmp_path / "downloads"))
     monkeypatch.setattr(uploader.cfg.directory, "tmp_dir", None)
     monkeypatch.setattr(uploader.cfg.directory, "library_dirs", [])
-    monkeypatch.setitem(API_KEYS, "DIC", "dic-api-key")
 
 
 @dataclass
@@ -150,6 +149,10 @@ class Events:
     def uploads(self, site: str) -> int:
         return self.of(site).count(("POST", "upload"))
 
+    def uploaded(self, site: str) -> int:
+        """The uploads the tracker took."""
+        return self.of(site).count(("uploaded",))
+
 
 def _run(
     monkeypatch,
@@ -167,7 +170,10 @@ def _run(
         parts = urlsplit(url)
         action = params.get("action") or dict(parse_qsl(parts.query)).get("action") or parts.path.rsplit("/", 1)[-1]
         seen.append((site.site_code, method, action))
-        return await real_request(site, method, url, *rest, **kwargs)
+        response = await real_request(site, method, url, *rest, **kwargs)
+        if (method, action) == ("POST", "upload"):
+            seen.append((site.site_code, "uploaded"))
+        return response
 
     async def reviewed(metadata: dict[str, Any], *_args: Any, **_kwargs: Any) -> dict[str, Any]:
         seen.append(("review",))
@@ -225,7 +231,8 @@ def test_a_run_no_tracker_can_take_stops_before_the_files_are_touched(monkeypatc
 def test_a_later_tracker_that_needs_a_year_gets_no_request(monkeypatch, tmp_path) -> None:
     run = _run(monkeypatch, tmp_path, ("RED", "OPS"), (None, None))
 
-    assert run.uploads("RED") > 0, run.output
+    assert run.exit_code == 0, run.output
+    assert run.uploaded("RED") > 0, run.output
     assert run.of("OPS") == []
     assert run.output.count("needs a year") == 1
 
@@ -235,14 +242,15 @@ def test_a_first_tracker_that_needs_a_year_is_skipped_for_the_next(monkeypatch, 
 
     # OPS's group search ran before the review, when no year was settled yet; nothing after it.
     assert run.after_review("OPS") == [], run.output
-    assert run.uploads("RED") > 0, run.output
+    assert run.exit_code == 0, run.output
+    assert run.uploaded("RED") > 0, run.output
     assert run.output.count("needs a year") == 1
 
 
 def test_an_unknown_group_year_goes_into_an_existing_group(monkeypatch, tmp_path) -> None:
     run = _run(monkeypatch, tmp_path, ("OPS",), (2020, None), args=("--group-id", str(GROUP_ID)))
 
-    assert run.uploads("OPS") > 0, run.output
+    assert run.uploaded("OPS") > 0, run.output
     assert "needs a year" not in run.output
 
 
@@ -263,5 +271,5 @@ def test_an_unknown_group_year_is_refused_for_a_new_group_before_anything_is_sen
         assert ("lossy comment",) not in run.seen
     else:
         assert ("lossy comment",) in run.seen
-        assert run.uploads("RED") > 0
+        assert run.uploaded("RED") > 0
         assert ("GET", "torrentgroup") not in run.of("OPS")

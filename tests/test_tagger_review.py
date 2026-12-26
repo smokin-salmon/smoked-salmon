@@ -398,7 +398,9 @@ def test_leaving_both_years_empty_in_the_years_editor_is_choosing_them_and_nothi
     asked = _confirm_answers(monkeypatch)
 
     assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year", "group_year"]
-    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    goes_on = anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base)
+
+    assert goes_on is True
     assert asked == []
     assert (metadata["year"], metadata["group_year"]) == (None, None)
 
@@ -415,7 +417,9 @@ def test_one_year_left_empty_in_the_years_editor_is_asked_about_by_name(monkeypa
     _edit_years_with(monkeypatch, metadata, typed)
     asked = _confirm_answers(monkeypatch, True)
 
-    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    goes_on = anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base)
+
+    assert goes_on is True
     assert len(asked) == 1
     assert question in click.unstyle(asked[0])
     assert (metadata["year"] and str(metadata["year"]), metadata["group_year"]) == years
@@ -435,7 +439,9 @@ def test_reopening_the_years_editor_asks_again_only_when_the_other_year_changed(
     _edit_years_with(monkeypatch, metadata, typed)
     asked = _confirm_answers(monkeypatch, True)
 
-    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    goes_on = anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base)
+
+    assert goes_on is True
     assert len(asked) == asks
 
 
@@ -444,7 +450,9 @@ def test_yes_all_names_the_year_that_is_missing(monkeypatch, capsys) -> None:
     metadata = make_metadata()
     metadata["group_year"] = None
 
-    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is False
+    goes_on = anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base)
+
+    assert goes_on is False
     assert "No year was found for the original release (the group)." in click.unstyle(capsys.readouterr().out)
 
 

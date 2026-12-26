@@ -142,9 +142,10 @@ def test_an_ai_result_with_no_year_keeps_the_known_one(monkeypatch, found) -> No
     metadata["year"] = "2012"
 
     updated = apply_ai_metadata_result(metadata, make_review(year=found))
+    asked = _asked_about_years(monkeypatch, updated)
 
     assert updated["year"] == "2012"
-    assert _asked_about_years(monkeypatch, updated) == []
+    assert asked == []
     assert build_ai_review_diff(metadata, make_review(year=found)) == []
 
 
