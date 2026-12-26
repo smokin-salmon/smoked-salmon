@@ -27,7 +27,7 @@ from salmon import interaction
 from salmon.common.file_list import file_list
 from salmon.uploader import conversion_upload
 from salmon.uploader.description_context import downconversion, transcode
-from salmon.uploader.same_rip import given_audio_files, rip_differences
+from salmon.uploader.given_files import given_audio_files, rip_differences
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
 

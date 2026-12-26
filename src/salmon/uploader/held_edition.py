@@ -111,6 +111,19 @@ async def adopt_edition(
     return {**metadata, **adopted, **({} if held["catno"] else {"upc": ""})}
 
 
+async def read_group(gazelle_site: "BaseGazelleApi", group_id: int, metadata: dict[str, Any]) -> dict[str, Any]:
+    """The group to upload into, fetched for its editions; {} when that failed, which is said."""
+    try:
+        return await gazelle_site.torrentgroup(group_id)
+    except RequestError as err:
+        click.secho(
+            f"\nCould not read the editions of group {group_id} on {gazelle_site.site_string} ({err}): sending ours "
+            f"({_line(_ours(metadata))}). Check the upload is not filed as a second edition.",
+            fg="red",
+        )
+        return {}
+
+
 async def edition_in_group(
     gazelle_site: "BaseGazelleApi", group_id: int | None, metadata: dict[str, Any], group: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -118,15 +131,7 @@ async def edition_in_group(
     if not group_id:
         return metadata
     # group: as already fetched, or {} when that fetch failed, so it is not fetched again.
-    try:
-        group = group if group is not None else await gazelle_site.torrentgroup(group_id)
-    except RequestError as err:
-        click.secho(
-            f"\nCould not read the editions of group {group_id} on {gazelle_site.site_string} ({err}): sending ours "
-            f"({_line(_ours(metadata))}). Check the upload is not filed as a second edition.",
-            fg="red",
-        )
-        return metadata
+    group = group if group is not None else await read_group(gazelle_site, group_id, metadata)
     return await adopt_edition(gazelle_site, metadata, held_editions(group, metadata))
 
 

@@ -23,6 +23,7 @@ import pytest
 from aiohttp import web
 from aiolimiter import AsyncLimiter
 from asyncclick.testing import CliRunner
+from helpers.album_files import write_flac
 from helpers.checks_all_command import FAKE_FLAC, _fail_lstat, _fail_lstat_of, _fail_open, _fail_scandir, _snapshot
 from helpers.checks_do_not_upload import UNMATCHED
 from helpers.checks_logs import (
@@ -852,3 +853,26 @@ def test_the_links_and_files_are_in_name_order_whatever_order_the_walk_finds_the
         ["Gone 1", "Gone 2"],
         ["a.m4a", "b.m4a"],
     )
+
+
+@pytest.mark.parametrize(
+    ("title", "verdict", "said"),
+    [
+        ("", "WARN", "RED may already have this edition's WEB FLAC 24bit Lossless at 176.4 or 192 kHz"),
+        ("24-96", "OK", "none with this edition's WEB FLAC 24bit Lossless at 176.4 or 192 kHz"),
+    ],
+)
+def test_the_dupe_row_weighs_the_files_sample_rate(album, monkeypatch, tmp_path, title, verdict, said):
+    for number, track in enumerate(sorted(album.glob("*.flac")), 1):
+        tags = {"artist": "Artist", "date": "2020", "title": f"Track {number}", "tracknumber": str(number)}
+        name = f"Album ({title})" if title else "Album"
+        write_flac(track, bits=24, rate=192000, url="https://www.qobuz.com/album/album/abc", album=name, **tags)
+    held = {"media": "WEB", "format": "FLAC", "encoding": "24bit Lossless", "remasterYear": 2020}
+    group = {"groupId": 7, "groupName": "Album", "artist": "Artist", "groupYear": 2020}
+    results = [{**group, "torrents": [{**held, "remasterTitle": title}]}]
+
+    trackers = {"RED": FakeTracker(results), "OPS": FakeTracker([])}
+    result = _run_with_trackers(monkeypatch, tmp_path, album, trackers, UNMATCHED)
+
+    assert _rows(result.output)["Dupe (RED)"] == verdict, result.output
+    assert said in result.output

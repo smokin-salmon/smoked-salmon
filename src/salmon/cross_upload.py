@@ -70,8 +70,8 @@ from salmon.uploader import (
 )
 from salmon.uploader.conversion_choice import (
     conversion_kind,
-    downconversion_format,
     get_downconversion_options,
+    upload_format,
     validate_conversions,
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
@@ -83,10 +83,13 @@ from salmon.uploader.dupe_checker import (
     _confirm_group_id,
     check_existing_group,
     generate_dupe_check_searchstrs,
-    held_formats,
 )
-from salmon.uploader.held_edition import edition_in_group
+from salmon.uploader.given_files import given_audio_files
+from salmon.uploader.held_edition import edition_in_group, read_group
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
+from salmon.uploader.missing_formats import edition_holdings
+from salmon.uploader.rate_places import at_rate
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import report_lossy_master
 from salmon.uploader.staging import run_directory
@@ -1507,18 +1510,22 @@ async def _upload(
     torrent = release.torrent
     media, fmt = torrent.get("media"), torrent.get("format")
     rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
+    weighed = _with_sample_rate(release, edition, target.TAG_RULES)
     if group_id is not None:
         confirmed = await _confirm_group_id(
-            target, group_id, [], offer_deletion=False, release=edition, rip_logs=rip_logs
+            target, group_id, [], offer_deletion=False, release=weighed, rip_logs=rip_logs
         )
         group_id = group_id if confirmed else None
     else:
         group_id = await check_existing_group(
-            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=edition, rip_logs=rip_logs
+            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=weighed, rip_logs=rip_logs
         )
     existing_group = group_id is not None
     if group_id is not None:
-        edition = await _held_edition(target, group_id, edition, data)
+        group = await read_group(target, group_id, edition)
+        if not await confirm_read_in_full(target, group_id, group, weighed):
+            raise click.Abort
+        edition = await _held_edition(target, group_id, edition, data, group)
 
     await _rehost_images(data, release.rehost, source, target)
     _refuse_secrets(data, source)
@@ -1588,6 +1595,20 @@ def _edition(release: Release) -> dict[str, Any]:
         "scene": bool(data.get("scene")),
         "urls": [],
     }
+
+
+def _with_sample_rate(release: Release, edition: dict[str, Any], rules: TagRules) -> dict[str, Any]:
+    """The edition with its files and their sample rate, where TARGET's editions tell 24-bit FLACs apart by it (#1300).
+
+    The files are read for it there only. When they can't be, the rate stays out: any 24-bit FLAC of the edition then
+    counts as the same format, and the release is not refused for it.
+    """
+    if not rules.splits_24bit_by_rate or edition["encoding"] != "24bit Lossless":
+        return edition
+    try:
+        return at_rate(edition, _track_data(release), given_audio_files(str(release.path)))
+    except CrossUploadRefused:
+        return edition
 
 
 async def _rehost_images(
@@ -1708,14 +1729,14 @@ def _refuse_secrets(data: dict[str, Any], source: "BaseGazelleApi") -> None:
 
 
 async def _held_edition(
-    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any]
+    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any], group: dict[str, Any]
 ) -> dict[str, Any]:
-    """edition, or TARGET's wording of it in group_id written into data, for the FLAC and its conversions.
+    """edition, or TARGET's wording of it in the group read written into data, for the FLAC and its conversions.
 
     Raises:
         CrossUploadRefused: If TARGET's Do-Not-Upload list forbids its wording.
     """
-    held = await edition_in_group(target, group_id, edition)
+    held = await edition_in_group(target, group_id, edition, group)
     if held is edition:
         return edition
     data.update(
@@ -1745,16 +1766,24 @@ async def _upload_conversions(
 ) -> None:
     """Upload the conversions asked for that the group does not have yet, with master's converters and forms.
 
-    `flac_uploaded`: this run sent the FLAC the conversions are made from (see held_formats).
+    `flac_uploaded`: this run sent the FLAC the conversions are made from, whose edition is theirs (edition_holdings).
     """
     tasks = release.tasks
     if existing_group:
+        formats = {task["name"]: upload_format(task) for task in tasks}
         group = await target.torrentgroup(group_id)
-        formats = {task["name"]: downconversion_format(task) for task in tasks}
-        held = held_formats(group, edition, {"id": torrent_id}, formats, same_edition=flac_uploaded)
-        for name in sorted(held):
-            click.secho(f"Not uploading {name}: the group already has it in this edition.", fg="yellow")
-        tasks = [task for task in tasks if task["name"] not in held]
+        flac = {"id": torrent_id}
+        # With its files: another torrent of the very same ones is at the FLAC's rate, whatever its text says.
+        ours = _with_sample_rate(release, edition, target.TAG_RULES)
+        group = await settle_rates(target, group, ours, formats.values(), source=flac, same_edition=flac_uploaded)
+        holdings = edition_holdings(
+            group, ours, formats, source=flac, same_edition=flac_uploaded, rules=target.TAG_RULES
+        )
+        for holding in holdings.conversions:
+            if holding.torrents:
+                why = holding.reason if holding.unsure else "the group already has it in this edition"
+                click.secho(f"Not uploading {holding.name}: {why}.", fg="yellow")
+        tasks = [task for task in tasks if task["name"] not in holdings.held_conversions]
     if not tasks:
         return
     await execute_downconversion_tasks(

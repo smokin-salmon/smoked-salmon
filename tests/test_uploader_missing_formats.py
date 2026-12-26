@@ -13,7 +13,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from salmon.common.strings import comparable
-from salmon.uploader import dupe_checker
 from salmon.uploader.dupe_checker import describe_torrent, held_in_group, matching_torrents, remaster_text
 from salmon.uploader.missing_formats import edition_holdings
 
@@ -159,8 +158,8 @@ def test_a_format_is_held_only_when_the_edition_holds_it(seed: int) -> None:
     assert holdings.nothing_missing == all(h.torrent is not None for h in (holdings.source, *holdings.conversions))
 
 
-# One decider (#1192): held_formats, for --skip-flac-upload and cross-upload, asks edition_holdings. The oracles
-# below are both deciders as they stood before, copied from dupe_checker and missing_formats at 020d250f.
+# One decider (#1192): edition_holdings, for --skip-flac-upload and cross-upload too, which had held_formats. The
+# oracles below are both deciders as they stood before, copied from dupe_checker and missing_formats at 020d250f.
 def _old_site_edition(torrent: dict, group: dict) -> tuple[str, ...]:
     fields = remaster_text(torrent)
     if fields is None:
@@ -235,7 +234,7 @@ def _source_flac(rng: random.Random, group: dict) -> dict:
 
 
 @pytest.mark.parametrize("seed", range(500))
-def test_held_formats_still_decide_as_before_through_the_one_decider(seed: int) -> None:
+def test_the_one_decider_finds_the_held_formats_as_before(seed: int) -> None:
     rng = random.Random(seed)
     group = _filed_group(rng)
     release = {**RELEASE, "year": rng.choice([2020, "2015", ""]), "edition_title": rng.choice(["", "deluxe"])}
@@ -246,7 +245,6 @@ def test_held_formats_still_decide_as_before_through_the_one_decider(seed: int) 
 
     expected = _old_held_formats(group, release, source, formats, same_edition=same_edition)
 
-    assert dupe_checker.held_formats(group, release, source, formats, same_edition=same_edition) == expected
     holdings = edition_holdings(group, release, formats, source=source, same_edition=same_edition)
     assert holdings.held_conversions == expected
 

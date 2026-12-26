@@ -6,15 +6,14 @@ from typing import TYPE_CHECKING, Any, cast
 
 import asyncclick as click
 
-from salmon import cfg, dryrun
+from salmon import cfg, dryrun, interaction
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
-from salmon.trackers.base import TagRules
+from salmon.trackers.base import tag_rules
 from salmon.trackers.connection import print_certificate_hint
 from salmon.uploader import record
 from salmon.uploader.conversion_choice import (
     _applicable_conversions,
-    _held_conversions,
     choose_conversions,
     get_downconversion_options,
 )
@@ -22,8 +21,16 @@ from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents, year_unsure
-from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
-from salmon.uploader.missing_formats import EditionHoldings, held_sources, holdings_for_turn
+from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of, read_group
+from salmon.uploader.missing_formats import (
+    EditionHoldings,
+    _held_conversions,
+    held_sources,
+    holdings_for_turn,
+    wanted_formats,
+)
+from salmon.uploader.rate_places import at_rate, own_format
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
@@ -58,8 +65,10 @@ class ReleaseToUpload:
     given_cover_url: str | None
     remove_downloaded_cover_image: bool
     torrent_notes: str | None = None  # The user's notes for the top of every torrent description
-    # The audio files of the folder the user gave, as given (see same_rip.given_audio_files): None if unreadable.
+    # The audio files of the folder the user gave, as given (see given_files.given_audio_files): None if unreadable.
     given_files: dict[str, int] | None = None
+    # The same, for the sample rate: None when the user's script changed them (see given_files.still_as_given).
+    files_at_our_rate: dict[str, int] | None = None
     # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
     own_source: bool = False
 
@@ -93,6 +102,8 @@ class Turn(enum.Enum):
     # The user chose to upload only what the edition is missing, and it holds everything: skipped as the user's
     # choice, as at the group question, and nothing was sent (#1169)
     NOTHING_MISSING = enum.auto()
+    # The group, read in full, may hold the album already, and the user does not go on: skipped as the user's choice
+    DECLINED = enum.auto()
 
 
 def converted_from(conversion: dict[str, Any] | None, url: str | None) -> Conversion | None:
@@ -117,15 +128,22 @@ def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
 
 async def _upload_edition(
     gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
-) -> dict[str, Any] | None:
-    """The metadata to upload under on this tracker (see held_edition); None when its list forbids that edition."""
+) -> dict[str, Any] | Turn:
+    """The metadata to upload under on this tracker (see held_edition); the turn's end when its list forbids that
+    edition, or when the group may hold the album after all and it does not go up (confirm_read_in_full)."""
     if release.flac_url and release.source_flac is not None:
         metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata)
     else:
+        if group_id and fetched_group is None:
+            fetched_group = await read_group(gazelle_site, group_id, release.metadata)
+            ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
+            if not await confirm_read_in_full(gazelle_site, group_id, fetched_group, ours):
+                click.secho(f"\nSkipping upload to {gazelle_site.site_string}.", fg="red", bold=True)
+                return Turn.SKIPPED if await interaction.assume_defaults() else Turn.DECLINED
         metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)
     # The reviewed fields passed the list; the site's wording (its edition title, a label's words) may not.
     if metadata is not release.metadata and _do_not_upload_refusal(gazelle_site.site_code, metadata) is not None:
-        return None
+        return Turn.SKIPPED
     return metadata
 
 
@@ -138,15 +156,25 @@ async def _only_missing(
     files them, and cite it as their source unless our files are not its (see same_rip).
     """
     site = gazelle_site.site_string
+    rules = tag_rules(gazelle_site)
+    ours = at_rate(release.metadata, release.track_data, release.files_at_our_rate)
+    # Asks nothing on the first tracker, where the album's own format was settled before the user's script.
+    group = await settle_rates(gazelle_site, group, ours, [own_format(ours)])
     # Several held sources, or one that may be another edition (our release has no year), are asked about first:
     # what else the edition holds is read in the one picked.
-    sources = held_sources(group, release.metadata)
-    ask = len(sources) > 1 or year_unsure(list(sources), group, release.metadata)
+    sources = held_sources(group, ours, rules=rules)
+    ask = len(sources) > 1 or year_unsure(list(sources), group, ours)
     held_source = sources[0] if len(sources) == 1 and not ask else None
-    if ask and (held_source := await choose_source_flac(group, release.metadata, gazelle_site.base_url)) is None:
+    if ask and (held_source := await choose_source_flac(group, ours, gazelle_site.base_url, rules=rules)) is None:
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
         return Turn.SKIPPED
+    # In the edition of the source picked, as holdings_for_turn weighs them.
+    conversions = wanted_formats(release.rls_data, release.track_data, release.conversions, rules)
+    group = await settle_rates(gazelle_site, group, ours, conversions, source=held_source, source_is_ours=False)
+    if held_source is not None:
+        # As the answer left it: the FLAC picked may be the one asked about.
+        held_source = next((t for t in group["torrents"] if t.get("id") == held_source["id"]), held_source)
     holdings = holdings_for_turn(
         site,
         group,
@@ -155,10 +183,12 @@ async def _only_missing(
         release.track_data,
         release.conversions,
         held_source,
-        rules=_rules(gazelle_site),
+        rules=rules,
     )
     if holdings.nothing_missing:
-        click.secho(f"\n{site} has every format of this upload: skipping it.", fg="yellow", bold=True)
+        # Not sure: the lines above say which torrent's sample rate is not known.
+        has = "may already have" if holdings.unsure else "has"
+        click.secho(f"\n{site} {has} every format of this upload: skipping it.", fg="yellow", bold=True)
         run.failed_trackers.append(site)
         return Turn.NOTHING_MISSING
     if held_source is None:
@@ -176,22 +206,19 @@ async def _only_missing(
     flac_url = f"{gazelle_site.base_url}/torrents.php?torrentid={held_source['id']}"
     # Last of what this function decides, so a skip above asks nothing. Nothing has been sent to the tracker yet;
     # its cover, spectrals and edition wording may still skip it after the answer.
-    cites = await cites_held_flac(release.given_files, held_source, group.get("group") or {}, flac_url)
+    cites = await cites_held_flac(
+        release.given_files, held_source, group.get("group") or {}, flac_url, release=ours, rules=rules
+    )
     return (
         replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group, own_source=not cites),
         holdings,
     )
 
 
-def _rules(gazelle_site: "BaseGazelleApi") -> TagRules:
-    """The tracker's rules: those of a stand-in site that has none are the defaults."""
-    return getattr(gazelle_site, "TAG_RULES", TagRules())
-
-
 def _conversions_lost(run: TrackerRun, gazelle_site: "BaseGazelleApi", release: ReleaseToUpload) -> None:
     """Count the tracker as failed when conversions were wanted and cannot be offered for it."""
     if _applicable_conversions(
-        get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=_rules(gazelle_site)),
+        get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=tag_rules(gazelle_site)),
         release.conversions,
     ):
         run.failed_trackers.append(gazelle_site.site_string)
@@ -237,7 +264,7 @@ async def upload_to_tracker(
     torrent, as --skip-flac-upload does; a held conversion is not made.
     """
     holdings = None
-    rules = _rules(gazelle_site)
+    rules = tag_rules(gazelle_site)
     if only_missing is not None:
         only = await _only_missing(release, gazelle_site, run, only_missing)
         if isinstance(only, Turn):
@@ -276,9 +303,9 @@ async def upload_to_tracker(
             run.request_id = await check_requests(gazelle_site, release.searchstrs)
 
         metadata = await _upload_edition(gazelle_site, release, group_id, fetched_group)
-        if metadata is None:
+        if isinstance(metadata, Turn):
             run.failed_trackers.append(gazelle_site.site_string)
-            return Turn.SKIPPED
+            return metadata
         # What the edition holds, as said already; recomputed from the group printed after the upload.
         held: set[str] = holdings.held_conversions if holdings is not None else set()
         if release.flac_url and release.source_flac is not None:
@@ -300,6 +327,7 @@ async def upload_to_tracker(
                     release.track_data,
                     same_edition=same_edition,
                     rules=rules,
+                    source_is_ours=not release.own_source,
                 )
             )
         else:

@@ -8,9 +8,7 @@ from salmon import cfg, interaction
 from salmon.config.validations import CONVERSION_KINDS, canonical_conversions
 from salmon.converter.tiers import Kind, tier_plan
 from salmon.trackers.base import TagRules
-from salmon.uploader.dupe_checker import (
-    held_formats,
-)
+from salmon.uploader.rate_places import UploadFormat
 
 
 def validate_conversions(ctx, param, value: str | None) -> tuple[str, ...] | None:
@@ -151,33 +149,9 @@ def downconversion_format(task: dict[str, Any]) -> tuple[str, str]:
     return "FLAC", "Lossless" if task["target_bitdepth"] == 16 else "24bit Lossless"
 
 
-def _held_conversions(
-    group: dict[str, Any],
-    release: dict[str, Any],
-    source_flac: dict[str, Any],
-    rls_data: dict[str, Any],
-    track_data: dict[str, Any],
-    *,
-    same_edition: bool = False,
-    rules: TagRules | None = None,
-) -> set[str]:
-    """The names of the conversions offered for this release that its edition in the group already holds.
-
-    Args:
-        group: The group, as the tracker's torrentgroup API returns it.
-        release: The reviewed release metadata.
-        source_flac: The FLAC the conversions are made from (the torrent just uploaded, or the one
-            --skip-flac-upload transcodes), which never counts as held.
-        rls_data: The release data the conversions are offered for.
-        track_data: The tracks' audio info.
-        same_edition: Whether the source FLAC is filed under the conversions' edition (see held_formats).
-        rules: The tracker's rules, for the conversions it takes.
-    """
-    formats = {
-        option["name"]: downconversion_format(option)
-        for option in get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
-    }
-    return held_formats(group, release, source_flac, formats, same_edition=same_edition)
+def upload_format(task: dict[str, Any]) -> UploadFormat:
+    """The format of the torrent a downconversion task makes, with its sample rate (a hybrid's highest) for a FLAC."""
+    return UploadFormat(*downconversion_format(task), task.get("target_sample_rate"))
 
 
 def conversion_kind(task: dict[str, Any]) -> str:
