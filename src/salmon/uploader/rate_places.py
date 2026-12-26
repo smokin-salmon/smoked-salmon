@@ -188,6 +188,16 @@ _JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
 # aside).
 _SOURCE_LABEL = re.compile(r"\bsources?\s*:(?!.*(?:(?<!\breel[\s-])\bto\b|\w\s*:|[>\u2192]))", re.IGNORECASE)
 _CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
+# Said in a description, that the files were taken down from a higher rate (_may_be_from_before); not "Resampled to
+# 24/192", which is theirs, nor "Converted from 24-bit WAV".
+_HIGHER_RATE = r"(?:(?:24|32)[^\d\n]{1,6})?(?:176|192)(?!\d)"
+_TAKEN_DOWN = re.compile(
+    rf"\b(?:(?:down|re)-?\s?sampl|down-?\s?conver)(?!(?:[^.,;\n]|[.,](?=\d)){{0,60}}(?<!\bup)\sto\s{_HIGHER_RATE})"
+    rf"|\bconver(?:ted|sion)\s(?:from|of)\s(?:(?:the|an?|original)\s)*{_HIGHER_RATE}",
+    re.IGNORECASE,
+)
+# Before such a word: "No resampling", "not downsampled or resampled"; not "not only resampled".
+_NOT_DONE = re.compile(r"\b(?:no|not|never|without|non)[\s-](?:(?:any|been|\w+\s(?:or|and|nor))\s)?$", re.IGNORECASE)
 _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
 
 # In a description, what says right beside a rate that it is the files': "Output: 192 kHz", "Upsampled to 192 kHz",
@@ -318,6 +328,17 @@ def _may_be_its_sources(mentions: list[re.Match[str]]) -> bool:
     return bool(mentions) and all(map(_is_a_sources, mentions)) and not downsampled
 
 
+def _may_be_from_before(place: Place | None, description: str) -> bool:
+    """Whether the rate a torrent gives may be from before its files were taken down, as its description says they were.
+
+    A higher one may: the folder kept its name, or the description quotes salmon's of the source. A lower one is what
+    they were taken to.
+    """
+    if place != "upper":
+        return False
+    return any(not _NOT_DONE.search(_beside(match)[0]) for match in _TAKEN_DOWN.finditer(description))
+
+
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
     """Whether a bit depth and a number are written as a torrent's own format.
 
@@ -388,7 +409,7 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
     torrent gives a rate in the other place too: the line may be quoted from its source. Otherwise its description,
     folder name and edition title must agree: a rate given with its bit depth ("24/96"), and none named anywhere in the
     other place. One naming its source's rate as well as its own is left unknown, as is a text that speaks of a source
-    or a conversion when nothing else gives the rate.
+    or a conversion when nothing else gives the rate, and a higher rate when it says the files were taken down.
     """
     if is_settled(torrent):
         return torrent[_SETTLED]
@@ -403,7 +424,7 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         # A lower rate named in any way may be what this torrent was made at, and the line its source's. The other way
         # round, a higher rate in the notes above a 24/96's own line is its capture's, unless they say it is the files'.
         others |= {other for other, match in _mentions(rest) if place == "upper" or _is_the_files(match)}
-        if all(place_of_rate(other) in (None, place) for other in others):
+        if not _may_be_from_before(place, rest) and all(place_of_rate(other) in (None, place) for other in others):
             return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     named = {rate for rate in _named_rates(description) | _named_rates(names) if place_of_rate(rate)}
     own = by_name | {rate for rate, _match in _own_rates(description, in_name=False)}
@@ -414,8 +435,10 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
             return Reading(None, None, "the search result does not give its sample rate")
         return Reading(None, None, "neither its description nor its folder name gives its sample rate")
     mentions = [match for _rate, match in _own_rates(names, in_name=True)]
-    if _may_be_its_sources(mentions) or (not mentions and _SPEAKS_OF_A_SOURCE.search(description)):
+    place = place_of_rate(max(own))
+    in_doubt = _may_be_its_sources(mentions) or _may_be_from_before(place, description)
+    if in_doubt or (not mentions and _SPEAKS_OF_A_SOURCE.search(description)):
         return Reading(None, None, f"{_listed(own)} kHz may be the sample rate of what it was made from")
     if mentions and all(map(_is_a_sources, mentions)):
-        return Reading(place_of_rate(max(own)), None, f"it says it was downsampled, and names {_listed(own)} kHz")
-    return Reading(place_of_rate(max(own)), max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")
+        return Reading(place, None, f"it says it was downsampled, and names {_listed(own)} kHz")
+    return Reading(place, max(own) if len(own) == 1 else None, f"it says {_listed(own)} kHz")

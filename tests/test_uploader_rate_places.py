@@ -77,6 +77,29 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("24/192 resampled in RX", "Artist - Album", "", None, None),
         # Resampled, but the folder says to what.
         ("Downsampled with SoX", "Artist - Album [24-96]", "", "lower", 96000),
+        # Not where the folder gives the higher rate: it may be left from what the files were taken down from.
+        ("Downsampled with SoX", "Artist - Album [24-192]", "", None, None),
+        ("Resampled in RX 8", "Artist - Album [24-192]", "", None, None),
+        ("Down-converted with foobar2000", "Artist - Album", "24bit/192kHz", None, None),
+        ("Converted from the 24bit/192kHz release", "Artist - Album [24-192]", "", None, None),
+        ("This is a downsampled version", "Artist - Album [24-192]", "", None, None),
+        ("Downsampled with SoX, identical to 24/192", "Artist - Album [24-192]", "", None, None),
+        ("Downsampled with SoX (the ADC goes up to 192 kHz)", "Artist - Album [24-192]", "", None, None),
+        ("Not only resampled but dithered", "Artist - Album [24-192]", "", None, None),
+        # What they were taken to is their own, and what was not done says nothing of a source.
+        ("Downsampled from 352.8 kHz to 176.4 kHz", "Artist - Album [24-176]", "", "upper", 176400),
+        ("Resampled to 24/192 with SoX", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Downsampled with SoX 14.4 to 24bit 192kHz", "Artist - Album [24-192]", "", "upper", 192000),
+        ("No resampling", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Not downsampled or resampled.", "Artist - Album [24-192]", "", "upper", 192000),
+        ("24/192 rip, without any downsampling, never been resampled", "Artist - Album", "24/192", "upper", 192000),
+        # Other words of a source or a tool, or a bit depth alone, leave the folder's.
+        ("Converted from 24-bit WAV to FLAC", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Converted from 32bit float", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Upsampled with SoX", "Artist - Album [24-192]", "", "upper", 192000),
+        ("ALAC converted to FLAC, spectrals by SoX", "Artist - Album [24-192]", "", "upper", 192000),
+        ("From the original 24bit/192kHz masters", "Artist - Album [24-192]", "", "upper", 192000),
+        ("The drums were sampled live", "Artist - Album [24-192]", "", "upper", 192000),
         # A description that speaks of a source, however it says so: the one rate it names may be that one's.
         ("Downconverted from 24/192 with SoX", "Artist - Album [WEB FLAC]", "", None, None),
         ("Converted from the 24bit/192kHz release", "Artist - Album", "", None, None),
@@ -265,6 +288,8 @@ def test_salmons_own_line_alone_gives_the_rate(monkeypatch, icons: bool, rate: i
         ("Downsampled to 96000 Hz from this one:", "Artist - Album", ""),
         ("Downsampled to 96k from this one:", "Artist - Album", ""),
         ("Downsampled to 96 from this one:", "Artist - Album", ""),
+        ("Downsampled from this one:", "Artist - Album", ""),
+        ("Downsampled from this one:", "Artist - Album [24-192]", ""),
         ("", "Artist - Album [24-96]", ""),
         ("", "Artist - Album", "24bit/96kHz"),
     ],
@@ -348,11 +373,12 @@ def test_a_line_like_salmons_with_no_number_for_a_rate_decides_nothing(line: str
     assert read_place(_torrent(f"{line.format(rate)}\nUploaded with smoked-salmon")).place is None
 
 
-def test_salmons_conversion_is_read_at_the_rate_it_was_made_at() -> None:
-    conversion = downconversion("https://tracker.test/torrents.php?torrentid=9", 96000, 24, with_source=True)
-    written = generate_t_description({}, _tracks(96000), False, [], None, None, None, None, conversion)
+@pytest.mark.parametrize("rate", [96000, 192000])
+def test_salmons_conversion_is_read_at_the_rate_it_was_made_at(rate: int) -> None:
+    conversion = downconversion("https://tracker.test/torrents.php?torrentid=9", rate, 24, with_source=True)
+    written = generate_t_description({}, _tracks(rate), False, [], None, None, None, None, conversion)
 
-    assert read_place(_torrent(written))[:2] == ("lower", 96000)
+    assert read_place(_torrent(written))[:2] == (place_of_rate(rate), rate)
 
 
 def test_salmons_hybrid_goes_by_its_highest_rate() -> None:
@@ -412,6 +438,7 @@ _REPEATED = {
     "rates": "24/96 " * 5_000,
     "rates of the files": "Output: 96 kHz " * 2_000,
     "sources": "source: 24/96 " * 2_100,
+    "conversions": "24/192 " + "resampled " * 15_000,
     "brackets": "(" * 15_000 + ")" * 15_000,
 }
 
