@@ -223,6 +223,8 @@ _IMAGE = re.compile(r"\[img[^][]*\](?:(?!\[img).)*?\[/img\]", re.IGNORECASE | re
 _BBCODE = re.compile(r"\[/?[a-z*]+(?:=[^\]]*)?\]", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+", re.IGNORECASE)
 _BLANKS = re.compile(r"\s+")
+# A numeric entity past any character's. html.unescape raises on one with more digits than Python makes a number of.
+_NO_CHARACTER = re.compile(r"&#\d{9,};?")
 # A folder name and an edition title are together shorter than this. Their patterns read the whole line for each rate.
 _LONGEST_NAMES = 1000
 
@@ -241,7 +243,7 @@ def _plain(text: Any) -> str:
     """
     if not isinstance(text, str):
         return ""
-    text = _IMAGE.sub("", html.unescape(text))
+    text = _IMAGE.sub("", html.unescape(_NO_CHARACTER.sub(" ", text)))
     # No tag ends after the last bracket, and each left open there would be read to the end of the text.
     tags_end = text.rfind("]") + 1
     text = _URL.sub(" ", _BBCODE.sub("", text[:tags_end]) + text[tags_end:])

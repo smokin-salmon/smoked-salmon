@@ -455,6 +455,10 @@ def test_no_text_takes_long_to_read(text: str, key: str) -> None:
     assert time.process_time() - started < 1
 
 
+def test_an_entity_with_more_digits_than_python_reads_is_no_character() -> None:
+    assert read_place(_torrent(f"24/96 &#{'9' * 5_000}; vinyl rip")).place == "lower"
+
+
 @pytest.mark.parametrize("key", ["filePath", "remasterTitle"])
 def test_a_name_too_long_to_be_one_decides_nothing(key: str) -> None:
     named = {"filePath": "Artist - Album [24-96]", "remasterTitle": "24bit/96kHz"}[key]
