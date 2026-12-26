@@ -392,18 +392,60 @@ def test_the_web_years_editor_takes_empty_years_as_unknown() -> None:
     assert [question["kind"] for question in browser.questions] == ["edit"]
 
 
-def test_leaving_a_year_empty_in_the_years_editor_is_choosing_it_and_nothing_more_is_asked(monkeypatch) -> None:
+def test_leaving_both_years_empty_in_the_years_editor_is_choosing_them_and_nothing_more_is_asked(monkeypatch) -> None:
     metadata = make_metadata()
-    _edit_years_with(monkeypatch, metadata, "Year      :\nGroup Year: 1965\n")
+    _edit_years_with(monkeypatch, metadata, "Year      :\nGroup Year:\n")
+    asked = _confirm_answers(monkeypatch)
 
-    def fail_confirm(*_args, **_kwargs):
-        raise AssertionError("asked although the user left the year empty in the years editor")
-
-    monkeypatch.setattr(review_module.click, "confirm", fail_confirm)
-
-    assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year"]
+    assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year", "group_year"]
     assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
-    assert (metadata["year"], metadata["group_year"]) == (None, "1965")
+    assert asked == []
+    assert (metadata["year"], metadata["group_year"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("typed", "question", "years"),
+    [
+        ("Year      :\nGroup Year: 1965\n", "No year for the edition: does", (None, "1965")),
+        ("Year      : 2012\nGroup Year:\n", "No year for the original release (the group): does", ("2012", None)),
+    ],
+)
+def test_one_year_left_empty_in_the_years_editor_is_asked_about_by_name(monkeypatch, typed, question, years) -> None:
+    metadata = _no_year_found()
+    _edit_years_with(monkeypatch, metadata, typed)
+    asked = _confirm_answers(monkeypatch, True)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert len(asked) == 1
+    assert question in click.unstyle(asked[0])
+    assert (metadata["year"] and str(metadata["year"]), metadata["group_year"]) == years
+
+
+@pytest.mark.parametrize(
+    ("typed", "asks"),
+    [
+        ("Year      :\nGroup Year: 1965\n", 0),
+        ("Year      :\nGroup Year: 1970\n", 1),
+    ],
+)
+def test_reopening_the_years_editor_asks_again_only_when_the_other_year_changed(monkeypatch, typed, asks) -> None:
+    metadata = make_metadata()
+    metadata["year"], metadata["group_year"] = None, "1965"
+    metadata[review_module.CHOSEN_UNKNOWN_YEARS] = ["year"]
+    _edit_years_with(monkeypatch, metadata, typed)
+    asked = _confirm_answers(monkeypatch, True)
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
+    assert len(asked) == asks
+
+
+def test_yes_all_names_the_year_that_is_missing(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(review_module.cfg.upload, "yes_all", True)
+    metadata = make_metadata()
+    metadata["group_year"] = None
+
+    assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is False
+    assert "No year was found for the original release (the group)." in click.unstyle(capsys.readouterr().out)
 
 
 def _no_year_found() -> dict:
@@ -430,7 +472,7 @@ def test_a_year_no_source_found_is_asked_about_and_yes_files_it_as_printing_none
 
     assert anyio.run(review_module.confirm_unknown_years, metadata, metadata_validator_base) is True
     assert len(asked) == 1
-    assert "No year: does the release print none?" in asked[0]
+    assert "No year for the edition or the original release (the group): does the release print none?" in asked[0]
     assert metadata[review_module.CHOSEN_UNKNOWN_YEARS] == ["year", "group_year"]
     assert (metadata["year"], metadata["group_year"]) == (None, None)
 

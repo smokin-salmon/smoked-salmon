@@ -7,6 +7,7 @@ from pathlib import Path
 
 import anyio
 import openai
+import pytest
 from aiohttp import web
 from openai.types.responses import Response, ResponseFunctionWebSearch, ResponseReasoningItem
 from openai.types.responses.response_function_web_search import ActionFind, ActionOpenPage, ActionSearch
@@ -130,10 +131,21 @@ def test_a_year_the_ai_result_fills_is_no_longer_one_the_user_chose_as_unknown(m
     metadata[review.CHOSEN_UNKNOWN_YEARS] = ["year"]
 
     filled = apply_ai_metadata_result(metadata, make_review(year="2012"))
-    emptied = apply_ai_metadata_result(filled, make_review(year=None))
 
-    assert len(_asked_about_years(monkeypatch, emptied)) == 1
+    assert filled[review.CHOSEN_UNKNOWN_YEARS] == []
     assert metadata[review.CHOSEN_UNKNOWN_YEARS] == ["year"]
+
+
+@pytest.mark.parametrize("found", [None, " "])
+def test_an_ai_result_with_no_year_keeps_the_known_one(monkeypatch, found) -> None:
+    metadata = make_metadata()
+    metadata["year"] = "2012"
+
+    updated = apply_ai_metadata_result(metadata, make_review(year=found))
+
+    assert updated["year"] == "2012"
+    assert _asked_about_years(monkeypatch, updated) == []
+    assert build_ai_review_diff(metadata, make_review(year=found)) == []
 
 
 def test_a_year_the_ai_result_leaves_empty_stays_chosen_as_unknown(monkeypatch) -> None:

@@ -183,7 +183,7 @@ class Flow:
 
         rls_data = {"format": "FLAC", "encoding": "Lossless", "artists": [("Artist", "main")], "title": self.title}
         rls_data["catno"] = None
-        metadata = {**rls_data, "cover": None}
+        metadata = {**rls_data, "cover": None, "year": 2020, "group_year": 2020}
         stub_uploader(
             self.monkeypatch,
             {
