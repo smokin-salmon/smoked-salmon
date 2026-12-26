@@ -138,8 +138,19 @@ _DEPTH_THEN_RATE = re.compile(
     rf"(?<!\d)(?<!\d[/.-])(?P<depth>16|24|32){_BIT}(?:\s*float)?{_SEPARATOR}{_RATE}{_UNIT}", re.IGNORECASE
 )
 _RATE_THEN_DEPTH = re.compile(rf"(?<![\d.,]){_RATE}{_UNIT}{_SEPARATOR}(?P<depth>16|24|32){_BIT}(?!\d)", re.IGNORECASE)
-_RATE_ALONE = re.compile(rf"(?<![\d.,]){_RATE}\s*khz", re.IGNORECASE)
-_RATE_IN_HZ = re.compile(r"(?<![\d.,])(44[.,]?100|48[.,]?000|88[.,]?200|96[.,]?000|176[.,]?400|192[.,]?000)(?!\d)")
+# "96 kHz", "96-kHz", "96k", "96 k"; not "48 kids".
+_RATE_ALONE = re.compile(rf"(?<![\d.,]){_RATE}(?:k|[\s{_DASH}-]khz|[ {_DASH}-]k(?![a-z]))", re.IGNORECASE)
+# With no unit, the next step of a lineage: "24/192 > 96"; not "SNR > 96 dB". After "to", only where the words before
+# speak of a conversion (_mentions): "Downsampled to 96", not "limited to 96 copies".
+_BARE_RATE = rf"{_RATE}(?![a-z]|\s?%|\s?(?:db|[mg]i?b)\b)"
+_RATE_AFTER_AN_ARROW = re.compile(rf"(?:(?<=[>\u2192])|(?<=[>\u2192]\s)){_BARE_RATE}", re.IGNORECASE)
+_RATE_AFTER_TO = re.compile(rf"(?<=\bto\s){_BARE_RATE}", re.IGNORECASE)
+# "96000", "96.000", and with its unit "96 000 Hz": without one that is any count, or part of a longer number.
+_RATE_IN_HZ = re.compile(
+    r"(?<![\d.,])((?:44[.,\s]?1|48[.,\s]?0|88[.,\s]?2|96[.,\s]?0|176[.,\s]?4|192[.,\s]?0)00)(?!\d)"
+    r"(?:(?<!\s\d\d\d)|(?=\s?hz))",
+    re.IGNORECASE,
+)
 # A pair of numbers that may name a rate: enough to doubt another, where a date or a track range is let through.
 _LOOSE_PAIR = re.compile(rf"(?<!\d)(?:16|24|32)[-{_DASH}/_]{_RATE}", re.IGNORECASE)
 
@@ -188,7 +199,7 @@ _LEADS_TO_THE_FILES_RATE = re.compile(
     re.IGNORECASE,
 )
 _ENDS_THE_FILES_RATE = re.compile(r"^\s?(?:hz\s)?output\b", re.IGNORECASE)
-# More than those words take: a description can be long, and is searched once for each rate in it.
+# More than such words take: a description can be long, and is searched once for each rate in it.
 _BESIDE = 80
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
@@ -197,9 +208,13 @@ _NAMES_A_FORMAT = re.compile(rf"\b{_FORMAT_WORD}\b", re.IGNORECASE)
 _FORMAT_BEFORE = re.compile(rf"\b{_FORMAT_WORD}[\s._-]*$", re.IGNORECASE)
 _FORMAT_AFTER = re.compile(rf"^[\s._-]*{_FORMAT_WORD}\b", re.IGNORECASE)
 
-_IMAGE = re.compile(r"\[img[^\]]*\].*?\[/img\]", re.IGNORECASE | re.DOTALL)
+# Up to the next image: one never closed would be looked through to the end of the text, for each there is.
+_IMAGE = re.compile(r"\[img[^][]*\](?:(?!\[img).)*?\[/img\]", re.IGNORECASE | re.DOTALL)
 _BBCODE = re.compile(r"\[/?[a-z*]+(?:=[^\]]*)?\]", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+", re.IGNORECASE)
+_BLANKS = re.compile(r"\s+")
+# A folder name and an edition title are together shorter than this. Their patterns read the whole line for each rate.
+_LONGEST_NAMES = 1000
 
 # What salmon's torrent description template writes, once its BBCode is gone (an icon leaves the space after it).
 _SALMON_FOOTER = "Uploaded with smoked-salmon"
@@ -209,11 +224,18 @@ _SALMON_TRACK = re.compile(rf"\(\d+:\d\d\)(?: \[[\d.]+kbps\])? \[\d+ bit / ({_KH
 
 
 def _plain(text: Any) -> str:
-    """A text of the site's without its HTML entities, BBCode, images and links; "" for one that is no text."""
+    """A text of the site's without its HTML entities, BBCode, images and links; "" for one that is no text.
+
+    A run of blanks becomes one space or line break: the patterns take blanks in several places in a row, and would try
+    every way of sharing a long run between them.
+    """
     if not isinstance(text, str):
         return ""
-    text = html.unescape(text).replace("\r\n", "\n")
-    return _URL.sub(" ", _BBCODE.sub("", _IMAGE.sub("", text)))
+    text = _IMAGE.sub("", html.unescape(text))
+    # No tag ends after the last bracket, and each left open there would be read to the end of the text.
+    tags_end = text.rfind("]") + 1
+    text = _URL.sub(" ", _BBCODE.sub("", text[:tags_end]) + text[tags_end:])
+    return _BLANKS.sub(lambda blanks: "\n" if "\n" in blanks[0] else " ", text)
 
 
 def _hz(khz: str) -> int:
@@ -225,6 +247,12 @@ def _line_around(match: re.Match[str]) -> tuple[str, str]:
     line_start = match.string.rfind("\n", 0, match.start()) + 1
     line_end = match.string.find("\n", match.end())
     return match.string[line_start : match.start()], match.string[match.end() : line_end if line_end >= 0 else None]
+
+
+def _beside(match: re.Match[str]) -> tuple[str, str]:
+    """The _BESIDE characters before and after a match, at most, in its line."""
+    before = match.string[max(0, match.start() - _BESIDE) : match.start()].rpartition("\n")[2]
+    return before, match.string[match.end() : match.end() + _BESIDE].partition("\n")[0]
 
 
 def _around(match: re.Match[str]) -> tuple[str, str, bool]:
@@ -320,8 +348,9 @@ def _own_rates(text: str, *, in_name: bool) -> Iterator[tuple[int, re.Match[str]
 
 def _mentions(text: str) -> Iterator[tuple[int, re.Match[str]]]:
     """Every rate a text may name, its source's or the audio's reach included, and where."""
-    for pattern in (_RATE_ALONE, _LOOSE_PAIR):
+    for pattern in (_RATE_ALONE, _RATE_AFTER_AN_ARROW, _LOOSE_PAIR):
         yield from ((_hz(match["rate"]), match) for match in pattern.finditer(text))
+    yield from ((_hz(m["rate"]), m) for m in _RATE_AFTER_TO.finditer(text) if _CONVERTED.search(_beside(m)[0]))
     for pattern in (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH):
         yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if m["bit"] or m["unit"])
     yield from ((int(re.sub(r"\D", "", match[1])), match) for match in _RATE_IN_HZ.finditer(text))
@@ -333,8 +362,8 @@ def _named_rates(text: str) -> set[int]:
 
 def _is_the_files(match: re.Match[str]) -> bool:
     """Whether a description says, right beside a rate, that it is that of the torrent's files."""
-    before, after = _line_around(match)
-    return bool(_LEADS_TO_THE_FILES_RATE.search(before[-_BESIDE:]) or _ENDS_THE_FILES_RATE.search(after[:_BESIDE]))
+    before, after = _beside(match)
+    return bool(_LEADS_TO_THE_FILES_RATE.search(before) or _ENDS_THE_FILES_RATE.search(after))
 
 
 def _salmons_rate(description: str) -> int | None:
@@ -365,6 +394,8 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
         return torrent[_SETTLED]
     description, folder, title = (_plain(torrent.get(key)) for key in ("description", "filePath", "remasterTitle"))
     names = f"{folder}\n{title}"
+    if len(names) > _LONGEST_NAMES:
+        return Reading(None, None, "its folder name or edition title is too long to read")
     by_name = {rate for rate, _match in _own_rates(names, in_name=True)}
     if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
         rest = _SALMON_TRACK.sub("", _SALMON_LINE.sub("", description))

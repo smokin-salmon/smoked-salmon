@@ -5,6 +5,7 @@ wordings a torrent may use; the properties say what no wording may get past.
 """
 
 import random
+import time
 from typing import Any
 
 import pytest
@@ -174,6 +175,33 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("24bit 176kHz", "Artist - Album", "", "upper", 176400),
         ("Captured at 24/192", "Artist - Album [24-88]", "", None, None),
         ("Mastered at 24/96", "Artist - Album [24-176]", "", None, None),
+        # A rate without its "Hz", or with no unit after an arrow or "converted to", is one named as well: a doubt.
+        ("Lineage: Rega P3 > RME ADI-2 @ 24/192 > Audition > 96k FLAC", "Artist - Album", "", None, None),
+        ("24/192 > 96k", "Artist - Album", "", None, None),
+        ("24/192 &gt; 96 K", "Artist - Album", "", None, None),
+        ("24/192 > 96-kHz FLAC", "Artist - Album", "", None, None),
+        ("24/192, and the files at 96 000 Hz", "Artist - Album", "", None, None),
+        ("24/192 > 96", "Artist - Album", "", None, None),
+        ("24/192 \u2192 48", "Artist - Album", "", None, None),
+        ("Downsampled to 96k", "Artist - Album [24-192]", "", None, None),
+        ("Downsampled to 96", "Artist - Album [24-192]", "", None, None),
+        ("Converted with r8brain Pro 2.8 to 96, then tagged", "Artist - Album [24-192]", "", None, None),
+        ("Files: 192k", "Artist - Album [24-96]", "", None, None),
+        ("", "Artist - Album [24-192] 96k_FLAC", "", None, None),
+        ("", "Artist - Album [24-192]", "96k", None, None),
+        # An MP3's bitrate written so does too, the safe side; not one in kbps, nor any number before a k.
+        ("MP3s made at 192k", "Artist - Album [24-96]", "", None, None),
+        ("MP3s made at 192 kbps, to 192kb/s", "Artist - Album [24-96]", "", "lower", 96000),
+        ("Played by 48 kids", "Artist - Album [24-192]", "", "upper", 192000),
+        # Nor any number after "to" or ">", or in a size.
+        ("", "Artist - Road to 48th Street [24-192]", "", "upper", 192000),
+        ("", "Artist - Recordings 1936 to 44 [24-192]", "", "upper", 192000),
+        ("24bit/192kHz, noise floor down to 96 dB", "Artist - Album", "", "upper", 192000),
+        ("24bit/192kHz, SNR > 96 dB, > 96 %, > 48th, > 96 MB", "Artist - Album", "", "upper", 192000),
+        ("Files 24/96, 1 192 000 000 bytes, 192 000 plays", "Artist - Album", "", "lower", 96000),
+        # It never decides.
+        ("Vinyl rip, 96k", "Artist - Album", "", None, None),
+        ("Vinyl rip > 192", "Artist - Album [192k]", "", None, None),
         # A range of numbers is no format: a bare pair counts in the part of a name that gives the format.
         ("", "Etudes Nos. 24-48 [FLAC 24bit]", "", None, None),
         ("", "Etudes (Nos. 24-96) [FLAC 24bit]", "", None, None),
@@ -235,6 +263,8 @@ def test_salmons_own_line_alone_gives_the_rate(monkeypatch, icons: bool, rate: i
         ("Downsampled to 24/96 from this one:", "Artist - Album", ""),
         ("Downsampled to 96 kHz from this one:", "Artist - Album", ""),
         ("Downsampled to 96000 Hz from this one:", "Artist - Album", ""),
+        ("Downsampled to 96k from this one:", "Artist - Album", ""),
+        ("Downsampled to 96 from this one:", "Artist - Album", ""),
         ("", "Artist - Album [24-96]", ""),
         ("", "Artist - Album", "24bit/96kHz"),
     ],
@@ -270,6 +300,13 @@ def test_salmons_description_of_the_source_quoted_on_another_torrent_decides_not
         "The source files are 192 kHz",
         "Original files are at 192 kHz",
         "The other upload is at 192 kHz",
+        "ADC: RME ADI-2, up  to 192 kHz",
+        "ADC: RME ADI-2, up&nbsp;to 192k",
+        "Captured at 192k",
+        "Lineage: Technics SL-1200 > RME ADI-2 > 192 > SoX",
+        "ADC fed from the preamp output\n192 kHz capture",
+        "Limited to 192 copies",
+        "Dithered.\nLimited to 192 copies",
     ],
 )
 def test_salmons_line_on_a_24_96_stands_under_a_note_of_its_capture(note: str) -> None:
@@ -294,6 +331,9 @@ def test_salmons_line_on_a_24_96_stands_under_a_note_of_its_capture(note: str) -
         "Taken from the CD. Now at 192 kHz",
         "192 kHz output",
         "192000 Hz output",
+        "Output: 192k",
+        "Output:  192-kHz",
+        "Upsampled  to 192",
     ],
 )
 def test_salmons_line_quoted_under_a_higher_rate_of_the_files_decides_nothing(note: str) -> None:
@@ -331,7 +371,7 @@ def test_salmons_line_quoted_twice_with_two_rates_decides_nothing() -> None:
 # Every way a rate is written, whichever of them may decide.
 _MENTIONS = (
     *("{0} kHz", "{0}kHz", "24/{0}", "24-{0}", "24bit {0}kHz", "24 bit {0} kHz"),
-    *("32/{0}", "16/{0}", "{0}khz/24bit"),
+    *("32/{0}", "16/{0}", "{0}khz/24bit", "{0}k", "{0} k", "{0}-kHz"),
 )
 _LOWER, _UPPER = ("44.1", "48", "88.2", "96"), ("176.4", "192")
 _WORDS = ("Vinyl", "rip", "Technics", "FLAC", "side A", "->", "ADC", "at", "(2020)", "\n", "[b]", "[/b]")
@@ -359,6 +399,41 @@ def test_a_place_is_only_read_when_a_rate_of_it_is_named(seed: int) -> None:
 
     expected = {None, "lower"} if rates is _LOWER else {None, "upper"} if rates is _UPPER else {None}
     assert read_place(_torrent(" ".join(words))).place in expected
+
+
+# What one pattern or another would try again from each of its places, were it let.
+_REPEATED = {
+    "blanks": f"24{' ' * 30_000}x",
+    "blank lines": "96" + "\t\n" * 15_000,
+    "blanks after each number": f"24{' ' * 300}" * 100,
+    "tags left open": "[a=" * 10_000,
+    "images left open": "[img]" * 6_000,
+    "images with no end": "[img=x" * 25_000,
+    "rates": "24/96 " * 5_000,
+    "rates of the files": "Output: 96 kHz " * 2_000,
+    "sources": "source: 24/96 " * 2_100,
+    "brackets": "(" * 15_000 + ")" * 15_000,
+}
+
+
+@pytest.mark.parametrize("key", ["description", "filePath", "remasterTitle"])
+@pytest.mark.parametrize("text", _REPEATED.values(), ids=_REPEATED)
+def test_no_text_takes_long_to_read(text: str, key: str) -> None:
+    line = f"24 bit 96 kHz\nUploaded with smoked-salmon\n{text}"
+    torrents = [{**_torrent(), key: text}, {**_torrent(line), key: line if key == "description" else text}]
+
+    started = time.process_time()
+    for torrent in torrents:
+        read_place(torrent)
+    assert time.process_time() - started < 1
+
+
+@pytest.mark.parametrize("key", ["filePath", "remasterTitle"])
+def test_a_name_too_long_to_be_one_decides_nothing(key: str) -> None:
+    named = {"filePath": "Artist - Album [24-96]", "remasterTitle": "24bit/96kHz"}[key]
+
+    assert read_place({**_torrent(), key: f"{'x' * 200} {named}"}).place == "lower"
+    assert read_place({**_torrent(), key: f"{'x' * 5_000} {named}"}).place is None
 
 
 def test_an_answer_settles_the_place_over_what_the_text_says() -> None:

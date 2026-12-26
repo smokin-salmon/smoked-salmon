@@ -155,6 +155,16 @@ def test_yyy_counts_an_unknown_rate_as_held_and_says_why(monkeypatch, tmp_path) 
     assert "counts as the same format: neither its description nor its folder name gives its sample rate" in output
 
 
+def test_yyy_never_sends_a_second_24_96_beside_one_whose_lineage_ends_at_96k(monkeypatch, tmp_path) -> None:
+    # Its description gives 24/192, the capture's, with a depth, and its own rate only as "96k".
+    lineage = "Lineage: Rega P3 > RME ADI-2 @ 24/192 > Audition > 96k FLAC"
+    run = _only_missing(monkeypatch, tmp_path, flac24(11, description=lineage), rate=96000, yes_all=True)
+
+    assert run.result.exit_code == 0, run.result.output
+    assert _uploads(run.tracker, "RED") == THE_REST
+    assert "it names several sample rates (96 and 192 kHz)" in run.result.output
+
+
 def test_a_later_tracker_asks_about_its_own_torrent(monkeypatch, tmp_path) -> None:
     tracker = TwoSites({"RED": [AT_96], "OPS": [UNKNOWN]})
     # Each tracker: the group found, `m`; then the conversions' two questions for RED.
