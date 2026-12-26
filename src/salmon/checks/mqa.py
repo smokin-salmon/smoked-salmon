@@ -48,7 +48,7 @@ def _decode_first_second(path: str) -> NDArray[np.int32]:
         if stream.codec_context.name != "flac":
             raise ValueError("Not a FLAC file")
 
-        sample_rate = stream.rate
+        sample_rate = stream.codec_context.rate
         if sample_rate is None:
             raise ValueError("Cannot determine sample rate")
 
