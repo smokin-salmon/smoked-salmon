@@ -122,7 +122,8 @@ class TLSCertificateError(RequestError):
 
 
 class UploadRefusedError(RequestError):
-    """The torrent cannot go to this tracker: no value on its form describes it, or its .torrent cannot be written.
+    """The torrent cannot go to this tracker: no value on its form describes it, two of its files would share a path
+    in the .torrent, or the .torrent cannot be written.
 
     Raised before the upload request and the authentication it needs, so the torrent is not uploaded
     to that tracker and other trackers are not affected.

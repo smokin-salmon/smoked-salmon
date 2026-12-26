@@ -21,6 +21,7 @@ from salmon.converter.conversions import (
     missing_files,
     record_conversion,
     recorded_files,
+    removed_if_unfinished,
     source_fingerprints,
     source_of,
 )
@@ -488,10 +489,9 @@ async def convert_folder(
         return sample_rate, new_path
 
     convert_srcs = frozenset(item.src for item in items)
-    if made is not None:
-        made.add(new_path)
-    _copy_extra_files(path, new_path, convert_srcs, essential_only=essential_only, files=files)
-    await _convert_audio_files(items, bit_depth)
+    with removed_if_unfinished(new_path, made):
+        _copy_extra_files(path, new_path, convert_srcs, essential_only=essential_only, files=files)
+        await _convert_audio_files(items, bit_depth)
 
     final_rate = items[-1].target_rate if items else None
     if items:

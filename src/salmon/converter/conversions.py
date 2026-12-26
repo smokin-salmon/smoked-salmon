@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
@@ -20,6 +21,7 @@ from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg, dryrun
 from salmon.containment import is_within
+from salmon.errors import UploadError
 
 # One hidden directory per parent with one file per converted folder: never inside the album, never shared by writers.
 REGISTRY_DIR = ".salmon-conversions"
@@ -303,6 +305,34 @@ class PlacedRecord:
         # Only one there: removing none fails where the record folder can't be made, which is what stopped the write.
         if self._writing and os.path.lexists(_sidecar(self._dest)):
             _remove_record(self._dest)
+
+
+@contextlib.contextmanager
+def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator[None]:
+    """Make folder for the block to fill, and remove it when the block fails or is cancelled: left half written, it
+    would stop the next tracker's conversion (#1097). folder is in made from its creation until it is removed here.
+
+    Raises:
+        UploadError: folder is there already: another salmon web job, say, is writing the same output.
+    """
+    try:
+        os.makedirs(folder)  # Exclusive: only a folder made here is this block's to remove.
+    except FileExistsError:
+        raise UploadError(f"Not overwriting existing folder {folder}.") from None
+    if made is not None:
+        made.add(folder)
+    try:
+        yield
+    except BaseException:
+        try:
+            if os.path.isdir(folder):
+                shutil.rmtree(folder)
+        except OSError as error:
+            click.secho(f"{folder} is incomplete and was not removed ({error}). Remove it yourself.", fg="yellow")
+        else:
+            if made is not None:
+                made.discard(folder)  # The name is free: another job's folder there is not this run's to remove.
+        raise
 
 
 def forget_conversion(folder: str) -> None:
