@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
@@ -307,6 +308,40 @@ class PlacedRecord:
             _remove_record(self._dest)
 
 
+# Folders removed_if_unfinished is filling. salmon web runs each job in a thread of its own, hence the lock.
+_being_written: set[str] = set()
+_being_written_lock = threading.Lock()
+
+
+def refuse_if_being_written(folder: str) -> None:
+    """Refuse a folder a conversion is still writing: that one removes it when it fails, and would then remove
+    whatever had been put in its place.
+
+    Raises:
+        UploadError: another salmon web job, say, is writing folder.
+    """
+    with _being_written_lock:
+        _refuse_if_being_written(folder)
+
+
+def remove_unless_being_written(folder: str) -> None:
+    """Delete folder, unless refuse_if_being_written refuses it.
+
+    Raises:
+        UploadError: folder is being written.
+    """
+    with _being_written_lock:  # Held over the delete: nothing starts to write it in between.
+        _refuse_if_being_written(folder)
+        shutil.rmtree(folder)
+
+
+def _refuse_if_being_written(folder: str) -> None:
+    for written in _being_written:
+        with contextlib.suppress(OSError):  # Removed just now.
+            if os.path.samefile(written, folder):
+                raise UploadError(f"Not overwriting {folder}: it is still being written.")
+
+
 @contextlib.contextmanager
 def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator[None]:
     """Make folder for the block to fill, and remove it when the block fails or is cancelled: left half written, it
@@ -315,10 +350,12 @@ def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator
     Raises:
         UploadError: folder is there already: another salmon web job, say, is writing the same output.
     """
-    try:
-        os.makedirs(folder)  # Exclusive: only a folder made here is this block's to remove.
-    except FileExistsError:
-        raise UploadError(f"Not overwriting existing folder {folder}.") from None
+    with _being_written_lock:
+        try:
+            os.makedirs(folder)  # Exclusive: only a folder made here is this block's to remove.
+        except FileExistsError:
+            raise UploadError(f"Not overwriting existing folder {folder}.") from None
+        _being_written.add(folder)
     if made is not None:
         made.add(folder)
     try:
@@ -333,6 +370,9 @@ def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator
             if made is not None:
                 made.discard(folder)  # The name is free: another job's folder there is not this run's to remove.
         raise
+    finally:
+        with _being_written_lock:
+            _being_written.discard(folder)
 
 
 def forget_conversion(folder: str) -> None:

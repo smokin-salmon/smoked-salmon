@@ -27,6 +27,8 @@ from salmon.converter.conversions import (
     missing_files,
     record_conversion,
     recorded_files,
+    refuse_if_being_written,
+    remove_unless_being_written,
     removed_if_unfinished,
     source_fingerprints,
     source_of,
@@ -593,6 +595,7 @@ async def transcode_folder(
     if (reason := overlap(new_path, *held)) is not None:
         raise UploadError(f"Not transcoding into {new_path}: {reason}.")
     if os.path.isdir(new_path):
+        refuse_if_being_written(new_path)  # Before the question: there is nothing to choose.
         if not items:
             raise UploadError(f"Refusing to overwrite {new_path}: no expected MP3 output was computed.")
         # Not salmon's transcode of this album as far as it can tell, such as an upload made with another file
@@ -617,7 +620,7 @@ async def transcode_folder(
             f"{new_path} exists but appears incomplete, re-transcoding...",
             fg="yellow",
         )
-        shutil.rmtree(new_path)
+        remove_unless_being_written(new_path)
 
     with removed_if_unfinished(new_path, made):
         _copy_extra_files(path, new_path, essential_only=essential_only, files=files)
