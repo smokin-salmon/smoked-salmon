@@ -188,6 +188,10 @@ def _run(
     async def upload_spectrals(*_args: Any, **_kwargs: Any) -> None:
         seen.append(("image", "spectrals"))
 
+    async def lossy_comment(*_args: Any, **_kwargs: Any) -> str:
+        seen.append(("lossy comment",))
+        return "Lossy"
+
     monkeypatch.setattr(BaseGazelleApi, "_request", request)
     monkeypatch.setattr(cover_upload, "upload_cover", upload_cover)
     monkeypatch.setattr(spectrals, "upload_spectrals", upload_spectrals)
@@ -200,6 +204,7 @@ def _run(
         classes={"RED": RedApi, "OPS": OpsApi, "DIC": DICApi},
         review_metadata_with_ai=reviewed,
         tag_files=tag_files,
+        generate_lossy_approval_comment=lossy_comment,
     )
     output = click.unstyle(run.result.output)
     assert run.result.exception is None or isinstance(run.result.exception, SystemExit), output
@@ -254,6 +259,9 @@ def test_an_unknown_group_year_is_refused_for_a_new_group_before_anything_is_sen
     assert "Uploading torrent" not in run.output[refused:]
     if trackers == ("OPS",):
         assert not [event for event in run.seen if event[0] == "image"]
+        # Nothing can go up: the lossy approval comment is not asked for.
+        assert ("lossy comment",) not in run.seen
     else:
+        assert ("lossy comment",) in run.seen
         assert run.uploads("RED") > 0
         assert ("GET", "torrentgroup") not in run.of("OPS")

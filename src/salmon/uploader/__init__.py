@@ -1015,7 +1015,10 @@ async def _upload_staged(  # noqa: C901
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:
-            if lossy_master:
+            # Not asked when the first tracker gets nothing and no other can follow: nothing would take the comment.
+            if lossy_master and (
+                not first_listed or _another_can_follow(gazelle_site.site_code, flac_group, reachable)
+            ):
                 lossy_comment = await generate_lossy_approval_comment(source_url, list(track_data.keys()))
                 click.echo()
 
