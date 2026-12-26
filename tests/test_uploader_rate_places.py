@@ -89,6 +89,9 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # What they were taken to is their own, and what was not done says nothing of a source.
         ("Downsampled from 352.8 kHz to 176.4 kHz", "Artist - Album [24-176]", "", "upper", 176400),
         ("Resampled to 24/192 with SoX", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Resampled to 192 kHz", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Resampled to 192000 Hz", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Downsampled to 176.400 Hz", "Artist - Album [24-176]", "", "upper", 176400),
         ("Downsampled with SoX 14.4 to 24bit 192kHz", "Artist - Album [24-192]", "", "upper", 192000),
         ("No resampling", "Artist - Album [24-192]", "", "upper", 192000),
         ("Not downsampled or resampled.", "Artist - Album [24-192]", "", "upper", 192000),
@@ -212,11 +215,40 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("Files: 192k", "Artist - Album [24-96]", "", None, None),
         ("", "Artist - Album [24-192] 96k_FLAC", "", None, None),
         ("", "Artist - Album [24-192]", "96k", None, None),
+        # So is one before its depth, or run into it, and a bare one that ends what is said of the output or the files.
+        ("96/24", "Artist - Album [24-192]", "", None, None),
+        ("Files: 88.2/24", "Artist - Album [24-192]", "", None, None),
+        ("", "Artist - Album [24-192] WEB-FLAC-96-24", "", None, None),
+        ("FLAC 2496", "Artist - Album [24-192]", "", None, None),
+        ("", "Artist - Album [24-96]", "FLAC 24192", None, None),
+        ("Output: 192", "Artist - Album [24-96]", "", None, None),
+        ("Output 192, dithered", "Artist - Album [24-96]", "", None, None),
+        ("Output:192", "Artist - Album [24-96]", "", None, None),
+        ("Sample rate:96", "Artist - Album [24-192]", "", None, None),
+        ("These files are at 192.", "Artist - Album [24-96]", "", None, None),
+        ("Sample rate: 96", "Artist - Album [24-192]", "", None, None),
+        ("Bit depth: 24\nSampling frequency: 96", "Artist - Album [24-192]", "", None, None),
+        ("24/192 > Audition @ 96 > FLAC", "Artist - Album", "", None, None),
+        ("24/192 -> Audition @96 -> FLAC", "Artist - Album", "", None, None),
+        ("24/192 \u2192 Audition @ 96 \u2192 FLAC", "Artist - Album", "", None, None),
+        ("24/192 in, RX @ 96", "Artist - Album", "", None, None),
+        ("Upsampled at 192, then tagged", "Artist - Album [24-96]", "", None, None),
+        ("24/&#000000049;92", "Artist - Album [24-96]", "", None, None),
         # An MP3's bitrate written so does too, the safe side; not one in kbps, nor any number before a k.
         ("MP3s made at 192k", "Artist - Album [24-96]", "", None, None),
         ("MP3s made at 192 kbps, to 192kb/s", "Artist - Album [24-96]", "", "lower", 96000),
         ("Played by 48 kids", "Artist - Album [24-192]", "", "upper", 192000),
-        # Nor any number after "to" or ">", or in a size.
+        # Nor any number after "to" or ">", in a size, a date or a longer number, or that says how many.
+        ("Recorded 12/96/24, 1996/24", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Catalogue 24480, 12496, 24961", "Artist - Album [24-192]", "", "upper", 192000),
+        ("2496 kbps, 2496kb/s, 2496 MB, 2496 bytes", "Artist - Album [24-192]", "", "upper", 192000),
+        ("CRC 3F2496AB, C2496, 2496E, peak 0.2496, 2496.5", "Artist - Album [24-192]", "", "upper", 192000),
+        ("", "Artist - Live @ 48 Main Street [24-192]", "", "upper", 192000),
+        ("Started 12:48, ended 13:44.", "Artist - Album [24-192]", "", "upper", 192000),
+        ("The files are 48 minutes long, the release is 96 pages", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Preamp output 48 V", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Live at 48 Main Street, room 44, seat 96.", "Artist - Album [24-192]", "", "upper", 192000),
+        ("", "Various - Now 96 [24-192]", "", "upper", 192000),
         ("", "Artist - Road to 48th Street [24-192]", "", "upper", 192000),
         ("", "Artist - Recordings 1936 to 44 [24-192]", "", "upper", 192000),
         ("24bit/192kHz, noise floor down to 96 dB", "Artist - Album", "", "upper", 192000),
@@ -358,6 +390,9 @@ def test_salmons_line_on_a_24_96_stands_under_a_note_of_its_capture(note: str) -
         "192000 Hz output",
         "Output: 192k",
         "Output:  192-kHz",
+        "Output: 192",
+        "Output:192",
+        "These files are 192",
         "Upsampled  to 192",
     ],
 )
@@ -397,7 +432,7 @@ def test_salmons_line_quoted_twice_with_two_rates_decides_nothing() -> None:
 # Every way a rate is written, whichever of them may decide.
 _MENTIONS = (
     *("{0} kHz", "{0}kHz", "24/{0}", "24-{0}", "24bit {0}kHz", "24 bit {0} kHz"),
-    *("32/{0}", "16/{0}", "{0}khz/24bit", "{0}k", "{0} k", "{0}-kHz"),
+    *("32/{0}", "16/{0}", "{0}khz/24bit", "{0}k", "{0} k", "{0}-kHz", "{0}/24", "{0}-24"),
 )
 _LOWER, _UPPER = ("44.1", "48", "88.2", "96"), ("176.4", "192")
 _WORDS = ("Vinyl", "rip", "Technics", "FLAC", "side A", "->", "ADC", "at", "(2020)", "\n", "[b]", "[/b]")

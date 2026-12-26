@@ -140,11 +140,14 @@ _DEPTH_THEN_RATE = re.compile(
 _RATE_THEN_DEPTH = re.compile(rf"(?<![\d.,]){_RATE}{_UNIT}{_SEPARATOR}(?P<depth>16|24|32){_BIT}(?!\d)", re.IGNORECASE)
 # "96 kHz", "96-kHz", "96k", "96 k"; not "48 kids".
 _RATE_ALONE = re.compile(rf"(?<![\d.,]){_RATE}(?:k|[\s{_DASH}-]khz|[ {_DASH}-]k(?![a-z]))", re.IGNORECASE)
-# With no unit, the next step of a lineage: "24/192 > 96"; not "SNR > 96 dB". After "to", only where the words before
-# speak of a conversion (_mentions): "Downsampled to 96", not "limited to 96 copies".
+# With no unit, the next step of a lineage: "24/192 > 96"; not "SNR > 96 dB". After "to" or "at", only
+# where the words before speak of a conversion (_mentions): "Downsampled to 96", not "limited to 96 copies".
 _BARE_RATE = rf"{_RATE}(?![a-z]|\s?%|\s?(?:db|[mg]i?b)\b)"
 _RATE_AFTER_AN_ARROW = re.compile(rf"(?:(?<=[>\u2192])|(?<=[>\u2192]\s)){_BARE_RATE}", re.IGNORECASE)
-_RATE_AFTER_TO = re.compile(rf"(?<=\bto\s){_BARE_RATE}", re.IGNORECASE)
+_RATE_AFTER_TO = re.compile(rf"(?<=\b(?:to|at)\s){_BARE_RATE}", re.IGNORECASE)
+# Nothing after it that it could be a number of, where what is before leads to a rate: "Output: 96", "Sample rate: 96",
+# "Audition @ 96 > FLAC".
+_RATE_AT_THE_END = re.compile(rf"(?<![\d.,/-]){_RATE}(?=\s?(?:$|[.,;)\]>\u2192]|[-=]+>))", re.MULTILINE)
 # "96000", "96.000", and with its unit "96 000 Hz": without one that is any count, or part of a longer number.
 _RATE_IN_HZ = re.compile(
     r"(?<![\d.,])((?:44[.,\s]?1|48[.,\s]?0|88[.,\s]?2|96[.,\s]?0|176[.,\s]?4|192[.,\s]?0)00)(?!\d)"
@@ -153,6 +156,11 @@ _RATE_IN_HZ = re.compile(
 )
 # A pair of numbers that may name a rate: enough to doubt another, where a date or a track range is let through.
 _LOOSE_PAIR = re.compile(rf"(?<!\d)(?:16|24|32)[-{_DASH}/_]{_RATE}", re.IGNORECASE)
+_LOOSE_PAIR_REVERSED = re.compile(rf"(?<![\d.,])(?<!\d[/.-]){_RATE}[-{_DASH}/_](?:16|24|32)(?!\d)")
+# "FLAC 2496"; not "2496 kbps", nor in a checksum.
+_RUN_TOGETHER = re.compile(
+    r"(?<![a-z\d.,])24(?P<rate>96|176|192)(?![a-z\d]|[.,]\d|\s?(?:kb|[mg]i?b\b|bytes))", re.IGNORECASE
+)
 
 # What a description says when the rate it names may be that of what the torrent was made from.
 _SPEAKS_OF_A_SOURCE = re.compile(
@@ -190,7 +198,7 @@ _SOURCE_LABEL = re.compile(r"\bsources?\s*:(?!.*(?:(?<!\breel[\s-])\bto\b|\w\s*:
 _CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
 # Said in a description, that the files were taken down from a higher rate (_may_be_from_before); not "Resampled to
 # 24/192", which is theirs, nor "Converted from 24-bit WAV".
-_HIGHER_RATE = r"(?:(?:24|32)[^\d\n]{1,6})?(?:176|192)(?!\d)"
+_HIGHER_RATE = r"(?:(?:24|32)[^\d\n]{1,6})?(?:176(?:400)?|192(?:000)?)(?!\d)"
 _TAKEN_DOWN = re.compile(
     rf"\b(?:(?:down|re)-?\s?sampl|down-?\s?conver)(?!(?:[^.,;\n]|[.,](?=\d)){{0,60}}(?<!\bup)\sto\s{_HIGHER_RATE})"
     rf"|\bconver(?:ted|sion)\s(?:from|of)\s(?:(?:the|an?|original)\s)*{_HIGHER_RATE}",
@@ -202,11 +210,18 @@ _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
 
 # In a description, what says right beside a rate that it is the files': "Output: 192 kHz", "Upsampled to 192 kHz",
 # "These files are at 192 kHz"; not "The source files are 192 kHz", nor "ADC output captured at 192 kHz".
+_SAID_OF_THE_FILES = (
+    r"\boutput(?:\s(?:format|(?:sample\s)?rate))?"
+    r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are)"
+)
+_UP_TO_THE_RATE = (
+    r"[\s:]{0,4}(?:(?:is|are|at|in)\s)?(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$"
+)
 _LEADS_TO_THE_FILES_RATE = re.compile(
-    r"(?:\boutput(?:\s(?:format|(?:sample\s)?rate))?|\bnow|(?<!\bup\s)\bto"
-    r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are))"
-    r"[\s:]{0,4}(?:(?:is|are|at|in)\s)?(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$",
-    re.IGNORECASE,
+    rf"(?:{_SAID_OF_THE_FILES}|\bnow|(?<!\bup\s)\bto){_UP_TO_THE_RATE}", re.IGNORECASE
+)
+_LEADS_TO_A_BARE_RATE = re.compile(
+    rf"(?:{_SAID_OF_THE_FILES}|\bsampl(?:e|ing)[\s-]?(?:rate|frequency)|@){_UP_TO_THE_RATE}", re.IGNORECASE
 )
 _ENDS_THE_FILES_RATE = re.compile(r"^\s?(?:hz\s)?output\b", re.IGNORECASE)
 # More than such words take: a description can be long, and is searched once for each rate in it.
@@ -223,8 +238,7 @@ _IMAGE = re.compile(r"\[img[^][]*\](?:(?!\[img).)*?\[/img\]", re.IGNORECASE | re
 _BBCODE = re.compile(r"\[/?[a-z*]+(?:=[^\]]*)?\]", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+", re.IGNORECASE)
 _BLANKS = re.compile(r"\s+")
-# A numeric entity past any character's. html.unescape raises on one with more digits than Python makes a number of.
-_NO_CHARACTER = re.compile(r"&#\d{9,};?")
+_NUMERIC_ENTITY = re.compile(r"&#(\d+);?")
 # A folder name and an edition title are together shorter than this. Their patterns read the whole line for each rate.
 _LONGEST_NAMES = 1000
 
@@ -235,6 +249,13 @@ _SALMON_LINE = re.compile(rf"^ ?(?:Encode Specifics: )?24 bit ({_KHZ}(?: / {_KHZ
 _SALMON_TRACK = re.compile(rf"\(\d+:\d\d\)(?: \[[\d.]+kbps\])? \[\d+ bit / ({_KHZ}) kHz\]$", re.MULTILINE)
 
 
+def _short_entity(entity: re.Match[str]) -> str:
+    """A numeric entity without its padding, or a space for one past any character's: html.unescape raises on one with
+    more digits than Python makes a number of."""
+    digits = entity[1].lstrip("0") or "0"
+    return f"&#{digits};" if len(digits) < 9 else " "
+
+
 def _plain(text: Any) -> str:
     """A text of the site's without its HTML entities, BBCode, images and links; "" for one that is no text.
 
@@ -243,7 +264,7 @@ def _plain(text: Any) -> str:
     """
     if not isinstance(text, str):
         return ""
-    text = _IMAGE.sub("", html.unescape(_NO_CHARACTER.sub(" ", text)))
+    text = _IMAGE.sub("", html.unescape(_NUMERIC_ENTITY.sub(_short_entity, text)))
     # No tag ends after the last bracket, and each left open there would be read to the end of the text.
     tags_end = text.rfind("]") + 1
     text = _URL.sub(" ", _BBCODE.sub("", text[:tags_end]) + text[tags_end:])
@@ -371,9 +392,10 @@ def _own_rates(text: str, *, in_name: bool) -> Iterator[tuple[int, re.Match[str]
 
 def _mentions(text: str) -> Iterator[tuple[int, re.Match[str]]]:
     """Every rate a text may name, its source's or the audio's reach included, and where."""
-    for pattern in (_RATE_ALONE, _RATE_AFTER_AN_ARROW, _LOOSE_PAIR):
+    for pattern in (_RATE_ALONE, _RATE_AFTER_AN_ARROW, _LOOSE_PAIR, _LOOSE_PAIR_REVERSED, _RUN_TOGETHER):
         yield from ((_hz(match["rate"]), match) for match in pattern.finditer(text))
-    yield from ((_hz(m["rate"]), m) for m in _RATE_AFTER_TO.finditer(text) if _CONVERTED.search(_beside(m)[0]))
+    for pattern, lead in ((_RATE_AFTER_TO, _CONVERTED), (_RATE_AT_THE_END, _LEADS_TO_A_BARE_RATE)):
+        yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if lead.search(_beside(m)[0]))
     for pattern in (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH):
         yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if m["bit"] or m["unit"])
     yield from ((int(re.sub(r"\D", "", match[1])), match) for match in _RATE_IN_HZ.finditer(text))
