@@ -55,7 +55,7 @@ def mp3_decode(tmp_path, samples, bit_rate, name=None):
         # Stereo: LAME picks its lowpass from the bitrate per channel, and a mono file gets twice the stereo one.
         stream = out.add_stream("libmp3lame", rate=RATE, layout="stereo")
         assert isinstance(stream, av.audio.stream.AudioStream)
-        stream.bit_rate = bit_rate
+        stream.codec_context.bit_rate = bit_rate
         for start in range(0, len(pcm), 4096):
             chunk = pcm[start : start + 4096]
             frame = av.AudioFrame.from_ndarray(np.stack([chunk, chunk]), format="s16p", layout="stereo")
