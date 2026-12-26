@@ -319,6 +319,42 @@ def test_a_folder_another_job_is_writing_is_not_offered_for_deletion(monkeypatch
     assert _files_in(out) == ["01. one.mp3", "02. two.mp3"]
 
 
+def test_a_folder_another_job_is_writing_is_not_reused_however_complete(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    encoded = _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+
+    with conversions.removed_if_unfinished(str(out)):
+        _write_mp3(out / "01. one.mp3")
+        _write_mp3(out / "02. two.mp3")
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+
+    assert _transcode(album, tmp_path) == out  # Theirs has finished: reused.
+    assert encoded == []
+
+
+def test_a_transcode_another_job_finishes_during_the_question_is_kept(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    encoded = _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    out.mkdir()
+
+    def finished_then_yes(_text: str, **_kwargs: Any) -> bool:
+        out.rmdir()
+        with conversions.removed_if_unfinished(str(out)):
+            _write_mp3(out / "01. one.mp3")
+            _write_mp3(out / "02. two.mp3")
+            (out / "theirs").touch()
+        return True
+
+    monkeypatch.setattr(click, "confirm", finished_then_yes)
+
+    assert _transcode(album, tmp_path) == out
+    assert (out / "theirs").exists()
+    assert encoded == []
+
+
 def test_a_folder_another_job_takes_during_the_question_is_not_deleted(monkeypatch, tmp_path) -> None:
     album = _album(tmp_path)
     _fake_lame(monkeypatch)

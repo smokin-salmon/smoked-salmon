@@ -309,7 +309,8 @@ class PlacedRecord:
 
 
 # Folders removed_if_unfinished is filling. salmon web runs each job in a thread of its own, hence the lock.
-_being_written: set[str] = set()
+# A list, one entry per writer: a failing one frees the name before taking its entry off, and another may take it.
+_being_written: list[str] = []
 _being_written_lock = threading.Lock()
 
 
@@ -355,7 +356,7 @@ def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator
             os.makedirs(folder)  # Exclusive: only a folder made here is this block's to remove.
         except FileExistsError:
             raise UploadError(f"Not overwriting existing folder {folder}.") from None
-        _being_written.add(folder)
+        _being_written.append(folder)
     if made is not None:
         made.add(folder)
     try:
@@ -372,7 +373,7 @@ def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator
         raise
     finally:
         with _being_written_lock:
-            _being_written.discard(folder)
+            _being_written.remove(folder)
 
 
 def forget_conversion(folder: str) -> None:

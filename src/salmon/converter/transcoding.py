@@ -588,14 +588,13 @@ async def transcode_folder(
     items = _collect_transcode_items(path, new_path)
     _validate_channel_count(items)
 
-    if os.path.isdir(new_path) and _is_finished_transcode(path, new_path, bitrate):
+    if _can_reuse(path, new_path, bitrate):
         click.secho(f"{new_path} already exists.", fg="yellow")
         return new_path
     # Before the question below: whatever the answer, a folder the run keeps is never deleted or written into.
     if (reason := overlap(new_path, *held)) is not None:
         raise UploadError(f"Not transcoding into {new_path}: {reason}.")
     if os.path.isdir(new_path):
-        refuse_if_being_written(new_path)  # Before the question: there is nothing to choose.
         if not items:
             raise UploadError(f"Refusing to overwrite {new_path}: no expected MP3 output was computed.")
         # Not salmon's transcode of this album as far as it can tell, such as an upload made with another file
@@ -616,6 +615,10 @@ async def transcode_folder(
             raise UploadError(f"Not overwriting existing folder {new_path}.")
         # A Ctrl-C, or salmon web's Cancel, at the question takes effect here, before the delete.
         await anyio.lowlevel.checkpoint()
+        # Another job may have finished its own transcode here while the question waited: that one is kept.
+        if _can_reuse(path, new_path, bitrate):
+            click.secho(f"{new_path} already exists.", fg="yellow")
+            return new_path
         click.secho(
             f"{new_path} exists but appears incomplete, re-transcoding...",
             fg="yellow",
@@ -639,6 +642,19 @@ async def transcode_folder(
             source_fingerprints={name: fingerprints.get(name, "") for name in files},
         )
     return new_path
+
+
+def _can_reuse(path: str, new_path: str, bitrate: Bitrate) -> bool:
+    """Whether new_path is there, holding this transcode of path, complete.
+
+    Raises:
+        UploadError: new_path is still being written, however complete it looks: that job removes it if it fails.
+            Or _is_finished_transcode refuses it.
+    """
+    if not os.path.isdir(new_path):
+        return False
+    refuse_if_being_written(new_path)
+    return _is_finished_transcode(path, new_path, bitrate)
 
 
 def _is_finished_transcode(path: str, new_path: str, bitrate: Bitrate) -> bool:
