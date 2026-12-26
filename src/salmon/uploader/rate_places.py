@@ -209,20 +209,24 @@ _NOT_DONE = re.compile(r"\b(?:no|not|never|without|non)[\s-](?:(?:any|been|\w+\s
 _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
 
 # In a description, what says right beside a rate that it is the files': "Output: 192 kHz", "Upsampled to 192 kHz",
-# "These files are at 192 kHz"; not "The source files are 192 kHz", nor "ADC output captured at 192 kHz".
+# "These files are at 192 kHz", "Sample rate: 192 kHz"; not "The source files are 192 kHz", nor "ADC output captured at
+# 192 kHz".
+_SAMPLE_RATE = r"sampl(?:e|ing)[\s-]?(?:rate|frequency)"
 _SAID_OF_THE_FILES = (
     r"\boutput(?:\s(?:format|(?:sample\s)?rate))?"
     r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are)"
+)
+# A label that starts a line or a sentence; not "ADC sample rate:", which is the capture's.
+_LABELS_THE_FILES_RATE = (
+    rf"(?:^[\s*\u2022{_DASH}-]{{0,3}}|\.\s)(?:the\s)?(?:{_SAMPLE_RATE}|format|resolution)(?:[\s:]{{1,3}}flac,?)?"
 )
 _UP_TO_THE_RATE = (
     r"[\s:]{0,4}(?:(?:is|are|at|in)\s)?(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$"
 )
 _LEADS_TO_THE_FILES_RATE = re.compile(
-    rf"(?:{_SAID_OF_THE_FILES}|\bnow|(?<!\bup\s)\bto){_UP_TO_THE_RATE}", re.IGNORECASE
+    rf"(?:{_SAID_OF_THE_FILES}|{_LABELS_THE_FILES_RATE}|\bnow|(?<!\bup\s)\bto){_UP_TO_THE_RATE}", re.IGNORECASE
 )
-_LEADS_TO_A_BARE_RATE = re.compile(
-    rf"(?:{_SAID_OF_THE_FILES}|\bsampl(?:e|ing)[\s-]?(?:rate|frequency)|@){_UP_TO_THE_RATE}", re.IGNORECASE
-)
+_LEADS_TO_A_BARE_RATE = re.compile(rf"(?:{_SAID_OF_THE_FILES}|\b{_SAMPLE_RATE}|@){_UP_TO_THE_RATE}", re.IGNORECASE)
 _ENDS_THE_FILES_RATE = re.compile(r"^\s?(?:hz\s)?output\b", re.IGNORECASE)
 # More than such words take: a description can be long, and is searched once for each rate in it.
 _BESIDE = 80
