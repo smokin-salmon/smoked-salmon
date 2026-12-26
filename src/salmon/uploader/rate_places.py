@@ -173,8 +173,23 @@ _JUST_BEFORE_A_SOURCES_RATE = re.compile(rf"(?:\bfrom|{_CONVERSION}\s+of|\bsourc
 _JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
     rf"(?:{_MADE}\s+from|{_CONVERSION}\s+of|\bsources?\s*:){_FILLERS}", re.IGNORECASE
 )
+# In an edition title, "Source: WEB" up to the rate: not past a new label ("Format:"), an arrow or "to" ("reel to reel"
+# aside).
+_SOURCE_LABEL = re.compile(r"\bsources?\s*:(?!.*(?:(?<!\breel[\s-])\bto\b|\w\s*:|[>\u2192]))", re.IGNORECASE)
 _CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
 _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
+
+# In a description, what says right beside a rate that it is the files': "Output: 192 kHz", "Upsampled to 192 kHz",
+# "These files are at 192 kHz"; not "The source files are 192 kHz", nor "ADC output captured at 192 kHz".
+_LEADS_TO_THE_FILES_RATE = re.compile(
+    r"(?:\boutput(?:\s(?:format|(?:sample\s)?rate))?|\bnow|(?<!\bup\s)\bto"
+    r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are))"
+    r"[\s:]{0,4}(?:(?:is|are|at|in)\s)?(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$",
+    re.IGNORECASE,
+)
+_ENDS_THE_FILES_RATE = re.compile(r"^\s?(?:hz\s)?output\b", re.IGNORECASE)
+# More than those words take: a description can be long, and is searched once for each rate in it.
+_BESIDE = 80
 
 # In a name, the part that gives the format: "[WEB FLAC 24-96]", "[24-96]", "WEB FLAC 24-96"; not "Nos. 24-48".
 _FORMAT_WORD = r"(?:flac|web|vinyl|lp|cassette|tape|sacd|dvd|dvd-?a|blu-?ray|hi-?res|lossless)"
@@ -243,13 +258,17 @@ def _is_a_sources(match: re.Match[str]) -> bool:
     """Whether the words that lead to a rate in a name say it is a source's: those before it, or, when it starts a
     bracket, right before that ("Resampled from (24bit/96kHz)", not "Converted from vinyl [24-96]")."""
     before, _after, bracketed = _around(match)
-    if bracketed and not before.strip():
-        line, _rest = _line_around(match)
-        return bool(_JUST_BEFORE_A_SOURCES_BRACKET.search(line.rstrip()[:-1]))
+    starts_a_bracket = bracketed and not before.strip()
+    if starts_a_bracket:
+        before = _line_around(match)[0].rstrip()[:-1]
     if "\n" in match.string[: match.start()]:
         # In the edition title (read_place puts it under the folder name) a bracket is part of what is said, as in
         # "Resampled from WEB (2020) 24/96". In the folder name, the year's or the format's ends the album's title.
         before = _without_brackets(before)
+        if _SOURCE_LABEL.search(before) or _CONVERSION_FROM.search(before):
+            return True
+    if starts_a_bracket:
+        return bool(_JUST_BEFORE_A_SOURCES_BRACKET.search(before))
     return bool(_JUST_BEFORE_A_SOURCES_RATE.search(before) or _CONVERSION_FROM.search(before))
 
 
@@ -299,12 +318,23 @@ def _own_rates(text: str, *, in_name: bool) -> Iterator[tuple[int, re.Match[str]
                 yield _hz(match["rate"]), match
 
 
+def _mentions(text: str) -> Iterator[tuple[int, re.Match[str]]]:
+    """Every rate a text may name, its source's or the audio's reach included, and where."""
+    for pattern in (_RATE_ALONE, _LOOSE_PAIR):
+        yield from ((_hz(match["rate"]), match) for match in pattern.finditer(text))
+    for pattern in (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH):
+        yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if m["bit"] or m["unit"])
+    yield from ((int(re.sub(r"\D", "", match[1])), match) for match in _RATE_IN_HZ.finditer(text))
+
+
 def _named_rates(text: str) -> set[int]:
-    """Every rate a text may name, its source's or the audio's reach included."""
-    pairs = (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH)
-    named = {_hz(match["rate"]) for pattern in (_RATE_ALONE, _LOOSE_PAIR) for match in pattern.finditer(text)}
-    named |= {_hz(m["rate"]) for pattern in pairs for m in pattern.finditer(text) if m["bit"] or m["unit"]}
-    return named | {int(re.sub(r"\D", "", match[1])) for match in _RATE_IN_HZ.finditer(text)}
+    return {rate for rate, _match in _mentions(text)}
+
+
+def _is_the_files(match: re.Match[str]) -> bool:
+    """Whether a description says, right beside a rate, that it is that of the torrent's files."""
+    before, after = _line_around(match)
+    return bool(_LEADS_TO_THE_FILES_RATE.search(before[-_BESIDE:]) or _ENDS_THE_FILES_RATE.search(after[:_BESIDE]))
 
 
 def _salmons_rate(description: str) -> int | None:
@@ -339,10 +369,9 @@ def read_place(torrent: Mapping[str, Any]) -> Reading:
     if (rate := _salmons_rate(description)) and (place := place_of_rate(rate)):
         rest = _SALMON_TRACK.sub("", _SALMON_LINE.sub("", description))
         others = {*_named_rates(names), *by_name, *(own for own, _match in _own_rates(rest, in_name=False))}
-        if place == "upper":
-            # A lower rate named in any way may be what this torrent was made at, and the line its source's. The other
-            # way round, a higher rate in the notes above a 24/96's own line is its capture's.
-            others |= _named_rates(rest)
+        # A lower rate named in any way may be what this torrent was made at, and the line its source's. The other way
+        # round, a higher rate in the notes above a 24/96's own line is its capture's, unless they say it is the files'.
+        others |= {other for other, match in _mentions(rest) if place == "upper" or _is_the_files(match)}
         if all(place_of_rate(other) in (None, place) for other in others):
             return Reading(place, rate, f"salmon's description of it says {_listed({rate})} kHz")
     named = {rate for rate in _named_rates(description) | _named_rates(names) if place_of_rate(rate)}

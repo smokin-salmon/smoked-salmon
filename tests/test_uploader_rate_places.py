@@ -127,6 +127,26 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("", "Artist - Album", "Remaster(2020)Resampled from WEB 24bit/96kHz", None, None),
         ("", "Artist - Album", "Resampled(2020)from WEB 24bit/96kHz", None, None),
         ("", "Artist - Album", "Resampled from WEB (2020 (JP)) 24bit/96kHz", None, None),
+        # Anything between "Source:" and the rate is still said of the source.
+        ("", "Artist - Album", "Source: WEB 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Source: Qobuz, 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Source: vinyl rip (24bit/96kHz)", None, None),
+        ("", "Artist - Album", "Source: Reel to reel tape 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Source: reel-to-reel 24bit/96kHz", None, None),
+        ("", "Artist - Album", "Source: vinyl rip (2020) [24bit/96kHz]", None, None),
+        ("", "Artist - Album", "Resampled from WEB (2020) (24bit/96kHz)", None, None),
+        # Not past the bracket it is in, nor when the folder gives the torrent's own.
+        ("", "Artist - Album", "[Source: WEB] 24bit/96kHz", "lower", 96000),
+        ("", "Artist - Album", "[Source: WEB] Remaster (24bit/96kHz)", "lower", 96000),
+        # Nor past a new label, or what it was converted to.
+        ("", "Artist - Album", "Source: WEB, Format: 24bit/96kHz", "lower", 96000),
+        ("", "Artist - Album", "Source: DSD, converted to 24bit/96kHz", "lower", 96000),
+        ("", "Artist - Album", "Source: DSD > 24bit/96kHz", "lower", 96000),
+        # A folder name gives the torrent's own format, and there it may be the album's title.
+        ("", "Artist - Album [Source: Vinyl, FLAC 24-96]", "", "lower", 96000),
+        ("", "Artist - The Source: Remixes [24-96]", "", "lower", 96000),
+        ("", "Artist - Open Source: Live 2020 WEB FLAC 24-96", "", "lower", 96000),
+        ("", "Artist - Album [24-96]", "Source: WEB 24bit/96kHz", "lower", 96000),
         # In a folder name, it ends the album's title.
         ("", "Artist - Conversion of Saint Paul (2020) [WEB] 24bit 96kHz", "", "lower", 96000),
         ("", "Artist - Album - Downsampled from DSD (2020) 24bit 48kHz", "", "lower", 48000),
@@ -225,11 +245,61 @@ def test_salmons_description_of_the_source_quoted_on_another_torrent_decides_not
     assert read_place(_torrent(f"{above}\n\n{source}", folder, title)).place is None
 
 
-@pytest.mark.parametrize("note", ["Captured at 192 kHz", "Lineage: 32bit/192kHz > SoX", "Captured at 192000 Hz"])
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Captured at 192 kHz",
+        "Captured at 192000 Hz",
+        "Lineage: 32bit/192kHz > SoX",
+        "Lineage: Technics SL-1200 > RME ADI-2 > 192 kHz > SoX",
+        "Recorded at 32-bit, 192 kHz",
+        "Downsampled from 192 kHz",
+        "These files are made from a 192 kHz capture.",
+        "32/192kHz transfer, then SoX",
+        "192 kHz 32-bit float recording",
+        "Lineage:\nTechnics SL-1200\nRME ADI-2 192 kHz\nSoX",
+        "Recorded with Audacity 3.2 at 192 kHz",
+        "ADC: RME ADI-2, 192 kHz",
+        "Vinyl rip, 192 kHz > 96 kHz",
+        "Phono preamp output captured at 192 kHz",
+        "Converted to digital at 192 kHz",
+        "ADC: RME ADI-2, up to 192 kHz",
+        "This release is a vinyl rip captured at 192 kHz",
+        "Downsampled to 96 kHz (192 kHz source)",
+        "Downsampled to 24/96 from 192 kHz",
+        "The source files are 192 kHz",
+        "Original files are at 192 kHz",
+        "The other upload is at 192 kHz",
+    ],
+)
 def test_salmons_line_on_a_24_96_stands_under_a_note_of_its_capture(note: str) -> None:
     written = generate_t_description({}, _tracks(96000), False, [], None, None, None, None)
 
     assert read_place(_torrent(f"{note}\n\n{written}"))[:2] == ("lower", 96000)
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Output: 192 kHz",
+        "Resampled to 192 kHz",
+        "These files are at 192000 Hz",
+        "This torrent is at 192 kHz, resampled from the one below",
+        "Captured at 96 kHz, output at 192 kHz",
+        "Upsampled from 44.1 kHz to 192 kHz",
+        "Upsampled with iZotope RX 8.1 to 192 kHz",
+        "Output format: 32bit / 192 kHz",
+        "Output: 24-bit at 192 kHz",
+        "Files are at 192 kHz",
+        "Taken from the CD. Now at 192 kHz",
+        "192 kHz output",
+        "192000 Hz output",
+    ],
+)
+def test_salmons_line_quoted_under_a_higher_rate_of_the_files_decides_nothing(note: str) -> None:
+    source = generate_t_description({}, _tracks(96000), False, [], None, None, None, None)
+
+    assert read_place(_torrent(f"{note}\n\n{source}")).place is None
 
 
 @pytest.mark.parametrize("rate", ["96.0.0", "96.", "1.2.3 / 96", "9" * 400])
