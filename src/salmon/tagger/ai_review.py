@@ -39,8 +39,9 @@ TOP_LEVEL_PATCH_FIELDS = (
     "urls",
 )
 NORMALIZED_METADATA_FIELDS = {"genres", "urls"}
-# The tracker needs these, and nothing downstream validates them, so the model may not clear them.
-REQUIRED_PATCH_FIELDS = frozenset({"title", "group_year"})
+# The model may not clear these: the tracker needs a title and a group year, and a year it did not find is not
+# one the release does not print (#1318).
+REQUIRED_PATCH_FIELDS = frozenset({"title", "group_year", "year"})
 ARTIST_ROLE_VALUES = list(ARTIST_IMPORTANCES)
 ARTIST_SCHEMA = {
     "type": "object",

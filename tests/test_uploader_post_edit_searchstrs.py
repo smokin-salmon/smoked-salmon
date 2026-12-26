@@ -170,7 +170,7 @@ def test_post_review_dupe_checks_use_the_edited_metadata_not_the_pre_review_rls_
         "title": "Old Title",
         "catno": None,
     }
-    metadata = {**rls_data, "title": "New Title", "cover": None}
+    metadata = {**rls_data, "title": "New Title", "cover": None, "year": 2020, "group_year": 2020}
     recorder = Recorder()
     _install(monkeypatch, rls_data, metadata, recorder)
 
@@ -217,7 +217,7 @@ def test_a_caller_supplied_group_id_still_reaches_the_post_review_checks(monkeyp
         "title": "Old Title",
         "catno": None,
     }
-    metadata = {**rls_data, "title": "New Title", "cover": None}
+    metadata = {**rls_data, "title": "New Title", "cover": None, "year": 2020, "group_year": 2020}
     recorder = Recorder()
     _install(monkeypatch, rls_data, metadata, recorder)
     new_searchstrs = generate_dupe_check_searchstrs(metadata["artists"], metadata["title"], metadata["catno"])
@@ -236,7 +236,7 @@ def test_a_caller_supplied_group_id_still_reaches_the_post_review_checks(monkeyp
 def test_the_upload_describes_the_files_by_the_names_the_review_gave_them(monkeypatch: pytest.MonkeyPatch) -> None:
     rls_data = {"format": "FLAC", "encoding": "Lossless", "artists": [("Artist", "main")], "title": "Album"}
     rls_data["catno"] = None
-    metadata = {**rls_data, "cover": None}
+    metadata = {**rls_data, "cover": None, "year": 2020, "group_year": 2020}
     _install(monkeypatch, rls_data, metadata, Recorder())
     info = {"precision": 16, "sample rate": 44100, "duration": 200}
     uploaded: list[dict[str, Any]] = []
