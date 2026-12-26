@@ -250,6 +250,7 @@ def test_a_first_tracker_that_needs_a_year_is_skipped_for_the_next(monkeypatch, 
 def test_an_unknown_group_year_goes_into_an_existing_group(monkeypatch, tmp_path) -> None:
     run = _run(monkeypatch, tmp_path, ("OPS",), (2020, None), args=("--group-id", str(GROUP_ID)))
 
+    assert run.exit_code == 0, run.output
     assert run.uploaded("OPS") > 0, run.output
     assert "needs a year" not in run.output
 
@@ -271,5 +272,6 @@ def test_an_unknown_group_year_is_refused_for_a_new_group_before_anything_is_sen
         assert ("lossy comment",) not in run.seen
     else:
         assert ("lossy comment",) in run.seen
+        assert run.exit_code == 0, run.output
         assert run.uploaded("RED") > 0
         assert ("GET", "torrentgroup") not in run.of("OPS")
