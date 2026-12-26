@@ -308,9 +308,9 @@ class PlacedRecord:
 
 
 @contextlib.contextmanager
-def removed_if_unfinished(folder: str) -> Iterator[None]:
+def removed_if_unfinished(folder: str, made: set[str] | None = None) -> Iterator[None]:
     """Make folder for the block to fill, and remove it when the block fails or is cancelled: left half written, it
-    would stop the next tracker's conversion (#1097).
+    would stop the next tracker's conversion (#1097). folder is in made from its creation until it is removed here.
 
     Raises:
         UploadError: folder is there already: another salmon web job, say, is writing the same output.
@@ -319,14 +319,19 @@ def removed_if_unfinished(folder: str) -> Iterator[None]:
         os.makedirs(folder)  # Exclusive: only a folder made here is this block's to remove.
     except FileExistsError:
         raise UploadError(f"Not overwriting existing folder {folder}.") from None
+    if made is not None:
+        made.add(folder)
     try:
         yield
     except BaseException:
-        if os.path.isdir(folder):
-            try:
+        try:
+            if os.path.isdir(folder):
                 shutil.rmtree(folder)
-            except OSError as error:
-                click.secho(f"{folder} is incomplete and was not removed ({error}). Remove it yourself.", fg="yellow")
+        except OSError as error:
+            click.secho(f"{folder} is incomplete and was not removed ({error}). Remove it yourself.", fg="yellow")
+        else:
+            if made is not None:
+                made.discard(folder)  # The name is free: another job's folder there is not this run's to remove.
         raise
 
 

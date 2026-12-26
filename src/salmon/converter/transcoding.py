@@ -619,9 +619,7 @@ async def transcode_folder(
         )
         shutil.rmtree(new_path)
 
-    with removed_if_unfinished(new_path):
-        if made is not None:
-            made.add(new_path)
+    with removed_if_unfinished(new_path, made):
         _copy_extra_files(path, new_path, essential_only=essential_only, files=files)
         _warn_if_no_cover(new_path, items)
         await _transcode_audio_files(items, bitrate)

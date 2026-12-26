@@ -1,6 +1,5 @@
 """A converted folder remembers where it came from, so uploading it later describes the conversion."""
 
-import contextlib
 import errno
 import json
 import os
@@ -265,49 +264,23 @@ def test_a_conversion_that_stops_half_way_leaves_no_folder(tmp_path, monkeypatch
             module, "_copy_extra_files", lambda _path, new_path, *_a, **_kw: os.makedirs(new_path, exist_ok=True)
         )
 
+    made: set[str] = set()
     for convert in (partial(dc.convert_folder, str(src), 16, 44100), partial(tc.transcode_folder, str(src), "V0")):
         with pytest.raises(type(error)):
-            anyio.run(convert)
+            anyio.run(partial(convert, made=made))
 
     assert not flac.exists() and not mp3.exists()
+    assert made == set()  # A folder made under either name later is not this run's to remove.
 
 
-def test_a_second_job_with_the_same_output_leaves_the_first_ones_folder(tmp_path, monkeypatch) -> None:
-    # Two salmon web jobs, each on its own thread, whose albums give one output name.
-    out = tmp_path / "Album [V0]"
-    _stub_transcode(monkeypatch, out, [SimpleNamespace(src=str(tmp_path / "01.flac"), dst=str(out / "01.mp3"))])
-    monkeypatch.setattr(tc, "_copy_extra_files", lambda *_a, **_kw: None)
+def test_a_folder_that_is_there_already_is_neither_filled_nor_removed(tmp_path) -> None:
+    # Another salmon web job made it after this one looked.
+    (tmp_path / "01.mp3").write_bytes(b"mp3")
 
-    async def decline(*_args, **_kwargs) -> bool:
-        return False
+    with pytest.raises(UploadError, match="Not overwriting"), conversions.removed_if_unfinished(str(tmp_path)):
+        pytest.fail("the block ran")
 
-    monkeypatch.setattr(interaction, "confirm", decline)
-    calls = []
-
-    async def encode(*_args) -> None:
-        calls.append(None)
-        if len(calls) > 1:  # Fails once the first job is done.
-            await anyio.sleep(0.1)
-            raise UploadError("No space left on device")
-        await anyio.sleep(0.01)
-        out.mkdir(exist_ok=True)
-        (out / "01.mp3").write_bytes(b"mp3")
-
-    monkeypatch.setattr(tc, "_transcode_audio_files", encode)
-
-    async def both() -> None:
-        async def convert(name: str) -> None:
-            (tmp_path / name).mkdir()
-            with contextlib.suppress(UploadError):
-                await tc.transcode_folder(str(tmp_path / name), "V0")
-
-        async with anyio.create_task_group() as group:
-            group.start_soon(convert, "First")
-            group.start_soon(convert, "Second")
-
-    anyio.run(both)
-
-    assert (out / "01.mp3").is_file()
+    assert (tmp_path / "01.mp3").read_bytes() == b"mp3"
 
 
 def test_a_mixed_family_folder_records_every_target_rate(tmp_path, monkeypatch) -> None:

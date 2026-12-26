@@ -208,7 +208,7 @@ def _leave_partial_transcode(monkeypatch, album: Path, tmp_path: Path) -> None:
     """A transcode stopped with no chance to tidy up, as when salmon is killed."""
     _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
     with monkeypatch.context() as killed:
-        killed.setattr(transcoding, "removed_if_unfinished", lambda _folder: contextlib.nullcontext())
+        killed.setattr(transcoding, "removed_if_unfinished", lambda *_a: contextlib.nullcontext())
         with pytest.raises(UploadError):
             _transcode(album, tmp_path)
 
