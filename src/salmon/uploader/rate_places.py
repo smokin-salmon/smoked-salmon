@@ -216,15 +216,19 @@ _SAID_OF_THE_FILES = (
     r"\boutput(?:\s(?:format|(?:sample\s)?rate))?"
     r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are)"
 )
-# A label that starts a line or a sentence; not "ADC sample rate:", which is the capture's.
-_LABELS_THE_FILES_RATE = (
-    rf"(?:^[\s*\u2022{_DASH}-]{{0,3}}|\.\s)(?:the\s)?(?:{_SAMPLE_RATE}|format|resolution)(?:[\s:]{{1,3}}flac,?)?"
-)
 _UP_TO_THE_RATE = (
-    r"[\s:]{0,4}(?:(?:is|are|at|in)\s)?(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$"
+    rf"[\s:=|{_DASH}-]{{0,4}}(?:(?:is|are|at|in)\s)?"
+    r"(?:(?:16|24|32)[\s-]?(?:bits?|b)?(?:\sfloat)?\s?[/,@-]?\s?(?:at\s)?)?$"
 )
 _LEADS_TO_THE_FILES_RATE = re.compile(
-    rf"(?:{_SAID_OF_THE_FILES}|{_LABELS_THE_FILES_RATE}|\bnow|(?<!\bup\s)\bto){_UP_TO_THE_RATE}", re.IGNORECASE
+    rf"(?:{_SAID_OF_THE_FILES}|\bnow|(?<!\bup\s)\bto){_UP_TO_THE_RATE}", re.IGNORECASE
+)
+# A label of the files' too, unless its sentence speaks of the capture before it: "ADC: RME ADI-2, sample rate 192 kHz".
+_LABELS_A_RATE = re.compile(
+    rf"\b(?:{_SAMPLE_RATE}|format|resolution)(?:[\s:]{{1,3}}flac,?)?{_UP_TO_THE_RATE}", re.IGNORECASE
+)
+_SPEAKS_OF_THE_CAPTURE = re.compile(
+    r"\b(?:adc|a/d|captur|record|transfer|digiti[sz]|lineage|sources?\b|original)", re.IGNORECASE
 )
 _LEADS_TO_A_BARE_RATE = re.compile(rf"(?:{_SAID_OF_THE_FILES}|\b{_SAMPLE_RATE}|@){_UP_TO_THE_RATE}", re.IGNORECASE)
 _ENDS_THE_FILES_RATE = re.compile(r"^\s?(?:hz\s)?output\b", re.IGNORECASE)
@@ -412,7 +416,9 @@ def _named_rates(text: str) -> set[int]:
 def _is_the_files(match: re.Match[str]) -> bool:
     """Whether a description says, right beside a rate, that it is that of the torrent's files."""
     before, after = _beside(match)
-    return bool(_LEADS_TO_THE_FILES_RATE.search(before) or _ENDS_THE_FILES_RATE.search(after))
+    if _LEADS_TO_THE_FILES_RATE.search(before) or _ENDS_THE_FILES_RATE.search(after):
+        return True
+    return bool(_LABELS_A_RATE.search(before)) and not _SPEAKS_OF_THE_CAPTURE.search(before.rpartition(". ")[2])
 
 
 def _salmons_rate(description: str) -> int | None:
