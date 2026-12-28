@@ -42,6 +42,7 @@ from salmon.tagger.audio_info import bit_rate
 from salmon.tagger.pre_data import construct_artists_li, parse_format, parse_title
 from salmon.tagger.tagfile import TagFile
 from salmon.uploader.dupe_checker import generate_dupe_check_searchstrs, get_search_results
+from salmon.uploader.rate_places import at_rate
 
 # Checked without -t: the trackers whose rules salmon knows.
 DEFAULT_TRACKERS = ("RED", "OPS")
@@ -212,7 +213,7 @@ def _in_torrent_paths(path: str) -> list[str]:
 
 def _release(path: str, audio_info: dict[str, dict[str, Any]], source: str | None) -> dict[str, Any]:
     """The release as salmon up's rls_data would start, from the tags of the files mutagen reads; {} when it reads
-    none. A lossy release's encoding stays None: up asks for it."""
+    none. A lossy release's encoding stays None: up asks for it. With its files' sample rate, for the dupe row."""
     tags = {name: TagFile(os.path.join(path, name)) for name in audio_info}
     if not tags:
         return {}
@@ -226,7 +227,7 @@ def _release(path: str, audio_info: dict[str, dict[str, Any]], source: str | Non
         encoding = "24bit Lossless" if 24 in precisions else "Lossless" if 16 in precisions else None
     elif release_format == "DSD":
         encoding = release_dsd_encoding(audio_info)
-    return {
+    release = {
         "artists": construct_artists_li(tags),
         "title": title,
         "edition_title": edition_title,
@@ -237,6 +238,7 @@ def _release(path: str, audio_info: dict[str, dict[str, Any]], source: str | Non
         "format": release_format,
         "encoding": encoding,
     }
+    return at_rate(release, audio_info)
 
 
 async def _dupe_row(tracker: str, release: dict[str, Any]) -> Row:
@@ -255,7 +257,7 @@ async def _dupe_row(tracker: str, release: dict[str, Any]) -> Row:
     finally:
         await site.close()
     try:
-        return verdicts.dupe_row(tracker, release, results)
+        return verdicts.dupe_row(tracker, release, results, rules=site.TAG_RULES)
     except (AttributeError, KeyError, TypeError) as e:
         # A result that is not a group as a search gives one, such as null or a group whose torrents are not a list.
         return verdicts.dupe_error_row(tracker, f"unexpected answer ({e!r})")

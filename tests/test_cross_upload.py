@@ -74,6 +74,7 @@ from salmon.cross_upload import (
     lossy_label,
     without_tracker_links,
 )
+from salmon.errors import UploadError
 from salmon.release_notification import get_version
 from salmon.trackers import base
 from salmon.trackers.base import LOG_MAX_PAGES, BaseGazelleApi
@@ -2715,17 +2716,20 @@ def test_a_24bit_torrent_dics_form_has_no_sample_rate_for_stops_before_any_reque
     assert run.target.sent == []
 
 
-def test_a_24bit_torrent_to_a_tracker_with_no_fields_of_its_own_has_its_files_read_for_none(monkeypatch, dirs) -> None:
+def test_a_24bit_torrent_to_a_tracker_with_no_fields_of_its_own_goes_up_with_files_it_cannot_read(
+    monkeypatch, dirs
+) -> None:
     album = _album(dirs.downloads / FOLDER, 96000, bits=24)
 
-    def unread(_path: str) -> dict[str, Any]:
-        raise AssertionError("the files were read")
+    # Read only to weigh their sample rate against the group's (#1300): the form has no field for it.
+    def unreadable(_path: str) -> dict[str, Any]:
+        raise UploadError("no audio info")
 
     def prepare(source: FakeTracker, _target: FakeTracker) -> None:
         source.torrents[TORRENT_ID] = _ops_answer(album)
         source.torrents[TORRENT_ID]["torrent"]["encoding"] = "24bit Lossless"
 
-    monkeypatch.setattr(cross_upload_module, "gather_audio_info", unread)
+    monkeypatch.setattr(cross_upload_module, "gather_audio_info", unreadable)
     run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=prepare)
 
     assert run.result.exit_code == 0, run.output

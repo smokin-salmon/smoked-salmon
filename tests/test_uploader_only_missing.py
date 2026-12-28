@@ -32,8 +32,12 @@ WEB_V0 = _torrent(14, fmt="MP3", encoding="V0 (VBR)")
 FULL = ["FLAC Lossless", "MP3 320", "MP3 V0 (VBR)"]
 
 
+# What a search result does not give of a torrent, and its group does.
+_NOT_IN_A_ROW = ("id", "remasterRecordLabel", "description", "filePath", "fileList")
+
+
 def _as_search_row(torrent: dict[str, Any]) -> dict[str, Any]:
-    row = {key: value for key, value in torrent.items() if key not in ("id", "remasterRecordLabel")}
+    row = {key: value for key, value in torrent.items() if key not in _NOT_IN_A_ROW}
     return {**row, "torrentId": torrent["id"]}
 
 
@@ -262,7 +266,7 @@ def test_conversions_filed_under_our_edition_are_weighed_against_it(monkeypatch,
     # (CAT1), which holds the 320.
     cat2_flac = {**WEB_FLAC, "id": 15, "remasterCatalogueNumber": "CAT2"}
 
-    async def pick_cat2(_group: dict[str, Any], _metadata: dict[str, Any], _base_url: str) -> dict[str, Any]:
+    async def pick_cat2(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
         return cat2_flac
 
     async def declined(_site: Any, _source: Any, metadata: dict[str, Any]) -> dict[str, Any]:
