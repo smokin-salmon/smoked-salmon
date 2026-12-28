@@ -9,9 +9,10 @@ import anyio
 import asyncclick as click
 import pytest
 from asyncclick.testing import CliRunner
+from helpers.album_files import write_mp3
 from helpers.uploader_fakes import stub_uploader
 from mutagen.flac import FLAC, Picture
-from mutagen.id3 import PictureType
+from mutagen.id3 import APIC, ID3, PictureType
 from PIL import Image
 
 import salmon.tagger.foldername
@@ -135,9 +136,16 @@ def downloads(monkeypatch, tmp_path) -> Path:
 
 
 def _run_up(
-    monkeypatch, release: Path, remove_source_dir: bool = False, args: tuple[str, ...] = (), **fakes: Any
+    monkeypatch,
+    release: Path,
+    remove_source_dir: bool = False,
+    args: tuple[str, ...] = (),
+    skip_flac: bool = True,
+    **fakes: Any,
 ) -> tuple[Any, FakeSite, list[tuple[str, str]]]:
     """Run `salmon up RELEASE -g 5 --skip-flac-upload` with the real copy, tagging and folder rename.
+
+    `skip_flac=False` leaves the flag out, for a release that is not FLAC.
 
     The seams that need audio tools, a network or a reviewer are stubbed. Returns the result, the fake
     site and the (source folder, output folder) of every transcode. `args` are added to the command
@@ -209,7 +217,8 @@ def _run_up(
     async def run():
         return await CliRunner().invoke(
             salmon.uploader.up,
-            [str(release), "-t", "RED", "-g", "5", "-s", "WEB", "--skip-flac-upload", "-n", "-yyy"]
+            [str(release), "-t", "RED", "-g", "5", "-s", "WEB", "-n", "-yyy"]
+            + (["--skip-flac-upload"] if skip_flac else [])
             + ["--skip-integrity-check", "--skip-up", *args],
             input="y\n",
         )
@@ -320,6 +329,54 @@ def test_oversized_pictures_are_stripped_from_the_copy(
     result, _site, _transcodes = _run_up(monkeypatch, release, args=args, transcode_folder=transcode)
 
     assert result.exit_code == 0, result.output
-    assert ("exceed RED's 1 MiB limit" in result.output) is not ("--scene" in args)
+    assert ("exceed RED's and OPS's 1 MiB limit" in result.output) is not ("--scene" in args)
     assert pictures_when_transcoded == [0 if stripped else 1] * 2
     assert _snapshot(release) == before
+
+
+@pytest.mark.parametrize(("args", "stripped"), [((), True), (("--scene",), False)], ids=["default", "scene"])
+def test_an_uploaded_mp3_loses_its_oversized_picture_unless_it_is_a_scene_release(
+    monkeypatch, tmp_path, downloads, args: tuple[str, ...], stripped: bool
+) -> None:
+    release = tmp_path / "seeding" / "Album"
+    cover_art = APIC(mime="image/jpeg", type=PictureType.COVER_FRONT, data=b"x" * 1024 * 1024)
+    mp3 = write_mp3(release / "01 - one.mp3", cover_art)
+    Image.new("RGB", (1, 1)).save(release / "cover.jpg", "jpeg")
+    before = mp3.read_bytes()
+    pictures_when_uploaded: list[int] = []
+
+    async def upload(*_args: Any, **_kwargs: Any) -> tuple[Any, ...]:
+        # The folder to be seeded, in download_directory: the source beside it may be the first one a search finds.
+        [uploaded] = downloads.rglob("*.mp3")
+        pictures_when_uploaded.append(len(ID3(uploaded).getall("APIC")))
+        return 21, 5, "/t.torrent", b"", "https://tracker.test/t"
+
+    release_data = {
+        "format": "MP3",
+        "encoding": "320",
+        "artists": [("Artist", "main")],
+        "title": "Album",
+        "catno": "CAT1",
+    }
+    metadata = {**release_data, "source": "WEB", "year": 2020, "edition_title": None, "cover": None, "genres": []}
+    metadata["scene"] = "--scene" in args
+
+    result, _site, _transcodes = _run_up(
+        monkeypatch,
+        release,
+        args=args,
+        skip_flac=False,
+        construct_rls_data=_returning_async(release_data),
+        get_metadata=_returning_async((metadata, None)),
+        review_metadata_with_ai=_returning_async(metadata),
+        upload_and_report=upload,
+        check_requests=_returning_async(None),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert pictures_when_uploaded == [0 if stripped else 1]
+    # The source keeps its bytes: the folder rename hardlinks it, and a stripped file replaces the link.
+    assert mp3.read_bytes() == before
+    if not stripped:
+        [uploaded] = downloads.rglob("*.mp3")
+        assert uploaded.read_bytes() == before

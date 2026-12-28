@@ -2,17 +2,19 @@ import contextlib
 import io
 import os
 import re
+import shutil
+import stat
 import uuid
 from collections.abc import Iterable
 from os.path import join
-from typing import IO, NamedTuple, cast
+from typing import IO, NamedTuple, Protocol, cast
 
 import aiohttp
 import asyncclick as click
 import humanfriendly
 from mutagen import MutagenError, PaddingInfo
 from mutagen.flac import FLAC, Picture
-from mutagen.id3 import PictureType
+from mutagen.id3 import ID3, PictureType
 from PIL import Image
 
 from salmon import cfg, interaction
@@ -23,7 +25,7 @@ from salmon.images.files import MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS
 from salmon.proxy import session_kwargs
 from salmon.ssrf import NonPublicAddressError
 
-# RED allows at most 1 MiB of embedded pictures plus padding per file.
+# RED and OPS allow at most 1 MiB of embedded pictures plus padding per file, whatever its format.
 MAX_PICTURES_AND_PADDING = humanfriendly.parse_size("1MiB")
 
 
@@ -162,7 +164,7 @@ async def offer_cover_rename(path: str) -> None:
 
     Does nothing when the folder's cover is a named one, or it has none. A folder that may hold a library album is
     left as it is, without asking. A no leaves the file under its own name, and it is used as it is; an error from
-    the rename is said, and the file is left too. A lone image is not offered while a FLAC has oversized embedded
+    the rename is said, and the file is left too. A lone image is not offered while a file has oversized embedded
     pictures: a cover file named so would stand for them when they are stripped, and a lone image is a guess, so
     the embedded front cover is extracted first, as it is for a folder with no cover file.
 
@@ -403,26 +405,74 @@ def pictures_and_padding_size(audio: FLAC) -> int:
     return padding_size + sum(len(picture.write()) for picture in audio.pictures)
 
 
+class _EmbeddedPicture(Protocol):
+    """What a FLAC's picture and an MP3's APIC frame both have; mutagen's stubs do not say so for APIC."""
+
+    type: int
+    data: bytes
+
+
+def _mp3_tag(path: str) -> ID3 | None:
+    """An MP3's ID3v2 tag, or None if it has none that mutagen reads: such a file is left out, not a failed upload."""
+    try:
+        return ID3(path, load_v1=False)
+    except (MutagenError, OSError):
+        return None
+
+
+def _footer_size(path: str, tag_size: int) -> int:
+    """The bytes of an ID3v2.4 tag's footer, which the tag's size leaves out: 10, or 0 when it has none.
+
+    By the footer's own mark, not the header's flag alone: a flag with no footer behind it would cost audio.
+    """
+    with open(path, "rb") as file:
+        header = file.read(6)
+        file.seek(tag_size)
+        footer = file.read(3)
+    return 10 if header[3] == 4 and header[5] & 0x10 and footer == b"3DI" else 0
+
+
+def _embedded_pictures(path: str) -> list[_EmbeddedPicture]:
+    """The pictures embedded in a FLAC or an MP3."""
+    if path.lower().endswith(".mp3"):
+        tag = _mp3_tag(path)
+        return cast("list[_EmbeddedPicture]", tag.getall("APIC")) if tag else []
+    return cast("list[_EmbeddedPicture]", FLAC(path).pictures)
+
+
+def _counted_size(path: str) -> int:
+    """Get the bytes of a FLAC or an MP3 that count against the 1 MiB limit.
+
+    For an MP3 with a picture that is its whole ID3v2 tag, text included, as a transcode measures it (slightly
+    strict, on purpose). With no picture only the padding counts: a strip could not make its text any smaller.
+    """
+    if not path.lower().endswith(".mp3"):
+        return pictures_and_padding_size(FLAC(path))
+    tag = _mp3_tag(path)
+    if tag is None:
+        return 0
+    return tag.size + _footer_size(path, tag.size) if tag.getall("APIC") else tag._padding
+
+
+def _files_with_pictures(path: str) -> list[str]:
+    """The files of a folder that are checked for embedded pictures, relative to it: its FLACs and MP3s."""
+    return [filename for filename in get_audio_files(path) if filename.lower().endswith((".flac", ".mp3"))]
+
+
 def find_oversized_pictures(path: str) -> dict[str, int]:
-    """Find the FLACs in a folder whose embedded pictures plus padding exceed RED's 1 MiB limit.
+    """Find the FLACs and MP3s in a folder that are over RED's and OPS's 1 MiB limit on pictures plus padding.
 
     Args:
         path: The release folder.
 
     Returns:
-        The size of the pictures plus padding, by file path relative to the folder.
+        The size that counts against the limit (see _counted_size), by file path relative to the folder.
     """
-    oversized = {}
-    for filename in get_audio_files(path):
-        if not filename.lower().endswith(".flac"):
-            continue
-        size = pictures_and_padding_size(FLAC(os.path.join(path, filename)))
-        if size > MAX_PICTURES_AND_PADDING:
-            oversized[filename] = size
-    return oversized
+    sizes = {filename: _counted_size(os.path.join(path, filename)) for filename in _files_with_pictures(path)}
+    return {filename: size for filename, size in sizes.items() if size > MAX_PICTURES_AND_PADDING}
 
 
-def _as_cover_file(picture: Picture) -> tuple[str, bytes] | None:
+def _as_cover_file(picture: Picture | _EmbeddedPicture) -> tuple[str, bytes] | None:
     """Get the extension and bytes to save an embedded picture as a cover file, which must be JPEG or PNG.
 
     JPEG and PNG are kept as they are, whatever MIME type the picture claims; other formats are converted to PNG.
@@ -455,9 +505,15 @@ def _write_whole_file(dest: str, data: bytes) -> None:
     try:
         with open(partial, "wb") as file:
             file.write(data)
+        # A file replaced keeps its mode, where the filesystem lets it be set.
+        with contextlib.suppress(OSError):
+            shutil.copymode(dest, partial)
         os.replace(partial, dest)
     except BaseException:
         # The write's own error is the one to report, not a failed cleanup.
+        with contextlib.suppress(OSError):
+            # Windows removes no read-only file, which a mode copied from a read-only one makes it.
+            os.chmod(partial, stat.S_IREAD | stat.S_IWRITE)
         with contextlib.suppress(OSError):
             os.remove(partial)
         raise
@@ -474,48 +530,87 @@ def _write_cover(path: str, saved: tuple[str, bytes]) -> str:
 
 
 def _save_front_cover(path: str, filenames: Iterable[str]) -> str | None:
-    """Save the first front cover that reads, from whichever of these FLACs holds it, as the folder's cover file."""
+    """Save the first front cover that reads, from whichever of these files holds it, as the folder's cover file."""
     for filename in filenames:
-        for picture in FLAC(os.path.join(path, filename)).pictures:
+        for picture in _embedded_pictures(os.path.join(path, filename)):
             if picture.type == PictureType.COVER_FRONT and (saved := _as_cover_file(picture)) is not None:
                 return _write_cover(path, saved)
     return None
 
 
-def _strip_pictures(path: str, audio: FLAC, cover_file: str | None) -> str | None:
-    """Remove a FLAC's pictures and padding, keeping 8 KiB of padding.
+def _remove_mp3_pictures(path: str) -> None:
+    """Remove every APIC frame of an MP3 and all but 8 KiB of its padding, leaving everything else as it is.
+
+    The tag keeps its version (2.2, which mutagen cannot write, becomes 2.4). Every byte after it, an ID3v1 tag
+    included, is kept: mutagen saves the new tag over a copy of the old one in memory, since saving into the file
+    also rewrites whatever it takes for an ID3v1 tag at its end, audio included. The file is replaced whole, so a
+    write that fails leaves it as it was, and a hardlink to it elsewhere keeps the old bytes.
+    """
+    tag = ID3(path, translate=False, load_v1=False)
+    version = tag.version[1]
+    if version == 2:
+        tag = ID3(path, load_v1=False)
+        version = 4
+    tag.delall("APIC")
+
+    with open(path, "rb") as file:
+        data = file.read()
+    old_tag = io.BytesIO(data[: tag.size])
+    # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
+    tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
+    # The footer goes with the old tag.
+    _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path, tag.size) :])
+
+
+def _remove_flac_pictures(path: str) -> None:
+    """Remove every embedded picture from a FLAC, keeping 8 KiB of padding."""
+    audio = FLAC(path)
+    audio.clear_pictures()
+    audio.save(padding=get_8kib_padding)
+
+
+def _remove_pictures(path: str) -> None:
+    """Remove every embedded picture from a FLAC or an MP3, keeping 8 KiB of padding."""
+    if path.lower().endswith(".mp3"):
+        _remove_mp3_pictures(path)
+    else:
+        _remove_flac_pictures(path)
+
+
+def _strip_pictures(path: str, filename: str, cover_file: str | None) -> tuple[bool, str | None]:
+    """Remove a FLAC's or an MP3's pictures and padding, keeping 8 KiB of padding.
 
     Its artwork is written to the folder first if the folder has no cover file: its front cover, else the first other
-    picture that reads. If none can be saved as a JPEG or PNG file, the FLAC is left as it is, so the only copy of the
+    picture that reads. If none can be saved as a JPEG or PNG file, the file is left as it is, so the only copy of the
     artwork is not lost.
 
     Args:
         path: The release folder.
-        audio: The FLAC to strip.
+        filename: The file to strip, relative to the folder.
         cover_file: The folder's cover file, or None if it has none.
 
     Returns:
-        The folder's cover file afterwards, or None if it still has none.
+        Whether the file was stripped, and the folder's cover file afterwards, or None if it still has none.
     """
+    file_path = os.path.join(path, filename)
     if not cover_file:
         # Front covers first: the first picture that reads is the copy kept.
-        pictures = sorted((p for p in audio.pictures if p.data), key=lambda p: p.type != PictureType.COVER_FRONT)
+        pictures = sorted(
+            (p for p in _embedded_pictures(file_path) if p.data), key=lambda p: p.type != PictureType.COVER_FRONT
+        )
         saved = next((cover for cover in map(_as_cover_file, pictures) if cover is not None), None)
         if pictures and saved is None:
-            click.secho(
-                f"Left {audio.filename} as it is: its artwork could not be read as an image to keep it.", fg="red"
-            )
-            return None
+            click.secho(f"Left {file_path} as it is: its artwork could not be read as an image to keep it.", fg="red")
+            return False, None
         if saved is not None:
             cover_file = _write_cover(path, saved)
 
-    audio.clear_pictures()
-    audio.save(padding=get_8kib_padding)
-    return cover_file
+    _remove_pictures(file_path)
+    return True, cover_file
 
 
 def check_embedded_pictures(path: str) -> None:
-    """Strip the FLACs whose embedded pictures plus padding exceed RED's 1 MiB limit, or only warn about them.
+    """Strip the FLACs and MP3s over RED's and OPS's 1 MiB limit on pictures plus padding, or only warn about them.
 
     Stripping removes every embedded picture and all but 8 KiB of padding, keeping the artwork (the front cover
     first) as the folder's cover file if it has none. A cover file that is not a readable image is no copy of the
@@ -528,7 +623,7 @@ def check_embedded_pictures(path: str) -> None:
     if not oversized:
         return
     click.secho(
-        "\nEmbedded pictures plus padding exceed RED's 1 MiB limit in these files:",
+        "\nEmbedded pictures plus padding exceed RED's and OPS's 1 MiB limit in these files:",
         fg="yellow",
         bold=True,
     )
@@ -549,13 +644,11 @@ def check_embedded_pictures(path: str) -> None:
         return
     if not cover_file:
         # The release's front cover first, whichever file holds it: else a file stripped earlier gives its back cover.
-        flacs = [filename for filename in get_audio_files(path) if filename.lower().endswith(".flac")]
-        cover_file = _save_front_cover(path, flacs)
+        cover_file = _save_front_cover(path, _files_with_pictures(path))
     stripped = 0
     for filename in oversized:
-        audio = FLAC(os.path.join(path, filename))
-        cover_file = _strip_pictures(path, audio, cover_file)
-        stripped += not audio.pictures
+        done, cover_file = _strip_pictures(path, filename, cover_file)
+        stripped += done
     click.secho(f"Stripped {stripped} file(s) to no embedded pictures and 8 KiB of padding.", fg="green")
 
 
@@ -668,6 +761,4 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> list[str]:
 def remove_embedded_pictures(path: str, filenames: Iterable[str]) -> None:
     """Remove every embedded picture from these FLACs, keeping 8 KiB of padding."""
     for filename in filenames:
-        audio = FLAC(os.path.join(path, filename))
-        audio.clear_pictures()
-        audio.save(padding=get_8kib_padding)
+        _remove_flac_pictures(os.path.join(path, filename))
