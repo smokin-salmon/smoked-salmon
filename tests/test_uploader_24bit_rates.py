@@ -168,8 +168,10 @@ def test_yyy_counts_an_unknown_rate_as_held_and_says_why(monkeypatch, tmp_path) 
         ("Downsampled with SoX", "[24-192]", "192 kHz may be the sample rate of what it was made from"),
         ("No EQ and downsampled with SoX", "[24-192]", "192 kHz may be the sample rate of what it was made from"),
         ("SRC: iZotope RX", "[24-192]", "192 kHz may be the sample rate of what it was made from"),
+        ("Converted from my 24/192 rip", "[24-192]", "192 kHz may be the sample rate of what it was made from"),
+        ("Vinyl rip, 24/192 to 96", "", "it names several sample rates (96 and 192 kHz)"),
     ],
-    ids=["96k", "downsampled", "no EQ and downsampled", "SRC"],
+    ids=["96k", "downsampled", "no EQ and downsampled", "SRC", "converted from", "192 to 96"],
 )
 def test_yyy_never_sends_a_second_24_96_beside_one_that_may_be(
     monkeypatch, tmp_path, description: str, folder: str, reason: str

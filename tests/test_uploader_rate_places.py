@@ -94,6 +94,19 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("Not downsampled with SoX but with RX", "Artist - Album [24-192]", "", None, None),
         ("Not downsampled or resampled.", "Artist - Album [24-192]", "", None, None),
         ("No resampling", "Artist - Album [24-192]", "", None, None),
+        # Converted with a tool, or made from something at a higher rate, however that is named.
+        ("Converted with SoX", "Artist - Album [24-192]", "", None, None),
+        ("Converted in RX", "Artist - Album [24-192]", "", None, None),
+        ("Converted using XLD", "Artist - Album [24-192]", "", None, None),
+        ("Converted by foobar2000", "Artist - Album [24-192]", "", None, None),
+        ("Conversion via dBpoweramp", "Artist - Album [24-192]", "", None, None),
+        ("Conversion: SoX", "Artist - Album [24-192]", "", None, None),
+        ("Converted from my 24/192 rip", "Artist - Album [24-192]", "", None, None),
+        ("Conversion of my own 176.4 kHz rip", "Artist - Album [24-176]", "", None, None),
+        ("Transcoded from 24/192 with SoX", "Artist - Album [24-192]", "", None, None),
+        ("Made from my 24/192 rip", "Artist - Album [24-192]", "", None, None),
+        ("Created from the store's 24bit 192kHz files", "Artist - Album [24-192]", "", None, None),
+        ("Derived from another 192 kHz torrent", "Artist - Album [24-192]", "", None, None),
         # A sample rate conversion, by its other names. "SRC: WEB" is a source, and as much of a doubt.
         ("SRC: iZotope RX", "Artist - Album [24-192]", "", None, None),
         ("24/192 > RX (SRC, MBIT+ dither)", "Artist - Album", "", None, None),
@@ -137,6 +150,9 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         # Other words of a source or a tool, or a bit depth alone, leave the folder's.
         ("Converted from 24-bit WAV to FLAC", "Artist - Album [24-192]", "", "upper", 192000),
         ("Converted from 32bit float", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Made from the master tapes. A 24/192 rip", "Artist - Album [24-192]", "", "upper", 192000),
+        ("Made from two sources\n24/192", "Artist - Album [24-192]", "", "upper", 192000),
+        ("24/192, limited to 96 copies", "Artist - Album [24-192]", "", "upper", 192000),
         ("MP3 bitrate conversion with LAME", "Artist - Album [24-192]", "", "upper", 192000),
         ("ISRC: USRC17607839, ISRCs in the cue", "Artist - Album [24-192]", "", "upper", 192000),
         ("A/D converter: RME ADI-2, sample rate 192 kHz", "Artist - Album [24-192]", "", "upper", 192000),
@@ -256,6 +272,10 @@ def _tracks(*rates: int, bits: int = 24) -> dict[str, dict[str, Any]]:
         ("Downsampled to 96k", "Artist - Album [24-192]", "", None, None),
         ("Downsampled to 96", "Artist - Album [24-192]", "", None, None),
         ("Converted with r8brain Pro 2.8 to 96, then tagged", "Artist - Album [24-192]", "", None, None),
+        # Nor does it take such a word where a higher rate stands before the "to".
+        ("Vinyl rip, 24/192 to 96", "Artist - Album", "", None, None),
+        ("Vinyl rip, 24/192 kHz to 96", "Artist - Album", "", None, None),
+        ("Vinyl rip, 24/176.4 to 88.2", "Artist - Album", "", None, None),
         ("Files: 192k", "Artist - Album [24-96]", "", None, None),
         ("", "Artist - Album [24-192] 96k_FLAC", "", None, None),
         ("", "Artist - Album [24-192]", "96k", None, None),
@@ -550,6 +570,8 @@ _REPEATED = {
     "conversions": "24/192 " + "resampled " * 15_000,
     "sample rate conversions": "24/192 " + "converted the sample rate src " * 4_000,
     "sample rates": "24/192 " + "sample rate " * 10_000,
+    "made from": "24/192 " + "converted from " * 8_000,
+    "rates to rates": "192 to 96 " * 10_000,
     "brackets": "(" * 15_000 + ")" * 15_000,
 }
 

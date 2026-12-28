@@ -145,6 +145,8 @@ _RATE_ALONE = re.compile(rf"(?<![\d.,]){_RATE}(?:k|[\s{_DASH}-]khz|[ {_DASH}-]k(
 _BARE_RATE = rf"{_RATE}(?![a-z]|\s?%|\s?(?:db|[mg]i?b)\b)"
 _RATE_AFTER_AN_ARROW = re.compile(rf"(?:(?<=[>\u2192])|(?<=[>\u2192]\s)){_BARE_RATE}", re.IGNORECASE)
 _RATE_AFTER_TO = re.compile(rf"(?<=\b(?:to|at)\s){_BARE_RATE}", re.IGNORECASE)
+# "24/192 to 96" speaks of one by itself.
+_FROM_A_HIGHER_RATE = re.compile(r"(?<!\d)(?:176(?:[.,]4)?|192)(?:\s?k(?:hz)?)?\sto\s$", re.IGNORECASE)
 # Nothing after it that it could be a number of, where what is before leads to a rate: "Output: 96", "Sample rate: 96",
 # "Audition @ 96 > FLAC".
 _RATE_AT_THE_END = re.compile(rf"(?<![\d.,/-]){_RATE}(?=\s?(?:$|[.,;)\]>\u2192]|[-=]+>))", re.MULTILINE)
@@ -213,7 +215,10 @@ _HIGHER_RATE = r"(?:(?:24|32)[^\d\n]{1,6})?(?:176(?:400)?|192(?:000)?)(?!\d)"
 _TAKEN_DOWN = re.compile(
     rf"(?:\b(?:down|re)-?\s?sampl|\bdown-?\s?conver|{_RATE_CONVERTED})"
     rf"(?![a-z]*(?:\sfrom(?:\s(?:[\d.,/-]|k?hz|bits?|float|dxd|dsd)+){{1,4}})?\sto\s{_HIGHER_RATE})"
-    rf"|\bconver(?:ted|sion)\s(?:from|of)\s(?:(?:the|an?|original)\s)*{_HIGHER_RATE}",
+    # "Converted with SoX", "Conversion: RX"; not the MP3s' "bitrate conversion".
+    r"|(?<!\bbitrate\s)\bconver(?:ted|sion)(?:\s?:|\s(?:with|using|in|by|via)\b)"
+    # "Made from my 24/192 rip".
+    rf"|\b(?:conver(?:ted|sion)|transcoded|made|created|derived)\s(?:from|of)\b{_NEAR}(?<!\d){_HIGHER_RATE}",
     re.IGNORECASE,
 )
 _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
@@ -409,7 +414,11 @@ def _mentions(text: str) -> Iterator[tuple[int, re.Match[str]]]:
     """Every rate a text may name, its source's or the audio's reach included, and where."""
     for pattern in (_RATE_ALONE, _RATE_AFTER_AN_ARROW, _LOOSE_PAIR, _LOOSE_PAIR_REVERSED, _RUN_TOGETHER):
         yield from ((_hz(match["rate"]), match) for match in pattern.finditer(text))
-    for pattern, lead in ((_RATE_AFTER_TO, _CONVERTED), (_RATE_AT_THE_END, _LEADS_TO_A_BARE_RATE)):
+    for pattern, lead in (
+        (_RATE_AFTER_TO, _CONVERTED),
+        (_RATE_AFTER_TO, _FROM_A_HIGHER_RATE),
+        (_RATE_AT_THE_END, _LEADS_TO_A_BARE_RATE),
+    ):
         yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if lead.search(_beside(m)[0]))
     for pattern in (_DEPTH_THEN_RATE, _RATE_THEN_DEPTH):
         yield from ((_hz(m["rate"]), m) for m in pattern.finditer(text) if m["bit"] or m["unit"])
