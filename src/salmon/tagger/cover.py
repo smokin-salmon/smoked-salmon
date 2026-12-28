@@ -3,7 +3,7 @@ import io
 import os
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from os.path import join
 from typing import IO, NamedTuple, cast
 
@@ -120,7 +120,7 @@ def _is_front_cover_candidate(filename: str) -> bool:
     return not _NOT_A_FRONT_COVER.intersection(words)
 
 
-def find_cover(path: str, *, lone_image: bool = True) -> CoverMatch | None:
+def find_cover(path: str, *, lone_image: bool = True, only: Collection[str] | None = None) -> CoverMatch | None:
     """The image in the folder's root that is its cover; the first of these that matches wins.
 
     1. A named cover: cover.* or folder.* (jpg, jpeg, png, in any case).
@@ -133,8 +133,9 @@ def find_cover(path: str, *, lone_image: bool = True) -> CoverMatch | None:
         path: The album folder.
         lone_image: Whether rule 3 applies. It is a guess: a caller that discards the artwork embedded in the
             files because the folder holds a copy turns it off.
+        only: The only file names in the folder that count; the others are as if not there. None: all of them.
     """
-    images = _root_images(path)
+    images = [name for name in _root_images(path) if only is None or name in only]
     for name in images:
         if _NAMED_COVER.match(name):
             return CoverMatch(join(path, name), "named")

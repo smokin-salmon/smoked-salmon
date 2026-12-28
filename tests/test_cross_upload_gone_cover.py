@@ -45,6 +45,8 @@ from salmon import cfg
 from salmon.config.image_hosts import retired_host
 from salmon.errors import ImageUploadFailed
 from salmon.images.base import BaseImageUploader
+from salmon.trackers.ops import OpsApi
+from salmon.trackers.red import RedApi
 
 pytestmark = pytest.mark.usefixtures("settings")
 
@@ -245,6 +247,46 @@ def test_a_folder_image_the_torrent_does_not_list_is_not_offered(monkeypatch, di
 
 
 @pytest.mark.parametrize(
+    ("listed", "unlisted"),
+    [("folder.jpg", "cover.jpg"), ("scan.jpg", "artist.jpg")],
+    ids=["behind-a-named-cover", "beside-the-lone-image"],
+)
+def test_the_torrents_cover_is_offered_whatever_other_images_the_folder_holds(
+    monkeypatch, dirs, uploaded, listed: str, unlisted: str
+) -> None:
+    album = _downloads_album(dirs, folder_cover=False)
+    theirs = _image()
+    (album / listed).write_bytes(theirs)
+
+    def add_an_image(_source: FakeTracker, _target: FakeTracker) -> None:
+        (album / unlisted).write_bytes(_image("JPEG", "blue"))  # The user's own, in no torrent
+
+    run, _web = _run(monkeypatch, dirs, album, typed=NEW_GROUP + "\n", uploaded=uploaded, prepare=add_an_image)
+
+    assert run.result.exit_code == 0, run.output
+    assert f"[f] use the folder's cover: {listed}" in run.output
+    assert uploaded == [theirs]
+
+
+def test_a_folder_cover_that_cannot_be_read_is_not_offered(monkeypatch, dirs, uploaded) -> None:
+    album = _downloads_album(dirs)
+    read_bytes = Path.read_bytes
+
+    def refuse_the_cover(path: Path) -> bytes:
+        if path.name == "cover.jpg":
+            raise PermissionError(13, "Permission denied")
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_the_cover)
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded)
+
+    assert run.result.exit_code == 1, run.output
+    assert "Could not read cover.jpg (Permission denied)" in run.output
+    assert "Stopping: Not uploading a new group without a cover image with -yyy" in run.output
+    assert run.target.posts() == []
+
+
+@pytest.mark.parametrize(
     ("url", "said"),
     [
         ("https://i.ptpimg.me/new.jpg", "ptpimg.me has shut down"),
@@ -400,3 +442,9 @@ def test_a_dry_run_uploads_no_cover_and_shows_what_stands_for_it(monkeypatch, di
 )
 def test_only_the_hosts_that_shut_down_and_their_subdomains_are_gone(url: str, gone: str | None) -> None:
     assert retired_host(url) == gone
+
+
+def test_a_trackers_host_written_with_a_trailing_dot_is_still_the_trackers() -> None:
+    # A typed cover URL on a tracker's site is never fetched: the dot must not hide whose it is.
+    url = "https://redacted.sh./i/new.jpg"
+    assert cross_upload_module._tracker_of(url, (RedApi(), OpsApi())) == "RED"

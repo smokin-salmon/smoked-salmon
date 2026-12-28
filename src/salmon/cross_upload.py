@@ -1189,7 +1189,7 @@ def _tracker_of(url: str, sites: tuple["BaseGazelleApi", ...]) -> str | None:
     for site in sites:
         if _same_origin(url, site.base_url):
             return site.site_code
-    host = (urlparse(url).hostname or "").lower()
+    host = (urlparse(url).hostname or "").lower().rstrip(".")
     for code, hosts in TRACKER_HOSTS.items():
         if any(host == known or host.endswith(f".{known}") for known in hosts):
             return code

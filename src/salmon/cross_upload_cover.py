@@ -115,11 +115,17 @@ def _own_cover(folder: str, files: SourceFiles | None) -> _OwnCover | None:
 
     An image the source torrent doesn't list is not taken from the folder (#1232).
     """
-    if (match := find_cover(folder)) is not None and os.path.isfile(match.path):
+    match = find_cover(folder, only=None if files is None else files.paths)
+    if match is not None and os.path.isfile(match.path):
         name = os.path.basename(match.path)
-        if files is None or name in files.paths:
+        try:
+            content = Path(match.path).read_bytes()
+        except OSError as error:
+            click.secho(f"Could not read {name} ({error.strerror}).", fg="red")
+        else:
             suffix = os.path.splitext(name)[1].lower()
-            return _OwnCover(f"use the folder's cover: {name}", name, suffix, Path(match.path).read_bytes())
+            return _OwnCover(f"use the folder's cover: {name}", name, suffix, content)
+    # Every FLAC in the folder is the torrent's: one it doesn't list refuses the release (cross_upload_files).
     if embedded := find_embedded_front_cover(folder):
         extension, content = embedded
         return _OwnCover("use the cover embedded in the audio files", "the embedded cover", f".{extension}", content)
@@ -156,7 +162,7 @@ async def _replacement(
         click.secho(f"\n{said}", fg="yellow")
         refused = "Not uploading a new group without a cover image with -yyy (upload.yes_all)"
         if own is None:
-            raise UploadError(f"{refused}: the folder has none, and its files embed none")
+            raise UploadError(f"{refused}: neither the folder nor its files give one")
         try:
             return await upload_own(own)
         except UploadError as error:
