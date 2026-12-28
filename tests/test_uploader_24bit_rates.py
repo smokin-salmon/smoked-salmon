@@ -336,12 +336,14 @@ def test_the_one_flac_at_our_rate_may_be_another_edition_when_ours_has_no_year(m
     )
     if only_missing:
         run: Any = SimpleNamespace(failed_trackers=[])
-        assert anyio.run(tracker_run._only_missing, release, site, run, group) is tracker_run.Turn.SKIPPED
+        turn = anyio.run(tracker_run._only_missing, release, site, run, group)
+        assert turn is tracker_run.Turn.SKIPPED
         assert run.failed_trackers == ["RED"]
     else:
         ours = at_rate(release.metadata, release.track_data)
         to_cite = partial(source_flac_to_cite, rules=RedApi.TAG_RULES)
-        assert anyio.run(to_cite, group, ours, None, site.base_url) is None
+        cited = anyio.run(to_cite, group, ours, None, site.base_url)
+        assert cited is None
 
 
 def test_a_flac_at_another_rate_is_never_called_the_same_rip(monkeypatch, tmp_path) -> None:
