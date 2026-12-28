@@ -177,9 +177,19 @@ _NAMES_A_SOURCE = re.compile(
     re.IGNORECASE,
 )
 
+_SAMPLE_RATE = r"sampl(?:e|ing)[\s-]?(?:rate|frequency)"
+# "SRC" (also "SRCed", "SSRC"; it may stand for a source; not "ISRC"), a tool that does nothing else, and in one
+# sentence a sample rate and a word for changing it: "Sample rate / bit depth conversion", "Lowered the sample rate";
+# not "A/D converter" or "Noise reduction" beside it.
+_CHANGES = r"\b(?:conver(?!t[eo]r)|chang|reduc(?!tion)|lower|halv)"
+_NEAR = r"(?:[^.\n]|\.(?=\d)){0,40}?"
+_RATE_CONVERTED = (
+    r"\bs?src|r8brain|\brate[\s-]?(?:conver|reduc)"
+    rf"|\b{_SAMPLE_RATE}{_NEAR}{_CHANGES}|{_CHANGES}{_NEAR}\b{_SAMPLE_RATE}"
+)
 # Said anywhere in a name, that the files were converted: its rate may be left from what they were made of.
 _CONVERTED = re.compile(
-    r"(?:down|up|re)-?\s?sampl|(?:down|up)-?\s?conver|\bconverted\b|\bsox\b|r8brain|dither", re.IGNORECASE
+    rf"(?:down|up|re)-?\s?sampl|(?:down|up)-?\s?conver|\bconverted\b|\bsox\b|dither|{_RATE_CONVERTED}", re.IGNORECASE
 )
 _UPSAMPLED = re.compile(r"\bup-?\s?(?:sampl|conver)", re.IGNORECASE)
 _DOWNSAMPLED = re.compile(r"\bdown-?\s?(?:sampl|conver)", re.IGNORECASE)
@@ -196,22 +206,21 @@ _JUST_BEFORE_A_SOURCES_BRACKET = re.compile(
 # aside).
 _SOURCE_LABEL = re.compile(r"\bsources?\s*:(?!.*(?:(?<!\breel[\s-])\bto\b|\w\s*:|[>\u2192]))", re.IGNORECASE)
 _CONVERSION_FROM = re.compile(rf"{_CONVERSION}\s+(?:from|of)\b(?!.*\bto\b)[^\])}}]*$", re.IGNORECASE)
-# Said in a description, that the files were taken down from a higher rate (_may_be_from_before); not "Resampled to
-# 24/192", which is theirs, nor "Converted from 24-bit WAV".
+# Said in a description, that the files were taken down from a higher rate (_may_be_from_before); not right before the
+# rate they were taken to ("Resampled to 24/192"), which is theirs, nor "Converted from 24-bit WAV". "Not downsampled"
+# counts too: what a "no" is said of can't be told ("No EQ and downsampled", "Not downsampled with SoX but with RX").
 _HIGHER_RATE = r"(?:(?:24|32)[^\d\n]{1,6})?(?:176(?:400)?|192(?:000)?)(?!\d)"
 _TAKEN_DOWN = re.compile(
-    rf"\b(?:(?:down|re)-?\s?sampl|down-?\s?conver)(?!(?:[^.,;\n]|[.,](?=\d)){{0,60}}(?<!\bup)\sto\s{_HIGHER_RATE})"
+    rf"(?:\b(?:down|re)-?\s?sampl|\bdown-?\s?conver|{_RATE_CONVERTED})"
+    rf"(?![a-z]*(?:\sfrom(?:\s(?:[\d.,/-]|k?hz|bits?|float|dxd|dsd)+){{1,4}})?\sto\s{_HIGHER_RATE})"
     rf"|\bconver(?:ted|sion)\s(?:from|of)\s(?:(?:the|an?|original)\s)*{_HIGHER_RATE}",
     re.IGNORECASE,
 )
-# Before such a word: "No resampling", "not downsampled or resampled"; not "not only resampled".
-_NOT_DONE = re.compile(r"\b(?:no|not|never|without|non)[\s-](?:(?:any|been|\w+\s(?:or|and|nor))\s)?$", re.IGNORECASE)
 _WHOLE_BRACKET = re.compile(r"\([^()]*\)|\[[^][]*\]|\{[^{}]*\}")
 
 # In a description, what says right beside a rate that it is the files': "Output: 192 kHz", "Upsampled to 192 kHz",
 # "These files are at 192 kHz", "Sample rate: 192 kHz"; not "The source files are 192 kHz", nor "ADC output captured at
 # 192 kHz".
-_SAMPLE_RATE = r"sampl(?:e|ing)[\s-]?(?:rate|frequency)"
 _SAID_OF_THE_FILES = (
     r"\boutput(?:\s(?:format|(?:sample\s)?rate))?"
     r"|(?:^|[.;,(]|\b(?:these|this|the))\s*(?:files?|torrent|upload|version|release)\s(?:is|are)"
@@ -365,9 +374,7 @@ def _may_be_from_before(place: Place | None, description: str) -> bool:
     A higher one may: the folder kept its name, or the description quotes salmon's of the source. A lower one is what
     they were taken to.
     """
-    if place != "upper":
-        return False
-    return any(not _NOT_DONE.search(_beside(match)[0]) for match in _TAKEN_DOWN.finditer(description))
+    return place == "upper" and bool(_TAKEN_DOWN.search(description))
 
 
 def _says_its_rate(match: re.Match[str], *, in_name: bool) -> bool:
