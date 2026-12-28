@@ -1099,6 +1099,7 @@ async def _upload_staged(  # noqa: C901
             max_path_length=max_path_length,
             source_flac=source_flac,
             flac_url=flac_url,
+            transcodes_only=flac_group is not None,
             flac_group=flac_group,
             given_cover_url=given_cover_url,
             remove_downloaded_cover_image=remove_downloaded_cover_image,
@@ -1117,7 +1118,7 @@ async def _upload_staged(  # noqa: C901
                 # Loop until we don't want to upload to any more sites.
                 if not tracker:
                     # After a tracker whose Do-Not-Upload list forbids the release: the run may have none left.
-                    if flac_url or not remaining_gazelle_sites or not go_on:
+                    if release.transcodes_only or not remaining_gazelle_sites or not go_on:
                         break
                     if next_named := next((code for code in remaining_gazelle_sites if code in (trackers or ())), None):
                         tracker = next_named
@@ -1218,7 +1219,7 @@ async def _upload_staged(  # noqa: C901
                     if not remaining_gazelle_sites or not go_on:
                         break
                     continue
-                if flac_url or not remaining_gazelle_sites or not go_on:
+                if release.transcodes_only or not remaining_gazelle_sites or not go_on:
                     click.secho("\nDone uploading this release.", fg="green")
                     break
             finished = True

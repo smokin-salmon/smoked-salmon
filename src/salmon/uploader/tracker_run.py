@@ -60,8 +60,8 @@ class ReleaseToUpload:
     conversion: dict[str, Any] | None
     conversions: tuple[str, ...] | None
     max_path_length: int
-    source_flac: dict[str, Any] | None
-    flac_url: str | None
+    source_flac: dict[str, Any] | None  # The held FLAC the transcodes are filed with
+    flac_url: str | None  # Its page: what it is, never whether our own FLAC goes up (transcodes_only)
     flac_group: dict[str, Any] | None
     given_cover_url: str | None
     remove_downloaded_cover_image: bool
@@ -72,6 +72,8 @@ class ReleaseToUpload:
     files_at_our_rate: dict[str, int] | None = None
     # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
     own_source: bool = False
+    # Our own FLAC does not go up, only transcodes of it: --skip-flac-upload, or `m` where the edition holds it.
+    transcodes_only: bool = False
 
 
 @dataclass(kw_only=True)
@@ -134,7 +136,7 @@ async def _upload_edition(
     """The metadata to upload under on this tracker (see held_edition); the turn's end when its list forbids that
     edition, when nothing tells that edition apart, or when the group may hold the album after all and it does not go
     up (confirm_read_in_full)."""
-    if release.flac_url and release.source_flac is not None:
+    if release.transcodes_only:
         metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata, release.flac_group)
     else:
         if group_id and fetched_group is None:
@@ -216,7 +218,14 @@ async def _only_missing(
         release.given_files, held_source, group.get("group") or {}, flac_url, release=ours, rules=rules
     )
     return (
-        replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group, own_source=not cites),
+        replace(
+            release,
+            source_flac=held_source,
+            flac_url=flac_url,
+            flac_group=group,
+            own_source=not cites,
+            transcodes_only=True,
+        ),
         holdings,
     )
 
@@ -305,7 +314,7 @@ async def upload_to_tracker(
             return Turn.SKIPPED
 
     try:
-        if not release.flac_url and not run.request_id and cfg.upload.requests.check_requests:
+        if not release.transcodes_only and not run.request_id and cfg.upload.requests.check_requests:
             run.request_id = await check_requests(gazelle_site, release.searchstrs)
 
         metadata = await _upload_edition(gazelle_site, release, group_id, fetched_group)
@@ -314,7 +323,7 @@ async def upload_to_tracker(
             return metadata
         # What the edition holds, as said already; recomputed from the group printed after the upload.
         held: set[str] = holdings.held_conversions if holdings is not None else set()
-        if release.flac_url and release.source_flac is not None:
+        if release.transcodes_only:
             source = "your own FLAC" if release.own_source else release.flac_url
             click.secho(f"\nNot uploading the FLAC: transcoding from {source}", fg="yellow")
             # None describes the conversions as made from the uploader's own FLAC (described_source).
@@ -424,7 +433,7 @@ async def upload_to_tracker(
                 conversion_options,
                 held,
                 release.conversions,
-                ask_first=not release.flac_url,
+                ask_first=not release.transcodes_only,
                 rules=rules,
             )
             if selected_tasks:
