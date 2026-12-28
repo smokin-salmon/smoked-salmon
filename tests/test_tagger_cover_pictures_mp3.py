@@ -229,3 +229,39 @@ def test_the_front_cover_in_an_mp3_is_the_one_saved(tmp_path) -> None:
     assert (tmp_path / "cover.jpg").read_bytes() == FRONT
     assert FLAC(flac).pictures == []
     assert _tag(tmp_path / "02.mp3").getall("APIC") == []
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        # Audio that happens to hold "TAG" where an ID3v1 tag a few bytes short would start.
+        b"TAG" + b"\x55" * 121,
+        # An ID3v1 tag, beside a year that does not fit one.
+        b"TAG" + bytes(124) + b"\xff",
+    ],
+    ids=["TAG in the audio", "ID3v1 and a year that is not ASCII"],
+)
+def test_a_strip_leaves_the_end_of_the_file_alone(tmp_path, end) -> None:
+    track = _mp3(tmp_path / "01.mp3", TYER(encoding=1, text=["©2001"]), _apic(FRONT), v2_version=3)
+    with open(track, "ab") as file:
+        file.write(end)
+    audio = _audio(track)
+
+    cover.check_embedded_pictures(str(tmp_path))
+
+    assert _audio(track) == audio
+    assert _tag(track).getall("APIC") == []
+
+
+def test_a_footer_goes_with_the_old_tag(tmp_path) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(FRONT), padding=0)
+    data = bytearray(track.read_bytes())
+    size = _tag(track).size
+    data[5] |= 0x10
+    data[size:size] = b"3DI" + data[3:10]
+    track.write_bytes(data)
+    audio = _audio(track)
+
+    cover.check_embedded_pictures(str(tmp_path))
+
+    assert track.read_bytes()[_tag(track).size :] == audio

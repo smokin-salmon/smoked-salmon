@@ -521,36 +521,42 @@ def _save_front_cover(path: str, filenames: Iterable[str]) -> str | None:
 def _remove_mp3_pictures(path: str) -> None:
     """Remove every APIC frame of an MP3 and all but 8 KiB of its padding, leaving everything else as it is.
 
-    The tag keeps its version (2.2, which mutagen cannot write, becomes 2.4), and an ID3v1 tag keeps its bytes.
+    The tag keeps its version (2.2, which mutagen cannot write, becomes 2.4). Every byte after it, an ID3v1 tag
+    included, is kept: mutagen saves the new tag over a copy of the old one in memory, since saving into the file
+    also rewrites whatever it takes for an ID3v1 tag at its end, audio included.
     """
     tag = ID3(path, translate=False, load_v1=False)
-    if tag.version[1] == 2:
+    version = tag.version[1]
+    if version == 2:
         tag = ID3(path, load_v1=False)
         version = 4
-    else:
-        version = tag.version[1]
     tag.delall("APIC")
 
-    with open(path, "rb") as file:
-        file.seek(max(0, os.path.getsize(path) - 128))
-        id3v1 = file.read()
-    # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
-    tag.save(path, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
-    if len(id3v1) == 128 and id3v1.startswith(b"TAG"):
-        # mutagen rewrites an ID3v1 tag from the ID3v2 frames; the file's own goes back.
-        with open(path, "r+b") as file:
-            file.seek(-128, os.SEEK_END)
-            file.write(id3v1)
+    with open(path, "r+b") as file:
+        data = file.read()
+        old_tag = io.BytesIO(data[: tag.size])
+        # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
+        tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
+        # A 2.4 footer, which the tag's size leaves out, goes with the old tag.
+        footer = 10 if data[3] == 4 and data[5] & 0x10 else 0
+        file.seek(0)
+        file.write(old_tag.getvalue() + data[tag.size + footer :])
+        file.truncate()
+
+
+def _remove_flac_pictures(path: str) -> None:
+    """Remove every embedded picture from a FLAC, keeping 8 KiB of padding."""
+    audio = FLAC(path)
+    audio.clear_pictures()
+    audio.save(padding=get_8kib_padding)
 
 
 def _remove_pictures(path: str) -> None:
     """Remove every embedded picture from a FLAC or an MP3, keeping 8 KiB of padding."""
     if path.lower().endswith(".mp3"):
         _remove_mp3_pictures(path)
-        return
-    audio = FLAC(path)
-    audio.clear_pictures()
-    audio.save(padding=get_8kib_padding)
+    else:
+        _remove_flac_pictures(path)
 
 
 def _strip_pictures(path: str, filename: str, cover_file: str | None) -> tuple[bool, str | None]:
@@ -737,6 +743,4 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> list[str]:
 def remove_embedded_pictures(path: str, filenames: Iterable[str]) -> None:
     """Remove every embedded picture from these FLACs, keeping 8 KiB of padding."""
     for filename in filenames:
-        audio = FLAC(os.path.join(path, filename))
-        audio.clear_pictures()
-        audio.save(padding=get_8kib_padding)
+        _remove_flac_pictures(os.path.join(path, filename))
