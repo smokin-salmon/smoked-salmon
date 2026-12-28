@@ -42,7 +42,7 @@ def test_check_all_reports_a_log_that_crashes_cambia(tmp_path) -> None:
     assert result["error"].startswith("Could not parse rip.log:")
 
 
-# What the real child writes once it holds the log: a failure after this is one on the log.
+# What the real child writes once it has read the log.
 STARTED = "import sys; print('started', flush=True); "
 
 
@@ -97,7 +97,8 @@ def test_an_empty_log_is_refused_at_once_and_salmons_input_is_left_alone(monkeyp
     try:
         with pytest.raises(LogCheckSkipped, match="Empty request body"):
             anyio.run(logs.parse_log, b"", "rip.log")
-        assert os.read(0, 16) == b"y\n"
+        waiting = os.read(0, 16)
+        assert waiting == b"y\n"
     finally:
         os.dup2(saved, 0)
         for descriptor in (saved, read_end, write_end):
@@ -109,7 +110,9 @@ def test_a_cambia_py_in_the_folder_salmon_runs_from_is_not_run(tmp_path, monkeyp
     (tmp_path / "cambia.py").write_text("open('ran', 'w').close()\n")
     monkeypatch.chdir(tmp_path)
 
-    assert logs.log_score(anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")) == 100
+    output = anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")
+
+    assert logs.log_score(output) == 100
     assert not (tmp_path / "ran").exists()
 
 
@@ -135,7 +138,9 @@ def test_the_child_imports_from_where_salmon_does(tmp_path, monkeypatch) -> None
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", "import only_on_salmons_path")
 
-    assert logs.log_score(anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")) == 100
+    output = anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")
+
+    assert logs.log_score(output) == 100
 
 
 def test_output_at_start_up_does_not_clear_the_log_of_a_crash(monkeypatch) -> None:
@@ -156,4 +161,6 @@ def test_a_cancelled_parse_does_not_wait_for_the_child(monkeypatch) -> None:
             await logs.parse_log(b"", "rip.log")
         return anyio.current_time() - start
 
-    assert anyio.run(cancelled_after_half_a_second) < 3
+    took = anyio.run(cancelled_after_half_a_second)
+
+    assert took < 3

@@ -348,4 +348,6 @@ def test_decoding_many_tracks_leaves_no_threads_behind(tmp_path):
         for path in paths:
             fq.decode_mono(str(path))
 
-    assert threads_left_by(decode_all) <= THREAD_SLACK
+    left = threads_left_by(decode_all)
+
+    assert left <= THREAD_SLACK

@@ -438,8 +438,11 @@ def test_a_parser_that_cannot_run_is_not_blamed_on_our_log(monkeypatch: pytest.M
     (tmp_path / "rip.log").write_bytes(eac_log(DISC_1, PEAKS).encode())
     monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", "import not_a_module")
 
-    assert anyio.run(log_dupe_check.read_album_rip, str(tmp_path)) is None
-    assert "not with the log (ModuleNotFoundError" in capsys.readouterr().out
+    read = anyio.run(log_dupe_check.read_album_rip, str(tmp_path))
+    out = capsys.readouterr().out
+
+    assert read is None
+    assert "not with the log (ModuleNotFoundError" in out
 
 
 def test_a_session_turned_away_sends_nothing_more(check: RipLogCheck) -> None:

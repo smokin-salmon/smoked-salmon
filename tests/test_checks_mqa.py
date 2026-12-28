@@ -82,6 +82,9 @@ def test_checking_many_files_leaves_no_threads_behind(tmp_path) -> None:
     def decode_all() -> None:
         # The check's own decode: check_mqa answers False for a file it cannot read, which would leave nothing to count.
         for path in paths:
-            assert mqa._decode_first_second(str(path)).shape == (SAMPLE_RATE, 2)
+            samples = mqa._decode_first_second(str(path))
+            assert samples.shape == (SAMPLE_RATE, 2)
 
-    assert threads_left_by(decode_all) <= THREAD_SLACK
+    left = threads_left_by(decode_all)
+
+    assert left <= THREAD_SLACK
