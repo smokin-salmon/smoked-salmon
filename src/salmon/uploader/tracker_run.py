@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 import asyncclick as click
 
 from salmon import cfg, dryrun, interaction
+from salmon.converter.transcoding import recorded_resamples
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.placement import PlacedFolders, PlacementDeclined, PlacementError
 from salmon.trackers.base import tag_rules
@@ -112,7 +113,8 @@ def converted_from(conversion: dict[str, Any] | None, url: str | None) -> Conver
         return None
     click.secho(f"\nThis folder was converted from {conversion.get('source')}; describing the conversion.", fg="cyan")
     if conversion.get("kind") == "transcode":
-        return transcode(url or "", cast("Bitrate", conversion.get("bitrate")), with_source=False)
+        bitrate = cast("Bitrate", conversion.get("bitrate"))
+        return transcode(url or "", bitrate, with_source=False, resamples=recorded_resamples(conversion))
     bit_depth = cast("BitDepth", conversion.get("bit_depth", 16))
     return downconversion(url or "", conversion.get("sample_rate"), bit_depth, with_source=False)
 

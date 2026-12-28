@@ -225,7 +225,7 @@ of them. Text that may be missing is `none` when it is.
 | `kind` | text | `downconversion` or `transcode` |
 | `with_source` | true/false | Uploaded in the same run as the torrent it was made from, whose description says the rest. False for a folder converted earlier and uploaded on its own |
 | `source` | text | The source torrent's URL, or what salmon calls your own FLAC |
-| `commands` | list of text | The `sox` or `lame` command lines, one per sample rate a downconversion kept |
+| `commands` | list of text | The `sox` or `lame` command lines: one per sample rate a downconversion kept; a transcode's second one is for the tracks `lame` resampled to 44.1 kHz |
 | `bit_depth` | number or none | A downconversion's bit depth |
 | `sample_rates` | list of numbers | A downconversion's sample rates, in Hz |
 | `bitrate` | text or none | A transcode's: `V0` or `320` |
