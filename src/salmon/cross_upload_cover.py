@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import anyio
 import asyncclick as click
+from yarl import URL
 
 from salmon import cfg, dryrun, interaction
 from salmon.config.image_hosts import retired_host
@@ -235,7 +236,12 @@ async def _cover_from_url(url: str, target: BaseGazelleApi, host: str, is_tracke
         raise UploadError("That is not an http:// or https:// URL")
     if url_refusal(url, (target.site_code,)) is None:
         return url
-    if is_tracker_url(url):
+    try:
+        # As aiohttp will read it: full-width letters and dots in a host name become plain ones.
+        sent_to = str(URL(url))
+    except ValueError:
+        raise UploadError("That is not an http:// or https:// URL") from None
+    if is_tracker_url(sent_to):
         # A tracker is only ever asked through its client, with its rate limit.
         raise UploadError(f"{hostname} is on a tracker's site: give an image on another host")
     try:

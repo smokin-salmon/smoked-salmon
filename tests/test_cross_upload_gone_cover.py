@@ -41,10 +41,11 @@ from test_cross_upload import (
 )
 
 import salmon.cross_upload as cross_upload_module
+import salmon.cross_upload_cover as cover_module
 import salmon.images
 from salmon import cfg
 from salmon.config.image_hosts import retired_host
-from salmon.errors import ImageUploadFailed
+from salmon.errors import ImageUploadFailed, UploadError
 from salmon.images.base import BaseImageUploader
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
@@ -132,6 +133,9 @@ def _run(
         async with world.serving():
             moved_to = {"Location": f"{source.url}/static/moved.png"}
             web.answers["GET moved.png"] = lambda: aiohttp_web.Response(status=302, headers=moved_to)
+            web.answers["GET broken.png"] = lambda: aiohttp_web.Response(
+                status=302, headers={"Location": "http://[oops"}
+            )
             _source_has(album, answer=_with_cover(GONE))(source, target)
             if prepare is not None:
                 prepare(source, target)
@@ -315,10 +319,11 @@ def test_a_folder_cover_that_cannot_be_read_is_not_offered(monkeypatch, dirs, up
         # On a salmon host, which is sent as it is only if it can be read.
         ("https://files.catbox.moe:bad/art.jpg", "not an http:// or https:// URL"),
         ("{web}/moved.png", "it redirects to a tracker's site"),
+        ("{web}/broken.png", "it redirects to a URL that cannot be read"),
         # A URL RED signs: salmon fetches nothing from a tracker outside its client.
         ("https://redacted.sh/i/new.jpg?h=key", "on a tracker's site"),
     ],
-    ids=["gone", "missing", "not-http", "unreadable", "bad-port", "moved-to-a-tracker", "tracker"],
+    ids=["gone", "missing", "not-http", "unreadable", "bad-port", "moved-to-a-tracker", "moved-nowhere", "tracker"],
 )
 def test_a_url_that_gives_no_cover_says_why_and_asks_again(monkeypatch, dirs, uploaded, url: str, said: str) -> None:
     album = _downloads_album(dirs)
@@ -481,3 +486,22 @@ def test_a_trackers_host_written_with_a_trailing_dot_is_still_the_trackers() -> 
     # A typed cover URL on a tracker's site is never fetched: the dot must not hide whose it is.
     url = "https://redacted.sh./i/new.jpg"
     assert cross_upload_module._tracker_of(url, (RedApi(), OpsApi())) == "RED"
+
+
+def test_the_tracker_check_sees_the_host_that_would_be_connected_to(monkeypatch) -> None:
+    # An ideographic full stop, which aiohttp reads as a dot: the check must see the host the request would go to.
+    asked: list[str] = []
+
+    def is_tracker_url(url: str) -> bool:
+        asked.append(url)
+        return True
+
+    async def fetch(*_args: Any, **_kwargs: Any) -> bytes:
+        raise AssertionError("nothing is fetched from a tracker's site")
+
+    monkeypatch.setattr(cover_module, "fetch_cover_image", fetch)
+
+    with pytest.raises(UploadError, match="on a tracker's site"):
+        anyio.run(cover_module._cover_from_url, "https://example\u3002com/x.jpg", RedApi(), "redhost", is_tracker_url)
+
+    assert asked == ["https://example.com/x.jpg"]

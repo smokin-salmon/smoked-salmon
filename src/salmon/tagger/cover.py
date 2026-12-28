@@ -298,7 +298,13 @@ def _redirect_check(refuses: Callable[[str], bool]) -> aiohttp.TraceConfig:
     async def check(_session: object, _context: object, params: aiohttp.TraceRequestRedirectParams) -> None:
         # The headers aiohttp itself follows.
         location = params.response.headers.get("Location") or params.response.headers.get("URI")
-        if location and refuses(str(params.url.join(URL(location)))):
+        if not location:
+            return
+        try:
+            target = str(params.url.join(URL(location)))
+        except ValueError:
+            raise _RefusedRedirect("it redirects to a URL that cannot be read") from None
+        if refuses(target):
             raise _RefusedRedirect("it redirects to a tracker's site")
 
     trace = aiohttp.TraceConfig()
