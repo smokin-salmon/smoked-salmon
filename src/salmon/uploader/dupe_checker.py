@@ -22,8 +22,11 @@ from salmon.common.strings import (
     split_type_marker,
 )
 from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
-from salmon.trackers.base import hold_request_messages
+from salmon.trackers.base import TagRules, hold_request_messages, tag_rules
+from salmon.uploader.given_files import with_our_files_settled
 from salmon.uploader.log_dupe_check import RipLogCheck, held_ids, rip_log_answer
+from salmon.uploader.rate_places import Place, our_place, rate_note, read_place, shown_rate
+from salmon.uploader.shown_group import ShownGroup, note_shown, shown_group
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -838,10 +841,17 @@ async def recheck_edition(
         AbortAndDeleteFolder: If the user chooses to delete the music folder.
         UploadOnlyMissing: The user chose, now or when the group was picked, to upload only what the edition is
             missing; it carries the group as fetched here.
+        RequestError: The fetch failed, and the user went on because a torrent's edition title put it at another
+            sample rate than ours, which only the group read in full can bear out: as a failed search after the review.
     """
+    rules = tag_rules(gazelle_site)
+    shown = shown_group(gazelle_site, group_id)
     try:
         group = _group_as_result(await gazelle_site.torrentgroup(group_id))
     except RequestError as err:
+        # With only_missing, the group was read in full for that answer, and its rates are read there.
+        if not only_missing and beside_ours(shown.row, release, rules):
+            raise
         click.secho(
             f"\nCould not re-check group {group_id} on {gazelle_site.site_string} against the reviewed edition "
             f"({err}): check it holds no torrent like this one, and that the upload is not filed as a second "
@@ -850,11 +860,17 @@ async def recheck_edition(
             bold=True,
         )
         return group_id, {}
-    named = {torrent.get("id") for torrent in held_in_group(group, weighed_against)}
-    held = held_in_group(group, release)
+    group = with_our_files_settled(group, release, rules)
+    held = held_in_group(group, release, rules=rules)
+    if our_place(release, rules) is None:
+        weighed = [torrent.get("id") for torrent in held_in_group(group, weighed_against, rules=rules)]
+        all_named = all(torrent.get("id") in weighed for torrent in held)
+    else:
+        # A search row may say another rate of a torrent than the group does: only what the question named counts.
+        all_named = shown.named_all(held)
     # The fetched group's own id, so the row is found and not fetched again.
     group_id_fetched = group["groupId"]
-    if all(torrent.get("id") in named for torrent in held):
+    if all_named:
         if only_missing:
             raise UploadOnlyMissing(group_id, group)
         flagged = held_ids(held)
@@ -1055,22 +1071,32 @@ def _catno_note(torrent: dict, group: dict, release: dict) -> str:
     return ""
 
 
-async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict | None:
+def shown_size(torrent: dict) -> str | None:
+    """The torrent's size as shown to the user; None when the site gave none."""
+    # Past 64 bits it is no file size, and format_size overflows on a big enough one.
+    if (size := numeric_id(torrent.get("size"))) and size < 2**64:
+        return humanfriendly.format_size(size, binary=True)
+    return None
+
+
+async def choose_source_flac(group: dict, release: dict, base_url: str, rules: TagRules | None = None) -> dict | None:
     """Choose the FLAC in the release's edition of an existing group that the transcodes are made from.
 
     With several matching FLACs, or a release with no year matching a FLAC of an edition with one, the user picks
-    one; -yyy stops instead of guessing.
+    one; -yyy stops instead of guessing. Those known to be at another rate than ours, where rates are told apart, are
+    only offered when there is no other: the transcodes are then filed beside it, and never cite it (same_rip).
 
     Args:
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
         base_url: The tracker's address, for the link to each FLAC.
+        rules: The tracker's rules, for whether it tells 24-bit FLACs apart by sample rate.
 
     Returns:
         The chosen torrent, or None to stop.
     """
     group_id = (group.get("group") or {}).get("id")
-    flacs = matching_torrents(group, release)
+    flacs = held_in_group(group, release, rules=rules) or matching_torrents(group, release)
     wanted = f"{release.get('source')} FLAC {release.get('encoding')}"
     if not flacs:
         click.secho(
@@ -1099,9 +1125,7 @@ async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict 
         fields = [("Torrent ID", str(t["id"]))]
         size_text = ""
         # Rips of one edition are described alike: the id, size and link tell them apart (#1298).
-        # Past 64 bits it is no file size, and format_size overflows on a big enough one.
-        if (size := numeric_id(t.get("size"))) and size < 2**64:
-            shown = humanfriendly.format_size(size, binary=True)
+        if shown := shown_size(t):
             fields.append(("Size", shown))
             size_text = f" ({shown})"
         click.echo(f"{i:02d} >> {described}{size_text}: {url}")
@@ -1129,44 +1153,32 @@ async def choose_source_flac(group: dict, release: dict, base_url: str) -> dict 
         click.secho(f"Enter a number from 1 to {len(flacs)}, or a to abort.", fg="red")
 
 
-def held_formats(
-    group: dict,
-    release: dict,
-    source_flac: dict,
-    formats: dict[str, tuple[str, str]],
-    *,
-    same_edition: bool = False,
-) -> set[str]:
-    """Find the formats that the release's edition in the group already holds, the source FLAC aside.
-
-    missing_formats.edition_holdings decides it, as it does for uploading only what is missing (#1192).
-
-    Args:
-        group: The group, as the tracker's torrentgroup API returns it.
-        release: The reviewed release metadata.
-        source_flac: The FLAC the transcodes are made from, which never counts as held.
-        formats: The format and encoding of each candidate, by name.
-        same_edition: Whether the source FLAC is filed under the transcodes' edition (catno included): only that
-            edition's torrents count, once the group is fetched. False, or the FLAC missing from the group: the
-            year and edition title decide.
-
-    Returns:
-        The names of the candidates the edition already has.
-    """
-    from salmon.uploader.missing_formats import edition_holdings  # missing_formats imports this module
-
-    return edition_holdings(group, release, formats, source=source_flac, same_edition=same_edition).held_conversions
-
-
-def held_in_group(rset: dict, release: dict[str, Any] | None) -> list[dict]:
+def held_in_group(rset: dict, release: dict[str, Any] | None, rules: TagRules | None = None) -> list[dict]:
     """The torrents of a printed group that already hold our release's edition, media, format and encoding.
 
-    rset is a search result or a fetched group: a search result has the group's year as groupYear.
+    rset is a search result or a fetched group: a search result has the group's year as groupYear. With rules that tell
+    24-bit FLACs apart by sample rate, and the release's rate (rate_places.at_rate), one known to be at a rate of the
+    edition's other place does not hold it; one whose rate is not known does (#1300).
     """
+    held = _of_our_format(rset, release)
+    ours = our_place(release, rules) if release else None
+    return held if ours is None else [torrent for torrent in held if read_place(torrent).place in (None, ours)]
+
+
+def _of_our_format(rset: dict, release: dict[str, Any] | None) -> list[dict]:
+    """The torrents of a printed group with our edition, media, format and encoding, whatever their sample rate."""
     if not release:
         return []
     group = rset if "group" in rset else {**rset, "group": {"year": rset.get("groupYear")}}
     return matching_torrents(group, release)
+
+
+def beside_ours(rset: dict | None, release: dict[str, Any] | None, rules: TagRules) -> list[tuple[dict, Place]]:
+    """The 24-bit FLACs of our edition known to be at a rate of its other place, which ours can be beside, with it."""
+    if rset is None or release is None or (ours := our_place(release, rules)) is None:
+        return []
+    matching = _of_our_format(rset, release)
+    return [(torrent, place) for torrent in matching if (place := read_place(torrent).place) and place != ours]
 
 
 # The fields of a search row that print_torrents indexes directly (a missing one is a KeyError);
@@ -1200,6 +1212,27 @@ async def _fetched_group(gazelle_site: "BaseGazelleApi", group_id: int, rset: di
     if "group" in rset:
         return rset
     return _group_as_result(await gazelle_site.torrentgroup(group_id))
+
+
+def say_held(rset: dict, release: dict[str, Any] | None, rules: TagRules) -> list[dict]:
+    """Say which torrents of the printed group already hold our release's format, and which 24-bit FLACs of its
+    edition don't, being at another sample rate. Returns those that hold it."""
+    group_info = rset.get("group") or {}
+    held = held_in_group(rset, release, rules=rules)
+    for torrent in held:
+        note = _catno_note(torrent, rset, release or {})
+        rate = rate_note(torrent, release or {}, rules)
+        click.secho(
+            f"\nDUPE RISK: this edition already has {describe_torrent(torrent, group_info)}{note}{rate}; "
+            "the site removes exact duplicates unless this upload trumps it.",
+            fg="red",
+            bold=True,
+        )
+    for torrent, place in beside_ours(rset, release, rules):
+        yours = f"yours at {(release or {})['sample_rate'] / 1000:g} kHz can be beside it"
+        described = f"{describe_torrent(torrent, group_info)} is at {shown_rate(torrent, place)}"
+        click.secho(f"\nNot a dupe: this edition's {described}, and {yours}.", fg="green")
+    return held
 
 
 def _group_question_default(held: bool, missing: bool, abort: bool) -> str:
@@ -1254,16 +1287,12 @@ async def _confirm_group_id(
             break
 
     # The match reads the group just printed: it sends no request of its own.
-    rset = await print_torrents(gazelle_site, group_id, rset)
-    held = held_in_group(rset, release)
-    for torrent in held:
-        note = _catno_note(torrent, rset, release or {})
-        click.secho(
-            f"\nDUPE RISK: this edition already has {describe_torrent(torrent, rset.get('group') or {})}{note}; "
-            "the site removes exact duplicates unless this upload trumps it.",
-            fg="red",
-            bold=True,
-        )
+    rules = tag_rules(gazelle_site)
+    rset = with_our_files_settled(await print_torrents(gazelle_site, group_id, rset), release, rules)
+    held = say_held(rset, release, rules)
+    if release and our_place(release, rules) is not None:
+        row = None if "group" in rset else rset
+        note_shown(gazelle_site, group_id, ShownGroup(frozenset(held_ids(held)), row))
     said_no = await rip_log_answer(
         rip_logs, gazelle_site, group_id, rset, flagged=held_ids(held), describe=describe_torrent
     )

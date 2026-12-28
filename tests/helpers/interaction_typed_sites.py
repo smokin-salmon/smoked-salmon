@@ -120,7 +120,7 @@ GROUP = {
 
 def hold_the_edition(monkeypatch: pytest.MonkeyPatch) -> None:
     """The group's edition already holds our release."""
-    monkeypatch.setattr(dupe_checker, "held_in_group", lambda rset, _release: rset["torrents"])
+    monkeypatch.setattr(dupe_checker, "held_in_group", lambda rset, _release, **_kwargs: rset["torrents"])
     monkeypatch.setattr(dupe_checker, "_catno_note", lambda *_args: "")
 
 

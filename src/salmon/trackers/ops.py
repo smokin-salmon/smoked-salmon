@@ -21,6 +21,7 @@ class OpsApi(BaseGazelleApi):
         sixteen_bit_above_48khz="refused",
         takes_dsd=False,
         hybrid_conversions=True,
+        splits_24bit_by_rate=True,
     )
     # knowledge/tracker-rules.md (2026-12-07): the average shift over every track, peaks within 1% (the relative
     # margin, the smaller one: the cautious reading).
