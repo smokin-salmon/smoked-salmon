@@ -3,6 +3,7 @@ import io
 import os
 import re
 import shutil
+import stat
 import uuid
 from collections.abc import Iterable
 from os.path import join
@@ -419,11 +420,16 @@ def _mp3_tag(path: str) -> ID3 | None:
         return None
 
 
-def _footer_size(path: str) -> int:
-    """The bytes of an ID3v2.4 tag's footer, which the tag's size leaves out: 10, or 0 when it has none."""
+def _footer_size(path: str, tag_size: int) -> int:
+    """The bytes of an ID3v2.4 tag's footer, which the tag's size leaves out: 10, or 0 when it has none.
+
+    By the footer's own mark, not the header's flag alone: a flag with no footer behind it would cost audio.
+    """
     with open(path, "rb") as file:
         header = file.read(6)
-    return 10 if header[3] == 4 and header[5] & 0x10 else 0
+        file.seek(tag_size)
+        footer = file.read(3)
+    return 10 if header[3] == 4 and header[5] & 0x10 and footer == b"3DI" else 0
 
 
 def _embedded_pictures(path: str) -> list[_EmbeddedPicture]:
@@ -445,7 +451,7 @@ def _counted_size(path: str) -> int:
     tag = _mp3_tag(path)
     if tag is None:
         return 0
-    return tag.size + _footer_size(path) if tag.getall("APIC") else tag._padding
+    return tag.size + _footer_size(path, tag.size) if tag.getall("APIC") else tag._padding
 
 
 def _files_with_pictures(path: str) -> list[str]:
@@ -499,12 +505,15 @@ def _write_whole_file(dest: str, data: bytes) -> None:
     try:
         with open(partial, "wb") as file:
             file.write(data)
-        # A file replaced keeps its permissions.
-        with contextlib.suppress(FileNotFoundError):
+        # A file replaced keeps its mode, where the filesystem lets it be set.
+        with contextlib.suppress(OSError):
             shutil.copymode(dest, partial)
         os.replace(partial, dest)
     except BaseException:
         # The write's own error is the one to report, not a failed cleanup.
+        with contextlib.suppress(OSError):
+            # Windows removes no read-only file, which a mode copied from a read-only one makes it.
+            os.chmod(partial, stat.S_IREAD | stat.S_IWRITE)
         with contextlib.suppress(OSError):
             os.remove(partial)
         raise
@@ -550,7 +559,7 @@ def _remove_mp3_pictures(path: str) -> None:
     # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
     tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
     # The footer goes with the old tag.
-    _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path) :])
+    _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path, tag.size) :])
 
 
 def _remove_flac_pictures(path: str) -> None:

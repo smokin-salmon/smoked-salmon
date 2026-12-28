@@ -313,3 +313,51 @@ def test_a_stripped_mp3_keeps_its_mode_and_leaves_a_hardlinked_source(tmp_path) 
     assert _tag(release / "01.mp3").getall("APIC") == []
     assert stat.S_IMODE((release / "01.mp3").stat().st_mode) == 0o640
     assert source.read_bytes() == before
+
+
+def test_a_footer_flag_with_no_footer_costs_no_audio(tmp_path) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(FRONT), padding=0)
+    data = bytearray(track.read_bytes())
+    data[5] |= 0x10
+    track.write_bytes(data)
+    audio = _audio(track)
+
+    cover.check_embedded_pictures(str(tmp_path))
+
+    assert track.read_bytes()[_tag(track).size :] == audio
+
+
+def test_a_mount_that_refuses_chmod_does_not_stop_the_strip(tmp_path, monkeypatch) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(FRONT))
+
+    def refuse(*_args: object) -> None:
+        raise PermissionError("chmod")
+
+    monkeypatch.setattr(cover.shutil, "copymode", refuse)
+
+    cover.check_embedded_pictures(str(tmp_path))
+
+    assert _tag(track).getall("APIC") == []
+
+
+def test_a_read_only_file_that_cannot_be_replaced_leaves_no_partial_file(tmp_path, monkeypatch) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(FRONT))
+    (tmp_path / "cover.jpg").write_bytes(_image())
+    track.chmod(0o444)
+    remove = os.remove
+
+    def refuse(*_args: object) -> None:
+        raise PermissionError("read-only")
+
+    def remove_as_windows_does(path: str) -> None:
+        if not os.stat(path).st_mode & stat.S_IWRITE:
+            raise PermissionError("read-only")
+        remove(path)
+
+    monkeypatch.setattr(cover.os, "replace", refuse)
+    monkeypatch.setattr(cover.os, "remove", remove_as_windows_does)
+
+    with pytest.raises(PermissionError):
+        cover.check_embedded_pictures(str(tmp_path))
+
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["01.mp3", "cover.jpg"]
