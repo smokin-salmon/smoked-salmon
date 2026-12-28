@@ -402,6 +402,8 @@ def test_downconv_takes_a_finished_conversion_for_done(tmp_path) -> None:
 
 def _stub_transcode(monkeypatch, out, items):
     items = _with_dst(out, items, ".mp3")
+    for item in items:
+        item.flac_obj = SimpleNamespace(info=SimpleNamespace(sample_rate=44100))
 
     async def no_transcode(_items, _bitrate):
         return None
@@ -429,6 +431,7 @@ def test_transcode_folder_records_its_output(tmp_path, monkeypatch) -> None:
         "kind": "transcode",
         "bitrate": "V0",
         "files": {"01.flac": "01.mp3"},
+        "lame_resample": [None],
         # The stubbed source is not on disk: its fingerprint is that of a file that cannot be read.
         "source_fingerprints": {"01.flac": ""},
     }
@@ -750,8 +753,11 @@ def test_parallel_conversions_keep_each_others_records(tmp_path, monkeypatch) ->
     monkeypatch.setattr(tc, "_validate_lossless", lambda _path, _files=None: None)
     monkeypatch.setattr(tc, "_validate_channel_count", lambda _items: None)
     monkeypatch.setattr(tc, "_build_output_path", lambda path, bitrate, *_a: f"{path} [{bitrate}]")
+    flac_obj = SimpleNamespace(info=SimpleNamespace(sample_rate=44100))
     monkeypatch.setattr(
-        tc, "_collect_transcode_items", lambda path, new: [SimpleNamespace(src=f"{path}/01.flac", dst=f"{new}/01.mp3")]
+        tc,
+        "_collect_transcode_items",
+        lambda path, new: [SimpleNamespace(src=f"{path}/01.flac", dst=f"{new}/01.mp3", flac_obj=flac_obj)],
     )
     monkeypatch.setattr(tc, "_copy_extra_files", lambda *_a, **_k: None)
     monkeypatch.setattr(tc, "_warn_if_no_cover", lambda *_a: None)

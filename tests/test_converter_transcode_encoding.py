@@ -110,7 +110,7 @@ def test_a_cancelled_transcode_kills_flac_and_lame(monkeypatch, tmp_path) -> Non
     monkeypatch.setattr(transcoding.asyncio, "create_subprocess_exec", spawn)
 
     with pytest.raises(asyncio.CancelledError):
-        anyio.run(transcoding._flac_to_mp3, "V0", str(tmp_path / "01.flac"), str(tmp_path / "01.mp3"))
+        anyio.run(transcoding._flac_to_mp3, "V0", str(tmp_path / "01.flac"), str(tmp_path / "01.mp3"), 44100)
 
     assert [encoder.killed for encoder in spawned] == [True, True]
     assert [encoder.waited for encoder in spawned] == [True, True]
@@ -143,7 +143,7 @@ def _fake_lame(monkeypatch, failing: frozenset[str] = frozenset()) -> list[str]:
     """Encode one track at a time, in order, writing a small MP3 at once as lame does. Returns the tracks given."""
     encoded: list[str] = []
 
-    async def encode(_quality: str, flac_path: str, mp3_path: str) -> None:
+    async def encode(_quality: str, flac_path: str, mp3_path: str, _rate: int) -> None:
         name = os.path.basename(flac_path)
         encoded.append(name)
         _write_mp3(Path(mp3_path))
@@ -188,7 +188,7 @@ def test_a_cancelled_track_leaves_nothing(monkeypatch, tmp_path) -> None:
     async def run() -> None:
         started = anyio.Event()
 
-        async def stuck(_quality: str, _flac_path: str, mp3_path: str) -> None:
+        async def stuck(_quality: str, _flac_path: str, mp3_path: str, _rate: int) -> None:
             _write_mp3(Path(mp3_path))
             started.set()
             await anyio.sleep_forever()

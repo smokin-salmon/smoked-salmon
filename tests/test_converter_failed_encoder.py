@@ -131,7 +131,7 @@ def _encodes_at_once(monkeypatch) -> None:
     started: list[str] = []
     every_track_started = anyio.Event()
 
-    async def encode(_quality: str, flac_path: str, _mp3_path: str) -> None:
+    async def encode(_quality: str, flac_path: str, _mp3_path: str, _rate: int) -> None:
         started.append(flac_path)
         if len(started) == 3:
             every_track_started.set()
@@ -160,7 +160,7 @@ def test_a_failed_rename_leaves_no_partial_mp3_and_names_the_track(monkeypatch, 
     album = _album(tmp_path)
     _programs(tmp_path, monkeypatch)
 
-    async def encode(_quality: str, _flac_path: str, mp3_path: str) -> None:
+    async def encode(_quality: str, _flac_path: str, mp3_path: str, _rate: int) -> None:
         _write_mp3(Path(mp3_path))
 
     def fail(*_args: Any) -> None:
@@ -229,7 +229,7 @@ def test_as_before_a_failure_beside_a_bug_stays_an_exception_group(monkeypatch, 
     started: list[str] = []
     both_started = anyio.Event()
 
-    async def encode(_quality: str, flac_path: str, _mp3_path: str) -> None:
+    async def encode(_quality: str, flac_path: str, _mp3_path: str, _rate: int) -> None:
         started.append(flac_path)
         if len(started) == 2:
             both_started.set()

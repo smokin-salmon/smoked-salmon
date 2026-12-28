@@ -187,7 +187,7 @@ def test_a_transcode_reads_only_the_tracks(monkeypatch, tmp_path: Path) -> None:
     album = _album(tmp_path, "._01.flac", "._cover.jpg")
     encoded: list[str] = []
 
-    async def encode(_quality: str, flac_path: str, mp3_path: str) -> None:
+    async def encode(_quality: str, flac_path: str, mp3_path: str, _rate: int) -> None:
         encoded.append(Path(flac_path).name)
         _write_mp3(Path(mp3_path))
 
