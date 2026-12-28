@@ -1,8 +1,10 @@
 """A converted folder remembers where it came from, so uploading it later describes the conversion."""
 
+import contextlib
 import errno
 import json
 import os
+import shutil
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -281,6 +283,25 @@ def test_a_folder_that_is_there_already_is_neither_filled_nor_removed(tmp_path) 
         pytest.fail("the block ran")
 
     assert (tmp_path / "01.mp3").read_bytes() == b"mp3"
+
+
+def test_a_failed_writer_leaves_the_next_writer_of_its_folder_registered(monkeypatch, tmp_path) -> None:
+    out = str(tmp_path / "out")
+    rmtree = shutil.rmtree
+
+    with contextlib.ExitStack() as theirs:
+
+        def removed_then_taken(folder: str) -> None:
+            rmtree(folder)
+            theirs.enter_context(conversions.removed_if_unfinished(out))
+
+        with monkeypatch.context() as patched:
+            patched.setattr(conversions.shutil, "rmtree", removed_then_taken)
+            with pytest.raises(RuntimeError), conversions.removed_if_unfinished(out):
+                raise RuntimeError
+
+        with pytest.raises(UploadError, match="still being written"):
+            conversions.refuse_if_being_written(out)
 
 
 def test_a_mixed_family_folder_records_every_target_rate(tmp_path, monkeypatch) -> None:
