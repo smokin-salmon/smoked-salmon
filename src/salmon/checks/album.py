@@ -22,7 +22,7 @@ import salmon.trackers
 from salmon.checks import verdicts
 from salmon.checks.do_not_upload import LISTS, Candidate, do_not_upload_reason
 from salmon.checks.integrity import check_integrity
-from salmon.checks.logs import log_checksum, log_score, parse_log, verify_log_crcs
+from salmon.checks.logs import log_checksum, log_score, parse_log_file, verify_log_crcs
 from salmon.checks.mqa import check_mqa
 from salmon.checks.provenance import gather_provenance, lossless_depth
 from salmon.checks.source import DetectedSource, detect_source
@@ -183,7 +183,7 @@ async def _log(logpath: str, path: str) -> dict[str, Any]:
     """Score, checksum and CRCs of one rip log, as check_log_cambia reads them, without printing them."""
     name = os.path.relpath(logpath, path)
     try:
-        output = await anyio.to_thread.run_sync(parse_log, logpath)
+        output = await parse_log_file(logpath)
     except (LogCheckSkipped, OSError) as e:
         return {"file": name, "error": str(e).replace(logpath, name)}
     checksum = log_checksum(output)

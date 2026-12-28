@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ from salmon import cfg, interaction
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
-from salmon.uploader import _recheck_group, _take_group_search, log_dupe_check
+from salmon.uploader import _recheck_group, _take_group_search
 from salmon.uploader.dupe_checker import (
     _confirm_group_id,
     _group_as_result,
@@ -416,7 +417,7 @@ def test_a_log_that_crashes_cambia_does_not_end_the_run(check: RipLogCheck) -> N
 
 
 def test_a_log_whose_parse_ends_the_child_is_skipped(monkeypatch: pytest.MonkeyPatch, check: RipLogCheck) -> None:
-    monkeypatch.setattr(log_dupe_check, "_PARSE_IN_A_CHILD", "import os; os.abort()")
+    monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", "import os; os.abort()")
     (comparison,), hits = compared(FakeOps, check, group_of(1, listed=True))
     assert hits == ["riplog"]
     assert comparison is not None

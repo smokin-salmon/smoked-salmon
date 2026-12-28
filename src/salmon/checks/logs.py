@@ -1,5 +1,6 @@
 import os
 import re
+import sys
 import zlib
 from collections import Counter
 from collections.abc import Generator, Iterable
@@ -307,7 +308,7 @@ async def check_log_cambia(logpath: str, basepath: str) -> None:
         CRCMismatchError: If the audio doesn't match the log's CRCs.
         Exception: Any other error means the audio could not be verified.
     """
-    cambia_output = parse_log(logpath)
+    cambia_output = await parse_log_file(logpath)
 
     score = log_score(cambia_output)
     if score is None:
@@ -327,18 +328,47 @@ async def check_log_cambia(logpath: str, basepath: str) -> None:
     click.secho("All CRC values match the log file.", fg="green")
 
 
-def parse_log(logpath: str) -> Any:
-    """Parse a rip log with cambia.
+# Some malformed logs make cambia panic, which aborts the process (and under salmon web, the server): no except
+# catches it. So a child parses each log first, and only a log it got through is parsed here. A ValueError is no
+# panic: the child exits cleanly, and parsing here raises it again with cambia's message.
+_PARSE_IN_A_CHILD = """
+import sys, cambia
+try:
+    cambia.parse_log_content(sys.stdin.buffer.read())
+except ValueError:
+    pass
+"""
+PARSE_SECONDS = 30
+
+
+async def parse_log_file(logpath: str) -> Any:
+    """parse_log for the log at logpath.
 
     Raises:
-        LogCheckSkipped: If cambia cannot parse it.
+        LogCheckSkipped: As parse_log.
         OSError: If it cannot be read.
     """
-    # cambia raises ValueError for a log it can't parse; an OSError reading it propagates.
-    try:
-        return cambia.parse_log_file(logpath)
-    except ValueError as e:
-        raise LogCheckSkipped(f"Could not parse {logpath}: {e}") from e
+    return await parse_log(await anyio.Path(logpath).read_bytes(), logpath)
+
+
+async def parse_log(raw: bytes, name: str) -> Any:
+    """Parse a rip log with cambia, once a child process has got through it within PARSE_SECONDS.
+
+    Args:
+        raw: The log file's bytes.
+        name: What the error calls the log.
+
+    Raises:
+        LogCheckSkipped: If cambia cannot parse it, or would crash or hang on it.
+    """
+    with anyio.move_on_after(PARSE_SECONDS):
+        child = await anyio.run_process([sys.executable, "-I", "-c", _PARSE_IN_A_CHILD], input=raw, check=False)
+        if child.returncode == 0:
+            try:
+                return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)
+            except ValueError as e:
+                raise LogCheckSkipped(f"Could not parse {name}: {e}") from e
+    raise LogCheckSkipped(f"Could not parse {name}: cambia crashed on it or did not finish in time.")
 
 
 def log_score(cambia_output: Any) -> int | None:

@@ -9,7 +9,6 @@ import base64
 import binascii
 import hashlib
 import os
-import sys
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal
@@ -17,12 +16,12 @@ from typing import TYPE_CHECKING, Literal
 import anyio
 import anyio.to_thread
 import asyncclick as click
-import cambia
 
 from salmon import cfg, interaction
+from salmon.checks.logs import parse_log
 from salmon.common.files import is_apple_double
 from salmon.common.strings import numeric_id
-from salmon.errors import LoginError, RateLimitedError, RequestError, RequestFailedError
+from salmon.errors import LogCheckSkipped, LoginError, RateLimitedError, RequestError, RequestFailedError
 from salmon.trackers.rip_log_bounds import RipLogBounds
 from salmon.uploader.log_dupes import (
     SAME_AUDIO,
@@ -39,6 +38,8 @@ from salmon.uploader.log_dupes import (
 )
 
 if TYPE_CHECKING:
+    import cambia
+
     from salmon.trackers.base import BaseGazelleApi
 
 # The torrent and riplog calls one upload may send to one tracker (the maintainer's budget, #1228).
@@ -209,23 +210,12 @@ async def log_ids_of(site: "BaseGazelleApi", torrent_id: int) -> tuple[int, ...]
     return found
 
 
-# Some malformed logs make cambia panic, which aborts the process (and under salmon web, the server): no except
-# catches it. So a child parses each log first, the album's and the fetched ones alike, and only a log it read is
-# parsed here.
-_PARSE_IN_A_CHILD = "import sys, cambia; cambia.parse_log_content(sys.stdin.buffer.read())"
-PARSE_SECONDS = 30
-
-
 async def _parsed_safely(raw: bytes) -> "cambia.CambiaResponse | None":
-    """A log as cambia parses it, once a child parsed it without failing or ending within PARSE_SECONDS; else None."""
-    with anyio.move_on_after(PARSE_SECONDS):
-        child = await anyio.run_process([sys.executable, "-I", "-c", _PARSE_IN_A_CHILD], input=raw, check=False)
-        if child.returncode == 0:
-            try:
-                return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)
-            except ValueError:
-                return None
-    return None
+    """A log as parse_log reads it, or None when it cannot."""
+    try:
+        return await parse_log(raw, "the log")
+    except LogCheckSkipped:
+        return None
 
 
 async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[int]) -> Rip:
