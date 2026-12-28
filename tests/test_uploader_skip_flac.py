@@ -653,11 +653,20 @@ def test_the_source_flac_is_picked_on_the_reviewed_metadata(monkeypatch) -> None
     assert transcoded == [(["MP3 320", "MP3 V0"], "https://tracker.test/torrents.php?torrentid=12")]
 
 
-def test_no_source_flac_in_the_edition_stops_before_any_upload(monkeypatch) -> None:
-    calls, transcoded = _flow(monkeypatch, _group(_torrent(11, year=2011)))
+@pytest.mark.parametrize("yes_all", [True, False], ids=["-yyy", "no"])
+def test_no_source_flac_in_the_edition_stops_before_any_upload(monkeypatch, yes_all: bool) -> None:
+    monkeypatch.setattr(salmon.uploader.cfg.upload, "yes_all", yes_all)
+    asked: list[str] = []
+
+    def no(text: str, *_args: Any, **_kwargs: Any) -> bool:
+        asked.append(text)
+        return False
+
+    calls, transcoded = _flow(monkeypatch, _group(_torrent(11, year=2011)), confirm=no)
 
     assert transcoded == []
     assert "upload_and_report" not in calls
+    assert any("Upload transcodes of your own FLAC there?" in text for text in asked) is not yes_all
 
 
 def test_several_source_flacs_stop_with_yes_all_before_any_upload(monkeypatch) -> None:

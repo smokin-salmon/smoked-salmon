@@ -842,7 +842,8 @@ async def _upload_staged(  # noqa: C901
     if flac_group is not None and (refusal := validate_skip_flac_source(path, rls_data)):
         return click.secho(f"\n{refusal}", fg="red", bold=True)
     source_flac = None
-    own_source = False  # With --skip-flac-upload: the transcodes do not cite source_flac (#1231)
+    # With --skip-flac-upload: the transcodes do not cite source_flac (#1231), or the edition holds none (#1300)
+    own_source = False
     # The release the first tracker's group was picked for, as it was then: None for a group given with -g.
     weighed_against: dict[str, Any] | None = None
     # That group as recheck_edition fetched it: the first tracker's upload reads its editions from it.
@@ -984,9 +985,7 @@ async def _upload_staged(  # noqa: C901
             await try_user_templates(track_data, metadata, hybrid, source_url)
             if flac_group is not None:
                 # Matched on the reviewed metadata, so an edited year or edition title moves the pick.
-                cited = await source_flac_to_cite(
-                    flac_group, ours, given_files, gazelle_site.base_url, rules=tag_rules(gazelle_site)
-                )
+                cited = await source_flac_to_cite(gazelle_site, flac_group, ours, given_files)
                 if cited is None:
                     raise click.Abort
                 source_flac, own_source = cited[0], not cited[1]

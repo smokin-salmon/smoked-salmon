@@ -3,15 +3,16 @@
 Uploading only transcodes (`m` at the group question, or --skip-flac-upload) files them under a FLAC the edition
 holds. They cite it as their source only when the user's audio files are that torrent's: the same paths with the same
 sizes, as the folder was given. Otherwise the user is asked, and a no describes them as made from the user's own FLAC.
+Where the edition holds no such FLAC, --skip-flac-upload asks whether to go on from the user's own (#1300).
 The torrent's fileList is in the group the run fetched already: no request of its own.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import asyncclick as click
 
 from salmon import interaction
-from salmon.trackers.base import TagRules
+from salmon.trackers.base import TagRules, tag_rules
 from salmon.uploader.dupe_checker import (
     choose_source_flac,
     describe_torrent,
@@ -20,7 +21,12 @@ from salmon.uploader.dupe_checker import (
     matching_torrents,
 )
 from salmon.uploader.given_files import rip_differences, with_our_files_settled
+from salmon.uploader.held_edition import edition_line
 from salmon.uploader.rate_places import is_settled, our_place, read_place
+from salmon.uploader.upload_checks import _bare_edition_refusal, _year_refusal
+
+if TYPE_CHECKING:
+    from salmon.trackers.base import BaseGazelleApi
 
 # How many differences are named; the rest are counted.
 SHOWN_DIFFERENCES = 3
@@ -87,20 +93,41 @@ def _to_choose_from(group: dict[str, Any], release: dict[str, Any], rules: TagRu
     return {**group, "torrents": [t for t in group.get("torrents") or [] if t in can_be_ours or t in others]}
 
 
+async def _own_flac_instead(gazelle_site: "BaseGazelleApi", group: dict[str, Any], release: dict[str, Any]) -> bool:
+    """Whether to upload transcodes of the user's own FLAC into an edition that holds no such FLAC; no by default.
+
+    No held FLAC will give the edition a year, or anything to tell it by, so one the site can't take is refused first.
+    """
+    site_code = gazelle_site.site_code
+    if _year_refusal(gazelle_site, release, new_group=False) or _bare_edition_refusal(site_code, release):
+        return False
+    click.secho(
+        f"\nGroup {(group.get('group') or {}).get('id')} on {gazelle_site.site_string} has no {release.get('source')} "
+        f"FLAC {release.get('encoding')} in this release's edition ({edition_line(release)}) to transcode from.",
+        fg="yellow",
+        bold=True,
+    )
+    click.secho("A wrong year, edition title or group looks the same.", fg="yellow")
+    return await interaction.confirm(
+        click.style("Upload transcodes of your own FLAC there? The FLAC itself is not uploaded.", fg="magenta"),
+        default=False,
+    )
+
+
 async def source_flac_to_cite(
-    group: dict[str, Any],
-    release: dict[str, Any],
-    given: dict[str, int] | None,
-    base_url: str,
-    *,
-    rules: TagRules | None = None,
-) -> tuple[dict[str, Any], bool] | None:
+    gazelle_site: "BaseGazelleApi", group: dict[str, Any], release: dict[str, Any], given: dict[str, int] | None
+) -> tuple[dict[str, Any] | None, bool] | None:
     """The FLAC of the edition the transcodes are filed against (see choose_source_flac), and whether they cite it.
 
-    None to stop: no FLAC was picked.
+    No FLAC, and False, when the edition holds none and the user goes on from their own. None to stop: no FLAC was
+    picked, or the user does not go on; -yyy never does.
     """
+    rules = tag_rules(gazelle_site)
+    if not matching_torrents(group, release) and not await interaction.assume_defaults():
+        return (None, False) if await _own_flac_instead(gazelle_site, group, release) else None
     # Before the choice, which leaves out a FLAC at another rate: one of our very files stays in it.
     group = with_our_files_settled(group, release, rules)
+    base_url = gazelle_site.base_url
     # Without the rules: the rates have ruled out what they can.
     torrent = await choose_source_flac(_to_choose_from(group, release, rules), release, base_url, rules=None)
     if torrent is None:

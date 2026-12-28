@@ -53,12 +53,28 @@ def answering(monkeypatch, question: str, answer: bool) -> list[str]:
     return asked
 
 
-def up_24bit(monkeypatch, tmp_path: Path, tracker: Any, *args: str, rate: int = 192000, **kwargs: Any):
-    """Run `salmon up` on a 24-bit album whose files are all at `rate`; its conversions are written, not converted."""
+def up_24bit(
+    monkeypatch,
+    tmp_path: Path,
+    tracker: Any,
+    *args: str,
+    rate: int = 192000,
+    media: str = "WEB",
+    reviewed: dict[str, Any] | None = None,
+    files: dict[str, bytes] | None = None,
+    **kwargs: Any,
+):
+    """Run `salmon up` on a 24-bit album whose files are all at `rate`; its conversions are written, not converted.
+
+    `reviewed` changes fields of the release as the review leaves it, `files` go into the album beside its own.
+    """
     (tmp_path / "torrents").mkdir(parents=True)
     for name, value in {"download_directory": str(tmp_path), "tmp_dir": None, "library_dirs": []}.items():
         monkeypatch.setattr(salmon.uploader.cfg.directory, name, value)
-    metadata = {**copy.deepcopy(METADATA), **HI_RES}
+    metadata = {**copy.deepcopy(METADATA), **HI_RES, "source": media, **(reviewed or {})}
+    album = _album(tmp_path / "Album")
+    for name, content in (files or {}).items():
+        (album / name).write_bytes(content)
     converted: dict[str, tuple[int, int]] = {}
 
     async def convert_folder(path: str, bit_depth: int, sample_rate: int, output_dir: str | None = None, **_kw: Any):
@@ -76,9 +92,9 @@ def up_24bit(monkeypatch, tmp_path: Path, tracker: Any, *args: str, rate: int = 
     kwargs.setdefault("multi_tracker_upload", False)
     return _run_up(
         monkeypatch,
-        _album(tmp_path / "Album"),
+        album,
         tmp_path / "torrents",
-        args,
+        ("-s", media, *args),
         tracker=tracker,
         **{
             "gather_audio_info": gather_audio_info,

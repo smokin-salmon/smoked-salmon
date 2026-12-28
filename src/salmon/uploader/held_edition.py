@@ -85,6 +85,11 @@ def _line(edition: dict[str, str]) -> str:
     return " / ".join(value for field in _FIELDS if (value := edition.get(field))) or "no edition fields"
 
 
+def edition_line(metadata: dict[str, Any]) -> str:
+    """Our edition in one line, as the upload form sends it."""
+    return _line(_ours(metadata))
+
+
 async def adopt_edition(
     gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], editions: list[dict[str, str]]
 ) -> dict[str, Any]:
@@ -125,7 +130,7 @@ async def read_group(gazelle_site: "BaseGazelleApi", group_id: int, metadata: di
     except RequestError as err:
         click.secho(
             f"\nCould not read the editions of group {group_id} on {gazelle_site.site_string} ({err}): sending ours "
-            f"({_line(_ours(metadata))}). Check the upload is not filed as a second edition.",
+            f"({edition_line(metadata)}). Check the upload is not filed as a second edition.",
             fg="red",
         )
         return {}

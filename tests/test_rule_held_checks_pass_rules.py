@@ -15,7 +15,6 @@ CHECKS = {
     "holdings_for_turn",
     "_held_conversions",
     "choose_source_flac",
-    "source_flac_to_cite",
 }
 
 

@@ -60,7 +60,7 @@ class ReleaseToUpload:
     conversion: dict[str, Any] | None
     conversions: tuple[str, ...] | None
     max_path_length: int
-    source_flac: dict[str, Any] | None  # The held FLAC the transcodes are filed with
+    source_flac: dict[str, Any] | None  # The held FLAC the transcodes are filed with, if any
     flac_url: str | None  # Its page: what it is, never whether our own FLAC goes up (transcodes_only)
     flac_group: dict[str, Any] | None
     given_cover_url: str | None
@@ -70,7 +70,7 @@ class ReleaseToUpload:
     given_files: dict[str, int] | None = None
     # The same, for the sample rate: None when the user's script changed them (see given_files.still_as_given).
     files_at_our_rate: dict[str, int] | None = None
-    # The transcodes of source_flac are described as made from the uploader's own FLAC, not as its (#1231).
+    # The transcodes are described as made from the uploader's own FLAC, not as source_flac's (#1231).
     own_source: bool = False
     # Our own FLAC does not go up, only transcodes of it: --skip-flac-upload, or `m` where the edition holds it.
     transcodes_only: bool = False
@@ -136,8 +136,12 @@ async def _upload_edition(
     """The metadata to upload under on this tracker (see held_edition); the turn's end when its list forbids that
     edition, when nothing tells that edition apart, or when the group may hold the album after all and it does not go
     up (confirm_read_in_full)."""
-    if release.transcodes_only:
+    if release.source_flac is not None:
         metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata, release.flac_group)
+    elif release.transcodes_only:
+        # No FLAC there to be filed with: as an upload of the FLAC, from the group fetched already. The album's own
+        # torrent does not go up, so nothing asks about it (confirm_read_in_full).
+        metadata = await edition_in_group(gazelle_site, group_id, release.metadata, release.flac_group or {})
     else:
         if group_id and fetched_group is None:
             fetched_group = await read_group(gazelle_site, group_id, release.metadata)

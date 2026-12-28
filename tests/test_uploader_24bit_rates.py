@@ -2,7 +2,6 @@
 
 from collections import Counter
 from dataclasses import replace
-from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -343,8 +342,7 @@ def test_the_one_flac_at_our_rate_may_be_another_edition_when_ours_has_no_year(m
         assert run.failed_trackers == ["RED"]
     else:
         ours = at_rate(release.metadata, release.track_data)
-        to_cite = partial(source_flac_to_cite, rules=RedApi.TAG_RULES)
-        cited = anyio.run(to_cite, group, ours, None, site.base_url)
+        cited = anyio.run(source_flac_to_cite, site, group, ours, None)
         assert cited is None
 
 
