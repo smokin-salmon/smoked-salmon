@@ -365,7 +365,8 @@ async def parse_log(raw: bytes, name: str) -> Any:
 
     Raises:
         LogCheckSkipped: If cambia cannot parse it, or would crash or hang on it.
-        LogParserUnavailable: If the child could not parse any log: it did not start, or got no threads.
+        LogParserUnavailable: If the parse was not the log's to fail: the child did not start, got no threads or was
+            killed by the system.
     """
     # The child imports from where salmon does, and -P keeps the working folder (an album's) off that path.
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry)}
@@ -377,6 +378,8 @@ async def parse_log(raw: bytes, name: str) -> Any:
         # A cancel does not wait for the thread: its child is still killed at the time limit.
         child = await anyio.to_thread.run_sync(run, abandon_on_cancel=True)
     except subprocess.TimeoutExpired as e:
+        if b"started" not in (e.stdout or b"").splitlines():
+            raise _parser_unavailable(name, f"it did not start within {e.timeout} s") from e
         raise LogCheckSkipped(f"Could not parse {name}: cambia did not finish reading it within {e.timeout} s.") from e
     except OSError as e:
         raise _parser_unavailable(name, str(e)) from e
@@ -385,7 +388,8 @@ async def parse_log(raw: bytes, name: str) -> Any:
         said = [line for line in said if not line.startswith("note: run with")]
         last = said[-1] if said else f"exit code {child.returncode}"
         # cambia starts its threads as it parses, so this one comes after the child holds the log.
-        if b"started" not in child.stdout.splitlines() or "ThreadPoolBuildError" in last:
+        # -9 is the system's kill (out of memory, say), not a crash.
+        if b"started" not in child.stdout.splitlines() or child.returncode == -9 or "ThreadPoolBuildError" in last:
             raise _parser_unavailable(name, last)
         raise LogCheckSkipped(f"Could not parse {name}: cambia crashed on it.")
     try:

@@ -50,7 +50,9 @@ STARTED = "import sys; print('started', flush=True); "
     ("child", "seconds", "message"),
     [
         (STARTED + "import os; os.abort()", 30, "cambia crashed on it"),
-        (STARTED + "import time; time.sleep(60)", 0.5, "cambia did not finish reading it within 0.5 s"),
+        (STARTED + "import time; time.sleep(60)", 3, "cambia did not finish reading it within 3 s"),
+        ("import time; time.sleep(60)", 0.5, r"not with the log \(it did not start within 0.5 s\)"),
+        (STARTED + "import os, signal; os.kill(os.getpid(), signal.SIGKILL)", 30, r"not with the log \(exit code -9\)"),
         ("import not_a_module", 30, r"not with the log \(ModuleNotFoundError: No module named 'not_a_module'\)"),
         (
             STARTED + "sys.stderr.write('ThreadPoolBuildError { WouldBlock }\\nnote: run with `RUST_BACKTRACE=1`\\n'); "
@@ -59,7 +61,7 @@ STARTED = "import sys; print('started', flush=True); "
             r"not with the log \(ThreadPoolBuildError",
         ),
     ],
-    ids=["crash", "hang", "no-import", "no-threads"],
+    ids=["crash", "hang", "never-started", "killed", "no-import", "no-threads"],
 )
 def test_the_message_says_why_the_log_was_not_parsed(monkeypatch, child: str, seconds: float, message: str) -> None:
     monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", child)

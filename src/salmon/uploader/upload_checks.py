@@ -28,9 +28,14 @@ async def _accept_unchecked_logs(why: LogParserUnavailable) -> bool:
         return True
     if await interaction.assume_defaults():
         click.secho(f"Error: {why}", fg="red", bold=True)
+        click.secho("Without -yyy (upload.yes_all), salmon asks whether to go on without that check.", fg="red")
         return False
     accepted = await interaction.confirm(
-        click.style(f"{why} Do you want to continue upload without checking it?", fg="magenta"), default=False
+        click.style(
+            f"{why} Do you want to continue upload without checking it, or any other log salmon cannot check?",
+            fg="magenta",
+        ),
+        default=False,
     )
     _unchecked_logs_accepted.set(accepted)
     return accepted

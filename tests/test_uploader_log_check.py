@@ -92,6 +92,7 @@ def test_a_parser_that_cannot_run_asks_once_for_all_the_logs(tmp_path, monkeypat
     assert len(asked) == 1
     assert "salmon's log parser could not run" in asked[0]
     assert "without checking" in asked[0]
+    assert "any other log" in asked[0]
 
 
 def test_no_to_a_parser_that_cannot_run_aborts_the_upload(tmp_path, monkeypatch) -> None:
@@ -114,6 +115,7 @@ def test_yyy_stops_at_a_parser_that_cannot_run(tmp_path, monkeypatch, capsys) ->
     out = capsys.readouterr().out
     assert asked == []
     assert "salmon's log parser could not run" in out
+    assert "Without -yyy" in out
 
 
 def test_a_log_that_crashes_cambia_asks_nothing(tmp_path, monkeypatch, capsys) -> None:
