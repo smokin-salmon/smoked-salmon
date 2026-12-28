@@ -362,7 +362,10 @@ async def parse_log(raw: bytes, name: str) -> Any:
         LogCheckSkipped: If cambia cannot parse it, or would crash or hang on it.
     """
     with anyio.move_on_after(PARSE_SECONDS):
-        child = await anyio.run_process([sys.executable, "-P", "-c", _PARSE_IN_A_CHILD], input=raw, check=False)
+        # The child imports from where salmon does, and -P keeps the working folder (an album's) off that path.
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry)}
+        command = [sys.executable, "-P", "-c", _PARSE_IN_A_CHILD]
+        child = await anyio.run_process(command, input=raw, check=False, env=env)
         if child.returncode == 0:
             try:
                 return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)

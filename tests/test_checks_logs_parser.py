@@ -64,3 +64,13 @@ def test_a_log_cambia_reads_comes_out_as_it_parses_it() -> None:
         "00000002",
         "00000003",
     ]
+
+
+def test_the_child_imports_from_where_salmon_does(tmp_path, monkeypatch) -> None:
+    """A path added while salmon runs (a zipapp or a wrapper script) reaches the child too: else every log is
+    skipped, an edited one included."""
+    (tmp_path / "only_on_salmons_path.py").write_text("")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", "import only_on_salmons_path")
+
+    assert logs.log_score(anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")) == 100
