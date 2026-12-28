@@ -179,6 +179,18 @@ def _filter_unsupported_artists(
     return kept
 
 
+def missing_year(
+    gazelle_site: "BaseGazelleApi | type[BaseGazelleApi]", metadata: dict[str, Any], new_group: bool
+) -> str | None:
+    """The year the tracker's upload form needs and the release has none of; None when the form can be filled.
+
+    A form with Unknown Year marks needs none. The group's year is needed only for a new group.
+    """
+    needed = [("year", "edition year")] + ([("group_year", "original release year")] if new_group else [])
+    missing = " or ".join(name for key, name in needed if not metadata[key])
+    return None if not missing or gazelle_site.TAKES_UNKNOWN_YEARS else missing
+
+
 def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_group: bool) -> dict[str, Any]:
     """Give the year fields of the upload form: the years, or the Unknown Year marks for a year nobody knows.
 
@@ -196,6 +208,11 @@ def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_gr
     Raises:
         UploadRefusedError: If a year is unknown and the tracker's form has no mark for it.
     """
+    if missing := missing_year(gazelle_site, metadata, new_group):
+        raise UploadRefusedError(
+            f"{gazelle_site.site_string}'s upload form needs a year, and this release has no {missing}: "
+            "not uploading it there."
+        )
     marks: list[str] = []
     fields: dict[str, Any] = {}
     if new_group:
@@ -205,10 +222,6 @@ def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_gr
     fields["remaster_year"] = metadata["year"] or 0
     if not metadata["year"]:
         marks.append("unknown_edition_year")
-    if marks and not gazelle_site.TAKES_UNKNOWN_YEARS:
-        raise UploadRefusedError(
-            f"{gazelle_site.site_string}'s upload form needs a year, and this release has none: not uploading it there."
-        )
     return {**fields, **dict.fromkeys(marks, True)}
 
 

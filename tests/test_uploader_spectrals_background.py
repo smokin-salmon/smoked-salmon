@@ -161,7 +161,7 @@ class SpectralsFlow(Flow):
             flow.uploaded_images = sorted(os.listdir(spectrals_path)) if os.path.isdir(spectrals_path) else []
 
         rls_data = {"format": self.rls_format, "encoding": "Lossless", "artists": [("Artist", "main")]}
-        rls_data |= {"title": "Hits Vol. 2", "catno": None}
+        rls_data |= {"title": "Hits Vol. 2", "catno": None, "year": 2020, "group_year": 2020}
 
         async def construct_rls_data(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
             return rls_data
