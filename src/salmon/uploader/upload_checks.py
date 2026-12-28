@@ -150,7 +150,11 @@ async def _ask_to_tell_apart(metadata: dict[str, Any], validator: Callable[[dict
     if await interaction.assume_defaults():
         hint = " Run without -yyy (upload.yes_all) to enter one."
     else:
-        click.secho(f"\n{_NOTHING_APART.capitalize()}: enter one of the last three.", fg="yellow", bold=True)
+        click.secho(
+            f"\n{_NOTHING_APART.capitalize()}: enter a label, catalogue number or edition title.",
+            fg="yellow",
+            bold=True,
+        )
         await edit_until_valid(metadata, validator, _edit_edition_info)
         if edition_told_apart(metadata):
             return True

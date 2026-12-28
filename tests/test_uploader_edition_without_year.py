@@ -167,7 +167,7 @@ def test_the_editor_opens_once_and_what_is_typed_goes_up(monkeypatch, tmp_path) 
 
     assert run.result.exit_code == 0, _output(run)
     assert opened == [_edition_text()], _output(run)
-    assert NOTHING_APART.capitalize() in _output(run)
+    assert f"{NOTHING_APART.capitalize()}: enter a label, catalogue number or edition title." in _output(run)
     assert _posts(run)[0]["remaster_record_label"] == "Typed Label"
 
 
