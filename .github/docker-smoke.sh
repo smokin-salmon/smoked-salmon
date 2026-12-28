@@ -4,7 +4,7 @@
 # workflow that calls it (.github/workflows/docker-pr.yml) just runs it.
 set -eu
 
-# Usage: docker-smoke.sh <expected rclone version, e.g. 1.75.1> [<SALMON_BUILD_COMMIT the image was built with>]
+# Usage: docker-smoke.sh <expected rclone version, e.g. 1.76.1> [<SALMON_BUILD_COMMIT the image was built with>]
 # Without a build commit, salmon must report the plain release version.
 expected_rclone=${1:?usage: docker-smoke.sh <expected rclone version> [<build commit>]}
 build_commit=${2:-}
