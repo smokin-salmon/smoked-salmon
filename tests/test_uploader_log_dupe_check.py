@@ -27,7 +27,7 @@ from salmon import cfg, interaction
 from salmon.trackers.base import BaseGazelleApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
-from salmon.uploader import _recheck_group, _take_group_search
+from salmon.uploader import _recheck_group, _take_group_search, log_dupe_check
 from salmon.uploader.dupe_checker import (
     _confirm_group_id,
     _group_as_result,
@@ -417,11 +417,29 @@ def test_a_log_that_crashes_cambia_does_not_end_the_run(check: RipLogCheck) -> N
 
 
 def test_a_log_whose_parse_ends_the_child_is_skipped(monkeypatch: pytest.MonkeyPatch, check: RipLogCheck) -> None:
-    monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", "import os; os.abort()")
+    child = "print('started', flush=True); import os; os.abort()"
+    monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", child)
     (comparison,), hits = compared(FakeOps, check, group_of(1, listed=True))
     assert hits == ["riplog"]
     assert comparison is not None
     assert (comparison.outcomes[0].compared, comparison.outcomes[0].reason) == (False, "cambia could not read its log")
+
+
+def test_a_parser_that_cannot_run_is_not_blamed_on_their_log(
+    monkeypatch: pytest.MonkeyPatch, check: RipLogCheck
+) -> None:
+    monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", "import not_a_module")
+    (comparison,), _ = compared(FakeOps, check, group_of(1, listed=True))
+    assert comparison is not None
+    assert "a problem with salmon or the system and not with the log" in comparison.outcomes[0].reason
+
+
+def test_a_parser_that_cannot_run_is_not_blamed_on_our_log(monkeypatch: pytest.MonkeyPatch, tmp_path, capsys) -> None:
+    (tmp_path / "rip.log").write_bytes(eac_log(DISC_1, PEAKS).encode())
+    monkeypatch.setattr(import_module("salmon.checks.logs"), "_PARSE_IN_A_CHILD", "import not_a_module")
+
+    assert anyio.run(log_dupe_check.read_album_rip, str(tmp_path)) is None
+    assert "not with the log (ModuleNotFoundError" in capsys.readouterr().out
 
 
 def test_a_session_turned_away_sends_nothing_more(check: RipLogCheck) -> None:

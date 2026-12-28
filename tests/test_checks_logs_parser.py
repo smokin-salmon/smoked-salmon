@@ -1,5 +1,7 @@
 """A rip log that crashes cambia ends a child process, not salmon (#1323)."""
 
+import os
+import subprocess
 from importlib import import_module
 from pathlib import Path
 
@@ -40,15 +42,75 @@ def test_check_all_reports_a_log_that_crashes_cambia(tmp_path) -> None:
     assert result["error"].startswith("Could not parse rip.log:")
 
 
+# What the real child writes once it holds the log: a failure after this is one on the log.
+STARTED = "import sys; print('started', flush=True); "
+
+
 @pytest.mark.parametrize(
-    ("child", "seconds"), [("import os; os.abort()", 30), ("import time; time.sleep(60)", 0.5)], ids=["crash", "hang"]
+    ("child", "seconds", "message"),
+    [
+        (STARTED + "import os; os.abort()", 30, "cambia crashed on it"),
+        (STARTED + "import time; time.sleep(60)", 0.5, "cambia did not finish reading it within 0.5 s"),
+        ("import not_a_module", 30, r"not with the log \(ModuleNotFoundError: No module named 'not_a_module'\)"),
+        (
+            STARTED + "sys.stderr.write('ThreadPoolBuildError { WouldBlock }\\nnote: run with `RUST_BACKTRACE=1`\\n'); "
+            "import os; os.abort()",
+            30,
+            r"not with the log \(ThreadPoolBuildError",
+        ),
+    ],
+    ids=["crash", "hang", "no-import", "no-threads"],
 )
-def test_a_parse_that_ends_the_child_or_takes_too_long_is_skipped(monkeypatch, child: str, seconds: float) -> None:
+def test_the_message_says_why_the_log_was_not_parsed(monkeypatch, child: str, seconds: float, message: str) -> None:
     monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", child)
     monkeypatch.setattr(logs, "PARSE_SECONDS", seconds)
 
-    with pytest.raises(LogCheckSkipped, match=r"Could not parse rip\.log: cambia"):
+    with pytest.raises(LogCheckSkipped, match=rf"Could not parse rip\.log: .*{message}"):
         anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")
+
+
+def test_a_child_that_cannot_be_started_is_not_blamed_on_the_log(monkeypatch) -> None:
+    def run(*_args, **_kwargs):
+        raise BlockingIOError(11, "Resource temporarily unavailable")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    with pytest.raises(LogCheckSkipped, match=r"not with the log \(.*Resource temporarily unavailable"):
+        anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")
+
+
+def test_a_child_that_dies_before_reading_a_large_log_is_skipped(monkeypatch) -> None:
+    """A log larger than the pipe's buffer: the rest of it has nowhere to go."""
+    monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", "raise SystemExit('gone')")
+
+    with pytest.raises(LogCheckSkipped, match=r"not with the log \(gone\)"):
+        anyio.run(logs.parse_log, b"x" * 1_000_000, "rip.log")
+
+
+def test_an_empty_log_is_refused_at_once_and_salmons_input_is_left_alone(monkeypatch) -> None:
+    """The child must not read salmon's terminal: here an input that stays open, with a line waiting in it."""
+    monkeypatch.setattr(logs, "PARSE_SECONDS", 5)
+    read_end, write_end = os.pipe()
+    saved = os.dup(0)
+    os.write(write_end, b"y\n")
+    os.dup2(read_end, 0)
+    try:
+        with pytest.raises(LogCheckSkipped, match="Empty request body"):
+            anyio.run(logs.parse_log, b"", "rip.log")
+        assert os.read(0, 16) == b"y\n"
+    finally:
+        os.dup2(saved, 0)
+        for descriptor in (saved, read_end, write_end):
+            os.close(descriptor)
+
+
+def test_a_cambia_py_in_the_folder_salmon_runs_from_is_not_run(tmp_path, monkeypatch) -> None:
+    """An album folder is someone else's: nothing in it is imported."""
+    (tmp_path / "cambia.py").write_text("open('ran', 'w').close()\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert logs.log_score(anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")) == 100
+    assert not (tmp_path / "ran").exists()
 
 
 def test_a_log_cambia_reads_comes_out_as_it_parses_it() -> None:
@@ -74,3 +136,24 @@ def test_the_child_imports_from_where_salmon_does(tmp_path, monkeypatch) -> None
     monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", "import only_on_salmons_path")
 
     assert logs.log_score(anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")) == 100
+
+
+def test_output_at_start_up_does_not_clear_the_log_of_a_crash(monkeypatch) -> None:
+    """A sitecustomize or .pth file may print before the child's own first line."""
+    monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", "print('banner'); " + STARTED + "import os; os.abort()")
+
+    with pytest.raises(LogCheckSkipped, match=r"cambia crashed on it"):
+        anyio.run(logs.parse_log, eac_log(ENDS, PEAKS).encode(), "rip.log")
+
+
+def test_a_cancelled_parse_does_not_wait_for_the_child(monkeypatch) -> None:
+    monkeypatch.setattr(logs, "_PARSE_IN_A_CHILD", STARTED + "import time; time.sleep(60)")
+    monkeypatch.setattr(logs, "PARSE_SECONDS", 5)
+
+    async def cancelled_after_half_a_second() -> float:
+        start = anyio.current_time()
+        with anyio.move_on_after(0.5):
+            await logs.parse_log(b"", "rip.log")
+        return anyio.current_time() - start
+
+    assert anyio.run(cancelled_after_half_a_second) < 3

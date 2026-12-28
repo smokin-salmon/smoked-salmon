@@ -6,7 +6,7 @@ from pathlib import Path
 import anyio
 import asyncclick as click
 import pytest
-from helpers.checks_mqa import _write_flac
+from helpers.checks_mqa import SAMPLE_RATE, _write_flac
 from helpers.threads import THREAD_SLACK, threads_left_by
 
 import salmon.checks.mqa as mqa
@@ -79,8 +79,9 @@ def test_checking_many_files_leaves_no_threads_behind(tmp_path) -> None:
     for path in paths:
         _write_flac(path, mqa_marker=False)
 
-    async def check_all() -> None:
+    def decode_all() -> None:
+        # The check's own decode: check_mqa answers False for a file it cannot read, which would leave nothing to count.
         for path in paths:
-            await mqa.check_mqa(str(path))
+            assert mqa._decode_first_second(str(path)).shape == (SAMPLE_RATE, 2)
 
-    assert threads_left_by(lambda: anyio.run(check_all)) <= THREAD_SLACK
+    assert threads_left_by(decode_all) <= THREAD_SLACK

@@ -21,7 +21,14 @@ from salmon import cfg, interaction
 from salmon.checks.logs import parse_log
 from salmon.common.files import is_apple_double
 from salmon.common.strings import numeric_id
-from salmon.errors import LogCheckSkipped, LoginError, RateLimitedError, RequestError, RequestFailedError
+from salmon.errors import (
+    LogCheckSkipped,
+    LoginError,
+    LogParserUnavailable,
+    RateLimitedError,
+    RequestError,
+    RequestFailedError,
+)
 from salmon.trackers.rip_log_bounds import RipLogBounds
 from salmon.uploader.log_dupes import (
     SAME_AUDIO,
@@ -124,6 +131,9 @@ async def read_album_rip(path: str) -> tuple[Rip, int] | None:
         except OSError as err:
             click.secho(f"Left out of the rip log comparison: could not read {name}: {err.strerror}", fg="yellow")
             continue
+        except LogParserUnavailable as err:
+            click.secho(f"Left out of the rip log comparison: {name}. {err}", fg="yellow")
+            continue
         if response is None:
             click.secho(f"Left out of the rip log comparison: cambia could not read {name}.", fg="yellow")
             continue
@@ -211,9 +221,15 @@ async def log_ids_of(site: "BaseGazelleApi", torrent_id: int) -> tuple[int, ...]
 
 
 async def _parsed_safely(raw: bytes) -> "cambia.CambiaResponse | None":
-    """A log as parse_log reads it, or None when it cannot."""
+    """A log as parse_log reads it, or None when cambia cannot.
+
+    Raises:
+        LogParserUnavailable: As parse_log: nothing to do with the log.
+    """
     try:
         return await parse_log(raw, "the log")
+    except LogParserUnavailable:
+        raise
     except LogCheckSkipped:
         return None
 
@@ -226,7 +242,10 @@ async def fetch_rip(site: "BaseGazelleApi", torrent_id: int, log_ids: Sequence[i
             answer = await site.api_call("riplog", params={"id": torrent_id, "logid": log_id})
         except RequestFailedError as err:
             raise LogFetchFailed(f"could not fetch its log: {err}") from err
-        response = await _parsed_safely(decode_riplog(answer))
+        try:
+            response = await _parsed_safely(decode_riplog(answer))
+        except LogParserUnavailable as err:
+            raise LogFetchFailed(str(err)) from err
         if response is None:
             raise LogFetchFailed("cambia could not read its log")
         responses.append(response)

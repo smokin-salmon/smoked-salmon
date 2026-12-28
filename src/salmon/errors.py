@@ -160,6 +160,10 @@ class LogCheckSkipped(Exception):
     pass
 
 
+class LogParserUnavailable(LogCheckSkipped):
+    """Raised when salmon's log parser could not run at all: nothing to do with the log."""
+
+
 class AmbiguousTrackOrderError(Exception):
     """Raised when retagging can't tell which file is which track from tags or folder layout."""
 
