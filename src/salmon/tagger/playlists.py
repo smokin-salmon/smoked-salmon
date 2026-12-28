@@ -102,7 +102,7 @@ def _rewrite_file(album: str, playlist: str, renames: Sequence[Rename]) -> None:
     except OSError as e:
         click.secho(f"Could not read {shown}, left as it is: {e}", fg="yellow")
         return
-    decoded = _decode(data, os.path.splitext(playlist)[1].lower())
+    decoded = decode_text(data, os.path.splitext(playlist)[1].lower())
     if decoded is None:
         click.secho(f"Could not read {shown} as text, left as it is: its names may now be wrong.", fg="yellow")
         return
@@ -141,7 +141,7 @@ def _rewrite_file(album: str, playlist: str, renames: Sequence[Rename]) -> None:
         click.secho(f"Could not write {shown}, left as it is: {e}", fg="yellow")
 
 
-def _decode(data: bytes, extension: str) -> tuple[bytes, str, str] | None:
+def decode_text(data: bytes, extension: str) -> tuple[bytes, str, str] | None:
     """The file's BOM, its text and its encoding; None when it is not text we can write back as it was."""
     if b"\x00" in data:
         return None

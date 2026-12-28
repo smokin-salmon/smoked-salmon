@@ -398,12 +398,25 @@ stops). When the only 24-bit FLAC there is known to be at the other sample rate 
 into its edition, but say they were made from your own FLAC. Formats the edition already has are flagged as a dupe risk and left out unless you pick them
 by number.
 
+When the edition has no such FLAC at all, for example when you have a 24/192 rip and want to upload only the 24/96
+made from it, salmon names the group and the edition it looked for, and asks whether to upload transcodes of your own
+FLAC there. Check the edition first: a wrong year, edition title or group looks the same. The default is no, and
+`-yyy` stops. After a yes, the FLAC itself is still not uploaded, and the descriptions say the transcodes were made
+from your own FLAC.
+
 The link is only made when your audio files are that FLAC's: the same names and exact sizes as its file list,
 compared before salmon changes anything (other files, such as the cover or the log, do not count). When they
 differ, salmon shows the torrent and the first differences, and asks whether your files are the same rip anyway
 (a retagged or renamed copy differs too). The default, and the answer with `-yyy`, is no: the transcodes still go
 into that edition, but their descriptions say they were made from your own FLAC, with no link. The same check runs
 when you answer `m` at the group question to upload only the formats a tracker's edition is missing.
+
+For a Vinyl or Cassette source, whatever you upload, salmon asks for the rip's lineage (turntable or deck, cartridge,
+preamp, converter, software) instead of notes. The editor opens on the text of the album's lineage file: the one
+`.txt` file with "lineage" in its name, or else the only `.txt` file, of at most 20,000 bytes. The file is only read.
+What you save goes on top of every torrent description of the run. When FLAC transcodes are described as made from
+your own FLAC and you gave no lineage, OPS gets only the MP3s, and RED gets everything, with a warning. `-yyy` asks
+nothing and never uses the file, so OPS then gets only the MP3s.
 
 After a FLAC upload, salmon offers its conversions: a 24-bit or 16-bit downconversion, MP3 320 and MP3 V0. To
 choose which are selected by default, and made with `-yyy`, name them in the config (`conversions` under

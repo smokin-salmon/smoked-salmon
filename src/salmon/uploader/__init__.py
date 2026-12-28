@@ -144,7 +144,8 @@ def validate_group_id(ctx, param, value: str | None) -> int | None:
 @click.option(
     "--skip-flac-upload",
     is_flag=True,
-    help="The FLAC is already in --group-id: do not upload it, only upload transcodes of it into that group.",
+    help="Do not upload the FLAC, only transcodes of it into --group-id: the FLAC is there already, or you say yes to "
+    "transcodes of your own where this edition has none.",
 )
 @click.option(
     "--source",
@@ -925,7 +926,8 @@ async def _upload_staged(  # noqa: C901
                 )
 
             # Before the review: asked once, and not after the upload question that ends it.
-            torrent_notes = await ask_torrent_notes()
+            # The folder as given: a copy holds the files its symlinks lead to, which are not to be read.
+            torrent_notes = await ask_torrent_notes(source, original or path)
             path, metadata, tags, audio_info, source_url = await _review_until_confirmed(
                 path,
                 tags,

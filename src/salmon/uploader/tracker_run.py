@@ -23,6 +23,7 @@ from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.description_context import Conversion, downconversion, transcode
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents, year_unsure
 from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of, read_group
+from salmon.uploader.lineage import say_without_lineage, without_lineage
 from salmon.uploader.missing_formats import (
     EditionHoldings,
     _held_conversions,
@@ -282,9 +283,17 @@ async def _upload_conversions(
         url: The torrent they are made from; None for the uploader's own FLAC, when they cite none (described_source).
     """
     rules = tag_rules(gazelle_site)
-    conversion_options = get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=rules)
+    site = gazelle_site.site_string
+    verdict = without_lineage(
+        site, rules, metadata.get("source"), own_source=release.own_source, notes=release.torrent_notes
+    )
+    no_lossless = verdict.reason if verdict is not None and verdict.refused else None
+    conversion_options = get_downconversion_options(
+        release.rls_data, release.track_data, quiet=True, rules=rules, no_lossless=no_lossless
+    )
     if not conversion_options:
         return  # Nothing to convert (an MP3 upload): nothing to ask
+    refused = say_without_lineage(verdict, site, release.rls_data, release.track_data, held, release.conversions, rules)
     selected_tasks = await choose_conversions(
         release.rls_data,
         release.track_data,
@@ -293,8 +302,11 @@ async def _upload_conversions(
         release.conversions,
         ask_first=not release.transcodes_only,
         rules=rules,
+        no_lossless=no_lossless,
     )
     if not selected_tasks:
+        if refused:
+            run.failed_trackers.append(site)
         return
     display_names = [task["name"] for task in selected_tasks]
     click.secho(
@@ -329,8 +341,8 @@ async def _upload_conversions(
         torrent_notes=release.torrent_notes,
         placed=run.placed,
     )
-    if len(run.uploaded) - before < len(selected_tasks):
-        run.failed_trackers.append(gazelle_site.site_string)
+    if refused or len(run.uploaded) - before < len(selected_tasks):
+        run.failed_trackers.append(site)
 
 
 async def upload_to_tracker(
