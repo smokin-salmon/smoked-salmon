@@ -160,8 +160,13 @@ def _run(
     trackers: tuple[str, ...],
     years: tuple[int | None, int | None],
     args: tuple[str, ...] = (),
+    title: str | None = None,
+    answers: str | None = None,
 ) -> Events:
-    """Run `salmon up` against the fake tracker, the review giving `years` (edition's, group's), chosen if empty."""
+    """Run `salmon up` against the fake tracker, the review giving `years` (edition's, group's), chosen if empty.
+
+    `title` is one the review changes the release's title to. The run is under -yyy unless `answers` are typed.
+    """
     seen: list[tuple[str, ...]] = []
     real_request = BaseGazelleApi._request
 
@@ -180,6 +185,7 @@ def _run(
         metadata["year"], metadata["group_year"] = years
         # An edition the fake group does not hold, so that our FLAC goes into it.
         metadata["edition_title"] = "Remaster"
+        metadata["title"] = title or metadata["title"]
         metadata[review.CHOSEN_UNKNOWN_YEARS] = [key for key in ("year", "group_year") if not metadata[key]]
         return metadata
 
@@ -211,6 +217,7 @@ def _run(
         review_metadata_with_ai=reviewed,
         tag_files=tag_files,
         generate_lossy_approval_comment=lossy_comment,
+        **({} if answers is None else {"yes_all": False, "input": answers}),
     )
     output = click.unstyle(run.result.output)
     assert run.result.exception is None or isinstance(run.result.exception, SystemExit), output
@@ -247,6 +254,29 @@ def test_a_first_tracker_that_needs_a_year_is_skipped_for_the_next(monkeypatch, 
     assert run.output.count("needs a year") == 1
 
 
+def test_a_first_tracker_that_needs_a_year_is_not_searched_again_after_a_new_title(monkeypatch, tmp_path) -> None:
+    run = _run(monkeypatch, tmp_path, ("OPS", "RED"), (None, None), title="Another Album")
+
+    assert run.after_review("OPS") == [], run.output
+    assert ("GET", "browse") in run.after_review("RED")
+    assert run.exit_code == 0, run.output
+    assert run.uploaded("RED") > 0, run.output
+
+
+def test_skip_flac_upload_is_not_refused_for_a_year_before_the_tracker_turn(monkeypatch, tmp_path) -> None:
+    args = ("--group-id", str(GROUP_ID), "--skip-flac-upload")
+
+    # Typed, not -yyy, which picks no FLAC for a release with no year: the group, the folder name, upload, then
+    # the FLAC the transcodes are made from, and the defaults after it.
+    run = _run(monkeypatch, tmp_path, ("OPS",), (None, 2020), args=args, answers="\n\n\n1\n" + "\n" * 8)
+
+    # The review goes on to the files, and the tracker's turn runs: only the form refuses, as the last guard.
+    assert ("tag",) in run.seen, run.output
+    assert "Upload to OPS failed: OPS's upload form needs a year" in run.output
+    assert run.output.count("needs a year") == run.output.count("OPS's upload form needs a year")
+    assert run.uploads("OPS") == 0
+
+
 def test_an_unknown_group_year_goes_into_an_existing_group(monkeypatch, tmp_path) -> None:
     run = _run(monkeypatch, tmp_path, ("OPS",), (2020, None), args=("--group-id", str(GROUP_ID)))
 
@@ -274,4 +304,6 @@ def test_an_unknown_group_year_is_refused_for_a_new_group_before_anything_is_sen
         assert ("lossy comment",) in run.seen
         assert run.exit_code == 0, run.output
         assert run.uploaded("RED") > 0
-        assert ("GET", "torrentgroup") not in run.of("OPS")
+        # Refused before its turn, which starts with the request search.
+        assert ("GET", "requests") in run.of("RED")
+        assert ("GET", "requests") not in run.of("OPS")
