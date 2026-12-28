@@ -3,7 +3,7 @@ import io
 import os
 import re
 import uuid
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from os.path import join
 from typing import IO, NamedTuple, cast
 
@@ -14,6 +14,7 @@ from mutagen import MutagenError, PaddingInfo
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import PictureType
 from PIL import Image
+from yarl import URL
 
 from salmon import cfg, interaction
 from salmon.common import get_audio_files
@@ -287,11 +288,31 @@ def _is_valid_cover(cover_path: str | IO[bytes]) -> bool:
     return mime in ("image/jpeg", "image/png")
 
 
-async def fetch_cover_image(cover_url: str) -> bytes | None:
+class _RefusedRedirect(aiohttp.ClientError):
+    """A redirect the caller refuses, before the request it would make."""
+
+
+def _redirect_check(refuses: Callable[[str], bool]) -> aiohttp.TraceConfig:
+    """Stop a session's request at a redirect whose target `refuses` takes: nothing is sent there."""
+
+    async def check(_session: object, _context: object, params: aiohttp.TraceRequestRedirectParams) -> None:
+        # The headers aiohttp itself follows.
+        location = params.response.headers.get("Location") or params.response.headers.get("URI")
+        if location and refuses(str(params.url.join(URL(location)))):
+            raise _RefusedRedirect("it redirects to a tracker's site")
+
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(check)
+    return trace
+
+
+async def fetch_cover_image(cover_url: str, *, refuses_redirect: Callable[[str], bool] | None = None) -> bytes | None:
     """Download a cover image, within the size an image may have, and through salmon web's address guard.
 
     Args:
         cover_url: URL to download from.
+        refuses_redirect: Whether a URL it redirects to is one nothing may be sent to, a tracker's: the redirect
+            is then not followed. None follows them all.
 
     Returns:
         The content of a JPEG or PNG image, or None, having said why.
@@ -299,10 +320,11 @@ async def fetch_cover_image(cover_url: str) -> bytes | None:
     headers = {"User-Agent": "smoked-salmon-v1"}
     timeout = aiohttp.ClientTimeout(total=30)
     data = bytearray()
+    traces = [] if refuses_redirect is None else [_redirect_check(refuses_redirect)]
     try:
         async with (
             # No proxy service, but salmon web's guard (salmon.ssrf): the URL comes from a store's page.
-            aiohttp.ClientSession(timeout=timeout, **session_kwargs(None)) as session,
+            aiohttp.ClientSession(timeout=timeout, trace_configs=traces, **session_kwargs(None)) as session,
             session.get(cover_url, headers=headers) as response,
         ):
             if response.status >= 400:
@@ -318,7 +340,7 @@ async def fetch_cover_image(cover_url: str) -> bytes | None:
     except (aiohttp.ClientError, TimeoutError) as e:
         # By type: an aiohttp error can repeat the URL, and a cover URL can be signed. salmon web's own refusal
         # names only the host.
-        reason = str(e) if isinstance(e, NonPublicAddressError) else type(e).__name__
+        reason = str(e) if isinstance(e, NonPublicAddressError | _RefusedRedirect) else type(e).__name__
         click.secho(f"\nFailed to download cover image (ERROR {reason})", fg="red")
         return None
 

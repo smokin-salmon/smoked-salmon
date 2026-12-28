@@ -11,6 +11,7 @@ from typing import Any
 
 import anyio
 import pytest
+from aiohttp import web as aiohttp_web
 from asyncclick.testing import CliRunner
 from helpers.cross_upload import (
     FOLDER,
@@ -79,13 +80,15 @@ def uploaded() -> list[bytes]:
     return []
 
 
-def _cover_host(monkeypatch, uploaded: list[bytes], *, failures: int = 0) -> None:
-    """redhost, keeping what it was sent: its first `failures` uploads fail."""
+def _cover_host(monkeypatch, uploaded: list[bytes], *, failures: int = 0, unusable_url: str | None = None) -> None:
+    """redhost, keeping what it was sent: its first `failures` uploads fail, or give unusable_url if it is given."""
 
     class ImageUploader(BaseImageUploader):
         async def upload_file(self, filename: str) -> tuple[str, None]:
             uploaded.append(Path(filename).read_bytes())
             if len(uploaded) <= failures:
+                if unusable_url is not None:
+                    return unusable_url, None
                 raise ImageUploadFailed("redhost is down")
             return f"https://redhost.images.test/{len(uploaded)}.jpg", None
 
@@ -111,21 +114,24 @@ def _run(
     typed: str = "",
     uploaded: list[bytes] | None = None,
     failures: int = 0,
+    unusable_url: str | None = None,
     prepare=None,
 ) -> tuple[Run, FakeTracker]:
     """Cross-upload OPS's torrent of album, its cover on ptpimg, to RED. `{web}` in typed is a web server's URL.
 
     Returns:
-        The run, and the web server, which serves an image at /art.png.
+        The run, and the web server, which serves an image at /art.png and redirects /moved.png to SOURCE.
     """
     world = cross_upload_world(monkeypatch, dirs)
-    _cover_host(monkeypatch, [] if uploaded is None else uploaded, failures=failures)
+    _cover_host(monkeypatch, [] if uploaded is None else uploaded, failures=failures, unusable_url=unusable_url)
     web = world.trackers["WEB"] = FakeTracker("WEB")
     web.images = {"/art.png": _image("PNG", "blue")}
     source, target = world.trackers["OPS"], world.trackers["RED"]
 
     async def run():
         async with world.serving():
+            moved_to = {"Location": f"{source.url}/static/moved.png"}
+            web.answers["GET moved.png"] = lambda: aiohttp_web.Response(status=302, headers=moved_to)
             _source_has(album, answer=_with_cover(GONE))(source, target)
             if prepare is not None:
                 prepare(source, target)
@@ -139,7 +145,9 @@ def _run(
 def _downloads_album(dirs: SimpleNamespace, *, folder_cover: bool = True, embedded: bytes = b"") -> Path:
     """The album in download_directory: with its cover.jpg, with a cover embedded in its first FLAC, or neither."""
     album = _album(dirs.downloads / FOLDER)
-    if not folder_cover:
+    if folder_cover:
+        (album / "cover.jpg").write_bytes(_image("JPEG", "green"))
+    else:
         (album / "cover.jpg").unlink()
     if embedded:
         audio = FLAC(album / "01. ALFA.flac")
@@ -268,6 +276,17 @@ def test_the_torrents_cover_is_offered_whatever_other_images_the_folder_holds(
     assert uploaded == [theirs]
 
 
+def test_a_folder_cover_that_is_no_image_gives_way_to_the_embedded_one(monkeypatch, dirs, uploaded) -> None:
+    embedded = _image()
+    album = _downloads_album(dirs, folder_cover=False, embedded=embedded)
+    (album / "cover.jpg").write_bytes(b"<html>not found</html>")
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded)
+
+    assert run.result.exit_code == 0, run.output
+    assert "Not using cover.jpg: it is not a JPEG, PNG, GIF or WebP image" in run.output
+    assert uploaded == [embedded]
+
+
 def test_a_folder_cover_that_cannot_be_read_is_not_offered(monkeypatch, dirs, uploaded) -> None:
     album = _downloads_album(dirs)
     read_bytes = Path.read_bytes
@@ -293,10 +312,13 @@ def test_a_folder_cover_that_cannot_be_read_is_not_offered(monkeypatch, dirs, up
         ("{web}/missing.jpg", "Failed to download cover image (ERROR 404)"),
         ("ftp://example.com/new.jpg", "not an http:// or https:// URL"),
         ("http://[oops", "not an http:// or https:// URL"),
+        # On a salmon host, which is sent as it is only if it can be read.
+        ("https://files.catbox.moe:bad/art.jpg", "not an http:// or https:// URL"),
+        ("{web}/moved.png", "it redirects to a tracker's site"),
         # A URL RED signs: salmon fetches nothing from a tracker outside its client.
         ("https://redacted.sh/i/new.jpg?h=key", "on a tracker's site"),
     ],
-    ids=["gone", "missing", "not-http", "unreadable", "tracker"],
+    ids=["gone", "missing", "not-http", "unreadable", "bad-port", "moved-to-a-tracker", "tracker"],
 )
 def test_a_url_that_gives_no_cover_says_why_and_asks_again(monkeypatch, dirs, uploaded, url: str, said: str) -> None:
     album = _downloads_album(dirs)
@@ -307,14 +329,24 @@ def test_a_url_that_gives_no_cover_says_why_and_asks_again(monkeypatch, dirs, up
     assert run.output.count(QUESTION) == 2
     assert uploaded == []
     assert _sent_image(run) is None
+    assert [sent.path for sent in run.source.sent if sent.path.startswith("/static/")] == []
 
 
-def test_a_failed_cover_upload_asks_again(monkeypatch, dirs, uploaded) -> None:
+@pytest.mark.parametrize(
+    ("unusable_url", "said"),
+    [
+        (None, "could not upload cover.jpg to redhost: redhost is down"),
+        ("http://[oops", "redhost gave no usable URL for cover.jpg"),
+    ],
+    ids=["refused", "unreadable-url"],
+)
+def test_a_failed_cover_upload_asks_again(monkeypatch, dirs, uploaded, unusable_url: str | None, said: str) -> None:
     album = _downloads_album(dirs)
-    run, _web = _run(monkeypatch, dirs, album, typed=NEW_GROUP + "f\nf\n", uploaded=uploaded, failures=1)
+    typed = NEW_GROUP + "f\nf\n"
+    run, _web = _run(monkeypatch, dirs, album, typed=typed, uploaded=uploaded, failures=1, unusable_url=unusable_url)
 
     assert run.result.exit_code == 0, run.output
-    assert "could not upload cover.jpg to redhost: redhost is down" in run.output
+    assert said in run.output
     assert run.output.count(QUESTION) == 2
     assert len(uploaded) == 2
     assert _sent_image(run) == ["https://redhost.images.test/2.jpg"]
@@ -393,6 +425,7 @@ def test_the_plan_says_it_and_counts_a_cover_upload_to_reds_host(monkeypatch, di
 def test_a_cover_upload_to_reds_host_for_ops_is_counted_as_a_post_to_red(monkeypatch, dirs) -> None:
     name = "red-torrent-web-lossy-web-approved.json"
     album = _red_album(name, dirs.downloads)
+    (album / "cover.png").write_bytes(_image("PNG"))  # A real image, to be offered as the folder's cover
 
     def prepare(source: FakeTracker, target: FakeTracker) -> None:
         _source_has(album, answer=_red_fixture_answer(name))(source, target)

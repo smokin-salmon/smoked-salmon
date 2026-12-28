@@ -61,6 +61,7 @@ import salmon.trackers
 import salmon.uploader
 import salmon.uploader.seedbox
 from salmon import cfg
+from salmon.config.image_hosts import retired_host
 from salmon.config.validations import CONVERSION_KINDS, GazelleTrackerSettings
 from salmon.cross_upload import (
     CrossUploadOptions,
@@ -2222,6 +2223,9 @@ def _red_fixture_answer(name: str):
 
     def answer(folder: Path, torrent_id: int) -> dict[str, Any]:
         response = copy.deepcopy(_fixture(name))
+        # The OPS and DIC fixtures' cover is on ptpimg.me, which shut down: these tests are about other things.
+        if retired_host(response["group"]["wikiImage"]):
+            response["group"]["wikiImage"] = COVER_URL
         files = sorted(entry for entry in folder.rglob("*") if entry.is_file())
         listing = "|||".join(
             f"{_red_escaped(entry.relative_to(folder).as_posix())}{{{{{{{entry.stat().st_size}}}}}}}" for entry in files

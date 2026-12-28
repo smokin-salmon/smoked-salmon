@@ -21,6 +21,7 @@ from salmon.cross_upload_files import SourceFiles
 from salmon.errors import ImageUploadFailed, UploadError
 from salmon.images import HOSTS
 from salmon.images import red as red_images
+from salmon.images.files import NotAnImage, check_image
 from salmon.tagger.cover import fetch_cover_image, find_cover, find_embedded_front_cover
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.cover_upload import red_api_for_covers
@@ -49,10 +50,19 @@ async def upload_image(content: bytes, suffix: str, shown: str, target: BaseGaze
                 new_url, _ = await uploader.upload_file(str(image_path))
         except (ImageUploadFailed, ValueError) as error:
             raise UploadError(f"could not upload {shown} to {host}: {error}") from None
-    parsed = urlsplit(new_url or "")
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    if new_url is None or _web_host(new_url) is None:
         raise UploadError(f"{host} gave no usable URL for {shown}")
     return new_url
+
+
+def _web_host(url: str) -> str | None:
+    """The host of an http:// or https:// URL, or None for anything else, one that cannot be read included."""
+    try:
+        parts = urlsplit(url)
+        _ = parts.port  # Raises for a port that is no number
+    except ValueError:
+        return None
+    return parts.hostname if parts.scheme in ("http", "https") else None
 
 
 def cover_posts_to_red(gone_host: str | None, target: BaseGazelleApi) -> int:
@@ -119,7 +129,10 @@ def _own_cover(folder: str, files: SourceFiles | None) -> _OwnCover | None:
     if match is not None and os.path.isfile(match.path):
         name = os.path.basename(match.path)
         try:
+            check_image(match.path)
             content = Path(match.path).read_bytes()
+        except NotAnImage as error:
+            click.secho(f"Not using {name}: {error}.", fg="red")
         except OSError as error:
             click.secho(f"Could not read {name} ({error.strerror}).", fg="red")
         else:
@@ -218,25 +231,20 @@ async def _cover_from_url(url: str, target: BaseGazelleApi, host: str, is_tracke
     """
     if gone := retired_host(url):
         raise UploadError(f"{gone} has shut down: give an image on another host")
+    if (hostname := _web_host(url)) is None:
+        raise UploadError("That is not an http:// or https:// URL")
     if url_refusal(url, (target.site_code,)) is None:
         return url
-    try:
-        parts = urlsplit(url)
-        _ = parts.port  # Raises for a port that is no number
-    except ValueError:
-        parts = None
-    if parts is None or parts.scheme not in ("http", "https") or not parts.hostname:
-        raise UploadError("That is not an http:// or https:// URL")
     if is_tracker_url(url):
         # A tracker is only ever asked through its client, with its rate limit.
-        raise UploadError(f"{parts.hostname} is on a tracker's site: give an image on another host")
+        raise UploadError(f"{hostname} is on a tracker's site: give an image on another host")
     try:
-        content = await fetch_cover_image(url)
+        content = await fetch_cover_image(url, refuses_redirect=is_tracker_url)
     except ValueError:
         content = None
     if content is None:
         raise UploadError("No cover from that URL")
     suffix = ".png" if content.startswith(b"\x89PNG") else ".jpg"
-    shown = f"the image from {parts.hostname}"
+    shown = f"the image from {hostname}"
     click.secho(f"Uploading {shown} to {host}...", fg="yellow")
     return await upload_image(content, suffix, shown, target, host)
