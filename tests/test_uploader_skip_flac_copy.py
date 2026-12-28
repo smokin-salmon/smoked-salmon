@@ -346,7 +346,8 @@ def test_an_uploaded_mp3_loses_its_oversized_picture_unless_it_is_a_scene_releas
     pictures_when_uploaded: list[int] = []
 
     async def upload(*_args: Any, **_kwargs: Any) -> tuple[Any, ...]:
-        uploaded = next(tmp_path.rglob("*.mp3"))
+        # The folder to be seeded, in download_directory: the source beside it may be the first one a search finds.
+        [uploaded] = downloads.rglob("*.mp3")
         pictures_when_uploaded.append(len(ID3(uploaded).getall("APIC")))
         return 21, 5, "/t.torrent", b"", "https://tracker.test/t"
 
@@ -374,5 +375,8 @@ def test_an_uploaded_mp3_loses_its_oversized_picture_unless_it_is_a_scene_releas
 
     assert result.exit_code == 0, result.output
     assert pictures_when_uploaded == [0 if stripped else 1]
+    # The source keeps its bytes: the folder rename hardlinks it, and a stripped file replaces the link.
+    assert mp3.read_bytes() == before
     if not stripped:
-        assert next(tmp_path.rglob("*.mp3")).read_bytes() == before
+        [uploaded] = downloads.rglob("*.mp3")
+        assert uploaded.read_bytes() == before
