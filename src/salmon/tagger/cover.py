@@ -2,6 +2,7 @@ import contextlib
 import io
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Iterable
 from os.path import join
@@ -418,6 +419,13 @@ def _mp3_tag(path: str) -> ID3 | None:
         return None
 
 
+def _footer_size(path: str) -> int:
+    """The bytes of an ID3v2.4 tag's footer, which the tag's size leaves out: 10, or 0 when it has none."""
+    with open(path, "rb") as file:
+        header = file.read(6)
+    return 10 if header[3] == 4 and header[5] & 0x10 else 0
+
+
 def _embedded_pictures(path: str) -> list[_EmbeddedPicture]:
     """The pictures embedded in a FLAC or an MP3."""
     if path.lower().endswith(".mp3"):
@@ -437,7 +445,7 @@ def _counted_size(path: str) -> int:
     tag = _mp3_tag(path)
     if tag is None:
         return 0
-    return tag.size if tag.getall("APIC") else tag._padding
+    return tag.size + _footer_size(path) if tag.getall("APIC") else tag._padding
 
 
 def _files_with_pictures(path: str) -> list[str]:
@@ -491,6 +499,9 @@ def _write_whole_file(dest: str, data: bytes) -> None:
     try:
         with open(partial, "wb") as file:
             file.write(data)
+        # A file replaced keeps its permissions.
+        with contextlib.suppress(FileNotFoundError):
+            shutil.copymode(dest, partial)
         os.replace(partial, dest)
     except BaseException:
         # The write's own error is the one to report, not a failed cleanup.
@@ -523,7 +534,8 @@ def _remove_mp3_pictures(path: str) -> None:
 
     The tag keeps its version (2.2, which mutagen cannot write, becomes 2.4). Every byte after it, an ID3v1 tag
     included, is kept: mutagen saves the new tag over a copy of the old one in memory, since saving into the file
-    also rewrites whatever it takes for an ID3v1 tag at its end, audio included.
+    also rewrites whatever it takes for an ID3v1 tag at its end, audio included. The file is replaced whole, so a
+    write that fails leaves it as it was, and a hardlink to it elsewhere keeps the old bytes.
     """
     tag = ID3(path, translate=False, load_v1=False)
     version = tag.version[1]
@@ -532,16 +544,13 @@ def _remove_mp3_pictures(path: str) -> None:
         version = 4
     tag.delall("APIC")
 
-    with open(path, "r+b") as file:
+    with open(path, "rb") as file:
         data = file.read()
-        old_tag = io.BytesIO(data[: tag.size])
-        # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
-        tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
-        # A 2.4 footer, which the tag's size leaves out, goes with the old tag.
-        footer = 10 if data[3] == 4 and data[5] & 0x10 else 0
-        file.seek(0)
-        file.write(old_tag.getvalue() + data[tag.size + footer :])
-        file.truncate()
+    old_tag = io.BytesIO(data[: tag.size])
+    # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
+    tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
+    # The footer goes with the old tag.
+    _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path) :])
 
 
 def _remove_flac_pictures(path: str) -> None:

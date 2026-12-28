@@ -1,6 +1,8 @@
 """MP3s whose ID3v2 tag, pictures included, is over the 1 MiB limit: stripped like FLACs, or only listed."""
 
 import io
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -265,3 +267,49 @@ def test_a_footer_goes_with_the_old_tag(tmp_path) -> None:
     cover.check_embedded_pictures(str(tmp_path))
 
     assert track.read_bytes()[_tag(track).size :] == audio
+
+
+def test_a_footer_counts_against_the_limit(tmp_path) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(_image(size=MIB - 2 * KIB)), padding=0)
+    padding = MIB - _tag(track).size
+    _mp3(track, _apic(_image(size=MIB - 2 * KIB)), padding=padding)
+    data = bytearray(track.read_bytes())
+    data[5] |= 0x10
+    data[MIB:MIB] = b"3DI" + data[3:10]
+    track.write_bytes(data)
+
+    assert cover.find_oversized_pictures(str(tmp_path)) == {"01.mp3": MIB + 10}
+
+
+def test_a_write_that_fails_leaves_the_mp3_whole(tmp_path, monkeypatch) -> None:
+    track = _mp3(tmp_path / "01.mp3", _apic(FRONT))
+    # A cover file, so the MP3 is the one file the run writes.
+    (tmp_path / "cover.jpg").write_bytes(_image())
+    before = track.read_bytes()
+
+    def fail(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cover.os, "replace", fail)
+
+    with pytest.raises(OSError, match="disk full"):
+        cover.check_embedded_pictures(str(tmp_path))
+
+    assert track.read_bytes() == before
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["01.mp3", "cover.jpg"]
+
+
+def test_a_stripped_mp3_keeps_its_mode_and_leaves_a_hardlinked_source(tmp_path) -> None:
+    source = _mp3(tmp_path / "source" / "01.mp3", _apic(FRONT))
+    source.chmod(0o640)
+    before = source.read_bytes()
+    release = tmp_path / "release"
+    release.mkdir()
+    # As a folder rename with hardlinks on leaves it.
+    os.link(source, release / "01.mp3")
+
+    cover.check_embedded_pictures(str(release))
+
+    assert _tag(release / "01.mp3").getall("APIC") == []
+    assert stat.S_IMODE((release / "01.mp3").stat().st_mode) == 0o640
+    assert source.read_bytes() == before
