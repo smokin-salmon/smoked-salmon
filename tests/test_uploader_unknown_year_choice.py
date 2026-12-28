@@ -43,7 +43,7 @@ def _stubs(monkeypatch) -> list[str]:
 
 
 async def _edit_metadata(path: str, year: int | None) -> dict:
-    metadata = {"scene": False, "genres": ["pop"], "year": year, "group_year": year}
+    metadata = {"scene": False, "genres": ["pop"], "year": year, "group_year": year, "label": "Label"}
     _path, edited, _tags, _info = await uploader.edit_metadata(
         path, {}, metadata, None, "WEB", {}, False, False, None, True
     )
@@ -263,15 +263,28 @@ def test_a_first_tracker_that_needs_a_year_is_not_searched_again_after_a_new_tit
     assert run.uploaded("RED") > 0, run.output
 
 
-def test_skip_flac_upload_is_not_refused_for_a_year_before_the_tracker_turn(monkeypatch, tmp_path) -> None:
+def _run_skip_flac(monkeypatch, tmp_path, edition_answer: str) -> Events:
     args = ("--group-id", str(GROUP_ID), "--skip-flac-upload")
-
     # Typed, not -yyy, which picks no FLAC for a release with no year: the group, the folder name, upload, then
-    # the FLAC the transcodes are made from, and the defaults after it.
-    run = _run(monkeypatch, tmp_path, ("OPS",), (None, 2020), args=args, answers="\n\n\n1\n" + "\n" * 8)
-
-    # The review goes on to the files, and the tracker's turn runs: only the form refuses, as the last guard.
+    # the FLAC the transcodes are made from, whether to use its edition fields, and the defaults after it.
+    answers = f"\n\n\n1\n{edition_answer}\n" + "\n" * 8
+    run = _run(monkeypatch, tmp_path, ("OPS",), (None, 2020), args=args, answers=answers)
+    # The review goes on to the files, and the tracker's turn runs.
     assert ("tag",) in run.seen, run.output
+    return run
+
+
+def test_skip_flac_upload_takes_its_year_from_the_flac_on_a_tracker_that_needs_one(monkeypatch, tmp_path) -> None:
+    run = _run_skip_flac(monkeypatch, tmp_path, "")
+
+    assert run.uploaded("OPS") > 0, run.output
+    assert "needs a year" not in run.output
+
+
+def test_skip_flac_upload_that_takes_no_year_from_the_flac_is_refused_at_the_form(monkeypatch, tmp_path) -> None:
+    run = _run_skip_flac(monkeypatch, tmp_path, "n")
+
+    # Only the form refuses, as the last guard.
     assert "Upload to OPS failed: OPS's upload form needs a year" in run.output
     assert run.output.count("needs a year") == run.output.count("OPS's upload form needs a year")
     assert run.uploads("OPS") == 0

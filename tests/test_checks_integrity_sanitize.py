@@ -123,7 +123,7 @@ def _edit_metadata_stubs(monkeypatch, scene: bool = False) -> None:
 
 
 async def _edit_metadata(path: str, scene: bool = False):
-    metadata = {"scene": scene, "genres": []}
+    metadata = {"scene": scene, "genres": [], "year": 2020}
     return await uploader.edit_metadata(path, {}, metadata, None, "WEB", {}, False, False, None)
 
 

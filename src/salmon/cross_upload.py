@@ -96,6 +96,7 @@ from salmon.uploader.staging import run_directory
 from salmon.uploader.upload import (
     compile_files,
     concat_track_data,
+    edition_told_apart,
     finish_upload,
     generate_torrent,
     unknown_year_marks,
@@ -828,9 +829,13 @@ def _years(
             raise CrossUploadRefused(f"its edition is unknown on {source.site_string}")
     # An edition with no year and nothing else to tell it by (no label, catalogue number or title) is one nobody has
     # confirmed the tracker files a new upload in: refused, until someone does.
-    if edition_year is None and not any(
-        torrent.get(field) for field in ("remasterRecordLabel", "remasterCatalogueNumber", "remasterTitle")
-    ):
+    edition = {
+        "year": edition_year,
+        "label": torrent.get("remasterRecordLabel"),
+        "catno": torrent.get("remasterCatalogueNumber"),
+        "edition_title": torrent.get("remasterTitle"),
+    }
+    if not edition_told_apart(edition):
         raise CrossUploadRefused(
             f"its edition on {source.site_string} has no year, record label, catalogue number or title"
         )
