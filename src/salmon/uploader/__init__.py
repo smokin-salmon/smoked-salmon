@@ -947,6 +947,7 @@ async def _upload_staged(  # noqa: C901
                 prepare_pictures=not scene,
                 # With --skip-flac-upload the FLAC is picked after the review.
                 trackers=[] if flac_group is not None else _trackers_for_run(gazelle_site.site_code, None, reachable),
+                edition_from_flac=flac_group is not None or missing_group is not None,
             )
 
             # The release as an edition's formats are weighed against it: with its files and their sample rate (#1300).
@@ -1480,6 +1481,7 @@ async def _review_until_confirmed(
     max_path_length: int,
     prepare_pictures: bool,
     trackers: list[str],
+    edition_from_flac: bool,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, Any], str | None]:
     """Pick the metadata and review it until the user uploads, picking again from the results if asked.
 
@@ -1528,6 +1530,7 @@ async def _review_until_confirmed(
                 offer_other_results=metadata_search.results is not None,
                 prepare_pictures=prepare_pictures,
                 trackers=trackers,
+                edition_from_flac=edition_from_flac,
             )
             break
         except PickOtherResults:

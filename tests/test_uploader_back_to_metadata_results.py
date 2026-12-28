@@ -215,7 +215,7 @@ def test_after_rerunning_the_metadata_step_there_is_no_way_back(monkeypatch, tmp
         uploader.edit_metadata,
         str(tmp_path),
         {},
-        {"scene": False, "genres": ["Pop"]},
+        {"scene": False, "genres": ["Pop"], "year": 2020},
         None,
         "WEB",
         {},

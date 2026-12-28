@@ -96,7 +96,7 @@ def test_the_decade_is_left_out_past_200_bytes_of_tags(monkeypatch, capsys):
 def test_the_upload_tags_carry_the_group_years_decade(monkeypatch, tmp_path):
     monkeypatch.setattr(cfg.upload, "add_decade_tag", True)
     edit_metadata_stubs(monkeypatch)
-    metadata = {"scene": False, "genres": ["Pop"], "group_year": "1994"}
+    metadata = {"scene": False, "genres": ["Pop"], "year": "2026", "group_year": "1994"}
     site = partial(
         metadata_review.edit_metadata,
         str(tmp_path),

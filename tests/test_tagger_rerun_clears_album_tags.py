@@ -30,7 +30,7 @@ ARTISTS = [("Dree Low", "main")]
 
 def _release(tracks: int = 1, **fields: Any) -> dict[str, Any]:
     metadata = _metadata(*(_trackmeta(ARTISTS, f"Song {n}", str(n)) for n in range(1, tracks + 1)), genres=())
-    metadata.update({"scene": False, "artists": ARTISTS, **fields})
+    metadata.update({"scene": False, "artists": ARTISTS, "year": 2020, **fields})
     return metadata
 
 

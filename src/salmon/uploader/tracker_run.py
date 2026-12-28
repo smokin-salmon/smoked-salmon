@@ -37,7 +37,7 @@ from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import SpectralsDeclined, SpectralUploads, post_upload_spectral_check
 from salmon.uploader.upload import upload_and_report
-from salmon.uploader.upload_checks import _do_not_upload_refusal
+from salmon.uploader.upload_checks import _bare_edition_refusal, _do_not_upload_refusal
 
 if TYPE_CHECKING:
     from salmon.converter.downconverting import BitDepth
@@ -132,9 +132,10 @@ async def _upload_edition(
     gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
 ) -> dict[str, Any] | Turn:
     """The metadata to upload under on this tracker (see held_edition); the turn's end when its list forbids that
-    edition, or when the group may hold the album after all and it does not go up (confirm_read_in_full)."""
+    edition, when nothing tells that edition apart, or when the group may hold the album after all and it does not go
+    up (confirm_read_in_full)."""
     if release.flac_url and release.source_flac is not None:
-        metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata)
+        metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata, release.flac_group)
     else:
         if group_id and fetched_group is None:
             fetched_group = await read_group(gazelle_site, group_id, release.metadata)
@@ -145,6 +146,9 @@ async def _upload_edition(
         metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)
     # The reviewed fields passed the list; the site's wording (its edition title, a label's words) may not.
     if metadata is not release.metadata and _do_not_upload_refusal(gazelle_site.site_code, metadata) is not None:
+        return Turn.SKIPPED
+    # After the edition is taken: a picked FLAC's may give nothing to tell it by, or be declined.
+    if _bare_edition_refusal(gazelle_site.site_code, metadata):
         return Turn.SKIPPED
     return metadata
 

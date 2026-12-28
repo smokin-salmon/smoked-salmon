@@ -225,6 +225,12 @@ def year_fields(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_gr
     return {**fields, **dict.fromkeys(marks, True)}
 
 
+def edition_told_apart(metadata: dict[str, Any]) -> bool:
+    """Whether anything tells this edition from another: its year, label, catalogue number (the UPC too, when the
+    form sends it as one: generate_catno) or edition title."""
+    return any((metadata.get("year"), metadata.get("label"), generate_catno(metadata), metadata.get("edition_title")))
+
+
 def unknown_year_marks(years: dict[str, Any]) -> dict[str, Any]:
     """The Unknown Year marks among the year fields, sent after the other fields."""
     return {name: value for name, value in years.items() if name.startswith("unknown_")}

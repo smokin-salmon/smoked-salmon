@@ -1,7 +1,7 @@
 """The checks an upload makes on a release before it goes up, and the refusals they lead to."""
 
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
@@ -15,8 +15,9 @@ from salmon.checks.logs import check_log_cambia
 from salmon.common.dsd import dsd_refusal
 from salmon.common.files import is_apple_double
 from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped, LogParserUnavailable
+from salmon.tagger.review import _edit_edition_info, edit_until_valid
 from salmon.uploader.spectrals import SPECTRAL_FORMATS, prompt_lossy_master
-from salmon.uploader.upload import missing_year
+from salmon.uploader.upload import edition_told_apart, missing_year
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
 # Whether this run's user agreed to upload logs salmon's parser could not check: one yes covers the rest of the run. A
 # context value, as -yyy is, so it never outlives the run (the command, or the web job's thread).
 _unchecked_logs_accepted: ContextVar[bool] = ContextVar("unchecked_logs_accepted", default=False)
+
+_NOTHING_APART = "nothing tells this edition apart (no year, record label, catalogue number or edition title)"
 
 
 async def _accept_unchecked_logs(why: LogParserUnavailable) -> bool:
@@ -136,6 +139,30 @@ def _no_tracker_takes_the_years(trackers: Sequence[str], metadata: dict[str, Any
         fg="red",
         bold=True,
     )
+    return True
+
+
+async def _ask_to_tell_apart(metadata: dict[str, Any], validator: Callable[[dict[str, Any]], Any]) -> bool:
+    """Whether the reviewed edition has something to tell it by, asked for once in the edition editor if not."""
+    if edition_told_apart(metadata):
+        return True
+    hint = ""
+    if await interaction.assume_defaults():
+        hint = " Run without -yyy (upload.yes_all) to enter one."
+    else:
+        click.secho(f"\n{_NOTHING_APART.capitalize()}: enter one of the last three.", fg="yellow", bold=True)
+        await edit_until_valid(metadata, validator, _edit_edition_info)
+        if edition_told_apart(metadata):
+            return True
+    click.secho(f"\nNot uploading: {_NOTHING_APART}.{hint}", fg="red", bold=True)
+    return False
+
+
+def _bare_edition_refusal(tracker: str, metadata: dict[str, Any]) -> bool:
+    """Whether the upload is refused for an edition with nothing to tell it by, saying so."""
+    if edition_told_apart(metadata):
+        return False
+    click.secho(f"\nNot uploading to {tracker}: {_NOTHING_APART}.", fg="red", bold=True)
     return True
 
 

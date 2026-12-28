@@ -221,7 +221,7 @@ def edit_metadata_stubs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def edit_metadata(path: str) -> Callable[[], Awaitable[Any]]:
-    metadata = {"scene": False, "genres": ["Pop"]}
+    metadata = {"scene": False, "genres": ["Pop"], "year": 2020}
     return partial(
         uploader.edit_metadata, path, {}, metadata, None, "WEB", {}, False, False, None, skip_integrity_check=True
     )

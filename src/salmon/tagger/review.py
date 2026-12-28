@@ -559,20 +559,24 @@ async def confirm_unknown_years(metadata, validator) -> bool:
         ):
             metadata[CHOSEN_UNKNOWN_YEARS] = [*(metadata.get(CHOSEN_UNKNOWN_YEARS) or ()), *missing]
             return True
-        await _edit_years(metadata)
-        # The review validated the metadata before this editor: what was typed here needs it too.
-        while True:
-            try:
-                validator(metadata)
-                break
-            except InvalidMetadataError as e:
-                await interaction.confirm(
-                    click.style(str(e) + " Revisit metadata step?", fg="magenta"),
-                    default=True,
-                    abort=True,
-                )
-                await _edit_years(metadata)
+        await edit_until_valid(metadata, validator, _edit_years)
     return True
+
+
+async def edit_until_valid(metadata, validator, editor) -> None:
+    """Open an editor on metadata the review validated, again until the validator takes what was typed."""
+    await editor(metadata)
+    while True:
+        try:
+            validator(metadata)
+            return
+        except InvalidMetadataError as e:
+            await interaction.confirm(
+                click.style(str(e) + " Revisit metadata step?", fg="magenta"),
+                default=True,
+                abort=True,
+            )
+            await editor(metadata)
 
 
 def _chosen_in_editor(typed: dict[str, str | None], before: dict, chosen) -> list[str]:
