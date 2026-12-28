@@ -67,6 +67,11 @@ FOLDER = "sample3000 - SAMPLE VOL. I (RMX) (2023) [WEB FLAC]"
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 
 
+# A cover on a host that is no tracker's and still up: it goes to TARGET as it is. The fixtures' own is on ptpimg.me,
+# which shut down, so a new group would get another one (tests/test_cross_upload_gone_cover.py).
+COVER_URL = "https://files.catbox.moe/x00012.jpg"
+
+
 def _fixture(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))["response"]
 
@@ -143,6 +148,7 @@ def _ops_answer(folder: Path, torrent_id: int = TORRENT_ID) -> dict[str, Any]:
     response = copy.deepcopy(_fixture("ops-torrent-web-lossy-master-approved.json"))
     response["torrent"].update(id=torrent_id, filePath=folder.name, fileList=_file_list(folder))
     response["torrent"].pop("infoHash")
+    response["group"]["wikiImage"] = COVER_URL
     response["dot_torrent"] = _dot_torrent(folder).dump()
     return response
 

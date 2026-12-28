@@ -26,6 +26,7 @@ from helpers.checks_do_not_upload import write_lists
 from helpers.cross_upload import (
     API_KEYS,
     AUTHKEY,
+    COVER_URL,
     FIXTURES,
     FOLDER,
     IMAGE_AUTH,
@@ -1366,7 +1367,7 @@ def test_an_image_on_another_host_is_neither_fetched_nor_changed(monkeypatch, di
     run = _cross_upload(monkeypatch, dirs, [str(TORRENT_ID), "-yyy"], input="\n", prepare=_source_has(album))
 
     (post,) = run.target.posts()
-    assert post.fields["image"] == ["https://ptpimg.me/x00012.jpg"]
+    assert post.fields["image"] == [COVER_URL]
     assert run.images == []
 
 
@@ -2612,7 +2613,7 @@ def test_one_imgauth_call_serves_every_release_of_the_run_and_none_is_made_witho
         _red_images(source, target)
         _source_has(*albums, answer=_red_answer(source.url))(source, target)
         # The first release's images are on another host: nothing to fetch from RED.
-        source.torrents[TORRENT_ID]["group"].update(wikiImage="https://ptpimg.me/x00012.jpg", bbBody="Notes")
+        source.torrents[TORRENT_ID]["group"].update(wikiImage=COVER_URL, bbBody="Notes")
 
     ids = [str(TORRENT_ID + number) for number in range(3)]
     run = _cross_upload(monkeypatch, dirs, [*ids, "-yyy"], input="\n" * 3, source="RED", target="DIC", prepare=prepare)

@@ -198,7 +198,7 @@ def extract_embedded_cover(path: str, only: str | None = None) -> str | None:
     # and a lone image is a guess that may not be the front cover.
     if existing := _existing_cover(path, lone_image=False):
         return existing
-    embedded = _find_embedded_front_cover(path, only)
+    embedded = find_embedded_front_cover(path, only)
     if not embedded:
         return None
     extension, data = embedded
@@ -237,7 +237,7 @@ async def download_cover_if_nonexistent(path: str, cover_url: str | None) -> tup
     return None, None
 
 
-def _find_embedded_front_cover(path: str, only: str | None = None) -> tuple[str, bytes] | None:
+def find_embedded_front_cover(path: str, only: str | None = None) -> tuple[str, bytes] | None:
     """Find the first FLAC (by `get_audio_files` order) with an embedded front cover.
 
     Only the first FLAC that has a front cover picture is considered; if that picture cannot be
@@ -286,22 +286,16 @@ def _is_valid_cover(cover_path: str | IO[bytes]) -> bool:
     return mime in ("image/jpeg", "image/png")
 
 
-async def _download_cover(path: str, cover_url: str) -> str | None:
-    """Download cover image from URL.
+async def fetch_cover_image(cover_url: str) -> bytes | None:
+    """Download a cover image, within the size an image may have, and through salmon web's address guard.
 
     Args:
-        path: Directory to save the cover.
         cover_url: URL to download from.
 
     Returns:
-        Path to downloaded cover or None on failure.
+        The content of a JPEG or PNG image, or None, having said why.
     """
-    ext = os.path.splitext(cover_url)[1]
-    c = "c" if cfg.upload.formatting.lowercase_cover else "C"
     headers = {"User-Agent": "smoked-salmon-v1"}
-    cover_image_filename = c + "over" + ext
-    cover_path = os.path.join(path, cover_image_filename)
-
     timeout = aiohttp.ClientTimeout(total=30)
     data = bytearray()
     try:
@@ -330,8 +324,28 @@ async def _download_cover(path: str, cover_url: str) -> str | None:
     if not _is_valid_cover(io.BytesIO(data)):
         click.secho("\nFailed to download cover image (ERROR file is not an image [JPEG, PNG])", fg="red")
         return None
+    return bytes(data)
+
+
+async def _download_cover(path: str, cover_url: str) -> str | None:
+    """Download cover image from URL.
+
+    Args:
+        path: Directory to save the cover.
+        cover_url: URL to download from.
+
+    Returns:
+        Path to downloaded cover or None on failure.
+    """
+    ext = os.path.splitext(cover_url)[1]
+    c = "c" if cfg.upload.formatting.lowercase_cover else "C"
+    cover_image_filename = c + "over" + ext
+    cover_path = os.path.join(path, cover_image_filename)
+    data = await fetch_cover_image(cover_url)
+    if data is None:
+        return None
     # Written whole: a download cut off partway would pass for the folder's cover on the next run.
-    _write_whole_file(cover_path, bytes(data))
+    _write_whole_file(cover_path, data)
 
     click.secho(f"Cover image downloaded: {cover_image_filename} ", fg="yellow")
     return cover_path
