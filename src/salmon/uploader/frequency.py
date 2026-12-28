@@ -158,7 +158,7 @@ def decode_mono(path: str) -> tuple[NDArray[np.float32], int]:
         if is_dsd_codec(stream.codec_context.name):
             sample_rate = pcm_rate(sample_rate)
         # Downmix: a cutoff that exists in one channel only still shows here.
-        resampler = av.AudioResampler(format="fltp", layout="mono", rate=sample_rate)
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=sample_rate, threads=1)
         chunks: list[NDArray[Any]] = []
         total = 0
         for frame in container.decode(stream):

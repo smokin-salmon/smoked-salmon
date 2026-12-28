@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Sequence
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 import asyncclick as click
@@ -13,12 +14,36 @@ from salmon.checks.high_rate import sixteen_bit_notice
 from salmon.checks.logs import check_log_cambia
 from salmon.common.dsd import dsd_refusal
 from salmon.common.files import is_apple_double
-from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped
+from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped, LogParserUnavailable
 from salmon.uploader.spectrals import SPECTRAL_FORMATS, prompt_lossy_master
 from salmon.uploader.upload import missing_year
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
+
+# Whether this run's user agreed to upload logs salmon's parser could not check: one yes covers the rest of the run. A
+# context value, as -yyy is, so it never outlives the run (the command, or the web job's thread).
+_unchecked_logs_accepted: ContextVar[bool] = ContextVar("unchecked_logs_accepted", default=False)
+
+
+async def _accept_unchecked_logs(why: LogParserUnavailable) -> bool:
+    """Whether to go on with a log nothing checked: asked once a run, no by default, and -yyy takes the default."""
+    if _unchecked_logs_accepted.get():
+        click.secho(f"Log not checked: {why}", fg="yellow")
+        return True
+    if await interaction.assume_defaults():
+        click.secho(f"Error: {why}", fg="red", bold=True)
+        click.secho("Without -yyy (upload.yes_all), salmon asks whether to go on without that check.", fg="red")
+        return False
+    accepted = await interaction.confirm(
+        click.style(
+            f"{why} Do you want to continue upload without checking it, or any other log salmon cannot check?",
+            fg="magenta",
+        ),
+        default=False,
+    )
+    _unchecked_logs_accepted.set(accepted)
+    return accepted
 
 
 async def _check_logs(path: str) -> None:
@@ -29,7 +54,7 @@ async def _check_logs(path: str) -> None:
 
     Raises:
         click.Abort: If a log was edited, the audio could not be verified, or the user declines to
-            continue after a CRC mismatch.
+            continue after a CRC mismatch or with a log salmon's parser could not check.
     """
     click.secho("\nChecking logs", fg="green")
 
@@ -58,6 +83,9 @@ async def _check_logs(path: str) -> None:
                     ),
                     default=False,
                 ):
+                    raise click.Abort() from e
+            except LogParserUnavailable as e:
+                if not await _accept_unchecked_logs(e):
                     raise click.Abort() from e
             except LogCheckSkipped as e:
                 click.secho(f"Log not checked: {e}", fg="yellow")

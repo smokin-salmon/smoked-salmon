@@ -118,7 +118,7 @@ def _blocks(
     """
     import av
 
-    resampler = av.AudioResampler(format="flt", layout=stream.codec_context.layout, rate=rate)
+    resampler = av.AudioResampler(format="flt", layout=stream.codec_context.layout, rate=rate, threads=1)
     pending: list[bytes] = []
     size = 0
     try:

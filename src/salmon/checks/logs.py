@@ -1,8 +1,11 @@
 import os
 import re
+import subprocess
+import sys
 import zlib
 from collections import Counter
 from collections.abc import Generator, Iterable
+from functools import partial
 from typing import Any
 
 import anyio
@@ -14,7 +17,7 @@ from salmon import prepared
 from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.files import is_apple_double, process_files
 from salmon.common.numbers import file_order_key, read_number
-from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped
+from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped, LogParserUnavailable
 from salmon.tagger.tagfile import TagFile
 
 
@@ -72,7 +75,7 @@ def _iter_pcm_chunks(filepath: str) -> Generator[bytes]:
     import av
 
     try:
-        resampler = av.AudioResampler(format="s16", layout="stereo", rate=44100)
+        resampler = av.AudioResampler(format="s16", layout="stereo", rate=44100, threads=1)
         with av.open(filepath) as container:
             for frame in container.decode(audio=0):
                 for resampled_frame in resampler.resample(frame):
@@ -307,7 +310,7 @@ async def check_log_cambia(logpath: str, basepath: str) -> None:
         CRCMismatchError: If the audio doesn't match the log's CRCs.
         Exception: Any other error means the audio could not be verified.
     """
-    cambia_output = parse_log(logpath)
+    cambia_output = await parse_log_file(logpath)
 
     score = log_score(cambia_output)
     if score is None:
@@ -327,18 +330,79 @@ async def check_log_cambia(logpath: str, basepath: str) -> None:
     click.secho("All CRC values match the log file.", fg="green")
 
 
-def parse_log(logpath: str) -> Any:
-    """Parse a rip log with cambia.
+# Some malformed logs make cambia panic, which aborts the process (and under salmon web, the server): no except
+# catches it. So a child parses each log first, and only a log it got through is parsed here. The child says when it
+# holds the log: one that ends before that could not start. A ValueError is no panic: the child exits cleanly, and
+# parsing here raises it again with cambia's message.
+_PARSE_IN_A_CHILD = """
+import sys, cambia
+raw = sys.stdin.buffer.read()
+print("started", flush=True)
+try:
+    cambia.parse_log_content(raw)
+except ValueError:
+    pass
+"""
+PARSE_SECONDS = 30
+
+
+async def parse_log_file(logpath: str) -> Any:
+    """parse_log for the log at logpath.
 
     Raises:
-        LogCheckSkipped: If cambia cannot parse it.
+        LogCheckSkipped: As parse_log.
         OSError: If it cannot be read.
     """
-    # cambia raises ValueError for a log it can't parse; an OSError reading it propagates.
+    return await parse_log(await anyio.Path(logpath).read_bytes(), logpath)
+
+
+async def parse_log(raw: bytes, name: str) -> Any:
+    """Parse a rip log with cambia, once a child process has got through it within PARSE_SECONDS.
+
+    Args:
+        raw: The log file's bytes.
+        name: What the error calls the log.
+
+    Raises:
+        LogCheckSkipped: If cambia cannot parse it, or would crash or hang on it.
+        LogParserUnavailable: If the parse was not the log's to fail: the child did not start, got no threads or was
+            killed by the system.
+    """
+    # The child imports from where salmon does, and -P keeps the working folder (an album's) off that path.
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry)}
+    command = [sys.executable, "-P", "-c", _PARSE_IN_A_CHILD]
+    # subprocess.run rather than anyio's: it gives an empty log a pipe too (not salmon's own input), and keeps the
+    # child's output when it ends before reading a large one.
+    run = partial(subprocess.run, command, input=raw, capture_output=True, env=env, timeout=PARSE_SECONDS, check=False)
     try:
-        return cambia.parse_log_file(logpath)
+        # A cancel does not wait for the thread: its child is still killed at the time limit.
+        child = await anyio.to_thread.run_sync(run, abandon_on_cancel=True)
+    except subprocess.TimeoutExpired as e:
+        if b"started" not in (e.stdout or b"").splitlines():
+            raise _parser_unavailable(name, f"it did not start within {e.timeout} s") from e
+        raise LogCheckSkipped(f"Could not parse {name}: cambia did not finish reading it within {e.timeout} s.") from e
+    except OSError as e:
+        raise _parser_unavailable(name, str(e)) from e
+    if child.returncode != 0:
+        said = child.stderr.decode(errors="replace").strip().splitlines()
+        said = [line for line in said if not line.startswith("note: run with")]
+        last = said[-1] if said else f"exit code {child.returncode}"
+        # cambia starts its threads as it parses, so this one comes after the child holds the log.
+        # -9 is the system's kill (out of memory, say), not a crash.
+        if b"started" not in child.stdout.splitlines() or child.returncode == -9 or "ThreadPoolBuildError" in last:
+            raise _parser_unavailable(name, last)
+        raise LogCheckSkipped(f"Could not parse {name}: cambia crashed on it.")
+    try:
+        return await anyio.to_thread.run_sync(cambia.parse_log_content, raw)
     except ValueError as e:
-        raise LogCheckSkipped(f"Could not parse {logpath}: {e}") from e
+        raise LogCheckSkipped(f"Could not parse {name}: {e}") from e
+
+
+def _parser_unavailable(name: str, reason: str) -> LogParserUnavailable:
+    return LogParserUnavailable(
+        f"Could not parse {name}: salmon's log parser could not run, a problem with salmon or the system and not with "
+        f"the log ({reason})."
+    )
 
 
 def log_score(cambia_output: Any) -> int | None:

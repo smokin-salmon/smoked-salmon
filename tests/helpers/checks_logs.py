@@ -76,7 +76,12 @@ class FakeCambiaOutput:
 
 
 def _patch_cambia(monkeypatch, output: FakeCambiaOutput) -> None:
-    monkeypatch.setattr(logs.cambia, "parse_log_file", lambda path: output)
+    async def fake_parse_log_file(_logpath: str) -> FakeCambiaOutput:
+        return output
+
+    # salmon check all imports the name, so it is replaced there too.
+    for module in (logs, import_module("salmon.checks.album")):
+        monkeypatch.setattr(module, "parse_log_file", fake_parse_log_file)
 
 
 def _patch_file_crcs(monkeypatch, crc_by_name: dict[str, str]) -> None:

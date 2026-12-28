@@ -253,7 +253,10 @@ def _one_folder_release(tmp_path, monkeypatch) -> list[str]:
 
 
 def _patch_cambia_per_log(monkeypatch, output_by_log: dict[str, FakeCambiaOutput]) -> None:
-    monkeypatch.setattr(logs.cambia, "parse_log_file", lambda path: output_by_log[os.path.basename(path)])
+    async def fake_parse_log_file(path: str) -> FakeCambiaOutput:
+        return output_by_log[os.path.basename(path)]
+
+    monkeypatch.setattr(logs, "parse_log_file", fake_parse_log_file)
 
 
 ONE_FOLDER_CRCS = {"1.01.flac": "D1-1", "1.02.flac": "D1-2", "2.01.flac": "D2-1", "2.02.flac": "D2-2"}
@@ -334,19 +337,20 @@ def test_a_log_is_checked_against_every_track_when_its_disc_is_unclear(tmp_path,
 
 
 def test_an_unparseable_log_is_skipped(tmp_path, monkeypatch) -> None:
-    def parse_log_file(_path):
+    def parse_log_content(_raw):
         raise ValueError("not a log")
 
-    monkeypatch.setattr(logs.cambia, "parse_log_file", parse_log_file)
+    monkeypatch.setattr(logs.cambia, "parse_log_content", parse_log_content)
+    (tmp_path / "rip.log").write_text("not a log")
     with pytest.raises(LogCheckSkipped, match="not a log"):
         anyio.run(logs.check_log_cambia, str(tmp_path / "rip.log"), str(tmp_path))
 
 
 def test_an_unreadable_log_file_is_an_error_not_a_skip(tmp_path, monkeypatch) -> None:
-    def parse_log_file(_path):
+    async def read_bytes(_path):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(logs.cambia, "parse_log_file", parse_log_file)
+    monkeypatch.setattr(logs.anyio.Path, "read_bytes", read_bytes)
     with pytest.raises(PermissionError):
         anyio.run(logs.check_log_cambia, str(tmp_path / "rip.log"), str(tmp_path))
 

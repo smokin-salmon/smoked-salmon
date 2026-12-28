@@ -6,7 +6,8 @@ from pathlib import Path
 import anyio
 import asyncclick as click
 import pytest
-from helpers.checks_mqa import _write_flac
+from helpers.checks_mqa import SAMPLE_RATE, _write_flac
+from helpers.threads import THREAD_SLACK, threads_left_by
 
 import salmon.checks.mqa as mqa
 from salmon import cfg
@@ -70,3 +71,20 @@ def test_an_album_without_mqa_passes(tmp_path, checked) -> None:
     anyio.run(mqa_test, str(tmp_path))
 
     assert len(checked) == 3
+
+
+def test_checking_many_files_leaves_no_threads_behind(tmp_path) -> None:
+    """Threads that pile up leave none for what runs next: cambia then ends the whole process (#1323)."""
+    paths = [tmp_path / f"{number:02d}. Track.flac" for number in range(1, 21)]
+    for path in paths:
+        _write_flac(path, mqa_marker=False)
+
+    def decode_all() -> None:
+        # The check's own decode: check_mqa answers False for a file it cannot read, which would leave nothing to count.
+        for path in paths:
+            samples = mqa._decode_first_second(str(path))
+            assert samples.shape == (SAMPLE_RATE, 2)
+
+    left = threads_left_by(decode_all)
+
+    assert left <= THREAD_SLACK

@@ -8,6 +8,7 @@ import math
 import msgspec
 import numpy as np
 import pytest
+from helpers.threads import THREAD_SLACK, threads_left_by
 from helpers.uploader_frequency import RATE, _band, lowpass, mp3_decode, music_like, noise, write_flac
 
 from salmon.uploader import frequency as fq
@@ -335,3 +336,18 @@ def test_a_long_track_is_decoded_only_up_to_the_sample_cap(tmp_path, monkeypatch
     samples, rate = fq.decode_mono(str(tmp_path / "long.flac"))
     assert rate == RATE
     assert len(samples) == RATE
+
+
+def test_decoding_many_tracks_leaves_no_threads_behind(tmp_path):
+    """Threads that pile up leave none for what runs next: cambia then ends the whole process (#1323)."""
+    paths = [tmp_path / f"{number:02d}.flac" for number in range(1, 21)]
+    for path in paths:
+        write_flac(path, noise(0.2))
+
+    def decode_all() -> None:
+        for path in paths:
+            fq.decode_mono(str(path))
+
+    left = threads_left_by(decode_all)
+
+    assert left <= THREAD_SLACK
