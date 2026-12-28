@@ -260,6 +260,75 @@ async def _placed_album(gazelle_site: "BaseGazelleApi", release: ReleaseToUpload
         return None
 
 
+async def _upload_conversions(
+    release: ReleaseToUpload,
+    gazelle_site: "BaseGazelleApi",
+    group_id: int,
+    run: TrackerRun,
+    metadata: dict[str, Any],
+    cover_url: str | None,
+    held: set[str],
+    url: str | None,
+) -> None:
+    """Choose the conversions of one tracker's turn, make them and upload them.
+
+    Args:
+        metadata: What they are uploaded under (_upload_edition).
+        held: The names of those the edition holds.
+        url: The torrent they are made from; None for the uploader's own FLAC, when they cite none (described_source).
+    """
+    rules = tag_rules(gazelle_site)
+    conversion_options = get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=rules)
+    if not conversion_options:
+        return  # Nothing to convert (an MP3 upload): nothing to ask
+    selected_tasks = await choose_conversions(
+        release.rls_data,
+        release.track_data,
+        conversion_options,
+        held,
+        release.conversions,
+        ask_first=not release.transcodes_only,
+        rules=rules,
+    )
+    if not selected_tasks:
+        return
+    display_names = [task["name"] for task in selected_tasks]
+    click.secho(
+        f"\nSelected formats for downconversion: {', '.join(display_names)}",
+        fg="green",
+        bold=True,
+    )
+
+    # Execute downconversion tasks
+    before = len(run.uploaded)
+    await execute_downconversion_tasks(
+        selected_tasks,
+        release.path,
+        gazelle_site,
+        group_id,
+        metadata,
+        cover_url,
+        release.track_data,
+        release.hybrid,
+        # Not reported without the spectrals the user would not report the FLAC without.
+        run.lossy_master and not run.spectral_uploads.declined(gazelle_site.site_code),
+        run.spectral_urls,
+        run.spectral_ids,
+        run.lossy_comment,
+        run.request_id,
+        release.source_url,
+        run.seedbox_uploader,
+        release.source,
+        url,
+        uploaded=run.uploaded,
+        max_path_length=release.max_path_length,
+        torrent_notes=release.torrent_notes,
+        placed=run.placed,
+    )
+    if len(run.uploaded) - before < len(selected_tasks):
+        run.failed_trackers.append(gazelle_site.site_string)
+
+
 async def upload_to_tracker(
     release: ReleaseToUpload,
     gazelle_site: "BaseGazelleApi",
@@ -420,58 +489,9 @@ async def upload_to_tracker(
                     uploads=run.spectral_uploads,
                 )
 
-        # Nothing to convert (an MP3 upload) asks nothing, nor does an upload whose group is not known.
-        conversion_options = (
-            get_downconversion_options(release.rls_data, release.track_data, quiet=True, rules=rules)
-            if group_id
-            else []
-        )
-        if conversion_options:
-            selected_tasks = await choose_conversions(
-                release.rls_data,
-                release.track_data,
-                conversion_options,
-                held,
-                release.conversions,
-                ask_first=not release.transcodes_only,
-                rules=rules,
-            )
-            if selected_tasks:
-                display_names = [task["name"] for task in selected_tasks]
-                click.secho(
-                    f"\nSelected formats for downconversion: {', '.join(display_names)}",
-                    fg="green",
-                    bold=True,
-                )
-
-                # Execute downconversion tasks
-                before = len(run.uploaded)
-                await execute_downconversion_tasks(
-                    selected_tasks,
-                    release.path,
-                    gazelle_site,
-                    group_id,
-                    metadata,
-                    cover_url,
-                    release.track_data,
-                    release.hybrid,
-                    # Not reported without the spectrals the user would not report the FLAC without.
-                    run.lossy_master and not run.spectral_uploads.declined(gazelle_site.site_code),
-                    run.spectral_urls,
-                    run.spectral_ids,
-                    run.lossy_comment,
-                    run.request_id,
-                    release.source_url,
-                    run.seedbox_uploader,
-                    release.source,
-                    url,
-                    uploaded=run.uploaded,
-                    max_path_length=release.max_path_length,
-                    torrent_notes=release.torrent_notes,
-                    placed=run.placed,
-                )
-                if len(run.uploaded) - before < len(selected_tasks):
-                    run.failed_trackers.append(gazelle_site.site_string)
+        # An upload whose group is not known is offered none.
+        if group_id:
+            await _upload_conversions(release, gazelle_site, group_id, run, metadata, cover_url, held, url)
     except RequestError as e:
         click.secho(f"\nUpload to {gazelle_site.site_string} failed: {e}", fg="red", bold=True)
         print_certificate_hint(e)
