@@ -72,7 +72,7 @@ def _iter_pcm_chunks(filepath: str) -> Generator[bytes]:
     import av
 
     try:
-        resampler = av.AudioResampler(format="s16", layout="stereo", rate=44100)
+        resampler = av.AudioResampler(format="s16", layout="stereo", rate=44100, threads=1)
         with av.open(filepath) as container:
             for frame in container.decode(audio=0):
                 for resampled_frame in resampler.resample(frame):
