@@ -518,6 +518,8 @@ async def _edit_title(metadata):
 
 
 _YEAR_KEYS = ("year", "group_year")
+# How the questions name each year.
+_YEAR_NAMES = {"year": "the edition", "group_year": "the original release (the group)"}
 # The metadata key listing the years the user chose to leave empty: the release prints none.
 CHOSEN_UNKNOWN_YEARS = "chosen_unknown_years"
 
@@ -534,23 +536,24 @@ def unchosen_unknown_years(metadata) -> list[str]:
 async def confirm_unknown_years(metadata, validator) -> bool:
     """Make sure every empty year is one the user chose, before it goes up as unknown.
 
-    The user chose it by leaving it empty in the years editor, or by answering yes here. A no opens the editor, again
-    until the validator takes what was typed.
+    The user chose it by leaving both years empty in the years editor, or by answering yes here. A no opens the editor,
+    again until the validator takes what was typed.
 
     Returns:
         False to stop: -yyy (upload.yes_all) cannot ask.
     """
     while missing := unchosen_unknown_years(metadata):
+        names = " or ".join(_YEAR_NAMES[key] for key in missing)
         if await interaction.assume_defaults():
             click.secho(
-                "\nNo year was found for this release. Not uploading it as one that prints no year with -yyy "
+                f"\nNo year was found for {names}. Not uploading it as one that prints no year with -yyy "
                 "(upload.yes_all): run without -yyy to enter the year or confirm there is none.",
                 fg="red",
                 bold=True,
             )
             return False
         if await interaction.confirm(
-            click.style("\nNo year: does the release print none?", fg="magenta"),
+            click.style(f"\nNo year for {names}: does the release print none?", fg="magenta"),
             default=False,
             labels=("It prints none", "Enter the year"),
         ):
@@ -572,6 +575,21 @@ async def confirm_unknown_years(metadata, validator) -> bool:
     return True
 
 
+def _chosen_in_editor(typed: dict[str, str | None], before: dict, chosen) -> list[str]:
+    """The empty years of what the years editor gave back that count as ones the release does not print.
+
+    Both left empty are. One left empty beside a typed one is not, so that confirm_unknown_years asks about it: both
+    lines open empty when no year is known, and one is easily left so. Unless it was chosen already and the other
+    year is as it was: the answer stands.
+    """
+    empty = [key for key in _YEAR_KEYS if not typed[key]]
+    if len(empty) != 1:
+        return empty
+    other = next(key for key in _YEAR_KEYS if key not in empty)
+    settled = empty[0] in chosen and str(typed[other]) == str(before[other])
+    return empty if settled else []
+
+
 async def _edit_years(metadata):
     while True:
         text = f"Year      : {metadata['year'] or ''}\nGroup Year: {metadata['group_year'] or ''}"
@@ -585,10 +603,10 @@ async def _edit_years(metadata):
             group_year_match = re.fullmatch(r"Group Year *: *(\d{4})?", group_year_line)
             if not year_match or not group_year_match:
                 raise ValueError("Invalid year format")
-            metadata["year"] = year_match[1]
-            metadata["group_year"] = group_year_match[1]
-            # Left empty here, a year is one the user says the release does not print (see confirm_unknown_years).
-            metadata[CHOSEN_UNKNOWN_YEARS] = [key for key in _YEAR_KEYS if not metadata[key]]
+            typed = {"year": year_match[1], "group_year": group_year_match[1]}
+            chosen = metadata.get(CHOSEN_UNKNOWN_YEARS) or ()
+            metadata[CHOSEN_UNKNOWN_YEARS] = _chosen_in_editor(typed, metadata, chosen)
+            metadata.update(typed)
             return
         except (TypeError, KeyError, ValueError):
             await interaction.confirm(

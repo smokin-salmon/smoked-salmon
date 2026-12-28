@@ -317,8 +317,8 @@ def test_up_goes_on_to_the_next_tracker_after_a_failed_conversion(monkeypatch, c
     assert _upload_posts(tracker) == 2  # The FLAC on each tracker.
     assert "No space left on device" in out
     assert "01 - one.flac" in out or "02 - two.flac" in out
-    # The second tracker's turn finds the folder the first one left: no record, so it is not reused.
-    assert "doesn't match the expected transcode" in out
+    # The first tracker's turn removed its folder, so the second one does not stop on it.
+    assert "doesn't match the expected transcode" not in out
 
 
 @pytest.mark.usefixtures("image_uploads")

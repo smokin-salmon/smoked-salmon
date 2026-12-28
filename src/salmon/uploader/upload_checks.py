@@ -1,7 +1,8 @@
 """The checks an upload makes on a release before it goes up, and the refusals they lead to."""
 
 import os
-from typing import Any
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 import asyncclick as click
 
@@ -14,6 +15,10 @@ from salmon.common.dsd import dsd_refusal
 from salmon.common.files import is_apple_double
 from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped
 from salmon.uploader.spectrals import SPECTRAL_FORMATS, prompt_lossy_master
+from salmon.uploader.upload import missing_year
+
+if TYPE_CHECKING:
+    from salmon.trackers.base import BaseGazelleApi
 
 
 async def _check_logs(path: str) -> None:
@@ -77,6 +82,33 @@ def _do_not_upload_refusal(tracker: str, release: dict[str, Any], said: str | No
     elif reason is None and said is not None:
         click.secho(f"\nAs reviewed, the release is not on {tracker}'s Do-Not-Upload list.", fg="yellow")
     return reason
+
+
+def _year_refusal(gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], new_group: bool) -> bool:
+    """Whether the tracker's upload form needs a year the release does not have, saying so (see missing_year)."""
+    missing = missing_year(gazelle_site, metadata, new_group)
+    if missing is None:
+        return False
+    click.secho(
+        f"\nNot uploading to {gazelle_site.site_code}: its form needs a year, and this release has no {missing}.",
+        fg="red",
+        bold=True,
+    )
+    return True
+
+
+def _no_tracker_takes_the_years(trackers: Sequence[str], metadata: dict[str, Any]) -> bool:
+    """Whether every one of these trackers refuses the release for a year, whatever its group, saying so once."""
+    # An existing group needs no group year, and the group may still change: only the edition's year counts here.
+    missing = [missing_year(salmon.trackers.tracker_classes[code], metadata, new_group=False) for code in trackers]
+    if not missing or not all(missing):
+        return False
+    click.secho(
+        f"\nNot uploading: every tracker of this run ({', '.join(trackers)}) needs a year, and it has no {missing[0]}.",
+        fg="red",
+        bold=True,
+    )
+    return True
 
 
 def _sixteen_bit_refusal(tracker: str, audio_info: dict[str, Any]) -> bool:

@@ -94,6 +94,7 @@ from salmon.uploader.upload_checks import (
     _files_refusal,
     _lossy_master_without_spectrals,
     _warn_about_provenance,
+    _year_refusal,
 )
 from salmon.uploader.user_scripts import check_programs, run_pre_torrent, run_pre_upload
 
@@ -944,6 +945,8 @@ async def _upload_staged(  # noqa: C901
                 original=original,
                 max_path_length=max_path_length,
                 prepare_pictures=not scene,
+                # With --skip-flac-upload the FLAC is picked after the review.
+                trackers=[] if flac_group is not None else _trackers_for_run(gazelle_site.site_code, None, reachable),
             )
 
             # The release as an edition's formats are weighed against it: with its files and their sample rate (#1300).
@@ -953,6 +956,8 @@ async def _upload_staged(  # noqa: C901
                 search_failed
                 or files_refused
                 or _do_not_upload_refusal(gazelle_site.site_code, metadata, said=tags_refusal) is not None
+                # No edition year refuses whatever the group: no recheck for it.
+                or (flac_group is None and _year_refusal(gazelle_site, metadata, new_group=False))
             )
             if not first_listed and (not group_id or flac_group is None):
                 # With --skip-flac-upload, source_flac_to_cite below weighs the reviewed edition instead.
@@ -966,6 +971,10 @@ async def _upload_staged(  # noqa: C901
                     can_skip=_another_can_follow(gazelle_site.site_code, flac_group, reachable),
                     rip_logs=rip_logs,
                 )
+            # The group is settled: a new one needs the original release's year too.
+            first_listed = first_listed or (
+                flac_group is None and _year_refusal(gazelle_site, metadata, new_group=not group_id)
+            )
             # From here on, the review may have changed the artists, title or catno, so search strings and
             # our title come from the reviewed metadata, not the pre-review rls_data.
             searchstrs = generate_dupe_check_searchstrs(metadata["artists"], metadata["title"], metadata["catno"])
@@ -1024,7 +1033,10 @@ async def _upload_staged(  # noqa: C901
         lossy_comment = None
         spectral_urls = None
         if not spectrals_after:
-            if lossy_master:
+            # Not asked when the first tracker gets nothing and no other can follow: nothing would take the comment.
+            if lossy_master and (
+                not first_listed or _another_can_follow(gazelle_site.site_code, flac_group, reachable)
+            ):
                 lossy_comment = await generate_lossy_approval_comment(source_url, list(track_data.keys()))
                 click.echo()
 
@@ -1125,8 +1137,10 @@ async def _upload_staged(  # noqa: C901
                         run.request_id = None
                     gazelle_site = salmon.trackers.get_class(tracker)()
                     # Before its dupe check, which may ask which group to upload into.
-                    if _do_not_upload_refusal(tracker, metadata) is not None or (
-                        flac_group is None and _files_refusal(tracker, metadata, audio_info)
+                    if (
+                        _do_not_upload_refusal(tracker, metadata) is not None
+                        or (flac_group is None and _files_refusal(tracker, metadata, audio_info))
+                        or _year_refusal(gazelle_site, metadata, new_group=False)
                     ):
                         run.failed_trackers.append(gazelle_site.site_string)
                         remaining_gazelle_sites.remove(tracker)
@@ -1179,6 +1193,12 @@ async def _upload_staged(  # noqa: C901
                         tracker = None
                         if not remaining_gazelle_sites or not go_on:
                             break
+                        continue
+
+                    if _year_refusal(gazelle_site, metadata, new_group=not group_id):
+                        run.failed_trackers.append(gazelle_site.site_string)
+                        remaining_gazelle_sites.remove(tracker)
+                        tracker = None
                         continue
 
                 remaining_gazelle_sites.remove(tracker)
@@ -1459,6 +1479,7 @@ async def _review_until_confirmed(
     original: str | None,
     max_path_length: int,
     prepare_pictures: bool,
+    trackers: list[str],
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, Any], str | None]:
     """Pick the metadata and review it until the user uploads, picking again from the results if asked.
 
@@ -1506,6 +1527,7 @@ async def _review_until_confirmed(
                 ),
                 offer_other_results=metadata_search.results is not None,
                 prepare_pictures=prepare_pictures,
+                trackers=trackers,
             )
             break
         except PickOtherResults:

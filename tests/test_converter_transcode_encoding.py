@@ -1,6 +1,7 @@
 """What the MP3 encoding step writes, and that a cancel stops it."""
 
 import asyncio
+import contextlib
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -162,7 +163,7 @@ def test_a_track_that_failed_to_encode_leaves_nothing(monkeypatch, tmp_path) -> 
     with pytest.raises(UploadError):
         _transcode(album, tmp_path)
 
-    assert _files_in(_output(album, tmp_path)) == ["01. one.mp3"]
+    assert not _output(album, tmp_path).exists()
 
 
 def test_a_track_whose_tags_failed_leaves_nothing(monkeypatch, tmp_path) -> None:
@@ -203,11 +204,18 @@ def test_a_cancelled_track_leaves_nothing(monkeypatch, tmp_path) -> None:
     assert _files_in(_output(album, tmp_path)) == []
 
 
+def _leave_partial_transcode(monkeypatch, album: Path, tmp_path: Path) -> None:
+    """A transcode stopped with no chance to tidy up, as when salmon is killed."""
+    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
+    with monkeypatch.context() as killed:
+        killed.setattr(transcoding, "removed_if_unfinished", lambda *_a: contextlib.nullcontext())
+        with pytest.raises(UploadError):
+            _transcode(album, tmp_path)
+
+
 def test_a_transcode_stopped_partway_is_made_again_not_reused(monkeypatch, tmp_path, capsys) -> None:
     album = _album(tmp_path)
-    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
-    with pytest.raises(UploadError):
-        _transcode(album, tmp_path)
+    _leave_partial_transcode(monkeypatch, album, tmp_path)
     encoded = _fake_lame(monkeypatch)
     asked: list[str] = []
     monkeypatch.setattr(click, "confirm", lambda text, **_kwargs: asked.append(text) or True)
@@ -223,9 +231,7 @@ def test_a_transcode_stopped_partway_is_made_again_not_reused(monkeypatch, tmp_p
 
 def test_a_transcode_stopped_partway_is_refused_with_yyy_not_reused(monkeypatch, tmp_path) -> None:
     album = _album(tmp_path)
-    _fake_lame(monkeypatch, failing=frozenset({"02. two.flac"}))
-    with pytest.raises(UploadError):
-        _transcode(album, tmp_path)
+    _leave_partial_transcode(monkeypatch, album, tmp_path)
     encoded = _fake_lame(monkeypatch)
 
     async def run() -> str:
@@ -291,3 +297,80 @@ def test_a_complete_folder_with_no_record_is_reused(monkeypatch, tmp_path, capsy
     assert again == out
     assert encoded == []
     assert f"{out} already exists." in capsys.readouterr().out
+
+
+def test_a_folder_another_job_is_writing_is_not_offered_for_deletion(monkeypatch, tmp_path) -> None:
+    # Another salmon web job's: deleted and made again here, that job's clean-up would remove it when it failed.
+    album = _album(tmp_path)
+    _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    asked: list[str] = []
+    monkeypatch.setattr(click, "confirm", lambda text, **_kwargs: asked.append(text) or True)
+
+    with conversions.removed_if_unfinished(str(out)):
+        (out / "01. one.mp3").write_bytes(b"theirs")
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+        assert (out / "01. one.mp3").read_bytes() == b"theirs"
+
+    assert asked == []
+    _transcode(album, tmp_path)  # Theirs has finished: the question is asked as before.
+    assert len(asked) == 1
+    assert _files_in(out) == ["01. one.mp3", "02. two.mp3"]
+
+
+def test_a_folder_another_job_is_writing_is_not_reused_however_complete(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    encoded = _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+
+    with conversions.removed_if_unfinished(str(out)):
+        _write_mp3(out / "01. one.mp3")
+        _write_mp3(out / "02. two.mp3")
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+
+    assert _transcode(album, tmp_path) == out  # Theirs has finished: reused.
+    assert encoded == []
+
+
+def test_a_transcode_another_job_finishes_during_the_question_is_kept(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    encoded = _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    out.mkdir()
+
+    def finished_then_yes(_text: str, **_kwargs: Any) -> bool:
+        out.rmdir()
+        with conversions.removed_if_unfinished(str(out)):
+            _write_mp3(out / "01. one.mp3")
+            _write_mp3(out / "02. two.mp3")
+            (out / "theirs").touch()
+        return True
+
+    monkeypatch.setattr(click, "confirm", finished_then_yes)
+
+    assert _transcode(album, tmp_path) == out
+    assert (out / "theirs").exists()
+    assert encoded == []
+
+
+def test_a_folder_another_job_takes_during_the_question_is_not_deleted(monkeypatch, tmp_path) -> None:
+    album = _album(tmp_path)
+    _fake_lame(monkeypatch)
+    out = _output(album, tmp_path)
+    out.mkdir()
+
+    with contextlib.ExitStack() as theirs:
+
+        def taken_then_yes(_text: str, **_kwargs: Any) -> bool:
+            # The other job was asked first: it deleted the folder and is writing its own.
+            out.rmdir()
+            theirs.enter_context(conversions.removed_if_unfinished(str(out)))
+            (out / "01. one.mp3").write_bytes(b"theirs")
+            return True
+
+        monkeypatch.setattr(click, "confirm", taken_then_yes)
+        with pytest.raises(UploadError, match="still being written"):
+            _transcode(album, tmp_path)
+        assert (out / "01. one.mp3").read_bytes() == b"theirs"
