@@ -302,6 +302,8 @@ def test_a_write_that_fails_leaves_the_mp3_whole(tmp_path, monkeypatch) -> None:
 def test_a_stripped_mp3_keeps_its_mode_and_leaves_a_hardlinked_source(tmp_path) -> None:
     source = _mp3(tmp_path / "source" / "01.mp3", _apic(FRONT))
     source.chmod(0o640)
+    # Read back: Windows keeps only the read-only flag of a mode.
+    mode = stat.S_IMODE(source.stat().st_mode)
     before = source.read_bytes()
     release = tmp_path / "release"
     release.mkdir()
@@ -311,7 +313,7 @@ def test_a_stripped_mp3_keeps_its_mode_and_leaves_a_hardlinked_source(tmp_path) 
     cover.check_embedded_pictures(str(release))
 
     assert _tag(release / "01.mp3").getall("APIC") == []
-    assert stat.S_IMODE((release / "01.mp3").stat().st_mode) == 0o640
+    assert stat.S_IMODE((release / "01.mp3").stat().st_mode) == mode
     assert source.read_bytes() == before
 
 
