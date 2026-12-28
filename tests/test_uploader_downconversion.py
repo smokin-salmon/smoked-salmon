@@ -37,7 +37,14 @@ def _track_data(*rates: int) -> dict[str, Any]:
 
 
 def _metadata() -> dict[str, Any]:
-    return {"format": "FLAC", "encoding": "24bit Lossless", "encoding_vbr": False, "scene": False, "cover": None}
+    years = {"year": 2020, "group_year": 2020}
+    return {
+        "format": "FLAC",
+        "encoding": "24bit Lossless",
+        "encoding_vbr": False,
+        "scene": False,
+        "cover": None,
+    } | years
 
 
 def _unreadable_flac(folder: Path) -> None:
