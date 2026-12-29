@@ -40,6 +40,7 @@ from salmon.uploader.description_templates import (
     read_templates_again,
     render,
 )
+from salmon.uploader.lineage import ANALOG_MEDIA, ask_lineage
 
 __all__ = ["format_tracklist_artists", "source_name"]
 
@@ -355,13 +356,17 @@ def with_notes(description: str, notes: str | None) -> str:
     return f"{notes.rstrip()}\n\n{description}"
 
 
-async def ask_torrent_notes() -> str | None:
+async def ask_torrent_notes(source: str | None = None, album: str = "") -> str | None:
     """Ask once per run for notes to put at the top of every torrent description; None when there are none.
 
-    Nothing is asked with -yyy. An editor closed without saving, or notes of whitespace, are no notes.
+    A vinyl or cassette rip, by its source, is asked for its lineage instead, read from a file of the album folder if
+    it has one (see lineage). Nothing is asked with -yyy. An editor closed without saving, or notes of whitespace, are
+    no notes, except that ask_lineage then asks whether to use the file's text as it is.
     """
     if await interaction.assume_defaults():
         return None
+    if source in ANALOG_MEDIA:
+        return await ask_lineage(album)
     if not await interaction.confirm("Would you like to add notes to the torrent description?", default=False):
         return None
     notes = await interaction.edit("")

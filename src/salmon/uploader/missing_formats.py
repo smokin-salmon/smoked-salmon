@@ -164,7 +164,7 @@ def held_sources(
 def _held_conversions(
     group: dict[str, Any],
     release: dict[str, Any],
-    source_flac: dict[str, Any],
+    source_flac: dict[str, Any] | None,
     rls_data: dict[str, Any],
     track_data: dict[str, Any],
     *,
@@ -180,7 +180,8 @@ def _held_conversions(
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
         source_flac: The FLAC the conversions are made from (the torrent just uploaded, or the one
-            --skip-flac-upload transcodes), which never counts as held when it is our own rip.
+            --skip-flac-upload transcodes), which never counts as held when it is our own rip. None: the edition
+            holds none, and every match counts.
         rls_data: The release data the conversions are offered for.
         track_data: The tracks' audio info.
         same_edition: Whether the source FLAC is filed under the conversions' edition (see edition_holdings).

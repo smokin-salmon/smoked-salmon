@@ -144,7 +144,8 @@ def validate_group_id(ctx, param, value: str | None) -> int | None:
 @click.option(
     "--skip-flac-upload",
     is_flag=True,
-    help="The FLAC is already in --group-id: do not upload it, only upload transcodes of it into that group.",
+    help="Do not upload the FLAC, only transcodes of it into --group-id: the FLAC is there already, or you say yes to "
+    "transcodes of your own where this edition has none.",
 )
 @click.option(
     "--source",
@@ -842,7 +843,8 @@ async def _upload_staged(  # noqa: C901
     if flac_group is not None and (refusal := validate_skip_flac_source(path, rls_data)):
         return click.secho(f"\n{refusal}", fg="red", bold=True)
     source_flac = None
-    own_source = False  # With --skip-flac-upload: the transcodes do not cite source_flac (#1231)
+    # With --skip-flac-upload: the transcodes do not cite source_flac (#1231), or the edition holds none (#1300)
+    own_source = False
     # The release the first tracker's group was picked for, as it was then: None for a group given with -g.
     weighed_against: dict[str, Any] | None = None
     # That group as recheck_edition fetched it: the first tracker's upload reads its editions from it.
@@ -924,7 +926,8 @@ async def _upload_staged(  # noqa: C901
                 )
 
             # Before the review: asked once, and not after the upload question that ends it.
-            torrent_notes = await ask_torrent_notes()
+            # The folder as given: a copy holds the files its symlinks lead to, which are not to be read.
+            torrent_notes = await ask_torrent_notes(source, original or path)
             path, metadata, tags, audio_info, source_url = await _review_until_confirmed(
                 path,
                 tags,
@@ -984,9 +987,7 @@ async def _upload_staged(  # noqa: C901
             await try_user_templates(track_data, metadata, hybrid, source_url)
             if flac_group is not None:
                 # Matched on the reviewed metadata, so an edited year or edition title moves the pick.
-                cited = await source_flac_to_cite(
-                    flac_group, ours, given_files, gazelle_site.base_url, rules=tag_rules(gazelle_site)
-                )
+                cited = await source_flac_to_cite(gazelle_site, flac_group, ours, given_files)
                 if cited is None:
                     raise click.Abort
                 source_flac, own_source = cited[0], not cited[1]
@@ -1099,6 +1100,7 @@ async def _upload_staged(  # noqa: C901
             max_path_length=max_path_length,
             source_flac=source_flac,
             flac_url=flac_url,
+            transcodes_only=flac_group is not None,
             flac_group=flac_group,
             given_cover_url=given_cover_url,
             remove_downloaded_cover_image=remove_downloaded_cover_image,
@@ -1117,7 +1119,7 @@ async def _upload_staged(  # noqa: C901
                 # Loop until we don't want to upload to any more sites.
                 if not tracker:
                     # After a tracker whose Do-Not-Upload list forbids the release: the run may have none left.
-                    if flac_url or not remaining_gazelle_sites or not go_on:
+                    if release.transcodes_only or not remaining_gazelle_sites or not go_on:
                         break
                     if next_named := next((code for code in remaining_gazelle_sites if code in (trackers or ())), None):
                         tracker = next_named
@@ -1218,7 +1220,7 @@ async def _upload_staged(  # noqa: C901
                     if not remaining_gazelle_sites or not go_on:
                         break
                     continue
-                if flac_url or not remaining_gazelle_sites or not go_on:
+                if release.transcodes_only or not remaining_gazelle_sites or not go_on:
                     click.secho("\nDone uploading this release.", fg="green")
                     break
             finished = True

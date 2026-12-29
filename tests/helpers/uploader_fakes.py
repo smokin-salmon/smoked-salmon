@@ -67,7 +67,7 @@ def stub_uploader(monkeypatch, fakes: dict[str, Any]) -> None:
     wrapper of the real check_spectrals is a fake here: a test of it with the background spectrals gives both.
     """
 
-    async def no_notes() -> None:
+    async def no_notes(*_args: Any) -> None:
         return None
 
     if "check_spectrals" in fakes:
