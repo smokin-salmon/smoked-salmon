@@ -381,6 +381,15 @@ it is the same mastering, your logged rip would likely trump it. It only warns: 
 most 4 of these requests to a tracker per upload, and one more for the group when the search result lists no files.
 `salmon up --skip-log-check` skips it, and `compare_rip_logs = false` under `[upload]` turns it off for both commands.
 
+On RED and OPS, salmon treats a 24-bit FLAC at up to 96 kHz and one at 176.4 or 192 kHz as two formats: having one
+does not stop the other going up, and a 24/192 gets its 24/96 conversion only when the edition has none at up to
+96 kHz. The trackers do not give a torrent's sample rate, so salmon reads it from the torrent's description, folder
+name and edition title. When those don't settle it and you upload only the missing formats (`m`), or cross-upload
+conversions, salmon shows the torrent and asks which it is, once. With `-yyy`, or if you don't know, it counts as
+already there, and salmon says so. So it does for the conversions offered after a FLAC upload or with
+`--skip-flac-upload`, without a question: the picker leaves the 24/96 out, and you can still pick it by number. This
+sends no request of its own.
+
 If the FLAC torrent is already in an existing group, skip re-uploading it and
 select the lower formats to transcode and upload:
 ```bash
@@ -394,8 +403,15 @@ own one when it has one.
 The transcode descriptions link to the group's FLAC in this release's edition (same media, encoding,
 year and edition title, as reviewed; the catalogue number is not compared, since sites and uploaders
 write it in different conventions); if there are several, salmon asks which one (with `-yyy` it
-stops). Formats the edition already has are flagged as a dupe risk and left out unless you pick them
+stops). When the only 24-bit FLAC there is known to be at the other sample rate (see above), the transcodes still go
+into its edition, but say they were made from your own FLAC. Formats the edition already has are flagged as a dupe risk and left out unless you pick them
 by number.
+
+When the edition has no such FLAC at all, for example when you have a 24/192 rip and want to upload only the 24/96
+made from it, salmon names the group and the edition it looked for, and asks whether to upload transcodes of your own
+FLAC there. Check the edition first: a wrong year, edition title or group looks the same. The default is no, and
+`-yyy` stops. After a yes, the FLAC itself is still not uploaded, and the descriptions say the transcodes were made
+from your own FLAC.
 
 The link is only made when your audio files are that FLAC's: the same names and exact sizes as its file list,
 compared before salmon changes anything (other files, such as the cover or the log, do not count). When they
@@ -403,6 +419,13 @@ differ, salmon shows the torrent and the first differences, and asks whether you
 (a retagged or renamed copy differs too). The default, and the answer with `-yyy`, is no: the transcodes still go
 into that edition, but their descriptions say they were made from your own FLAC, with no link. The same check runs
 when you answer `m` at the group question to upload only the formats a tracker's edition is missing.
+
+For a Vinyl or Cassette source, whatever you upload, salmon asks for the rip's lineage (turntable or deck, cartridge,
+preamp, converter, software) instead of notes. The editor opens on the text of the album's lineage file: the one
+`.txt` file with "lineage" in its name, or else the only `.txt` file, of at most 20,000 bytes. The file is only read.
+What you save goes on top of every torrent description of the run. When FLAC transcodes are described as made from
+your own FLAC and you gave no lineage, OPS gets only the MP3s, and RED gets everything, with a warning. `-yyy` asks
+nothing and never uses the file, so OPS then gets only the MP3s.
 
 After a FLAC upload, salmon offers its conversions: a 24-bit or 16-bit downconversion, MP3 320 and MP3 V0. To
 choose which are selected by default, and made with `-yyy`, name them in the config (`conversions` under
@@ -449,6 +472,13 @@ nothing. A cross-upload to DIC is never marked Self-purchased, Self-rip or Exclu
 not asked), and a 24-bit one gets its sample rate as `up` sends it. DIC's support follows chodeus's fork: its
 rules and answers have not been checked against DIC itself.
 
+An upload into an existing group sends no cover: the group has its own. A new group gets the source group's cover,
+unless it is on ptpimg.me, which has shut down. salmon then asks for another: the folder's cover (or the one
+embedded in the files), an image URL, none, or stop. An image on one of salmon's image hosts that the target shows
+is sent as that URL; any other is downloaded and uploaded to your cover host for the target. No local file can be
+typed there: put it on an image host and give its URL. `-yyy` takes the folder's or the embedded cover, and stops
+without one.
+
 To upload a FLAC torrent's missing conversions to its own tracker, name that tracker twice:
 ```bash
 salmon cross-upload 123456 OPS OPS --conversions V0,320
@@ -474,8 +504,10 @@ It prints one row per check (integrity, MQA, upconvert, rip logs, tags, sample r
 frequency analysis, the Do-Not-Upload lists, and with `-t` a dupe search): `OK`, `WARN`, `BLOCK`, or `INFO` when
 the check does not apply. It exits with 1 when a row is `BLOCK`, so it can be scripted. It only reads: nothing in
 the folder is changed, even in `library_dirs`. Without `-t` it contacts no tracker and applies RED's and OPS's
-rules; with `-t`, each named tracker gets the dupe search `up` sends. `--report` adds a plain-text summary to paste
-into a tracker help thread; it names the album folder and no other path. It is advisory: `up` runs its own checks.
+rules; with `-t`, each named tracker gets the dupe search `up` sends (a search gives a sample rate only when the
+edition title names it, so any other 24-bit FLAC found on RED or OPS is a `WARN` that it may be the same one).
+`--report` adds a plain-text summary to paste into a tracker help thread; it names the album folder and no other
+path. It is advisory: `up` runs its own checks.
 
 `salmon up` exits with 0 when everything it set out to upload went up, 1 when no tracker can have taken an upload (a
 retry is safe, keep the album), 2 on a usage error, and 3 when a tracker may have taken one, or refused one (a torrent

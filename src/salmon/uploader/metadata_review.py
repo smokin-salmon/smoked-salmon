@@ -3,6 +3,7 @@
 import functools
 import os
 import shutil
+from collections.abc import Sequence
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -43,6 +44,7 @@ from salmon.uploader.dupe_checker import (
     print_recent_upload_results,
 )
 from salmon.uploader.log_dupe_check import RipLogCheck
+from salmon.uploader.upload_checks import _ask_to_tell_apart, _no_tracker_takes_the_years
 
 if TYPE_CHECKING:
     from salmon.tagger.tagfile import TagFile
@@ -68,6 +70,8 @@ async def edit_metadata(
     rls_type_hint: str | None = None,
     offer_other_results: bool = False,
     prepare_pictures: bool = False,
+    trackers: Sequence[str] = (),
+    edition_from_flac: bool = False,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, dict[str, Any]]]:
     """Edit release metadata in an interactive loop until the user confirms.
 
@@ -94,11 +98,17 @@ async def edit_metadata(
         offer_other_results: Offer [b]ack to the metadata results at the reviews before the files are first written.
         prepare_pictures: Check the embedded pictures and embed a missing cover (prepare_embedded_pictures) before the
             upload question, so the answer is given on the files that go up. Never for a scene release.
+        trackers: The run's trackers: when none can take the release for a year, it stops before the files are
+            written. Empty checks nothing.
+        edition_from_flac: The run uploads transcodes of a FLAC on the tracker, which may give their edition: one with
+            nothing to tell it by is then not stopped here, but once that edition is taken.
 
     Returns:
         A tuple of (path, metadata, tags, audio_info) after editing is complete.
 
     Raises:
+        click.exceptions.Exit: If a year is missing and the user has not said so, no tracker can take the release
+            without it, or nothing tells its edition apart.
         click.Abort: If a scene release fails the integrity check, a file does not decode, or the rename into a
             tracker's directory was declined (see rename_folder).
         PickOtherResults: If the user went back to the metadata results, before anything was written.
@@ -118,8 +128,7 @@ async def edit_metadata(
             skip_initial_review=skip_initial_review,
             apply_suggestions=apply_ai_suggestions,
         )
-        # An empty year goes up as one the release does not print: only when the user said so.
-        if not await confirm_unknown_years(metadata, metadata_validator):
+        if not await _review_allows_upload(metadata, trackers, edition_from_flac):
             raise click.exceptions.Exit(1)
         tracks_by_file = None
         if not metadata["scene"]:
@@ -201,6 +210,16 @@ async def edit_metadata(
     tags = gather_tags(path)
     audio_info = gather_audio_info(path)
     return path, metadata, tags, audio_info
+
+
+async def _review_allows_upload(metadata: dict[str, Any], trackers: Sequence[str], edition_from_flac: bool) -> bool:
+    """Whether the upload goes on with the reviewed years and edition."""
+    # An empty year goes up as one the release does not print: only when the user said so.
+    if not await confirm_unknown_years(metadata, metadata_validator):
+        return False
+    if _no_tracker_takes_the_years(trackers, metadata):
+        return False
+    return edition_from_flac or await _ask_to_tell_apart(metadata, metadata_validator)
 
 
 async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> tuple[list[str], str | None]:

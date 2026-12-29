@@ -37,8 +37,8 @@ templates use means your file when your folder has one, salmon's otherwise.
 
 - Every torrent description ends with `[hr]Uploaded with smoked-salmon vX` and its link. salmon adds it after your
   template's last character, so your template cannot remove it, and should not write it.
-- The notes you write during an upload (the "add notes to the torrent description?" question) go above your
-  template's output, followed by a blank line.
+- The notes you write during an upload (the "add notes to the torrent description?" question, which asks for the
+  rip's lineage when the source is Vinyl or Cassette) go above your template's output, followed by a blank line.
 
 ## When a template fails
 
@@ -225,7 +225,7 @@ of them. Text that may be missing is `none` when it is.
 | `kind` | text | `downconversion` or `transcode` |
 | `with_source` | true/false | Uploaded in the same run as the torrent it was made from, whose description says the rest. False for a folder converted earlier and uploaded on its own |
 | `source` | text | The source torrent's URL, or what salmon calls your own FLAC |
-| `commands` | list of text | The `sox` or `lame` command lines, one per sample rate a downconversion kept |
+| `commands` | list of text | The `sox` or `lame` command lines: one per sample rate a downconversion kept; a transcode's second one is for the tracks `lame` resampled to 44.1 kHz |
 | `bit_depth` | number or none | A downconversion's bit depth |
 | `sample_rates` | list of numbers | A downconversion's sample rates, in Hz |
 | `bitrate` | text or none | A transcode's: `V0` or `320` |

@@ -8,9 +8,7 @@ from salmon import cfg, interaction
 from salmon.config.validations import CONVERSION_KINDS, canonical_conversions
 from salmon.converter.tiers import Kind, tier_plan
 from salmon.trackers.base import TagRules
-from salmon.uploader.dupe_checker import (
-    held_formats,
-)
+from salmon.uploader.rate_places import UploadFormat
 
 
 def validate_conversions(ctx, param, value: str | None) -> tuple[str, ...] | None:
@@ -32,7 +30,9 @@ def validate_conversions(ctx, param, value: str | None) -> tuple[str, ...] | Non
         raise click.BadParameter(f"{e}, or use none or all.") from None
 
 
-def get_downconversion_options(rls_data, track_data, quiet: bool = False, rules: TagRules | None = None):
+def get_downconversion_options(
+    rls_data, track_data, quiet: bool = False, rules: TagRules | None = None, no_lossless: str | None = None
+):
     """
     Determine available downconversion options based on current format.
     Returns a list of downconversion tasks
@@ -48,11 +48,12 @@ def get_downconversion_options(rls_data, track_data, quiet: bool = False, rules:
     media gets only the MP3 transcodes: a lossless downconversion has one target rate, and would upsample the files
     below it. `rules` are the tracker's, which may take no conversion whose files differ (None: not known, refused).
     `quiet` leaves out the messages saying so, for a caller that only asks whether there are options.
+    `no_lossless` is why the tracker takes no FLAC conversion of this release, if it takes none (uploader.lineage).
     """
     if not track_data:
         return []
 
-    verdicts = _conversion_verdicts(rls_data, track_data, rules)
+    verdicts = _conversion_verdicts(rls_data, track_data, rules, no_lossless)
     if not quiet:
         _say_why_no_lossless(rls_data, track_data, verdicts)
 
@@ -81,11 +82,13 @@ def _say_why_no_lossless(rls_data, track_data, verdicts: dict[str, Verdict]) -> 
             click.secho(f"No {kind} conversion: {reason}", fg="yellow")
 
 
-def _conversion_verdicts(rls_data, track_data, rules: TagRules | None = None) -> dict[str, Verdict]:
+def _conversion_verdicts(
+    rls_data, track_data, rules: TagRules | None = None, no_lossless: str | None = None
+) -> dict[str, Verdict]:
     """For each conversion kind, the option this release is offered, or None and the reason it is not.
 
     The one place the tiers' conditions are written: get_downconversion_options lists the options and
-    choose_conversions gives the reasons from it.
+    choose_conversions gives the reasons from it. `no_lossless` refuses the FLACs the release could give.
     """
     lossless = rls_data["encoding"] in ("Lossless", "24bit Lossless")
     verdicts: dict[str, Verdict] = {
@@ -93,6 +96,8 @@ def _conversion_verdicts(rls_data, track_data, rules: TagRules | None = None) ->
         kind: _lossless_verdict(kind, rls_data, track_data, rules)
         for kind in ("24bit", "16bit")
     }
+    if no_lossless is not None:
+        verdicts = {kind: verdict if verdict[0] is None else (None, no_lossless) for kind, verdict in verdicts.items()}
     # Tier 3: any lossless release can be transcoded to MP3
     if lossless:
         verdicts["320"] = ({"name": "MP3 320", "action": "transcode", "encoding": "320"}, None)
@@ -151,33 +156,9 @@ def downconversion_format(task: dict[str, Any]) -> tuple[str, str]:
     return "FLAC", "Lossless" if task["target_bitdepth"] == 16 else "24bit Lossless"
 
 
-def _held_conversions(
-    group: dict[str, Any],
-    release: dict[str, Any],
-    source_flac: dict[str, Any],
-    rls_data: dict[str, Any],
-    track_data: dict[str, Any],
-    *,
-    same_edition: bool = False,
-    rules: TagRules | None = None,
-) -> set[str]:
-    """The names of the conversions offered for this release that its edition in the group already holds.
-
-    Args:
-        group: The group, as the tracker's torrentgroup API returns it.
-        release: The reviewed release metadata.
-        source_flac: The FLAC the conversions are made from (the torrent just uploaded, or the one
-            --skip-flac-upload transcodes), which never counts as held.
-        rls_data: The release data the conversions are offered for.
-        track_data: The tracks' audio info.
-        same_edition: Whether the source FLAC is filed under the conversions' edition (see held_formats).
-        rules: The tracker's rules, for the conversions it takes.
-    """
-    formats = {
-        option["name"]: downconversion_format(option)
-        for option in get_downconversion_options(rls_data, track_data, quiet=True, rules=rules)
-    }
-    return held_formats(group, release, source_flac, formats, same_edition=same_edition)
+def upload_format(task: dict[str, Any]) -> UploadFormat:
+    """The format of the torrent a downconversion task makes, with its sample rate (a hybrid's highest) for a FLAC."""
+    return UploadFormat(*downconversion_format(task), task.get("target_sample_rate"))
 
 
 def conversion_kind(task: dict[str, Any]) -> str:
@@ -203,9 +184,11 @@ def _applicable_conversions(options: list[dict[str, Any]], conversions: tuple[st
     return any(conversion_kind(option) in kinds for option in options)
 
 
-def _unavailable_reason(kind: str, rls_data, track_data, rules: TagRules | None = None) -> str:
+def _unavailable_reason(
+    kind: str, rls_data, track_data, rules: TagRules | None = None, no_lossless: str | None = None
+) -> str:
     """Why a release is offered no conversion of this kind, from the rules get_downconversion_options applies."""
-    return _conversion_verdicts(rls_data, track_data, rules)[kind][1] or "this release can't give it."
+    return _conversion_verdicts(rls_data, track_data, rules, no_lossless)[kind][1] or "this release can't give it."
 
 
 def _plan_lines(option: dict[str, Any]) -> list[str]:
@@ -239,6 +222,7 @@ async def choose_conversions(
     *,
     ask_first: bool = True,
     rules: TagRules | None = None,
+    no_lossless: str | None = None,
 ) -> list[dict[str, Any]]:
     """Choose the conversions to make after an upload to one tracker, asking only what the run leaves open.
 
@@ -256,16 +240,26 @@ async def choose_conversions(
         conversions: The kinds selected for this run (--conversions), or None to follow upload.conversions.
         ask_first: Whether to ask "check downconversion options?" before the choice.
         rules: The tracker's rules, for the conversions it takes.
+        no_lossless: Why the tracker takes no FLAC conversion of this release, if so: `options` then has none.
     """
     if not _applicable_conversions(options, conversions):
         kinds = cfg.upload.conversions if conversions is None else conversions
         if kinds:
             click.secho("\nNo conversion made for this upload:", fg="yellow")
             for kind in kinds:
-                click.secho(f"  {kind}: {_unavailable_reason(kind, rls_data, track_data, rules)}", fg="yellow")
+                # One the edition holds is not missed, whatever the tracker makes of ours.
+                option = _conversion_verdicts(rls_data, track_data, rules)[kind][0]
+                reason = (
+                    "this edition already has it."
+                    if option is not None and option["name"] in held
+                    else _unavailable_reason(kind, rls_data, track_data, rules, no_lossless)
+                )
+                click.secho(f"  {kind}: {reason}", fg="yellow")
         else:
             click.secho("\nNo conversions selected for this upload.", fg="yellow")
         return []
+    # One that is not offered is no dupe risk.
+    held = {option["name"] for option in options} & held
     if conversions is not None:
         _warn_held_conversions(held)
         return wanted_conversions(options, held, conversions)
@@ -278,7 +272,9 @@ async def choose_conversions(
         )
     ):
         return []
-    return await prompt_downconversion_choice(rls_data, track_data, held, conversions, rules=rules)
+    return await prompt_downconversion_choice(
+        rls_data, track_data, held, conversions, rules=rules, no_lossless=no_lossless
+    )
 
 
 async def prompt_downconversion_choice(
@@ -288,6 +284,7 @@ async def prompt_downconversion_choice(
     conversions: tuple[str, ...] | None = None,
     *,
     rules: TagRules | None = None,
+    no_lossless: str | None = None,
 ):
     """
     Prompt user to select downconversion formats.
@@ -296,9 +293,9 @@ async def prompt_downconversion_choice(
     of the default choice and of -yyy, but can still be picked by number.
     `conversions` (None: upload.conversions) names the kinds selected by default and made with -yyy:
     every option is still listed, and any can be picked by number.
-    `rules` are the tracker's, for the conversions it takes.
+    `rules` are the tracker's, for the conversions it takes. `no_lossless` is why it takes no FLAC one, if so.
     """
-    options = get_downconversion_options(rls_data, track_data, rules=rules)
+    options = get_downconversion_options(rls_data, track_data, rules=rules, no_lossless=no_lossless)
 
     if not options:
         return []

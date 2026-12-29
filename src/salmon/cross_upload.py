@@ -27,7 +27,6 @@ from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import nullcontext, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -45,21 +44,20 @@ from salmon.common import commandgroup, invisible_chars, show_invisible
 from salmon.common.dsd import dsd_refusal
 from salmon.common.file_list import file_list
 from salmon.common.strings import numeric_id
-from salmon.config.image_hosts import HOST_RULES
+from salmon.config.image_hosts import HOST_RULES, retired_host
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.constants import ARTIST_IMPORTANCES, ENCODINGS, FORMATS, SOURCES
+from salmon.cross_upload_cover import cover_posts_to_red, settle_cover, upload_image
 from salmon.cross_upload_files import FolderFiles, SourceFiles, decide, left_out_note, read_folder
 from salmon.errors import (
     DryRunRefused,
-    ImageUploadFailed,
     LoginError,
     RequestError,
     RequestFailedError,
     UploadError,
     UploadRefusedError,
 )
-from salmon.images import HOSTS, image_host_for_tracker
-from salmon.images import red as red_images
+from salmon.images import image_host_for_tracker
 from salmon.placement import PlacedFolders, PlacementDeclined
 from salmon.release_notification import get_version
 from salmon.tagger.audio_info import gather_audio_info
@@ -70,12 +68,11 @@ from salmon.uploader import (
 )
 from salmon.uploader.conversion_choice import (
     conversion_kind,
-    downconversion_format,
     get_downconversion_options,
+    upload_format,
     validate_conversions,
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
-from salmon.uploader.cover_upload import red_api_for_covers
 from salmon.uploader.description import generate_description
 from salmon.uploader.description_templates import check_templates
 from salmon.uploader.dupe_checker import (
@@ -83,16 +80,20 @@ from salmon.uploader.dupe_checker import (
     _confirm_group_id,
     check_existing_group,
     generate_dupe_check_searchstrs,
-    held_formats,
 )
-from salmon.uploader.held_edition import edition_in_group
+from salmon.uploader.given_files import given_audio_files
+from salmon.uploader.held_edition import edition_in_group, read_group
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
+from salmon.uploader.missing_formats import edition_holdings
+from salmon.uploader.rate_places import at_rate
+from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import report_lossy_master
 from salmon.uploader.staging import run_directory
 from salmon.uploader.upload import (
     compile_files,
     concat_track_data,
+    edition_told_apart,
     finish_upload,
     generate_torrent,
     unknown_year_marks,
@@ -262,6 +263,7 @@ class Release:
     track_data: dict[str, Any] = field(default_factory=dict)  # Read from the files, when needed
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
+    gone_cover: str | None = None  # The image host that shut down that the cover is on, if it is on one (#1306)
     # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232). None: all.
     torrent_files: SourceFiles | None = None
 
@@ -646,6 +648,9 @@ async def _prepare(
         release.data["album_desc"] = generate_description(_track_data(release), {"comment": None, "urls": []})
         release.notes.append(f"{source.site_string} has no album description: sending the tracklist from the tags")
     release.rehost = _images_to_rehost(release.data, source, target)
+    release.gone_cover = retired_host(release.data["image"])
+    if release.gone_cover:
+        release.notes.append(f"cover: on {release.gone_cover}, which has shut down: a new group needs another one")
     await _check_lossy_approval(release, source, target)
     return release
 
@@ -825,9 +830,13 @@ def _years(
             raise CrossUploadRefused(f"its edition is unknown on {source.site_string}")
     # An edition with no year and nothing else to tell it by (no label, catalogue number or title) is one nobody has
     # confirmed the tracker files a new upload in: refused, until someone does.
-    if edition_year is None and not any(
-        torrent.get(field) for field in ("remasterRecordLabel", "remasterCatalogueNumber", "remasterTitle")
-    ):
+    edition = {
+        "year": edition_year,
+        "label": torrent.get("remasterRecordLabel"),
+        "catno": torrent.get("remasterCatalogueNumber"),
+        "edition_title": torrent.get("remasterTitle"),
+    }
+    if not edition_told_apart(edition):
         raise CrossUploadRefused(
             f"its edition on {source.site_string} has no year, record label, catalogue number or title"
         )
@@ -1180,7 +1189,7 @@ def _tracker_of(url: str, sites: tuple["BaseGazelleApi", ...]) -> str | None:
     for site in sites:
         if _same_origin(url, site.base_url):
             return site.site_code
-    host = (urlparse(url).hostname or "").lower()
+    host = (urlparse(url).hostname or "").lower().rstrip(".")
     for code, hosts in TRACKER_HOSTS.items():
         if any(host == known or host.endswith(f".{known}") for known in hosts):
             return code
@@ -1375,6 +1384,8 @@ def most_requests(
         gets += 1  # The group, for the formats it already has
     upload_gets, posts = upload_requests(uploads, target, lossy_report=release.lossy_report is not None)
     gets += upload_gets
+    if target.site_code == "RED":
+        posts += cover_posts_to_red(release.gone_cover, target)
     source_gets = len({url for _, url in release.rehost})
     if source_gets and source.SIGNED_IMAGES:
         source_gets += 1  # The call for the image host's credentials
@@ -1448,7 +1459,10 @@ def _print_plan(
             source_line = f"{images} image GET and {source_gets - images} imgauth GET to {source.site_string}"
         else:
             source_line = f"{images} image GET to {source.site_string}"
-        click.echo(f"   at most {gets} GET and {posts} POST to {target.site_string}, {source_line}")
+        line = f"   at most {gets} GET and {posts} POST to {target.site_string}, {source_line}"
+        if target.site_code != "RED" and (red := cover_posts_to_red(release.gone_cover, target)):
+            line += f", and {red} POST to RED for the cover"
+        click.echo(line)
     if cfg.upload.torrent_name_normalization not in ("", "none"):
         click.secho(
             "torrent_name_normalization is not applied to the cross-uploaded torrent: it names the files as they are "
@@ -1507,20 +1521,35 @@ async def _upload(
     torrent = release.torrent
     media, fmt = torrent.get("media"), torrent.get("format")
     rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
+    weighed = _with_sample_rate(release, edition, target.TAG_RULES)
     if group_id is not None:
         confirmed = await _confirm_group_id(
-            target, group_id, [], offer_deletion=False, release=edition, rip_logs=rip_logs
+            target, group_id, [], offer_deletion=False, release=weighed, rip_logs=rip_logs
         )
         group_id = group_id if confirmed else None
     else:
         group_id = await check_existing_group(
-            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=edition, rip_logs=rip_logs
+            target, _searchstrs(data), offer_deletion=False, our_title=data["title"], release=weighed, rip_logs=rip_logs
         )
     existing_group = group_id is not None
     if group_id is not None:
-        edition = await _held_edition(target, group_id, edition, data)
+        group = await read_group(target, group_id, edition)
+        if not await confirm_read_in_full(target, group_id, group, weighed):
+            raise click.Abort
+        edition = await _held_edition(target, group_id, edition, data, group)
 
-    await _rehost_images(data, release.rehost, source, target)
+    rehost = await settle_cover(
+        data,
+        release.rehost,
+        existing_group=group_id is not None,
+        gone_host=release.gone_cover,
+        source=source,
+        target=target,
+        folder=str(release.path),
+        files=release.torrent_files,
+        is_tracker_url=lambda url: _tracker_of(url, (source, target)) is not None,
+    )
+    await _rehost_images(data, rehost, source, target)
     _refuse_secrets(data, source)
     if group_id is not None:
         data["groupid"] = group_id
@@ -1590,6 +1619,20 @@ def _edition(release: Release) -> dict[str, Any]:
     }
 
 
+def _with_sample_rate(release: Release, edition: dict[str, Any], rules: TagRules) -> dict[str, Any]:
+    """The edition with its files and their sample rate, where TARGET's editions tell 24-bit FLACs apart by it (#1300).
+
+    The files are read for it there only. When they can't be, the rate stays out: any 24-bit FLAC of the edition then
+    counts as the same format, and the release is not refused for it.
+    """
+    if not rules.splits_24bit_by_rate or edition["encoding"] != "24bit Lossless":
+        return edition
+    try:
+        return at_rate(edition, _track_data(release), given_audio_files(str(release.path)))
+    except CrossUploadRefused:
+        return edition
+
+
 async def _rehost_images(
     data: dict[str, Any], rehost: list[tuple[str, str]], source: "BaseGazelleApi", target: "BaseGazelleApi"
 ) -> None:
@@ -1599,7 +1642,8 @@ async def _rehost_images(
     whose image host signs its images (RED's) is asked for its credentials first, once per run.
 
     Raises:
-        CrossUploadRefused: If a fetch or an upload fails, or a host gives no usable URL.
+        CrossUploadRefused: If a fetch fails.
+        UploadError: If an upload fails, or a host gives no usable URL.
     """
     images: dict[str, tuple[bytes, str]] = {}
     new_urls: dict[tuple[str, str], str] = {}
@@ -1615,7 +1659,8 @@ async def _rehost_images(
             images[url] = await _fetch_source_image(url, source, signature)
         key = (host, url)
         if key not in new_urls:
-            new_urls[key] = await _upload_image(*images[url], _bare(url), target, host)
+            click.secho(f"Rehosting {_bare(url)} to {host}...", fg="yellow")
+            new_urls[key] = await upload_image(*images[url], _bare(url), target, host)
         data[field_name] = data[field_name].replace(url, new_urls[key])
 
 
@@ -1669,31 +1714,6 @@ async def _fetch_source_image(url: str, source: "BaseGazelleApi", signature: dic
     return response.content, suffix
 
 
-async def _upload_image(content: bytes, suffix: str, shown: str, target: "BaseGazelleApi", host: str) -> str:
-    """Upload an image fetched from SOURCE (shown as its bare URL) to one of TARGET's hosts, and give its URL.
-
-    Raises:
-        CrossUploadRefused: If the upload fails or the host gives no usable URL.
-    """
-    click.secho(f"Rehosting {shown} to {host}...", fg="yellow")
-    with TemporaryDirectory() as directory:
-        image_path = Path(directory) / f"image{suffix}"
-        await anyio.Path(image_path).write_bytes(content)
-        if dryrun.active():
-            dryrun.say(f"not uploading {shown} to {host}.")
-            return dryrun.image_url(str(image_path), host)
-        try:
-            async with red_api_for_covers(target, host) as red_api:
-                uploader = red_images.ImageUploader(red_api) if host == "red" else HOSTS[host].ImageUploader()
-                new_url, _ = await uploader.upload_file(str(image_path))
-        except (ImageUploadFailed, ValueError) as error:
-            raise CrossUploadRefused(f"could not upload {shown} to {host}: {error}") from None
-    parsed = urlparse(new_url or "")
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise CrossUploadRefused(f"{host} gave no usable URL for {shown}")
-    return new_url
-
-
 def _refuse_secrets(data: dict[str, Any], source: "BaseGazelleApi") -> None:
     """Make sure nothing in the form carries one of SOURCE's secrets (session, API key, authkey, passkey).
 
@@ -1708,14 +1728,14 @@ def _refuse_secrets(data: dict[str, Any], source: "BaseGazelleApi") -> None:
 
 
 async def _held_edition(
-    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any]
+    target: "BaseGazelleApi", group_id: int, edition: dict[str, Any], data: dict[str, Any], group: dict[str, Any]
 ) -> dict[str, Any]:
-    """edition, or TARGET's wording of it in group_id written into data, for the FLAC and its conversions.
+    """edition, or TARGET's wording of it in the group read written into data, for the FLAC and its conversions.
 
     Raises:
         CrossUploadRefused: If TARGET's Do-Not-Upload list forbids its wording.
     """
-    held = await edition_in_group(target, group_id, edition)
+    held = await edition_in_group(target, group_id, edition, group)
     if held is edition:
         return edition
     data.update(
@@ -1745,16 +1765,24 @@ async def _upload_conversions(
 ) -> None:
     """Upload the conversions asked for that the group does not have yet, with master's converters and forms.
 
-    `flac_uploaded`: this run sent the FLAC the conversions are made from (see held_formats).
+    `flac_uploaded`: this run sent the FLAC the conversions are made from, whose edition is theirs (edition_holdings).
     """
     tasks = release.tasks
     if existing_group:
+        formats = {task["name"]: upload_format(task) for task in tasks}
         group = await target.torrentgroup(group_id)
-        formats = {task["name"]: downconversion_format(task) for task in tasks}
-        held = held_formats(group, edition, {"id": torrent_id}, formats, same_edition=flac_uploaded)
-        for name in sorted(held):
-            click.secho(f"Not uploading {name}: the group already has it in this edition.", fg="yellow")
-        tasks = [task for task in tasks if task["name"] not in held]
+        flac = {"id": torrent_id}
+        # With its files: another torrent of the very same ones is at the FLAC's rate, whatever its text says.
+        ours = _with_sample_rate(release, edition, target.TAG_RULES)
+        group = await settle_rates(target, group, ours, formats.values(), source=flac, same_edition=flac_uploaded)
+        holdings = edition_holdings(
+            group, ours, formats, source=flac, same_edition=flac_uploaded, rules=target.TAG_RULES
+        )
+        for holding in holdings.conversions:
+            if holding.torrents:
+                why = holding.reason if holding.unsure else "the group already has it in this edition"
+                click.secho(f"Not uploading {holding.name}: {why}.", fg="yellow")
+        tasks = [task for task in tasks if task["name"] not in holdings.held_conversions]
     if not tasks:
         return
     await execute_downconversion_tasks(

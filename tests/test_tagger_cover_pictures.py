@@ -1,4 +1,4 @@
-"""FLACs whose embedded pictures plus padding exceed RED's 1 MiB limit: stripped, or only listed on opt-out."""
+"""FLACs whose embedded pictures plus padding are over the 1 MiB limit: stripped, or only listed on opt-out."""
 
 import io
 import random
@@ -131,7 +131,7 @@ def test_strips_by_default(album, capsys) -> None:
     cover.check_embedded_pictures(str(album))
 
     output = capsys.readouterr().out
-    assert "exceed RED's 1 MiB limit" in output
+    assert "exceed RED's and OPS's 1 MiB limit" in output
     assert "01. One.flac: 1.47 MiB (484.09 KiB over)" in output
     assert "CD2/02. Two.flac: 2 MiB (1 MiB over)" in output
     assert "03. Three.flac" not in output
@@ -584,7 +584,7 @@ def test_the_cover_comes_from_the_first_file_in_track_order(tmp_path, names) -> 
         front = _image("PNG") if name == names[0] else _image("JPEG")
         _write_flac(tmp_path / name, pictures=((PictureType.COVER_FRONT, front),))
 
-    found = cover._find_embedded_front_cover(str(tmp_path))
+    found = cover.find_embedded_front_cover(str(tmp_path))
 
     assert found is not None
     assert found[0] == "png"

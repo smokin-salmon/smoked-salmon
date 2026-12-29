@@ -217,7 +217,7 @@ class Conversion:
     # uploaded on its own.
     with_source: bool
     source: str  # The source torrent's URL, or what salmon calls the uploader's own FLAC (described_source).
-    commands: tuple[str, ...]  # The sox or lame command lines, one per sample rate a downconversion kept.
+    commands: tuple[str, ...]  # The sox or lame command lines: one per rate a downconversion kept or a lame --resample.
     bit_depth: int | None = None  # A downconversion's.
     sample_rates: tuple[int, ...] = ()  # A downconversion's, in Hz.
     bitrate: str | None = None  # A transcode's: "V0" or "320".
@@ -235,9 +235,13 @@ def downconversion(
     return Conversion("downconversion", with_source, described_source(url), commands, bit_depth, sample_rates=rates)
 
 
-def transcode(url: str | None, bitrate: Bitrate, with_source: bool) -> Conversion:
-    """A transcode from the FLAC at url (see described_source) to MP3 at bitrate."""
-    return Conversion("transcode", with_source, described_source(url), (lame_command_line(bitrate),), bitrate=bitrate)
+def transcode(
+    url: str | None, bitrate: Bitrate, with_source: bool, resamples: Sequence[str | None] = (None,)
+) -> Conversion:
+    """A transcode from the FLAC at url (see described_source) to MP3 at bitrate, resamples as lame_resamples gives
+    them: a command for each."""
+    commands = tuple(lame_command_line(bitrate, resample) for resample in resamples)
+    return Conversion("transcode", with_source, described_source(url), commands, bitrate=bitrate)
 
 
 @dataclass(frozen=True)

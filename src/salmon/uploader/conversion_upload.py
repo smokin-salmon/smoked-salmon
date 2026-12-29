@@ -9,7 +9,7 @@ import salmon.trackers
 from salmon import cfg, dryrun
 from salmon.converter.conversions import conversion_of, described_source, recorded_files
 from salmon.converter.downconverting import convert_folder
-from salmon.converter.transcoding import transcode_folder
+from salmon.converter.transcoding import lame_resamples, transcode_folder
 from salmon.cross_upload_files import SourceFiles, foreign_refusal
 from salmon.errors import UploadError
 from salmon.placement import PlacedFolders, PlacementError, ensure_directory
@@ -298,7 +298,8 @@ async def execute_downconversion_tasks(
             task_metadata["format"], task_metadata["encoding"] = downconversion_format(task)
             task_metadata["encoding_vbr"] = {"320": False, "V0": True}[task["encoding"]]
             task_tracks, task_hybrid = track_data, hybrid
-            conversion = transcode(base_url, task["encoding"], with_source=True)
+            resamples = lame_resamples(track["sample rate"] for track in track_data.values())
+            conversion = transcode(base_url, task["encoding"], with_source=True, resamples=resamples)
             done = "transcode"
 
         else:

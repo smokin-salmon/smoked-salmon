@@ -52,7 +52,7 @@ def _decode_first_second(path: str) -> NDArray[np.int32]:
         if sample_rate is None:
             raise ValueError("Cannot determine sample rate")
 
-        resampler = av.audio.resampler.AudioResampler(format="s32p", layout="stereo")
+        resampler = av.audio.resampler.AudioResampler(format="s32p", layout="stereo", threads=1)
         target_samples = sample_rate  # 1 second
         collected: list[NDArray[np.int32]] = []
         total = 0

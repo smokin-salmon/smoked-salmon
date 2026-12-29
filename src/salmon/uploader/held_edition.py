@@ -8,7 +8,7 @@ import asyncclick as click
 from salmon import interaction
 from salmon.common.strings import comparable
 from salmon.errors import RequestError
-from salmon.uploader.dupe_checker import remaster_text
+from salmon.uploader.dupe_checker import _held_edition_year, remaster_text
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 # In remaster_text's order: site_edition zips the two.
 _FIELDS = ("year", "edition_title", "label", "catno")
-# Not the year: an edition is adopted only in our year.
+# The year is taken only when we have none: otherwise an edition is adopted only in our year.
 _ADOPTED = ("edition_title", "label", "catno")
 
 
@@ -82,13 +82,21 @@ def held_editions(group: Any, metadata: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _line(edition: dict[str, str]) -> str:
-    return " / ".join(edition[field] for field in _FIELDS if edition[field]) or "no edition fields"
+    return " / ".join(value for field in _FIELDS if (value := edition.get(field))) or "no edition fields"
+
+
+def edition_line(metadata: dict[str, Any]) -> str:
+    """Our edition in one line, as the upload form sends it."""
+    return _line(_ours(metadata))
 
 
 async def adopt_edition(
     gazelle_site: "BaseGazelleApi", metadata: dict[str, Any], editions: list[dict[str, str]]
 ) -> dict[str, Any]:
-    """metadata, or a copy filed under the one edition given that words it differently, if the user agrees."""
+    """metadata, or a copy filed under the one edition given that words it differently, if the user agrees.
+
+    A year is taken too when we have none. An edition with only a year is an original release's: the rest stays ours.
+    """
     ours = _ours(metadata)
     if not editions or ours in editions:
         return metadata
@@ -100,15 +108,32 @@ async def adopt_edition(
         )
         return metadata
     held = editions[0]
-    click.secho(f"\n{site} files this release as: {_line(held)}", fg="yellow", bold=True)
+    original = "" if "catno" in held else " (original release)"
+    click.secho(f"\n{site} files this release as: {_line(held)}{original}", fg="yellow", bold=True)
     click.secho(f"Ours reads: {_line(ours)}", fg="yellow")
     if await interaction.assume_defaults():
         click.secho(f"Using {site}'s edition fields (-yyy).", fg="yellow")
     elif not await interaction.confirm(click.style(f"Use {site}'s edition fields?", fg="magenta"), default=True):
         return metadata
-    adopted = {field: held[field] for field in _ADOPTED}
+    adopted: dict[str, Any] = {field: held[field] for field in _ADOPTED if field in held}
+    # 0, or nothing, is a year the site does not know.
+    if not ours["year"] and (year := int(held["year"] or 0)):
+        adopted["year"] = year
     # A blank catno stays blank: generate_catno would send the UPC instead.
-    return {**metadata, **adopted, **({} if held["catno"] else {"upc": ""})}
+    return {**metadata, **adopted, **({"upc": ""} if held.get("catno") == "" else {})}
+
+
+async def read_group(gazelle_site: "BaseGazelleApi", group_id: int, metadata: dict[str, Any]) -> dict[str, Any]:
+    """The group to upload into, fetched for its editions; {} when that failed, which is said."""
+    try:
+        return await gazelle_site.torrentgroup(group_id)
+    except RequestError as err:
+        click.secho(
+            f"\nCould not read the editions of group {group_id} on {gazelle_site.site_string} ({err}): sending ours "
+            f"({edition_line(metadata)}). Check the upload is not filed as a second edition.",
+            fg="red",
+        )
+        return {}
 
 
 async def edition_in_group(
@@ -118,22 +143,26 @@ async def edition_in_group(
     if not group_id:
         return metadata
     # group: as already fetched, or {} when that fetch failed, so it is not fetched again.
-    try:
-        group = group if group is not None else await gazelle_site.torrentgroup(group_id)
-    except RequestError as err:
-        click.secho(
-            f"\nCould not read the editions of group {group_id} on {gazelle_site.site_string} ({err}): sending ours "
-            f"({_line(_ours(metadata))}). Check the upload is not filed as a second edition.",
-            fg="red",
-        )
-        return metadata
+    group = group if group is not None else await read_group(gazelle_site, group_id, metadata)
     return await adopt_edition(gazelle_site, metadata, held_editions(group, metadata))
 
 
 async def edition_of_source(
-    gazelle_site: "BaseGazelleApi", source_flac: dict[str, Any] | None, metadata: dict[str, Any]
+    gazelle_site: "BaseGazelleApi",
+    source_flac: dict[str, Any] | None,
+    metadata: dict[str, Any],
+    group: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """metadata for transcodes of a FLAC on the site, filed with it if it is in our year: see adopt_edition."""
+    """metadata for transcodes of a FLAC on the site, filed with it: see adopt_edition.
+
+    The FLAC's edition is taken when it is in our year, or when we have no year: then its year comes too, which for a
+    FLAC of an original release is that of group, the FLAC's group, and nothing else is taken from it.
+    """
     held = site_edition(source_flac)
-    in_our_year = held is not None and comparable(held["year"]) == comparable(_ours(metadata)["year"])
-    return await adopt_edition(gazelle_site, metadata, [held] if held is not None and in_our_year else [])
+    year = _ours(metadata)["year"]
+    if year:
+        if held is not None and comparable(held["year"]) != comparable(year):
+            held = None
+    elif held is None and source_flac is not None and (group_year := _held_edition_year(source_flac, group or {})):
+        held = {"year": group_year}
+    return await adopt_edition(gazelle_site, metadata, [held] if held is not None else [])

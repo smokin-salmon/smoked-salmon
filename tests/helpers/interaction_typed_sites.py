@@ -120,7 +120,7 @@ GROUP = {
 
 def hold_the_edition(monkeypatch: pytest.MonkeyPatch) -> None:
     """The group's edition already holds our release."""
-    monkeypatch.setattr(dupe_checker, "held_in_group", lambda rset, _release: rset["torrents"])
+    monkeypatch.setattr(dupe_checker, "held_in_group", lambda rset, _release, **_kwargs: rset["torrents"])
     monkeypatch.setattr(dupe_checker, "_catno_note", lambda *_args: "")
 
 
@@ -221,7 +221,7 @@ def edit_metadata_stubs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def edit_metadata(path: str) -> Callable[[], Awaitable[Any]]:
-    metadata = {"scene": False, "genres": ["Pop"]}
+    metadata = {"scene": False, "genres": ["Pop"], "year": 2020}
     return partial(
         uploader.edit_metadata, path, {}, metadata, None, "WEB", {}, False, False, None, skip_integrity_check=True
     )

@@ -53,9 +53,9 @@ WORKDIR /app
 # .github/docker-smoke.sh checks the image reports this version. The ARGs have no RCLONE_ prefix
 # because rclone reads every RCLONE_* environment variable as a flag.
 ARG TARGETARCH
-ARG SALMON_RCLONE_VERSION=1.75.1
-ARG SALMON_RCLONE_SHA256_AMD64=982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab
-ARG SALMON_RCLONE_SHA256_ARM64=03f2504174034b6d004152ed7369251c9a9ec1f7e0836eda420f5c7a5ec0dff9
+ARG SALMON_RCLONE_VERSION=1.76.1
+ARG SALMON_RCLONE_SHA256_AMD64=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
+ARG SALMON_RCLONE_SHA256_ARM64=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \

@@ -89,8 +89,9 @@
 # Set to false to keep the files as they are.
 # embed_missing_cover = true
 
-# Before an upload, salmon removes the embedded pictures and padding from FLACs where they exceed RED's
-# 1 MiB limit, keeping the front cover as a file. Scene releases are never changed.
+# Before an upload, salmon removes the embedded pictures and padding from FLACs and MP3s where they exceed
+# RED's and OPS's 1 MiB limit (for an MP3 with a picture, the whole ID3v2 tag, text included, is counted),
+# keeping the front cover as a file. Scene releases are never changed.
 # Set to false to only list those files and upload them as they are.
 # strip_oversized_pictures = true
 

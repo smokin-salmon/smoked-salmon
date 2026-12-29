@@ -250,7 +250,7 @@ def test_a_failed_fetch_sends_ours_and_says_so(monkeypatch, capsys) -> None:
 def test_transcodes_keep_our_edition_beside_a_flac_of_another_year(monkeypatch, capsys) -> None:
     _answer(monkeypatch, None)
 
-    metadata = anyio.run(edition_of_source, _site(), _held(year=0, catno="CAT-2"), OURS)
+    metadata = anyio.run(edition_of_source, _site(), _held(year=0, catno="CAT-2"), OURS, {})
 
     assert metadata is OURS
     output = capsys.readouterr().out
@@ -261,10 +261,86 @@ def test_transcodes_of_a_flac_without_a_catno_go_up_without_one(monkeypatch) -> 
     _answer(monkeypatch, True)
     source = _held(catno="")
 
-    metadata = anyio.run(edition_of_source, _site(), source, OURS)
+    metadata = anyio.run(edition_of_source, _site(), source, OURS, {})
 
     assert generate_catno(metadata) == ""
     assert in_edition_of(source, metadata)
+
+
+# Our release with no year, and the FLAC the user picked (#1318, point 4).
+NO_YEAR: dict[str, Any] = {**OURS, "year": None}
+GROUP_OF_1999: dict[str, Any] = {"group": {"id": 555, "year": 1999}}
+
+
+def _of_source(source: dict[str, Any], metadata: dict[str, Any], group: dict[str, Any] = GROUP_OF_1999) -> dict:
+    return anyio.run(edition_of_source, _site(), source, metadata, group)
+
+
+def test_a_release_with_no_year_takes_the_picked_flacs_edition_and_its_year(monkeypatch, capsys) -> None:
+    asked = _answer(monkeypatch, True)
+    metadata = dict(NO_YEAR)
+
+    filed = _of_source(_held(1999, "Deluxe", "Other", "CAT-9"), metadata)
+
+    assert asked == [("Use RED's edition fields?", True)]
+    assert "RED files this release as: 1999 / Deluxe / Other / CAT-9" in capsys.readouterr().out
+    assert filed == {**OURS, "year": 1999, "edition_title": "Deluxe", "label": "Other", "catno": "CAT-9"}
+    # For this tracker only.
+    assert metadata == NO_YEAR
+
+
+def test_a_release_with_no_year_takes_the_year_of_a_flac_worded_as_ours(monkeypatch) -> None:
+    asked = _answer(monkeypatch, True)
+
+    filed = _of_source(_held(1999, label="SNK", catno="0199538185515"), NO_YEAR)
+
+    assert len(asked) == 1
+    assert filed["year"] == 1999
+
+
+def test_a_declined_flac_edition_leaves_the_release_without_a_year(monkeypatch) -> None:
+    asked = _answer(monkeypatch, False)
+
+    filed = _of_source(_held(1999), NO_YEAR)
+
+    assert len(asked) == 1
+    assert filed is NO_YEAR
+
+
+@pytest.mark.parametrize("answer", [True, False], ids=["yes", "no"])
+def test_a_flac_of_an_original_release_gives_the_year_of_its_group_only(monkeypatch, capsys, answer: bool) -> None:
+    asked = _answer(monkeypatch, answer)
+
+    filed = _of_source(ORIGINAL, NO_YEAR)
+
+    assert len(asked) == 1
+    assert "RED files this release as: 1999 (original release)" in capsys.readouterr().out
+    assert filed == ({**NO_YEAR, "year": 1999} if answer else NO_YEAR)
+
+
+@pytest.mark.parametrize("group_year", [0, None, ""])
+def test_a_flac_of_an_original_release_with_no_year_asks_nothing(monkeypatch, group_year: Any) -> None:
+    _answer(monkeypatch, None)
+
+    filed = _of_source(ORIGINAL, NO_YEAR, {"group": {"year": group_year}})
+
+    assert filed is NO_YEAR
+
+
+@pytest.mark.parametrize("year", [0, None, "", "0"])
+def test_a_flac_of_an_unknown_edition_year_gives_its_other_fields_and_no_year(monkeypatch, year: Any) -> None:
+    _answer(monkeypatch, True)
+
+    filed = _of_source({**_held(label="Other", catno="CAT-9"), "remasterYear": year}, NO_YEAR)
+
+    assert filed == {**NO_YEAR, "edition_title": "", "label": "Other", "catno": "CAT-9"}
+
+
+def test_a_known_year_of_ours_is_not_replaced_by_the_flacs_group(monkeypatch) -> None:
+    _answer(monkeypatch, None)
+
+    assert _of_source(ORIGINAL, OURS) is OURS
+    assert _of_source(_held(1999), OURS) is OURS
 
 
 @pytest.mark.usefixtures("image_uploads")

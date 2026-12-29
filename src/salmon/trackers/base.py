@@ -58,6 +58,17 @@ class TagRules:
     # Whether the tracker takes a conversion whose files differ in bit depth or sample rate, as a WEB release
     # delivered so gives (#1282): None when not known, and then none is offered.
     hybrid_conversions: bool | None = None
+    # Whether an edition holds a 24-bit FLAC at 176.4 or 192 kHz beside one at up to 96 kHz (uploader.rate_places,
+    # #1300). False, also when not known: any 24-bit FLAC counts as the same format.
+    splits_24bit_by_rate: bool = False
+    # What the tracker makes of a FLAC conversion of the uploader's own vinyl or cassette rip whose lineage is not in
+    # the description (uploader.lineage, #1300): "discouraged", "refused", or "" when not known.
+    own_rip_without_lineage: Literal["", "discouraged", "refused"] = ""
+
+
+def tag_rules(site: Any) -> TagRules:
+    """The tracker's rules: those of a stand-in site that has none are the defaults."""
+    return getattr(site, "TAG_RULES", TagRules())
 
 
 # What _request prints goes here instead while hold_request_messages() is active: a request

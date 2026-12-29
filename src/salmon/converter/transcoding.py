@@ -4,14 +4,14 @@ import os
 import re
 import shutil
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
 import anyio.lowlevel
 import asyncclick as click
 import msgspec
-from mutagen import flac, mp3
+from mutagen import MutagenError, flac, mp3
 from mutagen.flac import VCFLACDict
 from mutagen.id3 import APIC, ID3, TXXX, Frames
 
@@ -27,6 +27,8 @@ from salmon.converter.conversions import (
     missing_files,
     record_conversion,
     recorded_files,
+    refuse_if_being_written,
+    remove_unless_being_written,
     removed_if_unfinished,
     source_fingerprints,
     source_of,
@@ -51,6 +53,9 @@ LAME_COMMAND_MAP: dict[Bitrate, list[str]] = {
     "V0": ["-V", "0", "--vbr-new"],
     "320": ["-h", "-b", "320"],
 }
+
+# The rate MP3s are resampled to where LAME, left to itself, would pick 48 kHz for a 44.1 kHz source.
+_RESAMPLE_TO = "44.1"
 
 SKIP_EXTENSIONS = frozenset((".cue", ".log", ".m3u", ".m3u8", ".accurip"))
 
@@ -424,7 +429,32 @@ def _warn_if_no_cover(new_path: str, items: list[TranscodeItem]) -> None:
         )
 
 
-async def _flac_to_mp3(lame_qual: Bitrate, flac_path: str, mp3_path: str) -> None:
+def _lame_resample(sample_rate: int) -> str | None:
+    """What a transcode of a track at sample_rate gives LAME's --resample; None where LAME picks the rate itself.
+
+    LAME makes 88.2, 176.4 and 352.8 kHz into 48 kHz unless told otherwise (#1319).
+    """
+    return _RESAMPLE_TO if sample_rate > 48000 and sample_rate % 44100 == 0 else None
+
+
+def lame_resamples(sample_rates: Iterable[int]) -> tuple[str | None, ...]:
+    """The --resample values a transcode of tracks at these rates ran LAME with, each once, None (no option) first."""
+    return tuple(sorted({_lame_resample(rate) for rate in sample_rates}, key=lambda value: value or "")) or (None,)
+
+
+def recorded_resamples(record: dict[str, Any]) -> tuple[str | None, ...]:
+    """What a transcode's record says of lame_resamples; (None,), no option, in a record from before salmon noted it."""
+    values = record.get("lame_resample")
+    if isinstance(values, list) and values and all(value in (None, _RESAMPLE_TO) for value in values):
+        return tuple(values)
+    return (None,)
+
+
+def _lame_options(bitrate: Bitrate, resample: str | None) -> list[str]:
+    return [*LAME_COMMAND_MAP[bitrate], *(["--resample", resample] if resample else [])]
+
+
+async def _flac_to_mp3(lame_qual: Bitrate, flac_path: str, mp3_path: str, sample_rate: int) -> None:
     """Decode a FLAC file and pipe directly to LAME for MP3 encoding.
 
     Uses asyncio subprocesses to connect flac stdout to lame stdin,
@@ -434,6 +464,7 @@ async def _flac_to_mp3(lame_qual: Bitrate, flac_path: str, mp3_path: str) -> Non
         lame_qual: LAME quality setting key (e.g. "V0", "320").
         flac_path: Path to the source FLAC file.
         mp3_path: Destination path for the MP3 file.
+        sample_rate: The source's sample rate in Hz (see _lame_resample).
 
     Raises:
         UploadError: If FLAC decoding or LAME encoding fails.
@@ -458,7 +489,7 @@ async def _flac_to_mp3(lame_qual: Bitrate, flac_path: str, mp3_path: str) -> Non
         try:
             lame_proc = await asyncio.create_subprocess_exec(
                 "lame",
-                *LAME_COMMAND_MAP[lame_qual],
+                *_lame_options(lame_qual, _lame_resample(sample_rate)),
                 "--quiet",
                 "--add-id3v2",
                 "--ignore-tag-errors",
@@ -522,7 +553,7 @@ async def _transcode_audio_files(
         # MP3 and short, as its name may be as long as the filesystem allows.
         partial = Path(item.dst).with_name(f".{uuid.uuid4().hex}.part")
         try:
-            await _flac_to_mp3(bitrate, item.src, str(partial))
+            await _flac_to_mp3(bitrate, item.src, str(partial), item.flac_obj.info.sample_rate)
             _copy_tags(item.tags, item.flac_obj, partial)
             os.replace(partial, item.dst)
         except BaseException:
@@ -586,7 +617,7 @@ async def transcode_folder(
     items = _collect_transcode_items(path, new_path)
     _validate_channel_count(items)
 
-    if os.path.isdir(new_path) and _is_finished_transcode(path, new_path, bitrate):
+    if _can_reuse(path, new_path, bitrate):
         click.secho(f"{new_path} already exists.", fg="yellow")
         return new_path
     # Before the question below: whatever the answer, a folder the run keeps is never deleted or written into.
@@ -613,11 +644,15 @@ async def transcode_folder(
             raise UploadError(f"Not overwriting existing folder {new_path}.")
         # A Ctrl-C, or salmon web's Cancel, at the question takes effect here, before the delete.
         await anyio.lowlevel.checkpoint()
+        # Another job may have finished its own transcode here while the question waited: that one is kept.
+        if _can_reuse(path, new_path, bitrate):
+            click.secho(f"{new_path} already exists.", fg="yellow")
+            return new_path
         click.secho(
             f"{new_path} exists but appears incomplete, re-transcoding...",
             fg="yellow",
         )
-        shutil.rmtree(new_path)
+        remove_unless_being_written(new_path)
 
     with removed_if_unfinished(new_path, made):
         _copy_extra_files(path, new_path, essential_only=essential_only, files=files)
@@ -632,10 +667,24 @@ async def transcode_folder(
             kind="transcode",
             bitrate=bitrate,
             files=files,
+            lame_resample=list(lame_resamples(item.flac_obj.info.sample_rate for item in items)),
             # A source the snapshot could not read counts as one that changed, as _fingerprint reads it: "".
             source_fingerprints={name: fingerprints.get(name, "") for name in files},
         )
     return new_path
+
+
+def _can_reuse(path: str, new_path: str, bitrate: Bitrate) -> bool:
+    """Whether new_path is there, holding this transcode of path, complete.
+
+    Raises:
+        UploadError: new_path is still being written, however complete it looks: that job removes it if it fails.
+            Or _is_finished_transcode refuses it.
+    """
+    if not os.path.isdir(new_path):
+        return False
+    refuse_if_being_written(new_path)
+    return _is_finished_transcode(path, new_path, bitrate)
 
 
 def _is_finished_transcode(path: str, new_path: str, bitrate: Bitrate) -> bool:
@@ -654,6 +703,12 @@ def _is_finished_transcode(path: str, new_path: str, bitrate: Bitrate) -> bool:
     if record is not None:
         if differs := _how_record_differs(record, path, bitrate, {os.path.relpath(item.src, path) for item in items}):
             raise UploadError(f"{new_path} holds {differs}, not this transcode: remove it and run again.")
+        if _made_at_48_khz(record, items):
+            # Never deleted here: it may be seeding.
+            raise UploadError(
+                f"{new_path} holds a transcode of this album at 48 kHz, from before salmon resampled it to 44.1 kHz: "
+                "remove it and run again (if you are seeding it, removing it stops that torrent)."
+            )
         missing = missing_files(new_path, record)
         if missing:
             raise UploadError(
@@ -665,13 +720,30 @@ def _is_finished_transcode(path: str, new_path: str, bitrate: Bitrate) -> bool:
     # No record, or this transcode's from before salmon listed the files it wrote: the paths it would give them.
     expected_mp3s = {Path(item.dst).relative_to(new_path) for item in items}
     existing_files = {p.relative_to(new_path) for p in Path(new_path).rglob("*") if p.suffix.lower() == ".mp3"}
-    if expected_mp3s and expected_mp3s <= existing_files:
+    if expected_mp3s and expected_mp3s <= existing_files and all(map(_at_the_resampled_rate, items)):
         return True
     if record is not None:
         raise UploadError(
             f"{new_path} is incomplete or not salmon's transcode of this album at {bitrate}: remove it and run again."
         )
     return False
+
+
+def _made_at_48_khz(record: dict[str, Any], items: list[TranscodeItem]) -> bool:
+    """Whether a transcode's record is of MP3s left at 48 kHz that are now resampled: from before salmon did."""
+    needed = lame_resamples(item.flac_obj.info.sample_rate for item in items)
+    return not set(needed) <= {None, *recorded_resamples(record)}
+
+
+def _at_the_resampled_rate(item: TranscodeItem) -> bool:
+    """Whether the MP3 at item.dst, which exists, has the rate a resampled track's would; True for any other track."""
+    resample = _lame_resample(item.flac_obj.info.sample_rate)
+    if resample is None:
+        return True
+    try:
+        return getattr(mp3.MP3(item.dst).info, "sample_rate", None) == round(float(resample) * 1000)
+    except MutagenError:
+        return False
 
 
 def _how_record_differs(record: dict[str, Any], path: str, bitrate: Bitrate, sources: set[str]) -> str | None:
@@ -695,7 +767,7 @@ def _how_record_differs(record: dict[str, Any], path: str, bitrate: Bitrate, sou
     return None
 
 
-def lame_command_line(bitrate: Bitrate) -> str:
-    """The command line a transcode to bitrate ran, as a description gives it."""
-    lame_command = " ".join(LAME_COMMAND_MAP[bitrate])
+def lame_command_line(bitrate: Bitrate, resample: str | None = None) -> str:
+    """The command line a transcode to bitrate ran, as a description gives it; resample as lame_resamples gives it."""
+    lame_command = " ".join(_lame_options(bitrate, resample))
     return f"flac -Vdsc -- input.flac | lame -S {lame_command} --ignore-tag-errors - output.mp3"

@@ -120,7 +120,7 @@ def test_a_metadata_rerun_removes_only_salmons_own_folder(monkeypatch, album) ->
     monkeypatch.setattr(metadata_review, "gather_tags", lambda *a, **k: {})
     monkeypatch.setattr(metadata_review, "gather_audio_info", lambda *a, **k: {})
     monkeypatch.setattr(interaction, "confirm", confirm)
-    metadata = {"scene": False, "genres": []}
+    metadata = {"scene": False, "genres": [], "year": 2020}
 
     path, *_ = anyio.run(
         lambda: uploader.edit_metadata(str(album), {}, metadata, None, "CD", {}, False, False, None, True)
@@ -163,7 +163,7 @@ def test_a_metadata_rerun_never_replaces_the_source_folder(monkeypatch, tmp_path
     monkeypatch.setattr(metadata_review, "gather_tags", lambda *a, **k: {})
     monkeypatch.setattr(metadata_review, "gather_audio_info", lambda *a, **k: {})
     monkeypatch.setattr(interaction, "confirm", confirm)
-    metadata = {"scene": False, "genres": []}
+    metadata = {"scene": False, "genres": [], "year": 2020}
 
     with pytest.raises(UploadError, match="it is the folder this run started from"):
         anyio.run(lambda: uploader.edit_metadata(str(source), {}, metadata, None, "CD", {}, False, False, None, True))
@@ -202,7 +202,7 @@ def test_a_metadata_rerun_never_removes_a_folder_in_a_library(monkeypatch, album
 
     anyio.run(
         lambda: uploader.edit_metadata(
-            str(album), {}, {"scene": False, "genres": []}, None, "CD", {}, False, False, None, True
+            str(album), {}, {"scene": False, "genres": [], "year": 2020}, None, "CD", {}, False, False, None, True
         )
     )
 

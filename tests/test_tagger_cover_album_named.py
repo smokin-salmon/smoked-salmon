@@ -398,7 +398,7 @@ def test_the_upload_question_is_asked_on_the_files_with_their_artwork_shrunk(tmp
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 
-    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "year": 2020, "cover": None})
 
     [(pictures, size)] = at_question
     assert pictures == 1
@@ -432,7 +432,7 @@ def test_a_rerun_with_another_cover_embeds_that_cover(tmp_path, monkeypatch, rem
     monkeypatch.setattr(metadata_review, "download_cover_if_nonexistent", download)
     monkeypatch.setattr(interaction, "confirm", confirm)
 
-    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "cover": None})
+    _review_with_pictures(tmp_path, {"scene": False, "genres": ["Pop"], "year": 2020, "cover": None})
 
     assert [picture.data for picture in FLAC(tmp_path / "01.flac").pictures] == [covers["https://store/b.jpg"]]
     assert (tmp_path / "cover.jpg").exists() is not remove_downloaded
@@ -450,7 +450,7 @@ def test_a_rerun_keeps_the_pictures_the_files_had(album, monkeypatch) -> None:
 
     monkeypatch.setattr(interaction, "confirm", confirm)
 
-    _review_with_pictures(album, {"scene": False, "genres": ["Pop"], "cover": None})
+    _review_with_pictures(album, {"scene": False, "genres": ["Pop"], "year": 2020, "cover": None})
 
     # The undo takes out only what the first pass embedded: 02's own picture is kept, 01 gets the cover once.
     assert [picture.data for picture in FLAC(album / "02.flac").pictures] == [JPEG]

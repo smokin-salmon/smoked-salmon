@@ -170,7 +170,7 @@ def test_post_review_dupe_checks_use_the_edited_metadata_not_the_pre_review_rls_
         "title": "Old Title",
         "catno": None,
     }
-    metadata = {**rls_data, "title": "New Title", "cover": None}
+    metadata = {**rls_data, "title": "New Title", "cover": None, "year": 2020, "group_year": 2020}
     recorder = Recorder()
     _install(monkeypatch, rls_data, metadata, recorder)
 
@@ -186,7 +186,9 @@ def test_post_review_dupe_checks_use_the_edited_metadata_not_the_pre_review_rls_
     assert len(recorder.recheck_dupe_calls) == 1
     _, searchstrs, md = recorder.recheck_dupe_calls[0]
     assert searchstrs == old_searchstrs
-    assert md is metadata
+    # The edited metadata, with the files and their sample rate (#1300): the stubbed files have none.
+    assert {key: md[key] for key in metadata} == metadata
+    assert md["sample_rate"] is None
 
     # The last-minute dupe check, the request search (both trackers) and the second tracker's
     # group search must all use the edited title, not the pre-review one.
@@ -217,7 +219,7 @@ def test_a_caller_supplied_group_id_still_reaches_the_post_review_checks(monkeyp
         "title": "Old Title",
         "catno": None,
     }
-    metadata = {**rls_data, "title": "New Title", "cover": None}
+    metadata = {**rls_data, "title": "New Title", "cover": None, "year": 2020, "group_year": 2020}
     recorder = Recorder()
     _install(monkeypatch, rls_data, metadata, recorder)
     new_searchstrs = generate_dupe_check_searchstrs(metadata["artists"], metadata["title"], metadata["catno"])
@@ -236,7 +238,7 @@ def test_a_caller_supplied_group_id_still_reaches_the_post_review_checks(monkeyp
 def test_the_upload_describes_the_files_by_the_names_the_review_gave_them(monkeypatch: pytest.MonkeyPatch) -> None:
     rls_data = {"format": "FLAC", "encoding": "Lossless", "artists": [("Artist", "main")], "title": "Album"}
     rls_data["catno"] = None
-    metadata = {**rls_data, "cover": None}
+    metadata = {**rls_data, "cover": None, "year": 2020, "group_year": 2020}
     _install(monkeypatch, rls_data, metadata, Recorder())
     info = {"precision": 16, "sample rate": 44100, "duration": 200}
     uploaded: list[dict[str, Any]] = []
