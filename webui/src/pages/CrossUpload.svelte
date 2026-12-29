@@ -51,6 +51,8 @@
   let formOpen = $state(false)
   // The album fields as last submitted: they stay in the form, and are not something newly typed.
   let submitted = ''
+  // Whether a job was picked with Show since the last start was sent: the pick stays shown.
+  let picked = false
 
   // The job started or picked here, else the newest cross-upload: back on the page, that is the one shown.
   const job = $derived(
@@ -111,6 +113,7 @@
   function show(id: string) {
     // A form on screen with something typed and not yet submitted stays, though the job picked is live.
     if (!live && albumFields() && albumFields() !== submitted) formOpen = true
+    picked = true
     jobId = id
     showLog = false
     if (!formOpen) error = ''
@@ -133,8 +136,9 @@
       return
     }
     starting = true
-    // Read before the request: what is typed while it is on its way is not submitted.
+    // What is typed or picked while the request is on its way must not be lost when its answer comes.
     const sending = albumFields()
+    picked = false
     try {
       const started = await apiPost<Job>('/jobs', {
         kind: 'cross_upload',
@@ -150,11 +154,15 @@
         assume_defaults: assumeDefaults,
       })
       submitted = sending
-      jobId = started.id
-      showLog = false
-      formOpen = false
+      if (!picked) {
+        jobId = started.id
+        showLog = false
+      }
+      formOpen = albumFields() !== sending
     } catch (e) {
       error = String(e)
+      // Closed meanwhile, the form comes back: the error is read there.
+      formOpen = true
     } finally {
       starting = false
     }
