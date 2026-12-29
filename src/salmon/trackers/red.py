@@ -121,6 +121,7 @@ class RedApi(BaseGazelleApi):
         hybrid_conversions=True,
         splits_24bit_by_rate=True,
         own_rip_without_lineage="discouraged",  # 2.11.2.1
+        replaces_trumpable=True,  # 2.2.3
     )
     # knowledge/tracker-rules.md (2026-12-07): the largest shift, a 150-sector postgap on the last track, and EAC at
     # 100.0 against XLD under 0.999 (from 0.990: salmon's floor, the cautious reading).

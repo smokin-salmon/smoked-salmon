@@ -321,7 +321,8 @@
 # yes_all = false
 
 # Conversions salmon up selects by default after a FLAC (and makes under -yyy): "24bit", "16bit", "320", "V0".
-# [] makes none and asks nothing. salmon up --conversions overrides it, and makes its conversions without asking.
+# [] makes none and asks nothing. salmon up --conversions overrides it, and makes its conversions without asking,
+# except before replacing a torrent flagged trumpable.
 # conversions = ["24bit", "16bit", "320", "V0"]
 
 # Check every FLAC file for an MQA marker before uploading (reads the first second of each).

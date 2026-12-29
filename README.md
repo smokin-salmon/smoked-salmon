@@ -420,6 +420,15 @@ differ, salmon shows the torrent and the first differences, and asks whether you
 into that edition, but their descriptions say they were made from your own FLAC, with no link. The same check runs
 when you answer `m` at the group question to upload only the formats a tracker's edition is missing.
 
+On RED and OPS, when the one torrent of the edition that holds a format is flagged trumpable, salmon shows it with the
+reason, and asks whether to upload yours to replace it (default no). Say yes only if yours does not have that fault:
+salmon can't check it. **You then have to report the old torrent yourself, or yours is deleted as a dupe.** salmon sends
+no report: once yours is up, and again at the end of the run, it prints the report page, both links and a line to paste.
+It asks for each conversion the run makes by default, with `m` and after a FLAC upload too, and also with
+`--conversions`, which otherwise asks nothing. One it doesn't make by default can still be picked by number. `-yyy`
+never replaces a torrent. On RED, salmon sends one request before a question to read the reason, at most 4 in a run:
+after that it still asks, and says that the reason is not known.
+
 For a Vinyl or Cassette source, whatever you upload, salmon asks for the rip's lineage (turntable or deck, cartridge,
 preamp, converter, software) instead of notes. The editor opens on the text of the album's lineage file: the one
 `.txt` file with "lineage" in its name, or else the only `.txt` file, of at most 20,000 bytes. The file is only read.
@@ -434,7 +443,8 @@ choose which are selected by default, and made with `-yyy`, name them in the con
 salmon up /data/path/to/album -s WEB --conversions 16bit
 ```
 Give `24bit`, `16bit`, `320` or `V0`, comma-separated, or `none` or `all`. Formats the edition already has are
-left out. Without `--conversions`, the picker lists every offered conversion, to be picked by number, only when
+left out, except that salmon asks about one whose torrent is flagged trumpable (see above). Without `--conversions`,
+the picker lists every offered conversion, to be picked by number, only when
 `upload.conversions` names one on offer; the config only changes the default answer.
 
 To see what an upload would send, without sending anything, add `--dry-run`:

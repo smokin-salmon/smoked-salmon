@@ -64,6 +64,9 @@ class TagRules:
     # What the tracker makes of a FLAC conversion of the uploader's own vinyl or cassette rip whose lineage is not in
     # the description (uploader.lineage, #1300): "discouraged", "refused", or "" when not known.
     own_rip_without_lineage: Literal["", "discouraged", "refused"] = ""
+    # Whether an upload may take the place of a torrent flagged trumpable, without its fault, once that torrent is
+    # reported (uploader.replacing, #1299). False, also when not known: a held format is a duplicate, flagged or not.
+    replaces_trumpable: bool = False
 
 
 def tag_rules(site: Any) -> TagRules:
@@ -1310,7 +1313,11 @@ class BaseGazelleApi:
                 torrent_id = answer["torrentId"]
                 group_id = answer.get("groupId")
         except TypeError as err:
-            raise RequestError(f"API upload failed, response: {self._redact(str(resp))}") from err
+            # Not an answer salmon knows. A refusal says so in its status: here, the tracker may have stored the
+            # torrent before it answered.
+            raise UnknownOutcomeError(
+                f"its answer could not be read: {self._excerpt(str(resp))}. {self._may_be_up()}"
+            ) from err
         if not torrent_id:
             # A success naming no torrent: found by its infohash, never taken as torrent 0.
             return await self._find_lost_upload(files, UnknownOutcomeError("its answer named no torrent"))
@@ -1485,6 +1492,11 @@ class BaseGazelleApi:
 
         return await self.site_page_upload(data, files)
 
+    def _may_be_up(self) -> str:
+        """What to tell the user when the outcome of an upload is not known, so that it is not uploaded twice."""
+        site = self.site_string
+        return f"The upload may still have gone through: check your uploads on {site} before uploading it again."
+
     async def _find_lost_upload(self, files: UploadFiles, err: UnknownOutcomeError) -> tuple[int, int]:
         """Look up an upload whose answer was lost, by the torrent's infohash.
 
@@ -1527,14 +1539,13 @@ class BaseGazelleApi:
         except (RequestError, TorfError, KeyError, TypeError, ValueError) as lookup_err:
             raise UnknownOutcomeError(
                 f"Could not tell whether {self.site_string} took the upload ({self._redact(str(err))}), and looking "
-                f"the torrent up by its infohash did not confirm it ({self._redact(str(lookup_err))}). The upload may "
-                f"still have gone through: check your uploads on {self.site_string} before uploading it again."
+                f"the torrent up by its infohash did not confirm it ({self._redact(str(lookup_err))}). "
+                f"{self._may_be_up()}"
             ) from None  # Not chained: the lookup's error may hold a page whose links carry this client's credentials.
         except asyncio.CancelledError:
             # Ctrl-C while waiting: still warn before the user uploads it again.
             click.secho(
-                f"Stopped before finding out. The upload may still have gone through: check your uploads on "
-                f"{self.site_string} before uploading it again.",
+                f"Stopped before finding out. {self._may_be_up()}",
                 fg="yellow",
             )
             raise

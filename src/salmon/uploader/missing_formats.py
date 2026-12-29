@@ -161,7 +161,7 @@ def held_sources(
     return edition_holdings(group, release, {}, rules=rules).source.torrents
 
 
-def _held_conversions(
+def conversion_holdings(
     group: dict[str, Any],
     release: dict[str, Any],
     source_flac: dict[str, Any] | None,
@@ -171,8 +171,8 @@ def _held_conversions(
     same_edition: bool = False,
     rules: TagRules | None = None,
     source_is_ours: bool = True,
-) -> set[str]:
-    """The names of the conversions offered for this release that its edition in the group already holds.
+) -> EditionHoldings:
+    """What the release's edition in the group already holds of the conversions offered for it.
 
     One that counts as held only for want of a sample rate is said, with the reason.
 
@@ -201,7 +201,7 @@ def _held_conversions(
     for holding in holdings.conversions:
         if holding.unsure:
             click.secho(f"\n{holding.name}: {holding.reason}.", fg="yellow")
-    return holdings.held_conversions
+    return holdings
 
 
 def wanted_formats(
@@ -216,7 +216,6 @@ def wanted_formats(
 
 
 def holdings_for_turn(
-    site: str,
     group: dict[str, Any],
     metadata: dict[str, Any],
     rls_data: dict[str, Any],
@@ -226,13 +225,12 @@ def holdings_for_turn(
     *,
     rules: TagRules | None = None,
 ) -> EditionHoldings:
-    """What a tracker's edition holds of what this run would upload there, each held format said in one line.
+    """What a tracker's edition holds of what this run would upload there.
 
     Every conversion offered is decided, as the conversion question may pick any; the run makes those of
     --conversions, or upload.conversions, by default, as -yyy makes them.
 
     Args:
-        site: The tracker's name, for the lines printed.
         group: The group, as fetched when the user chose to upload only what is missing.
         metadata: The reviewed release.
         rls_data: The release data the conversions are offered for.
@@ -245,12 +243,25 @@ def holdings_for_turn(
     wanted = frozenset(option["name"] for option in wanted_conversions(options, set(), conversions))
     offered = {option["name"]: upload_format(option) for option in options}
     # The held source is judged by its own rate, as any other torrent: it may not be our rip.
-    holdings = edition_holdings(
+    return edition_holdings(
         group, at_rate(metadata, track_data), offered, wanted, source, rules=rules, source_is_ours=False
     )
+
+
+def say_not_uploading(
+    site: str, holdings: EditionHoldings, metadata: dict[str, Any], notes: Mapping[str, str] | None = None
+) -> None:
+    """Say each format the run leaves out of this tracker because its edition holds it, in one line each.
+
+    Args:
+        site: The tracker's name.
+        holdings: What the edition holds (holdings_for_turn).
+        metadata: The reviewed release.
+        notes: What to add about a conversion, by its name (uploader.replacing).
+    """
     ours = f"{metadata.get('source')} / {metadata.get('format')} / {metadata.get('encoding')}"
     for holding in (holdings.source, *holdings.wanted_conversions):
         if holding.torrents:
             name = ours if holding is holdings.source else holding.name
-            click.secho(f"\nNot uploading {name} to {site}: {holding.reason}.", fg="yellow")
-    return holdings
+            note = f" {notes[holding.name]}" if notes and holding.name in notes else ""
+            click.secho(f"\nNot uploading {name} to {site}: {holding.reason}.{note}", fg="yellow")
