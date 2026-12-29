@@ -259,7 +259,16 @@ salmon up "/app/.music/path/to/album" -s WEB
   ```
 
   with `/data/red` and `/data/ops` in the config. `-v /srv/data/red:/data/red -v /srv/data/ops:/data/ops` does not work, even on the same disk. Check that each folder is inside a mount: salmon creates a missing one, and one that is not mounted is created inside the container and lost with it.
-  If your torrent client sees the folders under other paths, use one seedbox per tracker, each with `trackers` and `directory` set:
+  If your torrent client sees the folders under other paths, set `path_map` on its seedbox: a folder as salmon sees it, and the same folder as the client sees it. One entry covers every tracker's folder inside it:
+
+  ```toml
+  [[seedbox]]
+  name = "client"
+  path_map = { "/data" = "/downloads" }  # /data/red is /downloads/red in the client
+  torrent_client = "qbittorrent+http://username:password@qbittorrent:8080"
+  ```
+
+  Or use one seedbox per tracker, each with `trackers` and `directory` set:
 
   ```toml
   [[seedbox]]
@@ -559,8 +568,9 @@ A tracker without the key uses the global folder, and with no key set nothing ch
 * Conversions are made once, in the folder of the first tracker that uploads them, and are known by the album they
   were made from. Started on another tracker's copy of that album, salmon doesn't take them for that album's and
   says to remove them: don't, if they seed. Start from the first tracker's folder.
-* A local seedbox without a `directory` gets the tracker's folder as save path. One with a `directory` can't serve
-  trackers with different folders: salmon refuses that config at start.
+* A local seedbox without a `directory` gets the tracker's folder as save path, translated by its `path_map` if the
+  client sees it under another path. One with a `directory` can't serve trackers with different folders: salmon
+  refuses that config at start.
 * `remove_source_dir` keeps the album when a tracker was skipped over a folder that is the album, holds it, or is or
   holds a symlink into it. It only looks at the folders trackers were skipped over, and not for symlinks in a whole
   download directory: any other symlink to the album leads nowhere once it is removed. Neither it nor

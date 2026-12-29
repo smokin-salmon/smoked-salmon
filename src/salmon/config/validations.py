@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterable, Iterator
+from pathlib import PurePath, PurePosixPath
 from typing import Annotated, Literal, get_args
 
 import msgspec
@@ -321,6 +322,8 @@ class Seedbox(BaseStruct):
     url: str = ""  # Name of remote in rclone
     type: Literal["local", "rclone"] = "local"
     directory: str = ""  # Directory when adding torrent to download client. Empty on a local one: the tracker's folder
+    # A folder as salmon gives it, and the same folder as the torrent client sees it. Changes the save path only.
+    path_map: dict[str, str] = msgspec.field(default_factory=dict)
     # Trackers this seedbox serves; empty means every tracker, so existing configs are unchanged.
     trackers: list[str] = msgspec.field(default_factory=list)
     flac_only: bool = False  # if true, only upload FLAC files
@@ -342,6 +345,17 @@ class Seedbox(BaseStruct):
             raise ValueError(f"seedbox '{self.name}': remove_local_after_copy only applies to rclone seedboxes")
         if self.torrent_client_proxy_auth and ":" not in self.torrent_client_proxy_auth:
             raise ValueError(f"seedbox '{self.name}': torrent_client_proxy_auth must be \"user:pass\"")
+        if any(not path.strip() for pair in self.path_map.items() for path in pair):
+            raise ValueError(f"seedbox '{self.name}': path_map has an empty path")
+        if self.type == "local":  # As the save path is; an rclone seedbox's paths are the remote's.
+            expanded = [(os.path.abspath(_expand_folder(path)), to) for path, to in self.path_map.items()]
+            folders = {PurePath(path) for path, _ in expanded}
+        else:
+            expanded = list(self.path_map.items())
+            folders = {PurePosixPath(path) for path, _ in expanded}
+        if len(folders) < len(expanded):
+            raise ValueError(f"seedbox '{self.name}': path_map has the same folder twice")
+        self.path_map = dict(expanded)
         self.trackers = [t.upper() for t in self.trackers]
         unknown = sorted(set(self.trackers) - {"RED", "OPS", "DIC"})
         if unknown:
@@ -743,8 +757,8 @@ class Cfg(BaseStruct):
             raise ValueError(
                 f"{box} has one directory for trackers whose download_directory differs: "
                 f"{', '.join(f'{code} ({folder})' for code, folder in zip(served, folders, strict=True))}. "
-                "Remove its directory, so that each torrent is saved in its tracker's folder, or use one seedbox per "
-                "tracker, with trackers set."
+                "Remove its directory, so that each torrent is saved in its tracker's folder (set path_map if the "
+                "client sees those folders under other paths), or use one seedbox per tracker, with trackers set."
             )
 
     def cross_upload_dottorrents_dir(self, code: str) -> str | None:

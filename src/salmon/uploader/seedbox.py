@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from pathlib import PurePath, PurePosixPath
 from urllib.parse import unquote
 
 import anyio
@@ -299,6 +300,19 @@ def _local_save_path(seedbox: Seedbox, outcome: _Outcome | None) -> str:
     return outcome.save_path if outcome else os.path.abspath(cfg.directory.download_directory)
 
 
+def _client_path(seedbox: Seedbox, path: str) -> str:
+    """The save path as the torrent client sees it: under the most specific path_map entry holding it, if any."""
+    # A local seedbox's folders in path_map were made absolute when the config loaded. An rclone one's are the remote's:
+    # on Windows, PurePath would ignore their case and split a name at a backslash.
+    save_path = PurePath(os.path.abspath(os.path.expanduser(path))) if seedbox.type == "local" else PurePosixPath(path)
+    matches = [folder for folder in seedbox.path_map if save_path.is_relative_to(folder)]
+    if not matches:
+        return path
+    folder = min(matches, key=lambda match: len(save_path.relative_to(match).parts))
+    # Joined as text: a path class would make a Windows client's D:/ into D:, which is not the drive's root.
+    return posixpath.join(seedbox.path_map[folder], *save_path.relative_to(folder).parts)
+
+
 def _in_data_directory(folder: str) -> bool:
     """Whether folder is inside a download_directory, the global or a tracker's, and neither is nor holds one."""
     real = os.path.realpath(folder)
@@ -477,7 +491,7 @@ class UploadManager:
                         shell_path = _local_save_path(seedbox, outcome)
                     added = await _add_to_downloader(
                         client,
-                        shell_path,
+                        _client_path(seedbox, shell_path),
                         local_path,
                         seedbox.cross_upload_label
                         if self._cross_upload and seedbox.cross_upload_label is not None
