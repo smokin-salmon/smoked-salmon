@@ -361,7 +361,7 @@ async def ask_torrent_notes(source: str | None = None, album: str = "") -> str |
 
     A vinyl or cassette rip, by its source, is asked for its lineage instead, read from a file of the album folder if
     it has one (see lineage). Nothing is asked with -yyy. An editor closed without saving, or notes of whitespace, are
-    no notes.
+    no notes, except that ask_lineage then asks whether to use the file's text as it is.
     """
     if await interaction.assume_defaults():
         return None

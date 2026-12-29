@@ -184,7 +184,9 @@ def test_the_lineage_the_editor_gives(tmp_path, capsys, file, edited, as_it_is, 
         (tmp_path / "Lineage.txt").write_text(file)
     user = _User(edited, as_it_is)
 
-    assert _asked(user, "Vinyl", tmp_path) == notes
+    given = _asked(user, "Vinyl", tmp_path)
+
+    assert given == notes
     assert user.opened == [file or ""]
     assert ("Lineage.txt" in capsys.readouterr().out) is (file is not None)
     assert "lineage" in user.asked[0][0]
@@ -262,7 +264,9 @@ def test_a_refused_conversion_is_offered_nowhere_and_every_place_gives_the_reaso
     assert [task["name"] for task in made] == ["MP3 320"]
     assert "DUPE RISK" not in capsys.readouterr().out
 
-    assert anyio.run(lambda: choose_conversions(VINYL, TRACKS, options, conversions=("16bit",), **refused)) == []
+    none = anyio.run(lambda: choose_conversions(VINYL, TRACKS, options, conversions=("16bit",), **refused))
+    assert none == []
     assert "16bit: no lineage." in capsys.readouterr().out
-    assert anyio.run(lambda: choose_conversions(VINYL, TRACKS, options, held, ("16bit",), **refused)) == []
+    none = anyio.run(lambda: choose_conversions(VINYL, TRACKS, options, held, ("16bit",), **refused))
+    assert none == []
     assert "16bit: this edition already has it." in capsys.readouterr().out
