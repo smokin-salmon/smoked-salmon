@@ -507,6 +507,8 @@ def test_an_api_answer_salmon_cannot_read_leaves_the_outcome_unknown(monkeypatch
 
     monkeypatch.setattr(FakeApi, "_request", request)
 
-    # The tracker may have stored it before answering so: not a refusal.
-    with pytest.raises(UnknownOutcomeError, match="could not be read"):
+    # The tracker may have stored it before answering so: not a refusal, and the user is told before a second upload.
+    with pytest.raises(
+        UnknownOutcomeError, match="could not be read.*check your uploads on RED before uploading it again"
+    ):
         anyio.run(FakeApi("http://tracker.invalid", api_key="key").api_key_upload, {}, files)
