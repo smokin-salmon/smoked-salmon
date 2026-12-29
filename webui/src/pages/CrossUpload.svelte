@@ -63,7 +63,9 @@
   const result = $derived(job ? (job.result as CrossUploadResult | null) : null)
   const given = $derived(inputs.split(/[\s,]+/).filter(Boolean))
   const liveJobs = $derived(jobStore.jobs.filter((j) => j.kind === 'cross_upload' && !FINISHED.includes(j.status)))
-  const others = $derived(liveJobs.filter((j) => j.id !== job?.id))
+  // An unknown outcome stays listed, after the live ones: it may have reached the tracker, and the user has to look.
+  const unknown = $derived(jobStore.jobs.filter((j) => j.kind === 'cross_upload' && j.status === 'unknown_outcome'))
+  const others = $derived([...liveJobs, ...unknown].filter((j) => j.id !== job?.id))
 
   // Once shown, a job stays: one started elsewhere must not take its place, least of all while its question is being
   // answered. Only a job gone from the list is replaced; one just started here may not be in it yet.
@@ -105,9 +107,10 @@
     formOpen = false
   }
 
-  /** What names an album in the form. */
+  /** What names an album in the form, each field kept apart; empty when none is filled in. */
   function albumFields(): string {
-    return [inputs.trim(), groupId.trim(), path.trim()].join('\n').trim()
+    const fields = [inputs.trim(), groupId.trim(), path.trim()]
+    return fields.some(Boolean) ? JSON.stringify(fields) : ''
   }
 
   function show(id: string) {
@@ -136,8 +139,7 @@
       return
     }
     starting = true
-    // What is typed or picked while the request is on its way is not submitted, and the pick stays.
-    const sending = albumFields()
+    // A job picked with Show while the request is on its way stays shown.
     picked = false
     try {
       const started = await apiPost<Job>('/jobs', {
@@ -153,7 +155,7 @@
         dry_run: dryRun,
         assume_defaults: assumeDefaults,
       })
-      submitted = sending
+      submitted = albumFields()
       if (!picked) {
         jobId = started.id
         showLog = false
@@ -199,101 +201,104 @@
 
 {#if !live || formOpen}
   <div class="card">
-    <label>
-      Torrents
-      <input
-        type="text"
-        class="mono"
-        bind:value={inputs}
-        placeholder="torrent IDs or torrent URLs, separated by spaces"
-      />
-      {#if given.length > options.max_releases}
-        <small class="hint warn">At most {options.max_releases} per job.</small>
-      {:else if showHelp}
-        <small class="hint">
-          Each a {source || 'source'} torrent ID or a torrents.php?torrentid= link, at most {options.max_releases}.
-        </small>
-      {/if}
-      {#if liveJobs.length}
-        <small class="hint">Torrents of one album go in one job: separate jobs may each make a new group for it.</small>
-      {/if}
-    </label>
-
-    <div class="grid">
+    <!-- Nothing can be typed or picked while the start is on its way: it would not be submitted, and be lost. -->
+    <fieldset disabled={starting}>
       <label>
-        From
-        <select bind:value={source}>
-          {#each options.trackers as code (code)}<option value={code}>{code}</option>{/each}
-        </select>
-        {#if showHelp}<small class="hint">The tracker the torrents are on (SOURCE_TRACKER).</small>{/if}
-      </label>
-      <label>
-        To
-        <select bind:value={target}>
-          {#each options.trackers as code (code)}<option value={code}>{code}</option>{/each}
-        </select>
-        {#if showHelp}<small class="hint">The tracker to upload them to (TARGET_TRACKER).</small>{/if}
-      </label>
-      <label>
-        Group ID
-        <input type="text" bind:value={groupId} placeholder="find it, or a new group" />
-        {#if showHelp}
-          <small class="hint">Upload into this {target || 'target'} group: an ID or a torrents.php?id= link (-g).</small>
+        Torrents
+        <input
+          type="text"
+          class="mono"
+          bind:value={inputs}
+          placeholder="torrent IDs or torrent URLs, separated by spaces"
+        />
+        {#if given.length > options.max_releases}
+          <small class="hint warn">At most {options.max_releases} per job.</small>
+        {:else if showHelp}
+          <small class="hint">
+            Each a {source || 'source'} torrent ID or a torrents.php?torrentid= link, at most {options.max_releases}.
+          </small>
+        {/if}
+        {#if liveJobs.length}
+          <small class="hint">Torrents of one album go in one job: separate jobs may each make a new group for it.</small>
         {/if}
       </label>
-    </div>
 
-    <div class="field folder">
-      <span class="label">Album folder (optional)</span>
-      <FolderPicker bind:value={path} bind:usable empty="the folder each torrent names, in download_directory" />
-      {#if showHelp}
-        <small class="hint">
-          Only when the files are not in download_directory under the torrent's folder name (--path). One torrent
-          only.
-        </small>
-      {/if}
-    </div>
+      <div class="grid">
+        <label>
+          From
+          <select bind:value={source}>
+            {#each options.trackers as code (code)}<option value={code}>{code}</option>{/each}
+          </select>
+          {#if showHelp}<small class="hint">The tracker the torrents are on (SOURCE_TRACKER).</small>{/if}
+        </label>
+        <label>
+          To
+          <select bind:value={target}>
+            {#each options.trackers as code (code)}<option value={code}>{code}</option>{/each}
+          </select>
+          {#if showHelp}<small class="hint">The tracker to upload them to (TARGET_TRACKER).</small>{/if}
+        </label>
+        <label>
+          Group ID
+          <input type="text" bind:value={groupId} placeholder="find it, or a new group" />
+          {#if showHelp}
+            <small class="hint">Upload into this {target || 'target'} group: an ID or a torrents.php?id= link (-g).</small>
+          {/if}
+        </label>
+      </div>
 
-    <div class="field conversions">
-      <span class="label">Conversions</span>
-      <div class="opts">
-        {#each options.conversion_kinds as kind (kind)}
-          <label class="check">
-            <input type="checkbox" checked={conversions.includes(kind)} onchange={() => toggleConversion(kind)} />
-            {kind}
-          </label>
-        {/each}
+      <div class="field folder">
+        <span class="label">Album folder (optional)</span>
+        <FolderPicker bind:value={path} bind:usable empty="the folder each torrent names, in download_directory" />
+        {#if showHelp}
+          <small class="hint">
+            Only when the files are not in download_directory under the torrent's folder name (--path). One torrent
+            only.
+          </small>
+        {/if}
+      </div>
+
+      <div class="field conversions">
+        <span class="label">Conversions</span>
+        <div class="opts">
+          {#each options.conversion_kinds as kind (kind)}
+            <label class="check">
+              <input type="checkbox" checked={conversions.includes(kind)} onchange={() => toggleConversion(kind)} />
+              {kind}
+            </label>
+          {/each}
+        </div>
+        {#if showHelp}
+          <small class="hint">
+            Also uploaded, into the same group, each made from the files on disk, as salmon up makes them (--conversions).
+            A kind this FLAC cannot give is skipped, and a format the group already has in this edition is left out.
+          </small>
+        {/if}
+      </div>
+
+      <div class="row wrap chips">
+        <button class="chip toggle" class:on={dryRun} aria-pressed={dryRun} onclick={() => (dryRun = !dryRun)}>
+          dry run
+        </button>
+        <button
+          class="chip toggle"
+          class:on={assumeDefaults}
+          aria-pressed={assumeDefaults}
+          onclick={() => (assumeDefaults = !assumeDefaults)}
+        >
+          -yyy
+        </button>
+        <label class="check help">
+          <input type="checkbox" bind:checked={showHelp} /> Explain the options
+        </label>
       </div>
       {#if showHelp}
-        <small class="hint">
-          Also uploaded, into the same group, each made from the files on disk, as salmon up makes them (--conversions).
-          A kind this FLAC cannot give is skipped, and a format the group already has in this edition is left out.
-        </small>
+        <p class="hint">
+          A dry run sends nothing: each upload's form is printed instead. -yyy answers the yes or no questions with their
+          defaults, as in the terminal; the questions with no default are still asked.
+        </p>
       {/if}
-    </div>
-
-    <div class="row wrap chips">
-      <button class="chip toggle" class:on={dryRun} aria-pressed={dryRun} onclick={() => (dryRun = !dryRun)}>
-        dry run
-      </button>
-      <button
-        class="chip toggle"
-        class:on={assumeDefaults}
-        aria-pressed={assumeDefaults}
-        onclick={() => (assumeDefaults = !assumeDefaults)}
-      >
-        -yyy
-      </button>
-      <label class="check help">
-        <input type="checkbox" bind:checked={showHelp} /> Explain the options
-      </label>
-    </div>
-    {#if showHelp}
-      <p class="hint">
-        A dry run sends nothing: each upload's form is printed instead. -yyy answers the yes or no questions with their
-        defaults, as in the terminal; the questions with no default are still asked.
-      </p>
-    {/if}
+    </fieldset>
 
     <div class="row actions">
       <button
@@ -374,11 +379,18 @@
         </li>
       {/each}
     </ul>
-    <p class="hint more">Finished ones, and every job's log, are on the <a href="#/jobs">Jobs page</a>.</p>
+    <p class="hint more">Every job, with its log, is on the <a href="#/jobs">Jobs page</a>.</p>
   </div>
 {/if}
 
 <style>
+  /* Only there to disable the form at once: it must not show. */
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
