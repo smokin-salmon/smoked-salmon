@@ -136,7 +136,7 @@
       return
     }
     starting = true
-    // What is typed or picked while the request is on its way must not be lost when its answer comes.
+    // What is typed or picked while the request is on its way is not submitted, and the pick stays.
     const sending = albumFields()
     picked = false
     try {
@@ -158,7 +158,7 @@
         jobId = started.id
         showLog = false
       }
-      formOpen = albumFields() !== sending
+      formOpen = false
     } catch (e) {
       error = String(e)
       // Closed meanwhile, the form comes back: the error is read there.
