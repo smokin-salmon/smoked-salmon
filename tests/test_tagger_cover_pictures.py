@@ -1,6 +1,7 @@
 """FLACs whose embedded pictures plus padding are over the 1 MiB limit: stripped, or only listed on opt-out."""
 
 import io
+import os
 import random
 import struct
 from pathlib import Path
@@ -588,3 +589,32 @@ def test_the_cover_comes_from_the_first_file_in_track_order(tmp_path, names) -> 
 
     assert found is not None
     assert found[0] == "png"
+
+
+@pytest.mark.parametrize(
+    ("pictures", "change"),
+    [
+        (((PictureType.COVER_FRONT, FRONT),), lambda release: cover.check_embedded_pictures(str(release))),
+        (
+            ((PictureType.COVER_FRONT, FRONT),),
+            lambda release: cover.remove_embedded_pictures(str(release), ["01.flac"]),
+        ),
+        ((), lambda release: cover.embed_missing_cover(str(release))),
+    ],
+    ids=["strip", "remove", "embed"],
+)
+def test_changing_a_flacs_pictures_leaves_a_hardlinked_source(tmp_path, pictures, change) -> None:
+    source = tmp_path / "source" / "01.flac"
+    _write_flac(source, pictures=pictures)
+    before = source.read_bytes()
+    release = tmp_path / "release"
+    release.mkdir()
+    # As a folder rename with hardlinks on leaves it.
+    os.link(source, release / "01.flac")
+    (release / "cover.jpg").write_bytes(_image("jpeg"))
+
+    change(release)
+
+    assert source.read_bytes() == before
+    assert (release / "01.flac").read_bytes() != before
+    assert (release / "01.flac").read_bytes().endswith(AUDIO)

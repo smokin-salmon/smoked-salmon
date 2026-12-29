@@ -605,11 +605,22 @@ def _remove_mp3_pictures(path: str) -> None:
     _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path, tag.size) :])
 
 
+def _save_flac(audio: FLAC, path: str) -> None:
+    """Save a FLAC with 8 KiB of padding, replacing the file whole.
+
+    A hardlink to it elsewhere keeps the old bytes, and a write that fails leaves it as it was.
+    """
+    with open(path, "rb") as file:
+        data = io.BytesIO(file.read())
+    audio.save(data, padding=get_8kib_padding)
+    _write_whole_file(path, data.getvalue())
+
+
 def _remove_flac_pictures(path: str) -> None:
     """Remove every embedded picture from a FLAC, keeping 8 KiB of padding."""
     audio = FLAC(path)
     audio.clear_pictures()
-    audio.save(padding=get_8kib_padding)
+    _save_flac(audio, path)
 
 
 def _remove_pictures(path: str) -> None:
@@ -792,7 +803,7 @@ def embed_missing_cover(path: str, cover_file: str | None = None) -> list[str]:
         picture.mime, picture.data = prepared
         picture.type = PictureType.COVER_FRONT
         audio.add_picture(picture)
-        audio.save(padding=get_8kib_padding)
+        _save_flac(audio, os.path.join(path, filename))
         embedded.append(filename)
     if embedded and prepared is not None:
         # One line, not one per file: in salmon web, a line per track pushes the checks above off the log's tail.
