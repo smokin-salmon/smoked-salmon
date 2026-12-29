@@ -49,8 +49,10 @@
   let showLog = $state(false)
   // Whether the form is open beside a live job.
   let formOpen = $state(false)
+  // The album fields as last submitted: they stay in the form, and are not something newly typed.
+  let submitted = ''
 
-  // The job started or picked here, else the newest cross-upload: back on the page, the running one is shown again.
+  // The job started or picked here, else the newest cross-upload: back on the page, that is the one shown.
   const job = $derived(
     (jobId ? jobStore.get(jobId) : undefined) ?? jobStore.jobs.find((j) => j.kind === 'cross_upload'),
   )
@@ -101,9 +103,14 @@
     formOpen = false
   }
 
+  /** What names an album in the form. */
+  function albumFields(): string {
+    return [inputs.trim(), groupId.trim(), path.trim()].join('\n').trim()
+  }
+
   function show(id: string) {
-    // A form on screen with something typed in it stays, though the job picked is live.
-    if (!live && (given.length || groupId.trim() || path.trim())) formOpen = true
+    // A form on screen with something typed and not yet submitted stays, though the job picked is live.
+    if (!live && albumFields() && albumFields() !== submitted) formOpen = true
     jobId = id
     showLog = false
     if (!formOpen) error = ''
@@ -140,6 +147,7 @@
         dry_run: dryRun,
         assume_defaults: assumeDefaults,
       })
+      submitted = albumFields()
       jobId = started.id
       showLog = false
       formOpen = false
