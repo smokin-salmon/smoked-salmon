@@ -13,7 +13,9 @@ import anyio
 import asyncclick as click
 import msgspec
 import pytest
+from aiohttp import web
 from aiohttp.test_utils import TestClient
+from aiolimiter import AsyncLimiter
 from helpers.webui_interaction import Browser
 from helpers.webui_jobs import (
     AUTH,
@@ -32,7 +34,9 @@ from test_webui_jobs import (
 )
 
 from salmon import interaction
-from salmon.interaction import Card, FreeText, Mark, Option, Options
+from salmon.interaction import Card, Comparison, ComparisonRow, FreeText, Mark, Option, Options
+from salmon.trackers.ops import OpsApi
+from salmon.uploader.dupe_checker import _confirm_group_id
 from salmon.webui.interaction import Picked, WebInteraction
 from salmon.webui.jobs import JobManager
 
@@ -550,3 +554,112 @@ def test_picked_is_what_the_answer_route_decodes() -> None:
             True,
             None,
         )
+
+
+# --- The group question's comparison (#1307) --------------------------------------------------------------------------
+
+GROUP_READ = {
+    "group": {
+        "id": 5,
+        "name": "Another &amp; Album",
+        "year": 2001,
+        "releaseType": 1,
+        "musicInfo": {"artists": [{"name": "Our Artist"}]},
+    },
+    "torrents": [
+        {
+            "id": 50,
+            "media": "CD",
+            "format": "FLAC",
+            # Not our encoding: the edition is not held, and the default stays yes.
+            "encoding": "24bit Lossless",
+            "fileList": "01.flac{{{1}}}|||02.flac{{{1}}}|||cover.jpg{{{1}}}",
+        }
+    ],
+}
+OUR_RELEASE = {
+    "artists": [("Our Artist", "main")],
+    "title": "Our Album",
+    "year": 2001,
+    "group_year": 2001,
+    "rls_type": "Album",
+    "source": "CD",
+    "format": "FLAC",
+    "encoding": "Lossless",
+}
+# A search row, which the question prints as it is.
+ROW = {
+    "groupId": 5,
+    "artist": "Our Artist",
+    "groupName": "Our Album",
+    "groupYear": 2001,
+    "releaseType": "Album",
+    "torrents": [],
+}
+
+
+def _confirm_in_the_web(results: list[dict], release: dict | None) -> tuple[dict[str, Any], list[str]]:
+    """The question _confirm_group_id asks salmon web about group 5, and the requests its fake tracker got."""
+    browser = Browser([Picked(picks=["n"])])
+    hits: list[str] = []
+
+    async def ajax(request: web.Request) -> web.Response:
+        hits.append(request.query["action"])
+        return web.json_response({"status": "success", "response": GROUP_READ})
+
+    async def run() -> None:
+        app = web.Application()
+        app.router.add_get("/ajax.php", ajax)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        api = OpsApi()
+        api.base_url = f"http://127.0.0.1:{runner.addresses[0][1]}"
+        api._rate_limiter = AsyncLimiter(100, 1)
+        api._authenticated = True
+        try:
+            with interaction.using(WebInteraction(browser)):
+                assert await _confirm_group_id(api, 5, results, release=release) is False
+        finally:
+            await api.close()
+            await runner.cleanup()
+
+    anyio.run(run)
+    (question,) = browser.questions
+    return question, hits
+
+
+@pytest.mark.parametrize(
+    ("results", "requests", "title"),
+    [([], ["torrentgroup"], "Another & Album"), ([ROW], [], "Our Album")],
+    ids=["a group ID", "a search result"],
+)
+def test_the_group_question_carries_the_comparison_and_sends_no_request_for_it(
+    results: list[dict], requests: list[str], title: str
+) -> None:
+    question, hits = _confirm_in_the_web(results, OUR_RELEASE)
+
+    # The requests of the question without a comparison: the group read for a typed ID, nothing for a printed row.
+    assert hits == requests == _confirm_in_the_web(results, None)[1]
+    comparison = question["options"]["comparison"]
+    assert comparison["tracker"] == "OPS"
+    assert comparison["link"].endswith("/torrents.php?id=5")
+    assert json.loads(json.dumps(comparison)) == comparison
+    rows = {row["label"]: row for row in comparison["rows"]}
+    assert (rows["Title"]["ours"], rows["Title"]["theirs"]) == ("Our Album", title)
+    assert rows["Title"]["differs"] is (title != "Our Album")
+    assert [o["key"] for o in question["options"]["items"]] == ["y", "n", "a", "d"]
+    assert question["preselected"] == {"picks": ["y"], "texts": [], "mark": None}
+
+
+def test_a_group_question_without_a_release_has_no_comparison() -> None:
+    question, _hits = _confirm_in_the_web([ROW], None)
+    assert "comparison" not in question["options"]
+
+
+@pytest.mark.parametrize(("link", "sent"), [("https://t.test/g", "https://t.test/g"), ("javascript:alert(1)", None)])
+def test_only_an_http_comparison_link_is_sent(link: str, sent: str | None) -> None:
+    compared = Comparison("RED", (ComparisonRow("Title", "a", "b"),), link=link)
+    options = Options((Option("y", "Yes"),), comparison=compared)
+    _result, browser = _prompt(options, [Picked(picks=["y"])])
+    assert browser.questions[0]["options"]["comparison"]["link"] == sent

@@ -155,14 +155,17 @@ def _sheet_text(sheet: Sheet, answer: list[EditedBlock]) -> tuple[str, str | Non
 
 
 def _shown_options(options: Options) -> dict[str, Any]:
-    """The description as plain JSON (the egress filter walks dicts and lists), without a card link that is not
-    http:// or https://: store data is not trusted."""
+    """The description as plain JSON (the egress filter walks dicts and lists), without a card's or a comparison's
+    link that is not http:// or https://: store data is not trusted."""
     # Through JSON, which makes the tuples lists.
     shown = msgspec.json.decode(msgspec.json.encode(options))
-    for item in shown["items"]:
-        card = item["card"]
-        if card is not None and card["link"] is not None and not _WEB_URL.fullmatch(card["link"]):
-            card["link"] = None
+    comparison = shown.pop("comparison")
+    for linked in (*(item["card"] for item in shown["items"]), comparison):
+        if linked is not None and linked["link"] is not None and not _WEB_URL.fullmatch(linked["link"]):
+            linked["link"] = None
+    # A question with nothing to compare reaches the browser without the key.
+    if comparison is not None:
+        shown["comparison"] = comparison
     return shown
 
 

@@ -142,6 +142,39 @@
 {/snippet}
 
 <div class="typed">
+  {#if options.comparison}
+    {@const comparison = options.comparison}
+    {@const link = webLink(comparison.link)}
+    <div class="comparison">
+      <table class="compare">
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Your release</th>
+            <th scope="col">Group on {comparison.tracker}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each comparison.rows as row (row.label)}
+            <tr class:differs={row.differs}>
+              <th scope="row">{row.label}</th>
+              <td>{row.ours}</td>
+              <td>
+                <span class="theirs">{row.theirs}</span>
+                {#if row.differs}<span class="differs-mark">≠ {row.reason}</span>{/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if link}
+        <a class="link" href={link} target="_blank" rel="noopener noreferrer">
+          Open the group on {comparison.tracker} ↗
+        </a>
+      {/if}
+    </div>
+  {/if}
+
   {#each groups as group, g (g)}
     {@const carded = group.items.filter((o) => o.card)}
     {@const plain = group.items.filter((o) => !o.card)}
@@ -287,6 +320,48 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+  }
+  .comparison {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.3rem 0.5rem 0.6rem;
+  }
+  /* Two classes, to win over app.css's `.card table`, which scrolls a wide table on a phone: both values stay in
+     view here, wrapped. */
+  .comparison .compare {
+    display: table;
+    table-layout: fixed;
+    white-space: normal;
+  }
+  .compare thead td {
+    width: 11rem;
+  }
+  .compare th,
+  .compare td {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .compare tbody tr:last-child > * {
+    border-bottom: none;
+  }
+  .compare tr.differs {
+    background: rgba(232, 196, 104, 0.1);
+  }
+  .differs .theirs,
+  .differs-mark {
+    color: var(--warn);
+  }
+  .differs-mark {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .comparison .link {
+    padding: 0 0.6rem;
   }
   .group {
     font-size: 0.85rem;
@@ -441,6 +516,33 @@
   @media (max-width: 700px) {
     input[type='text'] {
       font-size: 16px;
+    }
+    /* The label above its two values: three columns leave a title too little room. */
+    .comparison .compare,
+    .compare thead,
+    .compare tbody {
+      display: block;
+    }
+    .compare tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+    .compare tbody tr:last-child {
+      border-bottom: none;
+    }
+    .compare th,
+    .compare td {
+      border-bottom: none;
+      padding: 0.3rem 0.4rem;
+    }
+    .compare thead td {
+      display: none;
+    }
+    .compare th[scope='row'] {
+      grid-column: 1 / -1;
+      font-size: 0.78rem;
+      padding-bottom: 0;
     }
   }
 </style>

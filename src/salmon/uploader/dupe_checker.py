@@ -15,9 +15,9 @@ from salmon import cfg, interaction
 from salmon.common import RE_FEAT, make_searchstrs, normalize_accents, re_strip
 from salmon.common.strings import (
     artist_keys,
-    classical_artist_matches,
     comparable,
-    composer_title_forms,
+    group_credit_is_ours,
+    group_title_forms,
     numeric_id,
     split_type_marker,
 )
@@ -715,22 +715,16 @@ def suggest_group(results: list[dict], release: dict[str, Any] | None) -> str:
         return ""
     pairs = list(release.get("artists") or [])
     composers = [name for name, role in pairs if role == "composer"]
-    performers = [name for name, role in pairs if role == "main"]
-    # A type set apart ("Album - EP") is no part of either title; a bare one may be.
-    titles = composer_title_forms(split_type_marker(release.get("title"), bare=False).title, composers)
-    artists = artist_keys(pairs)
+    titles = group_title_forms(release.get("title"), composers)
     year = str(release.get("group_year") or release.get("year") or "").strip()
-    if not titles or not artists or not year:
+    if not titles or not artist_keys(pairs) or not year:
         return ""
     matches = [
         str(number)
         for number, result in enumerate(results, 1)
         if result.get("groupId") is not None
-        and titles & composer_title_forms(split_type_marker(result.get("groupName"), bare=False).title, composers)
-        and (
-            comparable(html.unescape(str(result.get("artist") or ""))) in artists
-            or classical_artist_matches(result.get("artist"), composers, performers)
-        )
+        and titles & group_title_forms(result.get("groupName"), composers)
+        and group_credit_is_ours(result.get("artist"), pairs)
         and str(result.get("groupYear") or "").strip() == year
     ]
     return matches[0] if len(matches) == 1 else ""
@@ -1298,6 +1292,10 @@ async def _confirm_group_id(
     )
     missing = bool(held) and offer_missing
     default = _group_question_default(bool(held), missing, abort=said_no or abort_by_default)
+    # Imported here: group_comparison imports this module.
+    from salmon.uploader.group_comparison import compare_with_group
+
+    comparison = compare_with_group(release, rset, gazelle_site)
     while True:
         answer = (
             await interaction.prompt(
@@ -1321,7 +1319,8 @@ async def _confirm_group_id(
                             if offer_deletion
                             else ()
                         ),
-                    )
+                    ),
+                    comparison=comparison,
                 ),
             )
         ).lower()
