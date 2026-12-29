@@ -7,6 +7,20 @@ dependencies.
 """
 
 from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+# The domains of image hosts that shut down (#449): their images, and those on their subdomains, show nowhere any
+# more. A living host is never listed, and salmon fetches no image to see whether its host still answers.
+RETIRED_HOSTS = ("ptpimg.me",)
+
+
+def retired_host(url: str) -> str | None:
+    """The domain in RETIRED_HOSTS that url's image is on, or None."""
+    try:
+        name = (urlsplit(url).hostname or "").rstrip(".")
+    except ValueError:
+        return None
+    return next((domain for domain in RETIRED_HOSTS if name == domain or name.endswith(f".{domain}")), None)
 
 
 @dataclass(frozen=True)

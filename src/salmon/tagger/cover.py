@@ -5,7 +5,7 @@ import re
 import shutil
 import stat
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Collection, Iterable
 from os.path import join
 from typing import IO, NamedTuple, Protocol, cast
 
@@ -16,6 +16,7 @@ from mutagen import MutagenError, PaddingInfo
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import ID3, PictureType
 from PIL import Image
+from yarl import URL
 
 from salmon import cfg, interaction
 from salmon.common import get_audio_files
@@ -122,7 +123,7 @@ def _is_front_cover_candidate(filename: str) -> bool:
     return not _NOT_A_FRONT_COVER.intersection(words)
 
 
-def find_cover(path: str, *, lone_image: bool = True) -> CoverMatch | None:
+def find_cover(path: str, *, lone_image: bool = True, only: Collection[str] | None = None) -> CoverMatch | None:
     """The image in the folder's root that is its cover; the first of these that matches wins.
 
     1. A named cover: cover.* or folder.* (jpg, jpeg, png, in any case).
@@ -135,8 +136,9 @@ def find_cover(path: str, *, lone_image: bool = True) -> CoverMatch | None:
         path: The album folder.
         lone_image: Whether rule 3 applies. It is a guess: a caller that discards the artwork embedded in the
             files because the folder holds a copy turns it off.
+        only: The only file names in the folder that count; the others are as if not there. None: all of them.
     """
-    images = _root_images(path)
+    images = [name for name in _root_images(path) if only is None or name in only]
     for name in images:
         if _NAMED_COVER.match(name):
             return CoverMatch(join(path, name), "named")
@@ -200,7 +202,7 @@ def extract_embedded_cover(path: str, only: str | None = None) -> str | None:
     # and a lone image is a guess that may not be the front cover.
     if existing := _existing_cover(path, lone_image=False):
         return existing
-    embedded = _find_embedded_front_cover(path, only)
+    embedded = find_embedded_front_cover(path, only)
     if not embedded:
         return None
     extension, data = embedded
@@ -239,7 +241,7 @@ async def download_cover_if_nonexistent(path: str, cover_url: str | None) -> tup
     return None, None
 
 
-def _find_embedded_front_cover(path: str, only: str | None = None) -> tuple[str, bytes] | None:
+def find_embedded_front_cover(path: str, only: str | None = None) -> tuple[str, bytes] | None:
     """Find the first FLAC (by `get_audio_files` order) with an embedded front cover.
 
     Only the first FLAC that has a front cover picture is considered; if that picture cannot be
@@ -288,28 +290,49 @@ def _is_valid_cover(cover_path: str | IO[bytes]) -> bool:
     return mime in ("image/jpeg", "image/png")
 
 
-async def _download_cover(path: str, cover_url: str) -> str | None:
-    """Download cover image from URL.
+class _RefusedRedirect(aiohttp.ClientError):
+    """A redirect the caller refuses, before the request it would make."""
+
+
+def _redirect_check(refuses: Callable[[str], bool]) -> aiohttp.TraceConfig:
+    """Stop a session's request at a redirect whose target `refuses` takes: nothing is sent there."""
+
+    async def check(_session: object, _context: object, params: aiohttp.TraceRequestRedirectParams) -> None:
+        # The headers aiohttp itself follows.
+        location = params.response.headers.get("Location") or params.response.headers.get("URI")
+        if not location:
+            return
+        try:
+            target = str(params.url.join(URL(location)))
+        except ValueError:
+            raise _RefusedRedirect("it redirects to a URL that cannot be read") from None
+        if refuses(target):
+            raise _RefusedRedirect("it redirects to a tracker's site")
+
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(check)
+    return trace
+
+
+async def fetch_cover_image(cover_url: str, *, refuses_redirect: Callable[[str], bool] | None = None) -> bytes | None:
+    """Download a cover image, within the size an image may have, and through salmon web's address guard.
 
     Args:
-        path: Directory to save the cover.
         cover_url: URL to download from.
+        refuses_redirect: Whether a URL it redirects to is one nothing may be sent to, a tracker's: the redirect
+            is then not followed. None follows them all.
 
     Returns:
-        Path to downloaded cover or None on failure.
+        The content of a JPEG or PNG image, or None, having said why.
     """
-    ext = os.path.splitext(cover_url)[1]
-    c = "c" if cfg.upload.formatting.lowercase_cover else "C"
     headers = {"User-Agent": "smoked-salmon-v1"}
-    cover_image_filename = c + "over" + ext
-    cover_path = os.path.join(path, cover_image_filename)
-
     timeout = aiohttp.ClientTimeout(total=30)
     data = bytearray()
+    traces = [] if refuses_redirect is None else [_redirect_check(refuses_redirect)]
     try:
         async with (
             # No proxy service, but salmon web's guard (salmon.ssrf): the URL comes from a store's page.
-            aiohttp.ClientSession(timeout=timeout, **session_kwargs(None)) as session,
+            aiohttp.ClientSession(timeout=timeout, trace_configs=traces, **session_kwargs(None)) as session,
             session.get(cover_url, headers=headers) as response,
         ):
             if response.status >= 400:
@@ -325,15 +348,35 @@ async def _download_cover(path: str, cover_url: str) -> str | None:
     except (aiohttp.ClientError, TimeoutError) as e:
         # By type: an aiohttp error can repeat the URL, and a cover URL can be signed. salmon web's own refusal
         # names only the host.
-        reason = str(e) if isinstance(e, NonPublicAddressError) else type(e).__name__
+        reason = str(e) if isinstance(e, NonPublicAddressError | _RefusedRedirect) else type(e).__name__
         click.secho(f"\nFailed to download cover image (ERROR {reason})", fg="red")
         return None
 
     if not _is_valid_cover(io.BytesIO(data)):
         click.secho("\nFailed to download cover image (ERROR file is not an image [JPEG, PNG])", fg="red")
         return None
+    return bytes(data)
+
+
+async def _download_cover(path: str, cover_url: str) -> str | None:
+    """Download cover image from URL.
+
+    Args:
+        path: Directory to save the cover.
+        cover_url: URL to download from.
+
+    Returns:
+        Path to downloaded cover or None on failure.
+    """
+    ext = os.path.splitext(cover_url)[1]
+    c = "c" if cfg.upload.formatting.lowercase_cover else "C"
+    cover_image_filename = c + "over" + ext
+    cover_path = os.path.join(path, cover_image_filename)
+    data = await fetch_cover_image(cover_url)
+    if data is None:
+        return None
     # Written whole: a download cut off partway would pass for the folder's cover on the next run.
-    _write_whole_file(cover_path, bytes(data))
+    _write_whole_file(cover_path, data)
 
     click.secho(f"Cover image downloaded: {cover_image_filename} ", fg="yellow")
     return cover_path
