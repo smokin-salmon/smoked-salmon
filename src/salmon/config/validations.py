@@ -1,6 +1,6 @@
 import os
 from collections.abc import Iterable, Iterator
-from pathlib import PurePath
+from pathlib import PurePath, PurePosixPath
 from typing import Annotated, Literal, get_args
 
 import msgspec
@@ -349,9 +349,11 @@ class Seedbox(BaseStruct):
             raise ValueError(f"seedbox '{self.name}': path_map has an empty path")
         if self.type == "local":  # As the save path is; an rclone seedbox's paths are the remote's.
             expanded = [(os.path.abspath(_expand_folder(path)), to) for path, to in self.path_map.items()]
+            folders = {PurePath(path) for path, _ in expanded}
         else:
             expanded = list(self.path_map.items())
-        if len({PurePath(path) for path, _ in expanded}) < len(expanded):
+            folders = {PurePosixPath(path) for path, _ in expanded}
+        if len(folders) < len(expanded):
             raise ValueError(f"seedbox '{self.name}': path_map has the same folder twice")
         self.path_map = dict(expanded)
         self.trackers = [t.upper() for t in self.trackers]

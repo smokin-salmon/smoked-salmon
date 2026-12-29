@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
-from pathlib import PurePath
+from pathlib import PurePath, PurePosixPath
 from urllib.parse import unquote
 
 import anyio
@@ -302,12 +302,13 @@ def _local_save_path(seedbox: Seedbox, outcome: _Outcome | None) -> str:
 
 def _client_path(seedbox: Seedbox, path: str) -> str:
     """The save path as the torrent client sees it: under the most specific path_map entry holding it, if any."""
-    # A local seedbox's folders in path_map were made absolute when the config loaded.
-    save_path = PurePath(os.path.abspath(os.path.expanduser(path)) if seedbox.type == "local" else path)
+    # A local seedbox's folders in path_map were made absolute when the config loaded. An rclone one's are the remote's:
+    # on Windows, PurePath would ignore their case and split a name at a backslash.
+    save_path = PurePath(os.path.abspath(os.path.expanduser(path))) if seedbox.type == "local" else PurePosixPath(path)
     matches = [folder for folder in seedbox.path_map if save_path.is_relative_to(folder)]
     if not matches:
         return path
-    folder = max(matches, key=lambda match: len(PurePath(match).parts))
+    folder = min(matches, key=lambda match: len(save_path.relative_to(match).parts))
     # Joined as text: a path class would make a Windows client's D:/ into D:, which is not the drive's root.
     return posixpath.join(seedbox.path_map[folder], *save_path.relative_to(folder).parts)
 

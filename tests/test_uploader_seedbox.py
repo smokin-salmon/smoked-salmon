@@ -2,12 +2,14 @@ import os
 import sys
 import time
 import unicodedata
+from pathlib import PureWindowsPath
 
 import anyio
 import msgspec
 import pytest
 
 from salmon.common.redaction import redact_command, redact_secrets
+from salmon.config import validations
 from salmon.config.validations import Seedbox
 from salmon.uploader import record, seedbox
 from salmon.uploader.torrent_client import DelugeClient, QBittorrentClient, TransmissionClient
@@ -456,6 +458,19 @@ def test_path_map_gives_the_path_the_client_sees(path, expected) -> None:
 @pytest.mark.parametrize(("path", "expected"), [("/data", "D:/"), ("/data/red", "D:/red")])
 def test_path_map_keeps_the_root_of_a_windows_clients_drive(path, expected) -> None:
     assert seedbox._client_path(Seedbox(path_map={"/data": "D:/"}), path) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [("/music/red", "/lower/red"), ("/Music/red", "/upper/red"), ("/MUSIC", "/MUSIC"), ("/music/a\\b", "/lower/a\\b")],
+    ids=["lower case", "upper case", "no entry", "backslash in a name"],
+)
+def test_path_map_reads_a_remotes_paths_the_same_on_windows(monkeypatch, path, expected) -> None:
+    for module in (validations, seedbox):
+        monkeypatch.setattr(module, "PurePath", PureWindowsPath)
+    box = Seedbox(type="rclone", path_map={"/music": "/lower", "/Music": "/upper"})
+
+    assert seedbox._client_path(box, path) == expected
 
 
 @pytest.mark.parametrize("directory", ["./downloads", "~/downloads"])
