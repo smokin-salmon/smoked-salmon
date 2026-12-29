@@ -347,8 +347,8 @@ class Seedbox(BaseStruct):
             raise ValueError(f"seedbox '{self.name}': torrent_client_proxy_auth must be \"user:pass\"")
         if any(not path.strip() for pair in self.path_map.items() for path in pair):
             raise ValueError(f"seedbox '{self.name}': path_map has an empty path")
-        if self.type == "local":  # As download_directory is; an rclone seedbox's paths are the remote's.
-            expanded = [(_expand_folder(path), to) for path, to in self.path_map.items()]
+        if self.type == "local":  # As the save path is; an rclone seedbox's paths are the remote's.
+            expanded = [(os.path.abspath(_expand_folder(path)), to) for path, to in self.path_map.items()]
         else:
             expanded = list(self.path_map.items())
         if len({PurePath(path) for path, _ in expanded}) < len(expanded):

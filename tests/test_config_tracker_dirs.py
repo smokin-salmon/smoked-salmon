@@ -241,18 +241,21 @@ def test_a_seedbox_pinned_to_a_tracker_not_configured_is_accepted(dirs) -> None:
         ({"": "/data"}, "empty path"),
         ({"/mnt/data": " "}, "empty path"),
         ({"/mnt/data": "/data", "/mnt/data/": "/other"}, "same folder twice"),
+        ({"/mnt/data": "/data", "/mnt/x/../data": "/other"}, "same folder twice"),
     ],
-    ids=["empty key", "empty value", "trailing slash"],
+    ids=["empty key", "empty value", "trailing slash", "dot dot"],
 )
 def test_a_path_map_salmon_cannot_apply_is_refused(dirs, path_map, reason) -> None:
     with pytest.raises(msgspec.ValidationError, match=f"seedbox 'nas': path_map has .*{reason}"):
         _load(dirs, seedboxes=[{"name": "nas", "path_map": path_map}])
 
 
-def test_a_tilde_in_path_map_is_expanded_for_a_local_seedbox_only(dirs) -> None:
-    boxes = [{"path_map": {"~/data": "~/x"}}, {"type": "rclone", "path_map": {"~/data": "~/x"}}]
+@pytest.mark.parametrize(("path", "base"), [("~/data", "home"), ("./data", "root")], ids=["tilde", "relative"])
+def test_a_path_map_folder_is_made_absolute_for_a_local_seedbox_only(dirs, monkeypatch, path, base) -> None:
+    monkeypatch.chdir(dirs.root)
+    boxes = [{"path_map": {path: "~/x"}}, {"type": "rclone", "path_map": {path: "~/x"}}]
 
     local, remote = _load(dirs, seedboxes=boxes).seedbox
 
-    assert [(Path(path), to) for path, to in local.path_map.items()] == [(dirs.home / "data", "~/x")]
-    assert remote.path_map == {"~/data": "~/x"}
+    assert [(Path(folder), to) for folder, to in local.path_map.items()] == [(getattr(dirs, base) / "data", "~/x")]
+    assert remote.path_map == {path: "~/x"}
