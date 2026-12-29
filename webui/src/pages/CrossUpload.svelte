@@ -51,6 +51,8 @@
   let showLog = $state(false)
   // Whether the form is open beside a live job.
   let formOpen = $state(false)
+  // Whether Show picked a finished job (an unknown outcome) with the form closed: it stays closed while others run.
+  let keepClosed = $state(false)
   // The album fields as last submitted: they stay in the form, and are not something newly typed.
   let submitted = ''
   // Whether a job was picked with Show since the last start was sent: the pick stays shown.
@@ -68,6 +70,9 @@
   // An unknown outcome stays listed, after the live ones: it may have reached the tracker, and the user has to look.
   const unknown = $derived(jobStore.jobs.filter((j) => j.kind === 'cross_upload' && j.status === 'unknown_outcome'))
   const others = $derived([...liveJobs, ...unknown].filter((j) => j.id !== job?.id))
+  // The form opens and closes beside a live job; with none, it is always there.
+  const closable = $derived(live || (keepClosed && liveJobs.length > 0))
+  const formShown = $derived(!closable || formOpen)
 
   // Once shown, a job stays: one started elsewhere must not take its place, least of all while its question is being
   // answered. Only a job gone from the list is replaced; one just started here may not be in it yet.
@@ -81,6 +86,11 @@
       if (unsubmitted()) formOpen = true
       jobId = job.id
     }
+  })
+
+  // Once nothing runs the form is back, and a job started elsewhere later must not close it again.
+  $effect.pre(() => {
+    if (keepClosed && !liveJobs.length) keepClosed = false
   })
 
   $effect(loadOptions)
@@ -133,7 +143,9 @@
 
   function show(id: string) {
     // A form on screen with something typed and not yet submitted stays, though the job picked is live.
-    if (!live && unsubmitted()) formOpen = true
+    if (formShown && unsubmitted()) formOpen = true
+    const status = jobStore.get(id)?.status
+    keepClosed = !formShown && status !== undefined && FINISHED.includes(status)
     picked = true
     jobId = id
     showLog = false
@@ -174,6 +186,7 @@
         assume_defaults: assumeDefaults,
       })
       submitted = albumFields()
+      keepClosed = picked && !live
       if (!picked) {
         jobId = started.id
         showLog = false
@@ -213,11 +226,12 @@
   A dry run reads from both trackers and sends nothing.
 </p>
 
-{#if live && !formOpen}
-  <button class="btn secondary another" onclick={openForm}>Start another cross-upload</button>
+{#if !formShown}
+  <!-- Not while a start is on its way: opening empties the form, and a refused start gives its values back. -->
+  <button class="btn secondary another" disabled={starting} onclick={openForm}>Start another cross-upload</button>
 {/if}
 
-{#if !live || formOpen}
+{#if formShown}
   <div class="card">
     <!-- Nothing can be typed or picked while the start is on its way: it would not be submitted, and be lost. -->
     <fieldset disabled={starting}>
@@ -326,7 +340,7 @@
       >
         {dryRun ? 'Start the dry run' : 'Start the cross-upload'}
       </button>
-      {#if live}<button class="btn secondary" onclick={closeForm}>Close</button>{/if}
+      {#if closable}<button class="btn secondary" onclick={closeForm}>Close</button>{/if}
     </div>
     {#if loadError}<p class="error">{loadError}</p>{/if}
     {#if error}<p class="error">{error}</p>{/if}
