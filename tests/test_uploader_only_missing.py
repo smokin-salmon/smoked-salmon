@@ -233,13 +233,13 @@ def test_every_offered_conversion_is_decided_and_only_the_default_ones_need_to_b
     group = {"group": {"id": 7, "year": 2020}, "torrents": [WEB_FLAC, WEB_V0]}
     release = {"source": "WEB", "format": "FLAC", "encoding": "Lossless", "year": 2020}
 
-    holdings = holdings_for_turn("RED", group, release, rls_data, track_data, ("320",))
+    holdings = holdings_for_turn(group, release, rls_data, track_data, ("320",))
 
     # V0 is not made by default, but the conversion question may pick it: it is a dupe there.
     assert holdings.held_conversions == {"MP3 V0"}
     assert not holdings.nothing_missing
     with_320 = {**group, "torrents": [WEB_FLAC, WEB_320]}
-    assert holdings_for_turn("RED", with_320, release, rls_data, track_data, ("320",)).nothing_missing
+    assert holdings_for_turn(with_320, release, rls_data, track_data, ("320",)).nothing_missing
 
 
 # What CodeRabbit found on #1185

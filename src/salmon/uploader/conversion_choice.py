@@ -1,5 +1,6 @@
 """Which conversions an upload makes: the options a source allows, the held ones, and the choice."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import asyncclick as click
@@ -197,20 +198,29 @@ def _plan_lines(option: dict[str, Any]) -> list[str]:
     return plan.lines() if plan is not None else []
 
 
-def _card(option: dict[str, Any], held: set[str] | frozenset[str]) -> interaction.Card | None:
+def _with_note(line: str, name: str, notes: Mapping[str, str] | None) -> str:
+    """A line about a held conversion, with what its torrent being flagged means for it, if anything (replacing)."""
+    return f"{line} {notes[name]}" if notes and name in notes else line
+
+
+def _card(
+    option: dict[str, Any], held: set[str] | frozenset[str], notes: Mapping[str, str] | None = None
+) -> interaction.Card | None:
     """The web's card of a conversion option: its plan, a row per reason (its files, then the reason), and the dupe
     risk when the edition holds it."""
     plan = option.get("plan")
     fields = tuple((", ".join(names), reason) for reason, names in plan.groups()) if plan is not None else ()
-    note = "DUPE RISK: this edition already has it" if option["name"] in held else None
+    risk = "DUPE RISK: this edition already has it"
+    if notes and option["name"] in notes:
+        risk = _with_note(f"{risk}.", option["name"], notes)
+    note = risk if option["name"] in held else None
     return interaction.Card(fields=fields, note=note) if fields or note else None
 
 
-def _warn_held_conversions(held: set[str] | frozenset[str]) -> None:
+def _warn_held_conversions(held: set[str] | frozenset[str], notes: Mapping[str, str] | None) -> None:
     for name in sorted(held):
-        click.secho(
-            f"\nDUPE RISK: this edition already has {name}; the site removes exact duplicates.", fg="red", bold=True
-        )
+        risk = f"\nDUPE RISK: this edition already has {name}; the site removes exact duplicates."
+        click.secho(_with_note(risk, name, notes), fg="red", bold=True)
 
 
 async def choose_conversions(
@@ -223,6 +233,7 @@ async def choose_conversions(
     ask_first: bool = True,
     rules: TagRules | None = None,
     no_lossless: str | None = None,
+    held_notes: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Choose the conversions to make after an upload to one tracker, asking only what the run leaves open.
 
@@ -241,6 +252,7 @@ async def choose_conversions(
         ask_first: Whether to ask "check downconversion options?" before the choice.
         rules: The tracker's rules, for the conversions it takes.
         no_lossless: Why the tracker takes no FLAC conversion of this release, if so: `options` then has none.
+        held_notes: What to add to the warning about a held conversion, by its name (uploader.replacing).
     """
     if not _applicable_conversions(options, conversions):
         kinds = cfg.upload.conversions if conversions is None else conversions
@@ -261,7 +273,7 @@ async def choose_conversions(
     # One that is not offered is no dupe risk.
     held = {option["name"] for option in options} & held
     if conversions is not None:
-        _warn_held_conversions(held)
+        _warn_held_conversions(held, held_notes)
         return wanted_conversions(options, held, conversions)
     if (
         ask_first
@@ -273,7 +285,7 @@ async def choose_conversions(
     ):
         return []
     return await prompt_downconversion_choice(
-        rls_data, track_data, held, conversions, rules=rules, no_lossless=no_lossless
+        rls_data, track_data, held, conversions, rules=rules, no_lossless=no_lossless, held_notes=held_notes
     )
 
 
@@ -285,6 +297,7 @@ async def prompt_downconversion_choice(
     *,
     rules: TagRules | None = None,
     no_lossless: str | None = None,
+    held_notes: Mapping[str, str] | None = None,
 ):
     """
     Prompt user to select downconversion formats.
@@ -294,13 +307,14 @@ async def prompt_downconversion_choice(
     `conversions` (None: upload.conversions) names the kinds selected by default and made with -yyy:
     every option is still listed, and any can be picked by number.
     `rules` are the tracker's, for the conversions it takes. `no_lossless` is why it takes no FLAC one, if so.
+    `held_notes` adds to the warning about a held conversion, by its name.
     """
     options = get_downconversion_options(rls_data, track_data, rules=rules, no_lossless=no_lossless)
 
     if not options:
         return []
 
-    _warn_held_conversions(held)
+    _warn_held_conversions(held, held_notes)
     wanted = wanted_conversions(options, held, conversions)
     if await interaction.assume_defaults():
         return wanted
@@ -350,7 +364,7 @@ async def prompt_downconversion_choice(
                             interaction.Option(
                                 str(i),
                                 option["name"],
-                                card=_card(option, held),
+                                card=_card(option, held, held_notes),
                             )
                             for i, option in enumerate(options, 1)
                         ),

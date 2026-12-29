@@ -17,6 +17,7 @@ from salmon.uploader.conversion_choice import (
     _applicable_conversions,
     choose_conversions,
     get_downconversion_options,
+    wanted_conversions,
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
@@ -26,13 +27,15 @@ from salmon.uploader.held_edition import edition_in_group, edition_of_source, in
 from salmon.uploader.lineage import say_without_lineage, without_lineage
 from salmon.uploader.missing_formats import (
     EditionHoldings,
-    _held_conversions,
+    conversion_holdings,
     held_sources,
     holdings_for_turn,
+    say_not_uploading,
     wanted_formats,
 )
 from salmon.uploader.rate_places import at_rate, own_format
 from salmon.uploader.rate_question import confirm_read_in_full, settle_rates
+from salmon.uploader.replacing import Replacements, filed_under, may_be_filed_under
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.same_rip import cites_held_flac
 from salmon.uploader.seedbox import UploadManager
@@ -95,6 +98,8 @@ class TrackerRun:
     failed_trackers: list[str] = field(default_factory=list)
     cover_urls: dict[str, str | None] = field(default_factory=dict)  # Uploaded cover URL per image host
     placed: PlacedFolders = field(default_factory=PlacedFolders)  # What the run placed in the trackers' folders
+    # The flagged torrents its conversions replace, and what is left to report (#1299)
+    replacements: Replacements = field(default_factory=Replacements)
 
 
 class Turn(enum.Enum):
@@ -189,7 +194,6 @@ async def _only_missing(
         # As the answer left it: the FLAC picked may be the one asked about.
         held_source = next((t for t in group["torrents"] if t.get("id") == held_source["id"]), held_source)
     holdings = holdings_for_turn(
-        site,
         group,
         release.metadata,
         release.rls_data,
@@ -198,9 +202,17 @@ async def _only_missing(
         held_source,
         rules=rules,
     )
-    if holdings.nothing_missing:
+    # Asked before anything is said to be held, and decided again once the turn settles the edition.
+    settled = await run.replacements.settle(
+        gazelle_site,
+        holdings,
+        {holding.name for holding in holdings.wanted_conversions},
+        may_be_filed_under(release.metadata, group, held_source),
+    )
+    say_not_uploading(site, settled.left, release.metadata, settled.notes)
+    if settled.left.nothing_missing:
         # Not sure: the lines above say which torrent's sample rate is not known.
-        has = "may already have" if holdings.unsure else "has"
+        has = "may already have" if settled.left.unsure else "has"
         click.secho(f"\n{site} {has} every format of this upload: skipping it.", fg="yellow", bold=True)
         run.failed_trackers.append(site)
         return Turn.NOTHING_MISSING
@@ -272,14 +284,14 @@ async def _upload_conversions(
     run: TrackerRun,
     metadata: dict[str, Any],
     cover_url: str | None,
-    held: set[str],
+    holdings: EditionHoldings | None,
     url: str | None,
 ) -> None:
     """Choose the conversions of one tracker's turn, make them and upload them.
 
     Args:
         metadata: What they are uploaded under (_upload_edition).
-        held: The names of those the edition holds.
+        holdings: What the edition holds of them; None when nothing is known to be held.
         url: The torrent they are made from; None for the uploader's own FLAC, when they cite none (described_source).
     """
     rules = tag_rules(gazelle_site)
@@ -293,6 +305,9 @@ async def _upload_conversions(
     )
     if not conversion_options:
         return  # Nothing to convert (an MP3 upload): nothing to ask
+    wanted = {option["name"] for option in wanted_conversions(conversion_options, conversions=release.conversions)}
+    settled = await run.replacements.settle(gazelle_site, holdings, wanted, filed_under(metadata)) if holdings else None
+    held = settled.left.held_conversions if settled else set()
     refused = say_without_lineage(verdict, site, release.rls_data, release.track_data, held, release.conversions, rules)
     selected_tasks = await choose_conversions(
         release.rls_data,
@@ -303,6 +318,7 @@ async def _upload_conversions(
         ask_first=not release.transcodes_only,
         rules=rules,
         no_lossless=no_lossless,
+        held_notes=settled.notes if settled else None,
     )
     if not selected_tasks:
         if refused:
@@ -340,6 +356,7 @@ async def _upload_conversions(
         max_path_length=release.max_path_length,
         torrent_notes=release.torrent_notes,
         placed=run.placed,
+        replacing=run.replacements.watch(gazelle_site, settled),
     )
     if refused or len(run.uploaded) - before < len(selected_tasks):
         run.failed_trackers.append(site)
@@ -363,7 +380,8 @@ async def upload_to_tracker(
     held source is not uploaded, and its conversions are made from our files and filed as transcodes of the held
     torrent, as --skip-flac-upload does; a held conversion is not made.
     """
-    holdings = None
+    # What the edition holds, None when nothing is known to be held. Read again from the group printed after the upload.
+    holdings: EditionHoldings | None = None
     rules = tag_rules(gazelle_site)
     if only_missing is not None:
         only = await _only_missing(release, gazelle_site, run, only_missing)
@@ -406,8 +424,6 @@ async def upload_to_tracker(
         if isinstance(metadata, Turn):
             run.failed_trackers.append(gazelle_site.site_string)
             return metadata
-        # What the edition holds, as said already; recomputed from the group printed after the upload.
-        held: set[str] = holdings.held_conversions if holdings is not None else set()
         if release.transcodes_only:
             source = "your own FLAC" if release.own_source else release.flac_url
             click.secho(f"\nNot uploading the FLAC: transcoding from {source}", fg="yellow")
@@ -416,10 +432,8 @@ async def upload_to_tracker(
             same_edition = in_edition_of(release.source_flac, metadata)
             # What was decided holds when the conversions go into the held FLAC's edition; filed under ours (the
             # site's fields declined), they are weighed against ours, as --skip-flac-upload weighs them.
-            held = (
-                holdings.held_conversions
-                if holdings is not None and same_edition
-                else _held_conversions(
+            if holdings is None or not same_edition:
+                holdings = conversion_holdings(
                     release.flac_group or {},
                     metadata,
                     release.source_flac,
@@ -429,7 +443,6 @@ async def upload_to_tracker(
                     rules=rules,
                     source_is_ours=not release.own_source,
                 )
-            )
         else:
             group_link = f"{gazelle_site.base_url}/torrents.php?id={group_id}" if group_id else release.source_url
             if (folder := await _placed_album(gazelle_site, release, run)) is None:
@@ -474,7 +487,7 @@ async def upload_to_tracker(
                     _conversions_lost(run, gazelle_site, release)
                 else:
                     # Read from the group just printed: no request of its own.
-                    held = _held_conversions(
+                    holdings = conversion_holdings(
                         group,
                         metadata,
                         {"id": torrent_id},
@@ -507,7 +520,7 @@ async def upload_to_tracker(
 
         # An upload whose group is not known is offered none.
         if group_id:
-            await _upload_conversions(release, gazelle_site, group_id, run, metadata, cover_url, held, url)
+            await _upload_conversions(release, gazelle_site, group_id, run, metadata, cover_url, holdings, url)
     except RequestError as e:
         click.secho(f"\nUpload to {gazelle_site.site_string} failed: {e}", fg="red", bold=True)
         print_certificate_hint(e)

@@ -19,6 +19,7 @@ from salmon.trackers.base import TagRules
 from salmon.uploader.conversion_choice import conversion_kind, downconversion_format
 from salmon.uploader.description import generate_t_description
 from salmon.uploader.description_context import downconversion, transcode
+from salmon.uploader.replacing import Watch, nothing_replaced
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.upload import upload_and_report
 from salmon.uploader.user_scripts import removed_unless_scripted, run_on_conversion
@@ -188,6 +189,7 @@ async def execute_downconversion_tasks(
     torrent_notes: str | None = None,
     placed: PlacedFolders | None = None,
     files: SourceFiles | None = None,
+    replacing: Watch = nothing_replaced,
 ) -> None:
     """Execute the selected downconversion tasks.
 
@@ -219,6 +221,7 @@ async def execute_downconversion_tasks(
         placed: What the run placed in the trackers' directories. None: nothing yet.
         files: A cross-upload's source torrent's files, the only ones of the album a conversion copies: one found on
             disk that holds others, or one this run uploaded for another torrent's, is not uploaded. None: any.
+        replacing: Notes the torrents to report when a conversion goes up in their place (uploader.replacing).
     """
     if uploaded is None:
         uploaded = []
@@ -332,26 +335,28 @@ async def execute_downconversion_tasks(
         if folder is None:
             continue
 
-        torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
-            gazelle_site,
-            folder,
-            group_id,
-            task_metadata,
-            cover_url,
-            task_tracks,
-            task_hybrid,
-            lossy_master,
-            spectral_urls,
-            spectral_ids,
-            lossy_comment,
-            request_id,
-            source_url,
-            seedbox_uploader,
-            source=source,
-            conversion=conversion,
-            override_lossy_comment=override_lossy_comment,
-            torrent_notes=torrent_notes,
-        )
+        with replacing(task["name"], group_id) as went_up:
+            torrent_id, group_id, torrent_path, torrent_content, new_url = await upload_and_report(
+                gazelle_site,
+                folder,
+                group_id,
+                task_metadata,
+                cover_url,
+                task_tracks,
+                task_hybrid,
+                lossy_master,
+                spectral_urls,
+                spectral_ids,
+                lossy_comment,
+                request_id,
+                source_url,
+                seedbox_uploader,
+                source=source,
+                conversion=conversion,
+                override_lossy_comment=override_lossy_comment,
+                torrent_notes=torrent_notes,
+            )
+            went_up(new_url)
         uploaded.append(new_url)
         if files is not None:
             placed.uploaded_for[made] = files.paths

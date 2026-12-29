@@ -64,6 +64,9 @@ class TagRules:
     # What the tracker makes of a FLAC conversion of the uploader's own vinyl or cassette rip whose lineage is not in
     # the description (uploader.lineage, #1300): "discouraged", "refused", or "" when not known.
     own_rip_without_lineage: Literal["", "discouraged", "refused"] = ""
+    # Whether an upload may take the place of a torrent flagged trumpable, without its fault, once that torrent is
+    # reported (uploader.replacing, #1299). False, also when not known: a held format is a duplicate, flagged or not.
+    replaces_trumpable: bool = False
 
 
 def tag_rules(site: Any) -> TagRules:

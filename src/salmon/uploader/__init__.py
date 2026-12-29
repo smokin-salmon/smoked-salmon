@@ -69,6 +69,7 @@ from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.preassumptions import confirm_group_upload, print_preassumptions, validate_skip_flac_source
 from salmon.uploader.rate_places import at_rate, own_format
 from salmon.uploader.rate_question import settle_rates
+from salmon.uploader.replacing import Replacements, reminding
 from salmon.uploader.same_rip import source_flac_to_cite
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import (
@@ -282,7 +283,8 @@ def validate_group_id(ctx, param, value: str | None) -> int | None:
     "--conversions",
     callback=validate_conversions,
     help="Makes these conversions after the FLAC, without asking: a comma-separated list of "
-    f"{', '.join(CONVERSION_KINDS)}, or none, or all. Overrides upload.conversions for this run.",
+    f"{', '.join(CONVERSION_KINDS)}, or none, or all. Overrides upload.conversions for this run. "
+    "Asks only before one that would replace a torrent flagged trumpable.",
 )
 @click.option(
     "--dry-run",
@@ -632,6 +634,8 @@ async def upload(
     # The group's FLAC is most likely seeding from path, so with --skip-flac-upload everything works on a copy.
     # So does a dry run, which changes nothing, and an album in library_dirs: see staged_source.
     with (
+        # First, so that what is left to report is the last thing said (#1299).
+        reminding() as replacements,
         staged_source(path, scratch=flac_group is not None or dryrun.active()) as (staged, rename_into),
         # A scratch copy's run directory, removed when the run ends: where a dry run writes.
         dryrun.writing_into(rename_into),
@@ -684,6 +688,7 @@ async def upload(
             given_cover_url=given_cover_url,
             given_spectral_urls=given_spectral_urls,
             placed=placed,
+            replacements=replacements,
             given_files=given_files,
         )
         # Once the run is done: an abort after the folder rename keeps the source folder, so a re-run can use it.
@@ -793,6 +798,7 @@ async def _upload_staged(  # noqa: C901
     given_cover_url: str | None = None,
     given_spectral_urls: dict[int, list[str]] | None = None,
     placed: PlacedFolders | None = None,
+    replacements: Replacements | None = None,
     given_files: dict[str, int] | None = None,
 ) -> tuple[str, bool, bool, list[str] | None] | None:
     """Run upload() on a folder that is safe to change; see upload() for the arguments.
@@ -809,6 +815,7 @@ async def _upload_staged(  # noqa: C901
         original: The folder the user gave, when path is a copy of it: the folder rename says why it is kept, and
             "delete" deletes only the copy.
         placed: Filled with what the run places in the trackers' directories, for the caller to read.
+        replacements: Filled with the flagged torrents the run replaces, for the caller to say what to report.
         given_files: The audio files of the folder the user gave, as given (see given_files.given_audio_files).
     """
     remove_downloaded_cover_image = scene or cfg.image.remove_auto_downloaded_cover_image
@@ -1081,6 +1088,7 @@ async def _upload_staged(  # noqa: C901
             spectral_ids=spectral_ids,
             failed_trackers=[gazelle_site.site_string] if first_listed else [],
             placed=placed,
+            replacements=replacements or Replacements(),
         )
         finished = False  # The loop ended by itself: no abort, no exception
         aborted = False

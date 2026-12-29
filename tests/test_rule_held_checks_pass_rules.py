@@ -13,7 +13,7 @@ CHECKS = {
     "edition_holdings",
     "held_sources",
     "holdings_for_turn",
-    "_held_conversions",
+    "conversion_holdings",
     "choose_source_flac",
 }
 
