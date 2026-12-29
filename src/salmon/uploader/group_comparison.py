@@ -22,7 +22,6 @@ from salmon.common.strings import (
     join_artists,
     names_no_artist,
     numeric_id,
-    reaches_various_threshold,
 )
 from salmon.interaction import Comparison, ComparisonRow
 from salmon.uploader.dupe_checker import matching_torrents, remaster_text
@@ -97,7 +96,13 @@ def _decide(label: str, ours: str, theirs: str, release: dict[str, Any], their_n
     if label == "Original year":
         if not release.get("group_year"):
             return False, "our original year is not known"
-        return (False, "the same year") if ours == theirs else (True, "Another year")
+        if ours == theirs:
+            return False, "the same year"
+        # Before the review (no release type yet) our original year is the files' tags', which a reissue's give as
+        # their own: only a group that began after them is surely another release.
+        if not release.get("rls_type") and int(theirs) < int(ours):
+            return False, "our files' year may be a reissue's"
+        return True, "Another year"
     if label == "Release type":
         if "unknown" in (comparable(ours), comparable(theirs)):
             return False, "a type is not known"
@@ -110,11 +115,13 @@ def _same_artist(pairs: list, credit: str, their_names: list[str]) -> bool:
     if group_credit_is_ours(credit, pairs):
         return True
     mains = [name for name, role in pairs if role == "main"]
-    # The group read in full lists its artists apart, in an order of its own.
-    if their_names and {comparable(name) for name in their_names} == {comparable(name) for name in mains}:
+    # The group read in full lists its artists apart, and a search row joins two with "&": in an order of its own.
+    listed = their_names or credit.split(" & ")
+    if {comparable(name) for name in listed} == {comparable(name) for name in mains}:
         return True
+    # A search row names three artists or more "Various Artists".
     if names_no_artist(credit):
-        return reaches_various_threshold(mains)
+        return len(set(mains)) > 2
     # With no composer of ours, a classical credit is checked by its performers alone.
     composer_part, classical, _ = credit.partition(" performed by ")
     if classical and not any(role == "composer" for _, role in pairs):

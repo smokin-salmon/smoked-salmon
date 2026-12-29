@@ -214,10 +214,25 @@ def test_the_artists_of_a_group_read_in_full_match_in_any_order() -> None:
     assert marked(ours, full_group(artists=("Bob", "Ann"))) == []
 
 
-def test_various_artists_is_our_credit_when_we_have_that_many() -> None:
-    ours = release(artists=[(name, "main") for name in ("A", "B", "C", "D", "E")])
-    assert marked(ours, search_row(artist="Various Artists")) == []
-    assert marked(release(), search_row(artist="Various Artists")) == ["Artist"]
+@pytest.mark.parametrize(("count", "differs"), [(2, ["Artist"]), (3, []), (5, [])])
+def test_various_artists_is_our_credit_from_three_artists_on(count: int, differs: list[str]) -> None:
+    # A search row names three artists or more "Various Artists", whatever various_artist_threshold says of tags.
+    ours = release(artists=[(name, "main") for name in "ABCDE"[:count]])
+    assert marked(ours, search_row(artist="Various Artists")) == differs
+
+
+def test_two_artists_of_a_search_row_match_in_any_order() -> None:
+    ours = release(artists=[("Ann", "main"), ("Bob", "main")])
+    assert marked(ours, search_row(artist="Bob &amp; Ann")) == []
+    assert marked(ours, search_row(artist="Bob & Cid")) == ["Artist"]
+
+
+@pytest.mark.parametrize(("theirs", "differs"), [(1975, []), (2017, ["Original year"])])
+def test_before_the_review_only_a_group_later_than_our_files_is_another_year(theirs: int, differs: list[str]) -> None:
+    # Before the review our original year is the tags' year, which a reissue's files give as their own; the release
+    # type is only known after it.
+    ours = release(group_year="2015", year="2015", rls_type=None, edition_title=None)
+    assert marked(ours, search_row(groupYear=theirs, torrents=[])) == differs
 
 
 CLASSICAL = "Joseph Haydn performed by Example Quartet under Example Conductor"
