@@ -320,6 +320,9 @@ async def _upload_conversions(
         no_lossless=no_lossless,
         held_notes=settled.notes if settled else None,
     )
+    # Said yes to with `m`, before the edition was settled, and not made after all: as one refused.
+    if settled and settled.withdrawn - {task["name"] for task in selected_tasks}:
+        refused = True
     if not selected_tasks:
         if refused:
             run.failed_trackers.append(site)

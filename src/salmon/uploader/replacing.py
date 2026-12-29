@@ -6,7 +6,6 @@ report it, or theirs is deleted as a dupe: salmon sends no report, and says what
 and again as the last thing of the run.
 """
 
-import asyncio
 import html
 from collections.abc import Callable, Iterator, Set
 from contextlib import AbstractContextManager, contextmanager
@@ -22,6 +21,7 @@ from salmon.trackers.base import TagRules, tag_rules
 from salmon.uploader.dupe_checker import describe_torrent, shown_size
 from salmon.uploader.held_edition import held_editions, in_edition_of, site_edition
 from salmon.uploader.missing_formats import EditionHoldings, Holding
+from salmon.uploader.rate_places import read_place
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -126,6 +126,8 @@ class Settled:
 
     holdings: EditionHoldings
     replaced: frozenset[str] = frozenset()
+    # Those the user said yes to, and that can't be replaced after all: the edition was settled since.
+    withdrawn: frozenset[str] = frozenset()
     # What the lines about a held conversion add when its torrent is flagged, by the conversion's name.
     notes: dict[str, str]
     # The flagged torrents each held conversion would stand in for, by its name.
@@ -212,14 +214,19 @@ class Replacements:
         """
         rules = tag_rules(gazelle_site)
         assumed = await interaction.assume_defaults()
-        replaced, notes, flagged = set(), {}, {}
+        replaced, withdrawn, notes, flagged = set(), set(), {}, {}
         for holding in holdings.conversions:
             verdict = can_replace(holding, rules, filed_in)
             if verdict.flagged:
                 flagged[holding.name] = verdict.flagged
             if verdict.said:
                 notes[holding.name] = verdict.reason
-            if not verdict.replaceable or holding.name not in wanted:
+            agreed = any(self._answer(gazelle_site, torrent) for torrent in holding.torrents)
+            if agreed and not verdict.replaceable:
+                withdrawn.add(holding.name)
+            # One agreed to is not held any more, also when the tracker turns out to take no such conversion of ours
+            # (uploader.lineage): that is then the reason given.
+            if not verdict.replaceable or (holding.name not in wanted and not agreed):
                 continue
             if assumed:
                 notes[holding.name] = (
@@ -230,7 +237,17 @@ class Replacements:
                 replaced.add(holding.name)
             else:
                 notes[holding.name] = "The torrent there is flagged trumpable, and you chose not to replace it."
-        return Settled(holdings=holdings, replaced=frozenset(replaced), notes=notes, flagged=flagged)
+        return Settled(
+            holdings=holdings,
+            replaced=frozenset(replaced),
+            withdrawn=frozenset(withdrawn),
+            notes=notes,
+            flagged=flagged,
+        )
+
+    def _answer(self, gazelle_site: "BaseGazelleApi", torrent: dict[str, Any]) -> bool | None:
+        """What the user said to replacing this torrent; None when it was not asked."""
+        return self._answers.get((gazelle_site.site_code, str(torrent.get("id"))))
 
     async def _ask(self, gazelle_site: "BaseGazelleApi", name: str, torrent: dict[str, Any]) -> bool:
         key = (gazelle_site.site_code, str(torrent["id"]))
@@ -275,30 +292,24 @@ class Replacements:
         @contextmanager
         def uploading(name: str, group_id: int | None) -> Iterator[Callable[[str], None]]:
             torrents = settled.flagged.get(name, ()) if settled is not None else ()
-            unsure = settled is not None and any(h.name == name and h.unsure for h in settled.holdings.conversions)
 
             def note(new: str | None) -> None:
                 for torrent in torrents:
-                    self._note(gazelle_site, name, torrent, group_id, new, unsure=unsure)
+                    self._note(gazelle_site, name, torrent, group_id, new)
 
             try:
                 yield note
-            except (UnknownOutcomeError, click.Abort, KeyboardInterrupt, asyncio.CancelledError):
-                # Stopped in the middle of it: the torrent may be up.
-                note(None)
+            except BaseException as error:
+                # The tracker did not take it when it says so. Anything else (a stop, a bug) may come after the POST,
+                # as prepare_and_upload counts it: that only costs a person a look.
+                if isinstance(error, UnknownOutcomeError) or not isinstance(error, RequestError):
+                    note(None)
                 raise
 
         return uploading
 
     def _note(
-        self,
-        gazelle_site: "BaseGazelleApi",
-        name: str,
-        torrent: dict[str, Any],
-        group_id: int | None,
-        new: str | None,
-        *,
-        unsure: bool,
+        self, gazelle_site: "BaseGazelleApi", name: str, torrent: dict[str, Any], group_id: int | None, new: str | None
     ) -> None:
         fault = self._faults.get((gazelle_site.site_code, str(torrent["id"]))) or flag_reason(torrent)
         reminder = _Reminder(
@@ -309,7 +320,10 @@ class Replacements:
             fault=fault,
             new=new,
             group=f"{gazelle_site.base_url}/torrents.php?id={group_id}",
-            unsure=unsure,
+            # Of this torrent alone: another one holding the format may say its rate.
+            unsure=tag_rules(gazelle_site).splits_24bit_by_rate
+            and torrent.get("encoding") == "24bit Lossless"
+            and read_place(torrent).place is None,
         )
         self._reminders.append(reminder)
         reminder.say()

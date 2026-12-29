@@ -21,8 +21,10 @@ from salmon.trackers.base import BaseGazelleApi, TagRules
 from salmon.trackers.dic import DICApi
 from salmon.trackers.ops import OpsApi
 from salmon.trackers.red import RedApi
+from salmon.uploader.description import ask_torrent_notes
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.rate_places import UploadFormat
+from salmon.uploader.record import recording
 from salmon.uploader.replacing import can_replace, filed_under, flag_reason, may_be_filed_under
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
@@ -185,6 +187,74 @@ def test_one_the_run_does_not_make_by_default_can_be_picked_and_is_then_reminded
     assert _reads(run) == 0
 
 
+def _picking(monkeypatch, tmp_path: Path, *held: dict[str, Any]):
+    """Transcodes only into an edition with these 24-bit FLACs, our 24/96 picked by number: it is first on the list, as
+    SOURCE is on the list of the FLACs that may be the source."""
+    monkeypatch.setattr("salmon.uploader.cfg.upload.conversions", ["320"])
+    answering(monkeypatch, ASKS, False)
+    args = ("--skip-flac-upload", "-g", str(GROUP_ID))
+    return _run(monkeypatch, tmp_path, Flagging({"RED": [SOURCE, *held]}), *args, input="1\n1\n" + "\n" * 20)
+
+
+def test_a_flagged_flac_of_unknown_rate_is_reminded_of_with_that_said(monkeypatch, tmp_path) -> None:
+    at_96, unknown = flac24(21, "[24-96]", trumpable=True), flac24(22, trumpable=True)
+    output = _output(_picking(monkeypatch, tmp_path, at_96, unknown))
+
+    end = output[output.index("Done uploading") :]
+    first, second = end.split("Report the torrent your 24bit 96.0 kHz replaces on RED")[1:]
+    assert "torrentid=21\n" in first
+    assert "sample rate is not known" not in first
+    assert "torrentid=22\n" in second
+    assert "Its sample rate is not known: report it only if it is the same format as yours." in second
+
+
+# A yes given with `m` that the rest of the turn takes back
+
+
+def test_a_yes_the_lineage_rule_refuses_says_so_and_leaves_the_run_incomplete(monkeypatch, tmp_path) -> None:
+    asked = answering(monkeypatch, ASKS, True)
+    source = flac24(11, "[24-192]", media="Vinyl")
+    flagged = {**FLAGGED, "media": "Vinyl", "trumpable_reasons": ["Bad tags"]}
+    tracker = Flagging({"OPS": [source, flagged]})
+    with recording() as record:
+        run = _run(
+            monkeypatch,
+            tmp_path,
+            tracker,
+            *ONLY_16,
+            site="OPS",
+            media="Vinyl",
+            input="1\n" + "\n" * 20,
+            ask_torrent_notes=ask_torrent_notes,
+        )
+
+    output = _output(run)
+    assert len(asked) == 1
+    assert _uploads(run.tracker, "OPS") == []
+    assert "the lineage of your Vinyl rip is not given" in output
+    assert "this edition already has it" not in output
+    assert not record.complete
+
+
+def test_a_yes_the_edition_takes_back_leaves_the_run_incomplete(monkeypatch, tmp_path) -> None:
+    answers = {ASKS: True, "Use RED's edition fields?": False}
+    asked: list[str] = []
+
+    async def confirm(_self: Any, text: str, *, default: bool | None = False, **_kwargs: Any) -> bool:
+        asked.extend(question for question in answers if question in text)
+        return next((answer for question, answer in answers.items() if question in text), bool(default))
+
+    monkeypatch.setattr("salmon.interaction.TerminalInteraction.confirm", confirm)
+    held = [{**torrent, "remasterCatalogueNumber": "CAT-1"} for torrent in (SOURCE, HELD_24_96, FLAGGED, *MP3S)]
+    with recording() as record:
+        run = _run(monkeypatch, tmp_path, Flagging({"RED": held}, ["Bad tags"]), input="1\n" + "\n" * 20)
+
+    assert asked == list(answers)
+    assert _uploads(run.tracker, "RED") == []
+    assert "it is filed under another edition than yours would be" in _output(run)
+    assert not record.complete
+
+
 # RED's reason
 
 
@@ -248,9 +318,11 @@ def test_a_replacement_that_did_not_go_up_is_not_reminded_of(monkeypatch, tmp_pa
     assert "Report page: " not in _output(run)
 
 
-def test_an_upload_of_unknown_outcome_is_to_be_checked_before_the_report(monkeypatch, tmp_path) -> None:
+# An error that is not the tracker's refusal may come after the tracker stored the torrent.
+@pytest.mark.parametrize("error", [UnknownOutcomeError("the answer was lost"), KeyError("status")], ids=repr)
+def test_an_upload_of_unknown_outcome_is_to_be_checked_before_the_report(monkeypatch, tmp_path, error) -> None:
     answering(monkeypatch, ASKS, True)
-    _failing_upload(monkeypatch, UnknownOutcomeError("the answer was lost"))
+    _failing_upload(monkeypatch, error)
     run = _transcodes_only(monkeypatch, tmp_path, Flagging({"RED": [SOURCE, FLAGGED]}, ["Bad tags"]))
 
     output = _output(run)
