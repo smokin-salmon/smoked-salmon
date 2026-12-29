@@ -44,6 +44,8 @@
   let showHelp = $state(false)
 
   let error = $state('')
+  // Kept apart from `error`, which opening or closing the form clears: without the trackers nothing can start.
+  let loadError = $state('')
   let starting = $state(false)
   let jobId = $state<string | null>(null)
   let showLog = $state(false)
@@ -69,24 +71,33 @@
 
   // Once shown, a job stays: one started elsewhere must not take its place, least of all while its question is being
   // answered. Only a job gone from the list is replaced; one just started here may not be in it yet.
+  // Before the page is drawn: a form being typed in stays as it is, focus included, when the first job comes from
+  // elsewhere.
   let seenId: string | null = null
-  $effect(() => {
+  $effect.pre(() => {
     if (!job) return
     if (job.id === jobId) seenId = jobId
-    else if (jobId === null || jobId === seenId) jobId = job.id
+    else if (jobId === null || jobId === seenId) {
+      if (unsubmitted()) formOpen = true
+      jobId = job.id
+    }
   })
 
-  $effect(() => {
+  $effect(loadOptions)
+
+  function loadOptions() {
     apiGet<Options>('/cross-upload/options')
       .then((answer) => {
         options = answer
+        loadError = ''
         if (!source && answer.trackers.length) source = answer.trackers[0]
         if (!target && answer.trackers.length > 1) target = answer.trackers[1]
       })
       .catch((e) => {
-        error = `Could not load the trackers: ${e}`
+        // Not when openForm asked again meanwhile and got them.
+        if (!options.trackers.length) loadError = `Could not load the trackers: ${e}`
       })
-  })
+  }
 
   function toggleConversion(kind: string) {
     conversions = options.conversion_kinds.filter((k) => (k === kind) !== conversions.includes(k))
@@ -100,6 +111,7 @@
     usable = false
     error = ''
     formOpen = true
+    if (!options.trackers.length) loadOptions()
   }
 
   function closeForm() {
@@ -113,9 +125,15 @@
     return fields.some(Boolean) ? JSON.stringify(fields) : ''
   }
 
+  /** Whether the form names an album not yet submitted. */
+  function unsubmitted(): boolean {
+    const fields = albumFields()
+    return fields !== '' && fields !== submitted
+  }
+
   function show(id: string) {
     // A form on screen with something typed and not yet submitted stays, though the job picked is live.
-    if (!live && albumFields() && albumFields() !== submitted) formOpen = true
+    if (!live && unsubmitted()) formOpen = true
     picked = true
     jobId = id
     showLog = false
@@ -310,6 +328,7 @@
       </button>
       {#if live}<button class="btn secondary" onclick={closeForm}>Close</button>{/if}
     </div>
+    {#if loadError}<p class="error">{loadError}</p>{/if}
     {#if error}<p class="error">{error}</p>{/if}
   </div>
 {/if}
