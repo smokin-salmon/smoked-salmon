@@ -302,7 +302,8 @@ def _local_save_path(seedbox: Seedbox, outcome: _Outcome | None) -> str:
 
 def _client_path(seedbox: Seedbox, path: str) -> str:
     """The save path as the torrent client sees it: under the most specific path_map entry holding it, if any."""
-    save_path = PurePath(path)
+    # A local seedbox's folders in path_map were made absolute when the config loaded.
+    save_path = PurePath(os.path.abspath(os.path.expanduser(path)) if seedbox.type == "local" else path)
     matches = [folder for folder in seedbox.path_map if save_path.is_relative_to(folder)]
     if not matches:
         return path

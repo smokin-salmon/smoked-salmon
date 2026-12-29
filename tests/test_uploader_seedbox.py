@@ -453,6 +453,14 @@ def test_path_map_gives_the_path_the_client_sees(path, expected) -> None:
     assert seedbox._client_path(box, path) == expected
 
 
+@pytest.mark.parametrize("directory", ["./downloads", "~/downloads"])
+def test_path_map_finds_a_local_directory_written_as_its_entry_is(directory) -> None:
+    box = Seedbox(directory=directory, path_map={directory: "/data"})
+
+    assert seedbox._client_path(box, directory) == "/data"
+    assert seedbox._client_path(box, "./other") == "./other"
+
+
 def test_path_map_changes_only_the_save_path_and_after_the_override(monkeypatch, tmp_path) -> None:
     clients, rclone_calls = _run_upload(
         monkeypatch,
