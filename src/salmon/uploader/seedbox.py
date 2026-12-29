@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
-from pathlib import PurePath, PurePosixPath
+from pathlib import PurePath
 from urllib.parse import unquote
 
 import anyio
@@ -308,7 +308,8 @@ def _client_path(seedbox: Seedbox, path: str) -> str:
     if not matches:
         return path
     folder = max(matches, key=lambda match: len(PurePath(match).parts))
-    return str(PurePosixPath(seedbox.path_map[folder], *save_path.relative_to(folder).parts))
+    # Joined as text: a path class would make a Windows client's D:/ into D:, which is not the drive's root.
+    return posixpath.join(seedbox.path_map[folder], *save_path.relative_to(folder).parts)
 
 
 def _in_data_directory(folder: str) -> bool:

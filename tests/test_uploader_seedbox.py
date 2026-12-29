@@ -440,7 +440,7 @@ def test_successful_rclone_copy_still_seeds(monkeypatch, tmp_path) -> None:
     ("path", "expected"),
     [
         ("/mnt/data/uploads/red", "/data/uploads/red"),
-        ("/mnt/data", "/data"),
+        ("/mnt/data", "/data/"),
         ("/mnt/data/torrents/uploads", "/torrents/uploads"),
         ("/mnt/database/red", "/mnt/database/red"),
         ("/srv/music/", "/srv/music/"),
@@ -451,6 +451,11 @@ def test_path_map_gives_the_path_the_client_sees(path, expected) -> None:
     box = Seedbox(path_map={"/mnt/data/": "/data/", "/mnt/data/torrents": "/torrents"})
 
     assert seedbox._client_path(box, path) == expected
+
+
+@pytest.mark.parametrize(("path", "expected"), [("/data", "D:/"), ("/data/red", "D:/red")])
+def test_path_map_keeps_the_root_of_a_windows_clients_drive(path, expected) -> None:
+    assert seedbox._client_path(Seedbox(path_map={"/data": "D:/"}), path) == expected
 
 
 @pytest.mark.parametrize("directory", ["./downloads", "~/downloads"])
