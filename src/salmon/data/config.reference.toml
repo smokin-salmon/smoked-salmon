@@ -250,9 +250,15 @@
 # Save path given to the torrent client. For "rclone", also the folder the release is copied to on the
 # remote (--sftp-path-override in extra_args changes the path given to the client). For "local", leave
 # empty to use the tracker's download_directory, else the global one. A "local" seedbox that sets it can't serve
-# trackers whose download_directory differs: salmon refuses that config. Leave it empty, or use one seedbox per
-# tracker, with trackers set (as when the client sees the folders under other paths, in Docker).
+# trackers whose download_directory differs: salmon refuses that config. Leave it empty (with path_map if the
+# client sees the folders under other paths), or use one seedbox per tracker, with trackers set.
 # directory = ""
+# For a client that sees the folders under other paths, as in Docker: a folder as salmon has it, and the same
+# folder as the client sees it. Only changes the save path given to the client, last, after directory and
+# --sftp-path-override. Whole folder names match, the most specific entry wins, and a path in no entry is
+# given as it is.
+# Example: path_map = { "/mnt/data" = "/data" } turns /mnt/data/uploads/red into /data/uploads/red.
+# path_map = {}
 # label = "smoked-salmon" # Label to apply to torrents in download client
 # Label for the torrents salmon cross-upload queues on this seedbox. Unset: label. salmon up keeps label.
 # cross_upload_label = "cross-upload"

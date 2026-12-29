@@ -143,7 +143,13 @@ def test_one_local_directory_for_different_folders_is_refused_without_a_secret(d
 
     message = str(refused.value)
     assert shown in message
-    for expected in (f"RED ({dirs.root / 'red'})", f"OPS ({dirs.downloads})", "Remove its directory", "trackers"):
+    for expected in (
+        f"RED ({dirs.root / 'red'})",
+        f"OPS ({dirs.downloads})",
+        "Remove its directory",
+        "path_map",
+        "trackers",
+    ):
         assert expected in message
     assert "clientsecret" not in message and "urlsecret" not in message
 
@@ -224,3 +230,29 @@ def test_a_seedbox_pinned_to_a_tracker_not_configured_is_accepted(dirs) -> None:
     }
 
     assert msgspec.convert(raw, type=Cfg).seedbox
+
+
+# --- path_map (#1324) ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("path_map", "reason"),
+    [
+        ({"": "/data"}, "empty path"),
+        ({"/mnt/data": " "}, "empty path"),
+        ({"/mnt/data": "/data", "/mnt/data/": "/other"}, "same folder twice"),
+    ],
+    ids=["empty key", "empty value", "trailing slash"],
+)
+def test_a_path_map_salmon_cannot_apply_is_refused(dirs, path_map, reason) -> None:
+    with pytest.raises(msgspec.ValidationError, match=f"seedbox 'nas': path_map has .*{reason}"):
+        _load(dirs, seedboxes=[{"name": "nas", "path_map": path_map}])
+
+
+def test_a_tilde_in_path_map_is_expanded_for_a_local_seedbox_only(dirs) -> None:
+    boxes = [{"path_map": {"~/data": "~/x"}}, {"type": "rclone", "path_map": {"~/data": "~/x"}}]
+
+    local, remote = _load(dirs, seedboxes=boxes).seedbox
+
+    assert [(Path(path), to) for path, to in local.path_map.items()] == [(dirs.home / "data", "~/x")]
+    assert remote.path_map == {"~/data": "~/x"}

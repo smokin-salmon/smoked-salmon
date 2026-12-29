@@ -268,12 +268,14 @@ def _run_upload(
     tmp_path,
     seedboxes: list[Seedbox],
     rclone_exit_codes: dict[str, int] | None = None,
+    download_directory: str | None = None,
 ) -> tuple[dict[str, _RecordingClient], list[list[str]]]:
     """Queue one release on the given seedboxes and run the upload with a fake client and rclone.
 
     Args:
         rclone_exit_codes: Maps a seedbox URL to the exit code its rclone call should return.
             Seedboxes not listed succeed (exit code 0).
+        download_directory: The global one for this run; the test config's when not given.
 
     Returns:
         The torrent clients salmon logged in to, by URL, and the rclone commands it ran.
@@ -296,6 +298,8 @@ def _run_upload(
     )
     monkeypatch.setattr(seedbox, "_run_rclone", fake_run_rclone)
     monkeypatch.setattr(seedbox.click, "secho", lambda *args, **kwargs: None)
+    if download_directory:
+        monkeypatch.setattr(seedbox.cfg.directory, "download_directory", download_directory)
 
     release = tmp_path / "Artist - Album (2020) [WEB FLAC]"
     release.mkdir()
@@ -430,6 +434,46 @@ def test_successful_rclone_copy_still_seeds(monkeypatch, tmp_path) -> None:
 
     assert len(rclone_calls) == 1
     assert clients["qbittorrent+http://box:8080"].save_paths == ["/files"]
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/mnt/data/uploads/red", "/data/uploads/red"),
+        ("/mnt/data", "/data"),
+        ("/mnt/data/torrents/uploads", "/torrents/uploads"),
+        ("/mnt/database/red", "/mnt/database/red"),
+        ("/srv/music/", "/srv/music/"),
+    ],
+    ids=["inside", "the folder itself", "most specific", "whole names only", "no entry"],
+)
+def test_path_map_gives_the_path_the_client_sees(path, expected) -> None:
+    box = Seedbox(path_map={"/mnt/data/": "/data/", "/mnt/data/torrents": "/torrents"})
+
+    assert seedbox._client_path(box, path) == expected
+
+
+def test_path_map_changes_only_the_save_path_and_after_the_override(monkeypatch, tmp_path) -> None:
+    clients, rclone_calls = _run_upload(
+        monkeypatch,
+        tmp_path,
+        [
+            Seedbox(type="local", torrent_client="local", path_map={str(tmp_path): "/data"}),
+            Seedbox(
+                type="rclone",
+                url="box",
+                directory="/files",
+                extra_args=["--sftp-path-override", "@/volume3"],
+                torrent_client="remote",
+                path_map={"/volume3": "/data", "/files": "/wrong"},
+            ),
+        ],
+        download_directory=str(tmp_path / "red"),
+    )
+
+    assert clients["local"].save_paths == ["/data/red"]
+    assert clients["remote"].save_paths == ["/data/files"]
+    assert [call[3] for call in rclone_calls] == ["box:/files/Artist - Album (2020) [WEB FLAC]"]
 
 
 def test_failed_copy_only_skips_seeding_its_own_folder(monkeypatch, tmp_path) -> None:
