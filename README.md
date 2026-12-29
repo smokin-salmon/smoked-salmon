@@ -573,7 +573,8 @@ The pages:
   file, keeping its comments, then runs the connection check. Jobs started after a save use it, with no restart. The
   page shows whether each is set, never the value. Opened over plain HTTP from another machine, it warns that a
   save sends the cookie unencrypted and asks again before saving. Any other change to the config still needs a restart.
-* **Cross-upload** – `salmon cross-upload`, from torrent IDs or URLs.
+* **Cross-upload** – `salmon cross-upload`, from torrent IDs or URLs. While one runs you can start another, and the
+  page lists the others that are still going.
 * **Jobs** – every job with its live log, the questions it waits on, and a cancel button.
 
 <p align="center">

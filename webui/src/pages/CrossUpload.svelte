@@ -47,8 +47,10 @@
   let starting = $state(false)
   let jobId = $state<string | null>(null)
   let showLog = $state(false)
+  // Whether the form is open beside a live job.
+  let formOpen = $state(false)
 
-  // The job started here, else the newest cross-upload: back on the page, the running one is shown again.
+  // The job started or picked here, else the newest cross-upload: back on the page, the running one is shown again.
   const job = $derived(
     (jobId ? jobStore.get(jobId) : undefined) ?? jobStore.jobs.find((j) => j.kind === 'cross_upload'),
   )
@@ -56,6 +58,17 @@
   // Also for a job that stopped part way: what it uploaded before is up.
   const result = $derived(job ? (job.result as CrossUploadResult | null) : null)
   const given = $derived(inputs.split(/[\s,]+/).filter(Boolean))
+  const liveJobs = $derived(jobStore.jobs.filter((j) => j.kind === 'cross_upload' && !FINISHED.includes(j.status)))
+  const others = $derived(liveJobs.filter((j) => j.id !== job?.id))
+
+  // Once shown, a job stays: one started elsewhere must not take its place, least of all while its question is being
+  // answered. Only a job gone from the list is replaced; one just started here may not be in it yet.
+  let seenId: string | null = null
+  $effect(() => {
+    if (!job) return
+    if (job.id === jobId) seenId = jobId
+    else if (jobId === null || jobId === seenId) jobId = job.id
+  })
 
   $effect(() => {
     apiGet<Options>('/cross-upload/options')
@@ -71,6 +84,29 @@
 
   function toggleConversion(kind: string) {
     conversions = options.conversion_kinds.filter((k) => (k === kind) !== conversions.includes(k))
+  }
+
+  /** Empties what names an album: a group ID left from the one before would send this one into the wrong group. */
+  function openForm() {
+    inputs = ''
+    groupId = ''
+    path = ''
+    usable = false
+    error = ''
+    formOpen = true
+  }
+
+  function closeForm() {
+    error = ''
+    formOpen = false
+  }
+
+  function show(id: string) {
+    // A form on screen with something typed in it stays, though the job picked is live.
+    if (!live && (given.length || groupId.trim() || path.trim())) formOpen = true
+    jobId = id
+    showLog = false
+    if (!formOpen) error = ''
   }
 
   /** A group ID, or the ID in a torrents.php?id= link; null for none, undefined when it is neither. */
@@ -106,6 +142,7 @@
       })
       jobId = started.id
       showLog = false
+      formOpen = false
     } catch (e) {
       error = String(e)
     } finally {
@@ -138,7 +175,11 @@
   A dry run reads from both trackers and sends nothing.
 </p>
 
-{#if !live}
+{#if live && !formOpen}
+  <button class="btn secondary another" onclick={openForm}>Start another cross-upload</button>
+{/if}
+
+{#if !live || formOpen}
   <div class="card">
     <label>
       Torrents
@@ -154,6 +195,9 @@
         <small class="hint">
           Each a {source || 'source'} torrent ID or a torrents.php?torrentid= link, at most {options.max_releases}.
         </small>
+      {/if}
+      {#if liveJobs.length}
+        <small class="hint">Torrents of one album go in one job: separate jobs may each make a new group for it.</small>
       {/if}
     </label>
 
@@ -241,56 +285,78 @@
       >
         {dryRun ? 'Start the dry run' : 'Start the cross-upload'}
       </button>
+      {#if live}<button class="btn secondary" onclick={closeForm}>Close</button>{/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
   </div>
 {/if}
 
 {#if job}
-  <div class="card">
-    <div class="row head">
-      <h2 class="grow">{job.title}</h2>
-      {#if live}
-        <button class="btn small secondary" onclick={cancel}>Cancel</button>
-      {:else}
-        <button class="btn small secondary" onclick={toggleLog}>{showLog ? 'Hide log' : 'Log'}</button>
+  <!-- Keyed: nothing typed, picked or opened for one job carries over to the next one shown. -->
+  {#key job.id}
+    <div class="card">
+      <div class="row head">
+        <h2 class="grow">{job.title}</h2>
+        {#if live}
+          <button class="btn small secondary" onclick={cancel}>Cancel</button>
+        {:else}
+          <button class="btn small secondary" onclick={toggleLog}>{showLog ? 'Hide log' : 'Log'}</button>
+        {/if}
+      </div>
+      <JobStatus {job} />
+
+      {#if result}
+        {#if result.uploads.length}
+          {#if job.status !== 'done'}<p class="muted">Uploaded before it stopped:</p>{/if}
+          {#if result.seedbox_failed}
+            <p><span class="chip warn">A seedbox step failed (a copy, a client add, or the client could not be set up): a torrent may be seeded nowhere. See the log.</span></p>
+            {#if result.seedbox_failures?.length}
+              <ul class="uploads">
+                {#each result.seedbox_failures as failure}
+                  <li class="muted mono">{failure.step} on {failure.seedbox}: {failure.item}</li>
+                {/each}
+              </ul>
+            {/if}
+          {/if}
+          <ul class="uploads">
+            {#each result.uploads as each (each.url)}
+              <li>
+                <span class="chip ok">{each.tracker}</span>
+                <span class="mono">{each.format}</span>
+                <a href={each.url} target="_blank" rel="noreferrer">{each.url}</a>
+              </li>
+            {/each}
+          </ul>
+        {:else if job.status === 'done' && job.dry_run}
+          <p class="muted">Dry run: nothing was sent. The forms it would have sent are in the log.</p>
+        {:else if job.status === 'done'}
+          <p class="muted">Nothing was uploaded.</p>
+        {/if}
+      {/if}
+
+      <QuestionPanel {job} />
+      {#if showLog || live}
+        <JobActivity {job} logTail={showLog ? 0 : 40} />
       {/if}
     </div>
-    <JobStatus {job} />
+  {/key}
+{/if}
 
-    {#if result}
-      {#if result.uploads.length}
-        {#if job.status !== 'done'}<p class="muted">Uploaded before it stopped:</p>{/if}
-        {#if result.seedbox_failed}
-          <p><span class="chip warn">A seedbox step failed (a copy, a client add, or the client could not be set up): a torrent may be seeded nowhere. See the log.</span></p>
-          {#if result.seedbox_failures?.length}
-            <ul class="uploads">
-              {#each result.seedbox_failures as failure}
-                <li class="muted mono">{failure.step} on {failure.seedbox}: {failure.item}</li>
-              {/each}
-            </ul>
-          {/if}
-        {/if}
-        <ul class="uploads">
-          {#each result.uploads as each (each.url)}
-            <li>
-              <span class="chip ok">{each.tracker}</span>
-              <span class="mono">{each.format}</span>
-              <a href={each.url} target="_blank" rel="noreferrer">{each.url}</a>
-            </li>
-          {/each}
-        </ul>
-      {:else if job.status === 'done' && job.dry_run}
-        <p class="muted">Dry run: nothing was sent. The forms it would have sent are in the log.</p>
-      {:else if job.status === 'done'}
-        <p class="muted">Nothing was uploaded.</p>
-      {/if}
-    {/if}
-
-    <QuestionPanel {job} />
-    {#if showLog || live}
-      <JobActivity {job} logTail={showLog ? 0 : 40} />
-    {/if}
+{#if others.length}
+  <div class="card">
+    <h2>Other cross-uploads</h2>
+    <ul class="others">
+      {#each others as other (other.id)}
+        <li>
+          <div class="grow">
+            <div class="title">{other.title}</div>
+            <JobStatus job={other} />
+          </div>
+          <button class="btn small secondary" onclick={() => show(other.id)}>Show</button>
+        </li>
+      {/each}
+    </ul>
+    <p class="hint more">Finished ones, and every job's log, are on the <a href="#/jobs">Jobs page</a>.</p>
   </div>
 {/if}
 
@@ -362,6 +428,32 @@
   }
   .actions {
     margin-top: 0.9rem;
+  }
+  .another {
+    margin-bottom: 0.8rem;
+  }
+  .others {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .others li {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+  }
+  .others .title {
+    overflow-wrap: anywhere;
+    margin-bottom: 0.25rem;
+  }
+  .others .grow {
+    min-width: 0;
+  }
+  .hint.more {
+    margin-top: 0.8rem;
   }
   .error {
     color: var(--err);

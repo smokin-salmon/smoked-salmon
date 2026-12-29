@@ -43,7 +43,7 @@ from helpers.cross_upload import (
 )
 from helpers.trackers_account import _most_within
 from helpers.uploader_fakes import stub_uploader
-from helpers.webui_jobs import AUTH, _finished, _log, _until, _with_app
+from helpers.webui_jobs import AUTH, _answer, _finished, _log, _question, _until, _with_app
 from helpers.webui_upload import PARAMS as UP_PARAMS
 from helpers.webui_upload import _drive
 from tenacity import wait_none
@@ -641,6 +641,32 @@ def _two_releases(root: Path) -> tuple[Path, Path, Prepare]:
         source.group_page = page + page.replace(str(TORRENT_ID), str(TORRENT_ID + 1))
 
     return first, second, prepare
+
+
+def test_two_cross_uploads_on_two_albums_are_live_at_once_and_an_answer_moves_its_own_job_only(
+    monkeypatch: pytest.MonkeyPatch,
+    dirs: SimpleNamespace,  # noqa: F811
+) -> None:
+    _first, _second, prepare = _two_releases(dirs.downloads)
+    world = cross_upload_world(monkeypatch, dirs)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        first = await _start(client, [str(TORRENT_ID)])
+        second = await _start(client, [str(TORRENT_ID + 1)])
+        # Each waits on its own plan: the page lists one job's question while it shows the other.
+        waiting = await _question(manager, second)
+        assert (await _question(manager, first))["id"] != waiting["id"]
+        assert [manager.jobs[job_id].status for job_id in (first, second)] == ["waiting", "waiting"]
+        await _answer(client, manager, first, True)
+        assert (await _question(manager, first))["kind"] == "prompt"
+        assert manager.jobs[second].question == waiting
+        assert manager.jobs[second].status == "waiting"
+        for job_id in (first, second):
+            job, _asked = await _drive(client, manager, job_id)
+            assert job.status == "done", (job.error, _log(job))
+
+    _web(world, test, prepare)
+    assert len(_target_uploads(world.trackers["RED"])) == 2
 
 
 def test_assume_defaults_of_one_job_does_not_answer_anothers_questions(
