@@ -4,8 +4,10 @@ The runs go against the local fake tracker of helpers.uploader_dry_run and a fak
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import asyncclick as click
 import pytest
 from aiohttp import web
@@ -25,7 +27,7 @@ from salmon.uploader.description import ask_torrent_notes
 from salmon.uploader.missing_formats import edition_holdings
 from salmon.uploader.rate_places import UploadFormat
 from salmon.uploader.record import recording
-from salmon.uploader.replacing import can_replace, filed_under, flag_reason, may_be_filed_under
+from salmon.uploader.replacing import Replacements, can_replace, filed_under, flag_reason, may_be_filed_under
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
 
@@ -290,6 +292,31 @@ def test_nothing_flagged_sends_no_request_for_a_reason(monkeypatch, tmp_path) ->
     assert _uploads(run.tracker, "RED") == []
     assert "flagged trumpable" not in _output(run)
     assert _reads(run) == 0
+
+
+def test_a_run_reads_at_most_four_reasons_on_a_tracker(monkeypatch) -> None:
+    asked = answering(monkeypatch, ASKS, False)
+    read: list[int] = []
+
+    async def api_call(action: str, params: dict[str, Any]) -> dict[str, Any]:
+        read.append(params["id"])
+        return {"torrent": {"trumpable_reasons": ["Bad tags"]}}
+
+    def site(code: str) -> Any:
+        return SimpleNamespace(site_code=code, site_string=code, base_url="", TAG_RULES=RED, api_call=api_call)
+
+    async def settle_each(replacements: Replacements) -> None:
+        # A group that changes during the run: another torrent holds the format each time it is read.
+        for code, ids in (("RED", range(30, 36)), ("OPS", range(40, 41))):
+            for torrent_id in ids:
+                group = {"group": {}, "torrents": [{**FLAGGED, "id": torrent_id}]}
+                holdings = edition_holdings(group, RELEASE, {"16bit": TO_16}, rules=RED)
+                await replacements.settle(site(code), holdings, {"16bit"}, filed_under(RELEASE))
+
+    anyio.run(settle_each, Replacements())
+
+    assert read == [30, 31, 32, 33, 40]
+    assert len(asked) == 7
 
 
 # What is left to report, however the run ends

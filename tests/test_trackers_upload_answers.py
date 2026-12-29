@@ -7,6 +7,7 @@ cannot read must not report the upload failed: it would go unseeded, and be uplo
 Each test runs a local fake tracker and counts the requests it gets.
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -495,3 +496,17 @@ def test_an_id_in_a_query_is_a_number_above_0(value: str, expected: int | None) 
 
 def test_an_id_in_a_query_refuses_another_scripts_digit_as_before() -> None:
     assert _query_id({"torrentid": ["٣"]}, "torrentid") is None
+
+
+@pytest.mark.parametrize("answer", [None, ["success"]], ids=["null", "list"])
+def test_an_api_answer_salmon_cannot_read_leaves_the_outcome_unknown(monkeypatch, tmp_path, answer) -> None:
+    files, _infohash = _upload_files(tmp_path)
+
+    async def request(*_args, **_kwargs) -> base.HttpResponse:
+        return base.HttpResponse(text=json.dumps(answer), url="", status=200)
+
+    monkeypatch.setattr(FakeApi, "_request", request)
+
+    # The tracker may have stored it before answering so: not a refusal.
+    with pytest.raises(UnknownOutcomeError, match="could not be read"):
+        anyio.run(FakeApi("http://tracker.invalid", api_key="key").api_key_upload, {}, files)

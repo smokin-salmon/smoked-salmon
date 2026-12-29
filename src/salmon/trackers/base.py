@@ -1313,7 +1313,9 @@ class BaseGazelleApi:
                 torrent_id = answer["torrentId"]
                 group_id = answer.get("groupId")
         except TypeError as err:
-            raise RequestError(f"API upload failed, response: {self._redact(str(resp))}") from err
+            # Not an answer salmon knows. A refusal says so in its status: here, the tracker may have stored the
+            # torrent before it answered.
+            raise UnknownOutcomeError(f"its answer could not be read: {self._excerpt(str(resp))}") from err
         if not torrent_id:
             # A success naming no torrent: found by its infohash, never taken as torrent 0.
             return await self._find_lost_upload(files, UnknownOutcomeError("its answer named no torrent"))

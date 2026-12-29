@@ -417,7 +417,7 @@ salmon can't check it. **You then have to report the old torrent yourself, or yo
 no report: once yours is up, and again at the end of the run, it prints the report page, both links and a line to paste.
 It asks for each conversion the run makes by default, with `m` and after a FLAC upload too, and also with
 `--conversions`, which otherwise asks nothing. One it doesn't make by default can still be picked by number. `-yyy`
-never replaces a torrent. On RED, each question costs one request, for the reason: at most 4 per upload.
+never replaces a torrent. On RED, each question costs one request, for the reason: at most 4 per run.
 
 For a Vinyl or Cassette source, whatever you upload, salmon asks for the rip's lineage (turntable or deck, cartridge,
 preamp, converter, software) instead of notes. The editor opens on the text of the album's lineage file: the one

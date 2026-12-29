@@ -7,6 +7,7 @@ and again as the last thing of the run.
 """
 
 import html
+from collections import Counter
 from collections.abc import Callable, Iterator, Set
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
@@ -16,6 +17,7 @@ import asyncclick as click
 
 from salmon import dryrun, interaction
 from salmon.common.strings import clean_name, has_visible_chars
+from salmon.config.validations import CONVERSION_KINDS
 from salmon.errors import RequestError, UnknownOutcomeError
 from salmon.trackers.base import TagRules, tag_rules
 from salmon.uploader.dupe_checker import describe_torrent, shown_size
@@ -28,6 +30,8 @@ if TYPE_CHECKING:
 
 # A reason is a few words: a longer text is cut.
 _LONGEST_FAULT = 300
+# The requests a run sends a tracker for reasons, whatever its group turns into meanwhile: one per conversion offered.
+_MOST_READS = len(CONVERSION_KINDS)
 
 FiledIn = Callable[[dict[str, Any]], bool]
 
@@ -200,6 +204,7 @@ class Replacements:
         # By site code and torrent id. A torrent is asked about once a run: `m` asks before the edition is settled.
         self._answers: dict[tuple[str, str], bool] = {}
         self._faults: dict[tuple[str, str], str] = {}
+        self._reads: Counter[str] = Counter()  # By site code
         self._reminders: list[_Reminder] = []
 
     async def settle(
@@ -274,9 +279,10 @@ class Replacements:
 
     async def _read_fault(self, gazelle_site: "BaseGazelleApi", torrent: dict[str, Any]) -> str:
         """The torrent's fault, "" when it is not known. One request where the group's answer has no reasons (RED's),
-        only for a torrent about to be asked about: at most one per conversion."""
+        only for a torrent about to be asked about, and at most _MOST_READS on a tracker."""
         key = (gazelle_site.site_code, str(torrent["id"]))
-        if "trumpable_reasons" not in torrent:
+        if "trumpable_reasons" not in torrent and self._reads[gazelle_site.site_code] < _MOST_READS:
+            self._reads[gazelle_site.site_code] += 1
             try:
                 answer = await gazelle_site.api_call("torrent", params={"id": torrent["id"]})
             except RequestError as error:
