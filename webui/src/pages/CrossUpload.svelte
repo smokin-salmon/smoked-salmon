@@ -133,6 +133,8 @@
       return
     }
     starting = true
+    // Read before the request: what is typed while it is on its way is not submitted.
+    const sending = albumFields()
     try {
       const started = await apiPost<Job>('/jobs', {
         kind: 'cross_upload',
@@ -147,7 +149,7 @@
         dry_run: dryRun,
         assume_defaults: assumeDefaults,
       })
-      submitted = albumFields()
+      submitted = sending
       jobId = started.id
       showLog = false
       formOpen = false
