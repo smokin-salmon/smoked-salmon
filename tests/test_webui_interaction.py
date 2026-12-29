@@ -619,7 +619,8 @@ def _confirm_in_the_web(results: list[dict], release: dict | None) -> tuple[dict
         api._authenticated = True
         try:
             with interaction.using(WebInteraction(browser)):
-                assert await _confirm_group_id(api, 5, results, release=release) is False
+                confirmed = await _confirm_group_id(api, 5, results, release=release)
+            assert confirmed is False
         finally:
             await api.close()
             await runner.cleanup()
@@ -638,9 +639,10 @@ def test_the_group_question_carries_the_comparison_and_sends_no_request_for_it(
     results: list[dict], requests: list[str], title: str
 ) -> None:
     question, hits = _confirm_in_the_web(results, OUR_RELEASE)
+    _without, hits_without = _confirm_in_the_web(results, None)
 
     # The requests of the question without a comparison: the group read for a typed ID, nothing for a printed row.
-    assert hits == requests == _confirm_in_the_web(results, None)[1]
+    assert hits == hits_without == requests
     comparison = question["options"]["comparison"]
     assert comparison["tracker"] == "OPS"
     assert comparison["link"].endswith("/torrents.php?id=5")

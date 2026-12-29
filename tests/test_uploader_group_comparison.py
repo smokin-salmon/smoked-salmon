@@ -235,6 +235,24 @@ def test_before_the_review_only_a_group_later_than_our_files_is_another_year(the
     assert marked(ours, search_row(groupYear=theirs, torrents=[])) == differs
 
 
+def test_two_artists_match_in_any_order_when_one_name_holds_an_ampersand() -> None:
+    ours = release(artists=[("Simon & Garfunkel", "main"), ("Bob Dylan", "main")])
+    assert marked(ours, search_row(artist="Bob Dylan &amp; Simon &amp; Garfunkel")) == []
+
+
+@pytest.mark.parametrize(
+    ("ours", "theirs", "differs"),
+    [
+        (["!!!"], "!!!", []),
+        (["!!!"], "†††", ["Artist"]),
+        (["!!!", "???"], "??? &amp; !!!", []),
+        (["!!!", "???"], "††† &amp; ***", ["Artist"]),
+    ],
+)
+def test_artists_of_signs_alone_are_told_apart(ours: list[str], theirs: str, differs: list[str]) -> None:
+    assert marked(release(artists=[(name, "main") for name in ours]), search_row(artist=theirs)) == differs
+
+
 CLASSICAL = "Joseph Haydn performed by Example Quartet under Example Conductor"
 
 
