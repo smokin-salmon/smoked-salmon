@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, apiGet, apiPost } from '../lib/api'
   import { checksOf, problems } from '../lib/connectionCheck'
+  import FilesAtOnce from '../lib/FilesAtOnce.svelte'
   import { FINISHED, jobStore, type Job } from '../lib/jobs.svelte'
   import { sentInClear } from '../lib/transport'
 
@@ -105,8 +106,8 @@
 
 <h1>Settings</h1>
 <p class="lead">
-  Your trackers' session cookies and API keys. A save writes them to your config file and applies to every job started
-  after it, with no restart.
+  Your trackers' session cookies and API keys, and how many files a job works on at once. A save writes to your config
+  file and applies to every job started after it, with no restart.
 </p>
 
 {#if loadError}
@@ -128,13 +129,13 @@
     <p class="small">Config file: <span class="mono">{answer.path}</span></p>
     {#if !answer.writable}
       <p class="small warning">
-        salmon cannot write this file. Edit it by hand: new jobs read the session cookie and API key from it when they
-        start, so no restart is needed for those.
+        salmon cannot write this file. Edit it by hand: new jobs read the settings on this page from it when they start,
+        so no restart is needed for those.
       </p>
     {/if}
     {#if answer.error}<p class="err-text small">{answer.error}</p>{/if}
     <p class="muted small">
-      Only the session cookie and API key apply without a restart, to jobs started from now on. Any other change to the
+      Only the settings on this page apply without a restart, to jobs started from now on. Any other change to the
       config file, adding or removing a tracker included, needs salmon web to restart.
     </p>
   </div>
@@ -211,6 +212,7 @@
       {/if}
     </div>
   {/each}
+  <FilesAtOnce />
 {/if}
 
 <style>

@@ -1,6 +1,8 @@
 import os
 import stat
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -168,6 +170,25 @@ async def compress(filepath: str) -> CompressResult:
     return CompressResult(filepath, True)
 
 
+_files_at_once: ContextVar[int | None] = ContextVar("files_at_once", default=None)
+
+
+@contextmanager
+def using_files_at_once(count: int) -> Iterator[None]:
+    """Work on `count` files at once in the block and the tasks it starts: what a salmon web job read as it started."""
+    token = _files_at_once.set(count)
+    try:
+        yield
+    finally:
+        _files_at_once.reset(token)
+
+
+def files_at_once() -> int:
+    """The files a step works on at once: the job's number when one is set, else the config's as loaded."""
+    count = _files_at_once.get()
+    return cfg.upload.simultaneous_threads if count is None else count
+
+
 async def process_files[T](
     files: list[str],
     process_func: Callable[[str, int], Awaitable[T]],
@@ -182,7 +203,7 @@ async def process_files[T](
         audio: For a conversion, what it makes and the length of each file: its bar then shows its speed.
     """
     results: list[T | None] = [None] * len(files)
-    at_once = cfg.upload.simultaneous_threads
+    at_once = files_at_once()
     limiter = anyio.CapacityLimiter(at_once)
 
     async def process_all(started: Callable[[int], None], ended: Callable[[int], None]) -> None:

@@ -25,7 +25,7 @@ import threading
 import time
 import traceback
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -36,8 +36,9 @@ import asyncclick as click
 import msgspec
 
 from salmon import cfg, dryrun, interaction, prepared, ssrf
+from salmon.common.files import using_files_at_once
 from salmon.common.progress import Report, reporting
-from salmon.config.edit import Credentials
+from salmon.config.edit import ConfigEditError, JobConfig
 from salmon.errors import LoginError, UnknownOutcomeError
 from salmon.prepared import Prepared
 from salmon.trackers import credentials
@@ -58,8 +59,8 @@ UNKNOWN_OUTCOME = "The request may have reached the tracker: check the site befo
 # Added to the error of a job a tracker logged out: sent to its login page, or its API key refused.
 LOGIN_HINT = "Update the tracker's session cookie or API key on the Settings page."
 
-# What a job's tracker credentials are read from when it starts: config.toml, as it is then (ADR 0008).
-CredentialsSource = Callable[[], Mapping[str, Credentials]]
+# What a job takes from the config when it starts: config.toml, as it is then (ADR 0008).
+ConfigSource = Callable[[], JobConfig]
 # Finished jobs kept, oldest dropped first; jobs waiting their turn at most.
 MAX_FINISHED_JOBS = 100
 MAX_QUEUED_JOBS = 100
@@ -374,11 +375,11 @@ class _JobAsker:
 class JobManager:
     """The jobs of one salmon web server. Its methods run on the server's loop."""
 
-    def __init__(self, max_jobs: int, redactor: Redactor, credentials_source: CredentialsSource) -> None:
+    def __init__(self, max_jobs: int, redactor: Redactor, config_source: ConfigSource) -> None:
         self.max_jobs = max_jobs
         self.jobs: dict[str, Job] = {}
         self._redactor = redactor
-        self._credentials_source = credentials_source
+        self._config_source = config_source
         self._queue: list[Job] = []
         self._running: set[Job] = set()
         self._subscribers: set[_Subscriber] = set()
@@ -610,8 +611,18 @@ class JobManager:
             job._prepare_loop = asyncio.get_running_loop()
             job._prepare_task = asyncio.current_task()
         assert job.kind.prepare is not None and job.prepared is not None
+        try:
+            at_once = self._config_source().files_at_once
+        except ConfigEditError:
+            # The job says what is wrong with the file, once it starts.
+            at_once = cfg.upload.simultaneous_threads
         # No one reads what it prints; it sends nothing, and asks nothing.
-        with output.to(lambda _text, _err: None), dryrun.mode(job.dry_run), ssrf.public_only():
+        with (
+            output.to(lambda _text, _err: None),
+            using_files_at_once(at_once),
+            dryrun.mode(job.dry_run),
+            ssrf.public_only(),
+        ):
             try:
                 await job.kind.prepare(job.params, job.prepared)
             except asyncio.CancelledError:
@@ -683,10 +694,11 @@ class JobManager:
         asker = _JobAsker(self, job, lines)
         try:
             # Read now, before anything is sent: a save reaches the jobs that start after it, never a running one.
-            snapshot = self._credentials_source()
-            self._redactor.add(credentials.secrets_of(snapshot))
+            snapshot = self._config_source()
+            self._redactor.add(credentials.secrets_of(snapshot.credentials))
             with (
-                credentials.using(snapshot),
+                credentials.using(snapshot.credentials),
+                using_files_at_once(snapshot.files_at_once),
                 output.to(lines.write),
                 reporting(lambda report: self._call(self._report, job, report, time.monotonic())),
                 interaction.using(WebInteraction(asker)),

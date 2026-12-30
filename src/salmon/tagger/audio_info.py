@@ -77,7 +77,7 @@ def check_hybrid(tags):
 async def recompress_path(path: str, files: list[str] | None = None) -> None:
     """Recompress flacs in the directory to the configured compression level.
 
-    Files are re-encoded in parallel, capped by `cfg.upload.simultaneous_threads`.
+    Files are re-encoded in parallel, as many at once as files_at_once() says.
     A file that fails to re-encode keeps its original content untouched.
 
     Args:

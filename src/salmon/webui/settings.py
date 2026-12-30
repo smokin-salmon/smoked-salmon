@@ -1,4 +1,5 @@
-"""salmon web's Settings page: each tracker's session cookie and API key, in config.toml (#1034, ADR 0008).
+"""salmon web's Settings page: each tracker's session cookie and API key (#1034), and the number of files processed
+at once (#1310), in config.toml (ADR 0008).
 
 The GET says whether each is set and, for a long one, its last characters: never a stored value. The POST changes
 them in the file (``salmon.config.edit``) for the trackers salmon web started with. Neither sends anything to a
@@ -7,6 +8,7 @@ starts, so a save reaches the jobs started after it.
 """
 
 import asyncio
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,7 +22,9 @@ from salmon.config.edit import (
     Credentials,
     CredentialsUpdate,
     read_credentials,
+    read_files_at_once,
     update_credentials,
+    update_files_at_once,
     writable,
 )
 from salmon.trackers.credentials import secrets_of
@@ -39,6 +43,7 @@ MAX_VALUE_LENGTH = 4096
 class _Settings:
     config_path: Path
     redactor: Redactor
+    max_jobs: int
 
 
 SETTINGS = web.AppKey("settings", _Settings)
@@ -125,8 +130,60 @@ async def save(request: web.Request) -> web.Response:
     return web.json_response(settings.redactor.value(await asyncio.to_thread(_answer, settings)))
 
 
-def add_routes(app: web.Application, *, config_path: Path, redactor: Redactor) -> None:
+class _FilesAtOnce(msgspec.Struct, forbid_unknown_fields=True):
+    files_at_once: int
+
+
+def _highest(present: int) -> int:
+    """The most files at once the page takes: the machine's CPUs, or the present number, set by hand above them."""
+    return max(os.process_cpu_count() or 1, present)
+
+
+def _processing_answer(settings: _Settings) -> dict[str, Any]:
+    path = settings.config_path
+    present, error = None, None
+    try:
+        present = read_files_at_once(path)
+    except ConfigEditError as e:
+        error = e.format_message()
+    return {
+        "files_at_once": present,
+        "highest": _highest(present or 1),
+        "max_jobs": settings.max_jobs,
+        "writable": writable(path),
+        "error": error,
+    }
+
+
+async def processing(request: web.Request) -> web.Response:
+    settings = request.app[SETTINGS]
+    return web.json_response(settings.redactor.value(await asyncio.to_thread(_processing_answer, settings)))
+
+
+def _save_files_at_once(path: Path, count: int) -> None:
+    highest = _highest(read_files_at_once(path))
+    if not 1 <= count <= highest:
+        raise ConfigEditError(f"The number of files processed at once is from 1 to {highest}.")
+    update_files_at_once(path, count)
+
+
+async def save_processing(request: web.Request) -> web.Response:
+    settings = request.app[SETTINGS]
+    try:
+        update = msgspec.json.decode(await request.read(), type=_FilesAtOnce)
+    except msgspec.MsgspecError:
+        return _error(400, 'Send {"files_at_once": 4}, a whole number.')
+    try:
+        await asyncio.to_thread(_save_files_at_once, settings.config_path, update.files_at_once)
+    except ConfigEditError as e:
+        return _error(422, settings.redactor.text(e.format_message()))
+    return await processing(request)
+
+
+def add_routes(app: web.Application, *, config_path: Path, redactor: Redactor, max_jobs: int) -> None:
     """Serve the Settings page's routes, editing the config at ``config_path``."""
-    app[SETTINGS] = _Settings(config_path, redactor)
+    app[SETTINGS] = _Settings(config_path, redactor, max_jobs)
     app.router.add_get("/api/settings/trackers", trackers)
     app.router.add_post("/api/settings/trackers/{code}", save)
+    app.router.add_get("/api/settings/processing", processing)
+    app.router.add_post("/api/settings/processing", save_processing)

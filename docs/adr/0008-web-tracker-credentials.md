@@ -4,6 +4,7 @@
 - **Date:** 2026-11-23
 - **Links:** #1034, amends [0004](0004-web-interface.md) sections 1 and 3 and [0005](0005-config-compatibility.md)
   decision 6
+- **Amended:** 2026-12-30 (#1310), section 3: the number of files processed at once is read and saved the same way
 
 ## Context
 
@@ -88,9 +89,27 @@ rewrites the user's config file").
 - After a save, the page runs the connection check for that tracker as a job: at most two requests, and only because
   the user saved. Nothing is checked on page load.
 
+### 3. The number of files processed at once (#1310)
+
+*Added 2026-12-30.* salmon web shows how fast a conversion went, so a user can look for the
+`upload.simultaneous_threads` that suits their machine. With a restart between two tries, which loses the job history
+the speeds are in, nobody would.
+
+- A job reads it from the file as it starts, with the credentials and under the same rules: kept until the job ends,
+  carried in a contextvar (`using_files_at_once`), `cfg` never changed, and a value salmon would refuse fails the job
+  with the file and the reason. `files_at_once()` gives it, or `cfg`'s outside a job.
+- A preparation (#790) reads it when it starts. If the file cannot be read it uses the number salmon started with: the
+  job itself reports the file when its turn comes.
+- It stays per job, as it was: two jobs running work on up to twice as many files. The page says so.
+- `GET` and `POST /api/settings/processing` read and save it, under the rules of section 2. The page takes 1 to the
+  number of CPUs salmon may use, or to the present value when a hand edit set a higher one. A key the file does not
+  have yet goes on the line under `[upload]`.
+- salmon refuses a value below 1, at start as in a job. 0 made every step wait for ever.
+
 ## Consequences
 
-- No restart is needed to renew a cookie or rotate a key, from the page or by editing the file by hand.
+- No restart is needed to renew a cookie, rotate a key or change the number of files processed at once, from the page
+  or by editing the file by hand.
 - `cfg` stays read-only, and 0004's rule stands that a runtime write to it is a bug. What can change while the
   server runs is the snapshot a job reads when it starts.
 - Every web job reads the config when it starts. A config whose tracker tables a hand edit broke stops new jobs,
@@ -98,4 +117,4 @@ rewrites the user's config file").
   names is offline.
 - Each save adds one connection check, at most two requests to that tracker.
 - Ruled out: loading `cfg` again or replacing it, adding or removing a tracker without a restart, the page showing
-  or editing any other setting, and a fallback to the credentials salmon started with.
+  or editing any other setting (section 3 added one), and a fallback to the credentials salmon started with.
