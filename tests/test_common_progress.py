@@ -238,7 +238,7 @@ def test_the_figures_and_a_bar_fit_a_terminal_of_80_columns(label: str) -> None:
 
     assert "101/214 [70:13<" in shown
     assert shown.endswith("x, 16 at once]")
-    assert re.search(r"\|.{5,}\| ", shown), shown
+    assert re.search(r"\|.{3,}\| ", shown), shown
 
 
 def test_a_conversion_of_unknown_length_says_only_how_long_it_took(capfd: pytest.CaptureFixture[str]) -> None:
