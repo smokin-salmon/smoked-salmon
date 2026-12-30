@@ -15,12 +15,14 @@ from salmon.common.progress import Report, Speed, speed_of
 
 # Seconds between two events of a job's progress, at least: a check of many small files ends hundreds a second.
 PERIOD = 0.2
+# An event waits this long for what follows at once: a file's end and the start of the next are one change.
+GATHER = 0.05
 
 
 class JobProgress:
     """A job's current step and its conversions' speeds, given to `publish` as they change.
 
-    What changes within PERIOD of the last event is sent once it is over: the page always gets the latest state.
+    What changes before an event is due goes with it: the page always gets the latest state.
     """
 
     def __init__(self, publish: Callable[[dict[str, Any]], None]) -> None:
@@ -40,12 +42,8 @@ class JobProgress:
         if (made := report.finished) is not None:
             before = self._speeds.get(made.format)
             self._speeds[made.format] = made if before is None else before + made
-        if self._timer is not None:
-            return
-        wait = self._sent + PERIOD - time.monotonic()
-        if wait <= 0:
-            self._send()
-        else:
+        if self._timer is None:
+            wait = max(GATHER, self._sent + PERIOD - time.monotonic())
             self._timer = asyncio.get_running_loop().call_later(wait, self._send)
 
     def stop(self) -> None:

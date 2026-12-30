@@ -1,4 +1,5 @@
 <script lang="ts">
+  import JobProgress from './JobProgress.svelte'
   import type { Job, JobStatus } from './jobs.svelte'
 
   let { job }: { job: Job } = $props()
@@ -24,6 +25,8 @@
     <span class="muted">{job.error}</span>
   {/if}
 </div>
+
+<JobProgress {job} />
 
 {#if job.status === 'unknown_outcome'}
   <!-- No retry here, on purpose: sending the request again could upload twice. -->

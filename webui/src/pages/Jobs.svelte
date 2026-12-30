@@ -91,4 +91,10 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
+  @media (max-width: 700px) {
+    /* A row of its own: beside the time and the buttons, it is squeezed into a narrow column. */
+    .head h2 {
+      flex-basis: 100%;
+    }
+  }
 </style>

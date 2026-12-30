@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -13,13 +14,32 @@ from test_webui_jobs import kind  # noqa: F401 (a fixture)
 
 from salmon import cfg
 from salmon.common.files import process_files
-from salmon.common.progress import Audio
+from salmon.common.progress import Audio, Figures, Report
 from salmon.webui import progress
 from salmon.webui.jobs import JobManager
 
 
 async def _short(_name: str, _index: int) -> None:
     await anyio.sleep(0.01)
+
+
+def _report(done: int, active: int) -> Report:
+    return Report("Checking", Figures(total=9, done=done, active=active, percent=10 * done, elapsed=1))
+
+
+def test_a_files_end_and_the_next_ones_start_are_one_event() -> None:
+    # Else "3 at once" would show as 3, 2, 3 at the end of every file.
+    events: list[dict[str, Any]] = []
+
+    async def run() -> None:
+        shown = progress.JobProgress(events.append)
+        shown.take(_report(1, 2), time.monotonic())
+        shown.take(_report(1, 3), time.monotonic())
+        await asyncio.sleep(progress.GATHER * 3)
+
+    anyio.run(run)
+
+    assert [event["progress"]["active"] for event in events] == [3]
 
 
 async def _progress_events(client: TestClient, kind_name: str) -> list[dict[str, Any]]:
@@ -40,9 +60,12 @@ def test_a_jobs_steps_reach_the_page_as_they_go(
 ) -> None:
     monkeypatch.setattr(cfg.upload, "simultaneous_threads", 1)
     monkeypatch.setattr(progress, "PERIOD", 0)
+    monkeypatch.setattr(progress, "GATHER", 0)
 
     async def run(_params: Params) -> None:
         await process_files(["a", "b"], _short, "Transcoding to V0", audio=Audio("V0", [200.0, 100.0]))
+        # As an upload goes on after its conversion: the end of the step is an event of its own.
+        await anyio.sleep(0.2)
 
     kind("steps", run)
 
@@ -50,11 +73,10 @@ def test_a_jobs_steps_reach_the_page_as_they_go(
         *events, finished = await _progress_events(client, "steps")
         shown = [event["progress"] for event in events]
         first = shown[0]
-        assert {key: first[key] for key in ("label", "total", "done", "active", "percent", "speed", "left")} == {
+        assert {key: first[key] for key in ("label", "total", "done", "percent", "speed", "left")} == {
             "label": "Transcoding to V0",
             "total": 2,
             "done": 0,
-            "active": 0,
             "percent": 0,
             "speed": None,
             "left": None,
@@ -182,6 +204,7 @@ def test_a_steps_label_is_redacted(
     async def run(_params: Params) -> None:
         secret = SECRETS["api_key"]
         await process_files(["a"], _short, f"Making {secret}", audio=Audio(secret, [60.0]))
+        await anyio.sleep(0.2)
 
     kind("secret", run)
 
