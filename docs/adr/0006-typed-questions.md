@@ -59,7 +59,7 @@ The description is a set of frozen msgspec structs in `salmon.interaction`:
 
 | Struct | Fields |
 |---|---|
-| `Options` | `items` (the options, in display order); `several` (any number may be picked); `free_text` (a `FreeText`, or none); `mark` (a `Mark`, or none) |
+| `Options` | `items` (the options, in display order); `several` (any number may be picked); `free_text` (a `FreeText`, or none); `mark` (a `Mark`, or none); `comparison` (a `Comparison`, or none; see the amendment to section 3) |
 | `Option` | `key` (the reply the CLI accepts for it: `y`, `3`, `*`, `OPS`); `label`; `group` (a heading it is listed under: a store, "Search results"); `card` (a `Card`, or none); `action` (drawn apart, answers at once: New group, Manual, Abort, Delete music folder); `alone` (several only: a shortcut sent on its own: All `*`, None `0`, Random third `+`); `empty` (the option an empty reply means at this call site: #7's New group); `danger` (the browser asks for a second click before sending it) |
 | `Card` | `fields` (label and value pairs, in order); `link` (the option's page on the tracker or store); `note` ("not an exact match", "DUPE RISK") |
 | `FreeText` | `placeholder`; `ids` (a bare number is accepted as an ID) |
@@ -124,6 +124,15 @@ site's text, parser and checks stay where they are.*
   second click.
 - A card's link is drawn only when it is `http://` or `https://`, and opens in a new tab with
   `rel="noopener noreferrer"`: store data is not trusted.
+
+*Amended 2026-12-29 (#1307): an `Options` may carry a `Comparison`: the tracker's name, the group's link and rows of
+(label, ours, theirs, differs, reason). "Are you sure you would like to upload this torrent to this group?" carries
+one, so that a similar title by the same artist is not taken for the release. The web draws it above the options, as a
+table of "Your release" and "Group on <tracker>", a row that differs marked by a sign and its reason as well as by
+colour. The rows are decided in `uploader/group_comparison.py` from what the question already holds: no request is
+made for them. It only informs: the text, the keys, the default and the parser are the call site's, unchanged, and the
+terminal ignores it. A question without a comparison reaches the browser as before, with no `comparison` key, and the
+link is held to the same rule as a card's.*
 
 ### 4. Scope and order
 
