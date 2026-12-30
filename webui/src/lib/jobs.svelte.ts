@@ -38,12 +38,22 @@ export interface Option {
   danger: boolean
 }
 
+/** Our release and the group a question asks about, side by side (salmon.interaction.Comparison). */
+export interface Comparison {
+  tracker: string
+  /** A value a side has none of is "–"; `differs` marks a row that suggests another release, and `reason` says which. */
+  rows: { label: string; ours: string; theirs: string; differs: boolean; reason: string }[]
+  /** http:// or https:// only: the server drops any other. */
+  link: string | null
+}
+
 /** The answers a prompt accepts (salmon.interaction.Options, ADR 0006). */
 export interface Options {
   items: Option[]
   several: boolean
   free_text: { placeholder: string; ids: boolean } | null
   mark: { prefix: string; label: string } | null
+  comparison?: Comparison
 }
 
 /** The answer to a prompt with options, and what its default preselects. */

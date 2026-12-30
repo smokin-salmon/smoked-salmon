@@ -197,6 +197,23 @@ def classical_artist_matches(credit: object, composers, performers) -> bool:
     return bool(_credit_keys(composer_part) & our_composers) and bool(_credit_keys(performer_part) & our_performers)
 
 
+def group_credit_is_ours(credit: object, artists) -> bool:
+    """Whether a group's artist credit, as its tracker writes it, names a release's artists ((name, role) pairs): one
+    of artist_keys, or a classical credit of our composer and performer (classical_artist_matches)."""
+    pairs = list(artists or [])
+    composers = [name for name, role in pairs if role == "composer"]
+    performers = [name for name, role in pairs if role == "main"]
+    return comparable(html.unescape(str(credit or ""))) in artist_keys(pairs) or classical_artist_matches(
+        credit, composers, performers
+    )
+
+
+def group_title_forms(title: object, composers) -> set[str]:
+    """comparable() forms a release's title and a group's are matched by: a type set apart ("Album - EP") is no part
+    of either, though a bare one may be, and a leading "<composer>:" may be left out."""
+    return composer_title_forms(split_type_marker(title, bare=False).title, composers)
+
+
 def join_artists(names) -> str:
     """The names as one credit, in the order given and without duplicates.
 

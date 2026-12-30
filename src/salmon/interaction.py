@@ -77,6 +77,28 @@ class Mark(msgspec.Struct, frozen=True):
     label: str
 
 
+class ComparisonRow(msgspec.Struct, frozen=True):
+    """One thing our release and a group are compared by."""
+
+    label: str
+    # "–" for a value that side has none of.
+    ours: str
+    theirs: str
+    # Only a difference that suggests the group is another release.
+    differs: bool = False
+    # Why it differs, or why not.
+    reason: str = ""
+
+
+class Comparison(msgspec.Struct, frozen=True):
+    """Our release and the group a question asks about, side by side, for salmon web to draw (ADR 0006)."""
+
+    tracker: str
+    rows: tuple[ComparisonRow, ...]
+    # The group's page. The web shows only an http:// or https:// one.
+    link: str | None = None
+
+
 class Options(msgspec.Struct, frozen=True):
     """The answers a prompt accepts, for salmon web to draw (ADR 0006). The terminal ignores it."""
 
@@ -86,6 +108,8 @@ class Options(msgspec.Struct, frozen=True):
     several: bool = False
     free_text: FreeText | None = None
     mark: Mark | None = None
+    # What the question is about, side by side with what we have: shown above the options.
+    comparison: Comparison | None = None
 
     def __post_init__(self) -> None:
         seen: set[str] = set()

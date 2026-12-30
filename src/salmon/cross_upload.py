@@ -82,6 +82,7 @@ from salmon.uploader.dupe_checker import (
     generate_dupe_check_searchstrs,
 )
 from salmon.uploader.given_files import given_audio_files
+from salmon.uploader.group_comparison import facts_for_comparison
 from salmon.uploader.held_edition import edition_in_group, read_group
 from salmon.uploader.log_dupe_check import most_rip_log_requests, rip_log_check_for
 from salmon.uploader.missing_formats import edition_holdings
@@ -1522,6 +1523,8 @@ async def _upload(
     media, fmt = torrent.get("media"), torrent.get("format")
     rip_logs = await rip_log_check_for(str(release.path), media, fmt, uploads_flac=True, skip_log_check=False)
     weighed = _with_sample_rate(release, edition, target.TAG_RULES)
+    # What the group question's comparison shows beside the edition (#1307).
+    weighed = {**weighed, **facts_for_comparison(data, torrent, target)}
     if group_id is not None:
         confirmed = await _confirm_group_id(
             target, group_id, [], offer_deletion=False, release=weighed, rip_logs=rip_logs
