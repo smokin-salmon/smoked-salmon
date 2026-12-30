@@ -206,7 +206,7 @@ def _collect_convert_items(
                 dst=str(dst_file),
                 sample_rate=file_info["sample rate"],
                 target_rate=target_rate,
-                duration=file_info["duration"],
+                duration=file_info["length"],
             )
         )
 

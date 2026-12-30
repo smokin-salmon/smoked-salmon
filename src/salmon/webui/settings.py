@@ -17,6 +17,7 @@ import msgspec
 from aiohttp import web
 
 import salmon.trackers
+from salmon import cfg
 from salmon.config.edit import (
     ConfigEditError,
     Credentials,
@@ -27,6 +28,7 @@ from salmon.config.edit import (
     update_files_at_once,
     writable,
 )
+from salmon.config.validations import Upload
 from salmon.trackers.credentials import secrets_of
 from salmon.webui.egress import Redactor
 
@@ -135,8 +137,9 @@ class _FilesAtOnce(msgspec.Struct, forbid_unknown_fields=True):
 
 
 def _highest(present: int) -> int:
-    """The most files at once the page takes: the machine's CPUs, or the present number, set by hand above them."""
-    return max(os.process_cpu_count() or 1, present)
+    """The most files at once the page takes: the machine's CPUs, or a higher number it could not go back to once it
+    saved a lower one: the present one, the one salmon started with, and the default."""
+    return max(os.process_cpu_count() or 1, present, cfg.upload.simultaneous_threads, Upload().simultaneous_threads)
 
 
 def _processing_answer(settings: _Settings) -> dict[str, Any]:

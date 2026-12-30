@@ -190,6 +190,27 @@ def test_a_number_above_the_cpus_set_by_hand_is_kept_and_may_be_saved(config: Pa
     _web(config, test)
 
 
+@pytest.mark.parametrize("started_with", [None, 6], ids=["the default", "set by hand"])
+def test_a_lower_number_saved_can_be_put_back(
+    config: Path, monkeypatch: pytest.MonkeyPatch, started_with: int | None
+) -> None:
+    # On a machine with fewer CPUs than the number: each save lowered the highest the page takes.
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 1)
+    if started_with:
+        update_files_at_once(config, started_with)
+        monkeypatch.setattr(cfg.upload, "simultaneous_threads", started_with)
+    first = started_with or 3
+
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        assert (await (await client.get(ROUTE, headers=AUTH)).json())["files_at_once"] == first
+        for count in (1, first):
+            response = await client.post(ROUTE, json={"files_at_once": count}, headers=AUTH)
+            assert response.status == 200, await response.text()
+            assert (await response.json())["highest"] == first
+
+    _web(config, test)
+
+
 @pytest.mark.parametrize(
     ("body", "status"),
     [
@@ -263,4 +284,4 @@ def test_a_machine_that_does_not_say_its_cpus_still_offers_the_present_number(
     update_files_at_once(config, 4)
 
     assert settings_route._highest(4) == 4
-    assert settings_route._highest(1) == 1
+    assert settings_route._highest(1) == 3

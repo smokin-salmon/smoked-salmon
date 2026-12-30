@@ -47,6 +47,8 @@ def _parse_audio_info(streaminfo):
         "bit rate": bit_rate(streaminfo),
         "precision": precision,
         "duration": int(streaminfo.length),
+        # Not rounded: "duration" is 0 for a track under a second long.
+        "length": streaminfo.length,
     }
 
 

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import anyio
 import pytest
+from helpers.album_files import write_flac
 
 from salmon.common.progress import Report, reporting
 from salmon.converter import downconverting, transcoding
@@ -89,8 +90,11 @@ def test_a_downconversion_reports_its_target_and_the_length_of_its_tracks(
     assert (finished.format, finished.files, finished.audio) == (label, 2, 200)
 
 
-def test_a_downconversions_lengths_come_from_the_audio_info_already_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    info = {"precision": 24, "sample rate": 96000, "duration": 215}
-    monkeypatch.setattr(downconverting, "gather_audio_info", lambda _path: {"01.flac": info})
+def test_a_downconversions_lengths_are_not_rounded(tmp_path: Path) -> None:
+    # A hidden track under a second long was 0 s, which is an unknown length: the album then showed no speed at all.
+    write_flac(tmp_path / "01.flac", bits=24, rate=96000, samples=67_200)
+    write_flac(tmp_path / "02.flac", bits=24, rate=96000, samples=240_000)
 
-    assert [item.duration for item in downconverting._collect_convert_items("/a", "/b", None)] == [215]
+    items = downconverting._collect_convert_items(str(tmp_path), str(tmp_path / "out"), None)
+
+    assert [item.duration for item in items] == pytest.approx([0.7, 2.5], abs=0.01)

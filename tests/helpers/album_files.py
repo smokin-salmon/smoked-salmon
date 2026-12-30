@@ -13,14 +13,14 @@ MP3_FRAME_HEADER = bytes([0xFF, 0xFB, 0x90, 0x00])
 MP3_FRAME_SIZE = 417
 
 
-def write_flac(path: Path, *, bits: int = 16, rate: int = 44100, **tags: str) -> Path:
-    """Write a FLAC with no audio: a STREAMINFO block saying `bits` and `rate`, and `tags` as Vorbis comments.
+def write_flac(path: Path, *, bits: int = 16, rate: int = 44100, samples: int = 0, **tags: str) -> Path:
+    """Write a FLAC with no audio: a STREAMINFO block saying `bits`, `rate` and `samples`, and `tags` as comments.
 
     Creates the parent folder. Returns `path`.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     streaminfo = struct.pack(">HH", 4096, 4096) + bytes(6)
-    streaminfo += ((rate << 44) | (1 << 41) | ((bits - 1) << 36)).to_bytes(8, "big") + bytes(16)
+    streaminfo += ((rate << 44) | (1 << 41) | ((bits - 1) << 36) | samples).to_bytes(8, "big") + bytes(16)
     path.write_bytes(b"fLaC" + bytes([0x80]) + len(streaminfo).to_bytes(3, "big") + streaminfo)
     tagged = FLAC(path)
     for key, value in tags.items():

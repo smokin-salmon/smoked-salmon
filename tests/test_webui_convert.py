@@ -90,7 +90,7 @@ def fake_tools(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _info(path: str) -> dict[str, dict[str, int]]:
     names = sorted(name for name in os.listdir(path) if name.lower().endswith(".flac"))
-    return {name: {"precision": 24, "sample rate": 96000, "duration": 180} for name in names}
+    return {name: {"precision": 24, "sample rate": 96000, "length": 180} for name in names}
 
 
 class PathOnly(msgspec.Struct):
