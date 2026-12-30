@@ -22,6 +22,7 @@ from salmon.common.files import files_at_once, process_files
 from salmon.config.edit import update_files_at_once
 from salmon.prepared import Prepared
 from salmon.webui import jobs, server
+from salmon.webui import settings as settings_route
 from salmon.webui.jobs import JobKind, JobManager
 
 ROUTE = "/api/settings/processing"
@@ -221,6 +222,29 @@ def test_a_higher_number_set_by_hand_while_the_server_runs_can_be_put_back(confi
             assert response.status == 200, await response.text()
             answer = await response.json()
             assert (answer["files_at_once"], answer["highest"]) == (count, 20)
+
+    _web(config, test)
+
+
+def test_two_saves_at_once_cannot_lose_a_replaced_number(config: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The number to go back to is read and written again: only on the server's loop can no other save come between."""
+    written_in: list[threading.Thread] = []
+
+    class Watched(settings_route._Settings):
+        def __setattr__(self, name: str, value: object) -> None:
+            if name == "highest_kept":
+                written_in.append(threading.current_thread())
+            super().__setattr__(name, value)
+
+    monkeypatch.setattr(settings_route, "_Settings", Watched)
+
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        written_in.clear()  # The one of the server's start.
+        update_files_at_once(config, 20)
+        response = await client.post(ROUTE, json={"files_at_once": 4}, headers=AUTH)
+        assert response.status == 200, await response.text()
+        assert (await response.json())["highest"] == 20
+        assert written_in == [threading.current_thread()]
 
     _web(config, test)
 
