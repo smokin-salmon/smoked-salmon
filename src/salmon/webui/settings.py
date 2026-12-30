@@ -46,8 +46,9 @@ class _Settings:
     config_path: Path
     redactor: Redactor
     max_jobs: int
-    # The highest number of files at once read since the server started, its own and the default included.
-    highest_seen: int
+    # The highest number of files at once to be able to go back to: the default, the one salmon started with, or one a
+    # save on the page replaced.
+    highest_kept: int
 
 
 SETTINGS = web.AppKey("settings", _Settings)
@@ -139,10 +140,9 @@ class _FilesAtOnce(msgspec.Struct, forbid_unknown_fields=True):
 
 
 def _highest(settings: _Settings, present: int) -> int:
-    """The most files at once the page takes: the machine's CPUs, or a higher number seen since the server started, for
-    the user to go back to it after saving a lower one."""
-    settings.highest_seen = max(settings.highest_seen, present)
-    return max(os.process_cpu_count() or 1, settings.highest_seen)
+    """The most files at once the page takes: the machine's CPUs, or a higher number that is the present one or one to
+    go back to."""
+    return max(os.process_cpu_count() or 1, present, settings.highest_kept)
 
 
 def _processing_answer(settings: _Settings) -> dict[str, Any]:
@@ -168,10 +168,12 @@ async def processing(request: web.Request) -> web.Response:
 
 def _save_files_at_once(settings: _Settings, count: int) -> None:
     path = settings.config_path
-    highest = _highest(settings, read_files_at_once(path))
+    replaced = read_files_at_once(path)
+    highest = _highest(settings, replaced)
     if not 1 <= count <= highest:
         raise ConfigEditError(f"The number of files processed at once is from 1 to {highest}.")
     update_files_at_once(path, count)
+    settings.highest_kept = max(settings.highest_kept, replaced)
 
 
 async def save_processing(request: web.Request) -> web.Response:
@@ -189,8 +191,8 @@ async def save_processing(request: web.Request) -> web.Response:
 
 def add_routes(app: web.Application, *, config_path: Path, redactor: Redactor, max_jobs: int) -> None:
     """Serve the Settings page's routes, editing the config at ``config_path``."""
-    highest_seen = max(cfg.upload.simultaneous_threads, Upload().simultaneous_threads)
-    app[SETTINGS] = _Settings(config_path, redactor, max_jobs, highest_seen)
+    highest_kept = max(cfg.upload.simultaneous_threads, Upload().simultaneous_threads)
+    app[SETTINGS] = _Settings(config_path, redactor, max_jobs, highest_kept)
     app.router.add_get("/api/settings/trackers", trackers)
     app.router.add_post("/api/settings/trackers/{code}", save)
     app.router.add_get("/api/settings/processing", processing)

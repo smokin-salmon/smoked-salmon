@@ -225,6 +225,18 @@ def test_a_higher_number_set_by_hand_while_the_server_runs_can_be_put_back(confi
     _web(config, test)
 
 
+def test_a_mistyped_number_corrected_by_hand_is_not_offered_any_more(config: Path) -> None:
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        for count, highest in ((400, 400), (4, 8)):
+            update_files_at_once(config, count)
+            answer = await (await client.get(ROUTE, headers=AUTH)).json()
+            assert (answer["files_at_once"], answer["highest"]) == (count, highest)
+        response = await client.post(ROUTE, json={"files_at_once": 400}, headers=AUTH)
+        assert response.status == 422
+
+    _web(config, test)
+
+
 @pytest.mark.parametrize(
     ("body", "status"),
     [

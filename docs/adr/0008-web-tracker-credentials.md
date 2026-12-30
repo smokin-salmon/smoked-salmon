@@ -102,8 +102,9 @@ the speeds are in, nobody would.
   job itself reports the file when its turn comes.
 - It stays per job, as it was: two jobs running work on up to twice as many files. The page says so.
 - `GET` and `POST /api/settings/processing` read and save it, under the rules of section 2. The page takes 1 to the
-  number of CPUs salmon may use, or to a higher number the user may want back after saving a lower one: the default, or
-  any it read from the file since it started. A key the file does not have yet goes on the line under `[upload]`.
+  number of CPUs salmon may use, or to a higher number: the present one, or one the user may want back (the default, the
+  one salmon started with, or one a save on the page replaced since). A key the file does not have yet goes on the line
+  under `[upload]`.
 - salmon refuses a value below 1, at start as in a job. 0 made every step wait for ever.
 
 ## Consequences
