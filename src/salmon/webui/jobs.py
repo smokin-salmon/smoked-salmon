@@ -22,6 +22,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import traceback
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
@@ -35,6 +36,7 @@ import asyncclick as click
 import msgspec
 
 from salmon import cfg, dryrun, interaction, prepared, ssrf
+from salmon.common.progress import Report, reporting
 from salmon.config.edit import Credentials
 from salmon.errors import LoginError, UnknownOutcomeError
 from salmon.prepared import Prepared
@@ -42,6 +44,7 @@ from salmon.trackers import credentials
 from salmon.webui import output
 from salmon.webui.egress import Redactor
 from salmon.webui.interaction import NoAnswerError, WebInteraction
+from salmon.webui.progress import JobProgress, redacted
 
 # A job waiting its turn is "queued", or while its preparation runs "preparing", then "ready" (see JobKind.prepare).
 Status = Literal["queued", "preparing", "ready", "running", "waiting", "done", "failed", "cancelled", "unknown_outcome"]
@@ -173,6 +176,8 @@ class Job:
         self.lines = 0
         # The spectral images the browser may fetch: each one's name as shown, and its path.
         self.spectrals: dict[str, str] | None = None
+        # The step it is on, and how fast its conversions went.
+        self.progress = JobProgress(self._publish_progress)
         # The manager the job belongs to, set when it is started.
         self.manager: JobManager | None = None
         # Reached from the job's thread too.
@@ -200,6 +205,10 @@ class Job:
         """Whether the job works on the album folder (resolved): the one it was started on, or one it claimed."""
         return folder == self.folder or folder in self._claimed
 
+    def _publish_progress(self, shown: dict[str, Any]) -> None:
+        if self.manager is not None:
+            self.manager._publish({"event": "progress", "job_id": self.id, **shown})
+
     def summary(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -216,6 +225,7 @@ class Job:
             "result": self.result,
             "question": self.question,
             "spectrals": list(self.spectrals) if self.spectrals is not None else None,
+            **self.progress.shown(),
         }
 
     def detail(self) -> dict[str, Any]:
@@ -678,6 +688,7 @@ class JobManager:
             with (
                 credentials.using(snapshot),
                 output.to(lines.write),
+                reporting(lambda report: self._call(self._report, job, report, time.monotonic())),
                 interaction.using(WebInteraction(asker)),
                 interaction.assuming_defaults(job.assume_defaults),
                 dryrun.mode(job.dry_run),
@@ -732,6 +743,10 @@ class JobManager:
         job.log.append(entry)
         self._publish({"event": "log", "job_id": job.id, "line": entry})
 
+    def _report(self, job: Job, report: Report, at: float) -> None:
+        if job.status not in FINISHED:
+            job.progress.take(redacted(report, self._redactor.text), at)
+
     def _open_question(self, job: Job, question: dict[str, Any], answer: concurrent.futures.Future[Any]) -> None:
         if job.status in FINISHED:
             answer.cancel()
@@ -772,6 +787,7 @@ class JobManager:
         job._question_id = None
         job._answer = None
         job.finished_at = _now()
+        job.progress.stop()
         if job is self._preparing:
             # Its folder goes once the preparation has stopped (_prepared).
             self._stop_preparing(job)
