@@ -167,9 +167,9 @@ export interface Job {
   log: LogLine[]
 }
 
-/** The progress the server sent, stamped with the time it came. */
-function received(progress: Progress | null): Progress | null {
-  return progress && { ...progress, received: Date.now() }
+/** The progress the server sent, stamped with the time it came: `at` for an event kept back since. */
+function received(progress: Progress | null, at = Date.now()): Progress | null {
+  return progress && { ...progress, received: at }
 }
 
 // As many lines as the server keeps.
@@ -247,7 +247,7 @@ class JobStore {
       this.scheduleReconnect()
     }
     ws.onmessage = (msg) => {
-      const event = JSON.parse(msg.data)
+      const event = { ...JSON.parse(msg.data), at: Date.now() }
       if (this.buffer !== null) this.buffer.push(event)
       else this.apply(event)
     }
@@ -307,10 +307,10 @@ class JobStore {
     const job: Job | undefined = event.job_id ? this.get(event.job_id) : undefined
     switch (event.event) {
       case 'created':
-        this.upsert(event.job)
+        this.upsert(event.job, event.at)
         break
       case 'finished':
-        this.upsert(event.job)
+        this.upsert(event.job, event.at)
         break
       case 'status':
         if (job) {
@@ -335,7 +335,7 @@ class JobStore {
         break
       case 'progress':
         if (job) {
-          job.progress = received(event.progress)
+          job.progress = received(event.progress, event.at)
           job.speeds = event.speeds
         }
         break
@@ -349,8 +349,8 @@ class JobStore {
     }
   }
 
-  private upsert(sent: Job) {
-    const update = { ...sent, progress: received(sent.progress) }
+  private upsert(sent: Job, at: number) {
+    const update = { ...sent, progress: received(sent.progress, at) }
     const index = this.jobs.findIndex((j) => j.id === update.id)
     if (index >= 0) {
       // The events carry no log: keep the one streamed so far.

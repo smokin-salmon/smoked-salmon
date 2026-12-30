@@ -526,7 +526,9 @@ def test_a_job_reads_its_credentials_and_its_files_at_once_together(tmp_path: Pa
 
 
 def test_a_config_that_does_not_say_gives_the_default(tmp_path: Path) -> None:
-    assert read_job_config(_config(tmp_path)).files_at_once == 3
+    path = _config(tmp_path)
+
+    assert read_job_config(path).files_at_once == 3
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "'4'", "true", "2.5"])
@@ -586,8 +588,7 @@ def test_a_number_not_set_yet_is_added_in_any_form_of_the_table(tmp_path: Path, 
     update_files_at_once(path, 5)
 
     after = tomllib.loads(path.read_text(encoding="utf-8"))
-    assert after["upload"].pop("simultaneous_threads") == 5
-    assert {**before, "upload": before.get("upload", {})} == after
+    assert after == {**before, "upload": {**before.get("upload", {}), "simultaneous_threads": 5}}
     assert read_job_config(path).files_at_once == 5
 
 

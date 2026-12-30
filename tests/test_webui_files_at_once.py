@@ -22,7 +22,6 @@ from salmon.common.files import files_at_once, process_files
 from salmon.config.edit import update_files_at_once
 from salmon.prepared import Prepared
 from salmon.webui import jobs, server
-from salmon.webui import settings as settings_route
 from salmon.webui.jobs import JobKind, JobManager
 
 ROUTE = "/api/settings/processing"
@@ -92,7 +91,8 @@ def test_a_job_works_on_as_many_files_as_the_file_says_when_it_starts(
         second = await _finished(manager, await _start(client, "works", name="second"))
         gate.set()
         # The running job keeps its number.
-        assert ((await _finished(manager, first)).result, second.result) == (2, 5)
+        ended = await _finished(manager, first)
+        assert (ended.result, second.result) == (2, 5)
 
     _web(config, test)
 
@@ -184,8 +184,9 @@ def test_a_number_above_the_cpus_set_by_hand_is_kept_and_may_be_saved(config: Pa
     async def test(client: TestClient, _manager: JobManager) -> None:
         answer = await (await client.get(ROUTE, headers=AUTH)).json()
         assert (answer["files_at_once"], answer["highest"]) == (20, 20)
-        assert (await client.post(ROUTE, json={"files_at_once": 20}, headers=AUTH)).status == 200
-        assert (await client.post(ROUTE, json={"files_at_once": 21}, headers=AUTH)).status == 422
+        same = await client.post(ROUTE, json={"files_at_once": 20}, headers=AUTH)
+        above = await client.post(ROUTE, json={"files_at_once": 21}, headers=AUTH)
+        assert (same.status, above.status) == (200, 422)
 
     _web(config, test)
 
@@ -202,11 +203,24 @@ def test_a_lower_number_saved_can_be_put_back(
     first = started_with or 3
 
     async def test(client: TestClient, _manager: JobManager) -> None:
-        assert (await (await client.get(ROUTE, headers=AUTH)).json())["files_at_once"] == first
+        answer = await (await client.get(ROUTE, headers=AUTH)).json()
+        assert answer["files_at_once"] == first
         for count in (1, first):
             response = await client.post(ROUTE, json={"files_at_once": count}, headers=AUTH)
             assert response.status == 200, await response.text()
             assert (await response.json())["highest"] == first
+
+    _web(config, test)
+
+
+def test_a_higher_number_set_by_hand_while_the_server_runs_can_be_put_back(config: Path) -> None:
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        update_files_at_once(config, 20)
+        for count in (4, 20):
+            response = await client.post(ROUTE, json={"files_at_once": count}, headers=AUTH)
+            assert response.status == 200, await response.text()
+            answer = await response.json()
+            assert (answer["files_at_once"], answer["highest"]) == (count, 20)
 
     _web(config, test)
 
@@ -241,7 +255,8 @@ def test_a_file_salmon_may_not_write_is_shown_so_and_not_changed(config: Path) -
     config.chmod(0o444)
 
     async def test(client: TestClient, _manager: JobManager) -> None:
-        assert (await (await client.get(ROUTE, headers=AUTH)).json())["writable"] is False
+        answer = await (await client.get(ROUTE, headers=AUTH)).json()
+        assert answer["writable"] is False
         response = await client.post(ROUTE, json={"files_at_once": 4}, headers=AUTH)
         assert response.status == 422
         assert "edit it by hand" in (await response.json())["detail"]
@@ -256,7 +271,8 @@ def test_a_file_that_cannot_be_read_is_reported_and_no_save_taken(config: Path) 
         answer = await (await client.get(ROUTE, headers=AUTH)).json()
         assert answer["files_at_once"] is None
         assert str(config) in answer["error"]
-        assert (await client.post(ROUTE, json={"files_at_once": 4}, headers=AUTH)).status == 422
+        response = await client.post(ROUTE, json={"files_at_once": 4}, headers=AUTH)
+        assert response.status == 422
 
     _web(config, test)
 
@@ -266,11 +282,13 @@ def test_the_setting_needs_a_login_json_and_this_sites_origin(config: Path) -> N
 
     async def test(client: TestClient, _manager: JobManager) -> None:
         body = {"files_at_once": 4}
-        assert (await client.get(ROUTE)).status == 401
-        assert (await client.post(ROUTE, json=body)).status == 401
-        assert (await client.post(ROUTE, data='{"files_at_once": 4}', headers=AUTH)).status == 415
         elsewhere = {**AUTH, "Origin": "https://elsewhere.example"}
-        assert (await client.post(ROUTE, json=body, headers=elsewhere)).status == 403
+        read_logged_out = await client.get(ROUTE)
+        saved_logged_out = await client.post(ROUTE, json=body)
+        not_json = await client.post(ROUTE, data='{"files_at_once": 4}', headers=AUTH)
+        other_origin = await client.post(ROUTE, json=body, headers=elsewhere)
+        assert (read_logged_out.status, saved_logged_out.status) == (401, 401)
+        assert (not_json.status, other_origin.status) == (415, 403)
 
     _web(config, test)
 
@@ -283,5 +301,8 @@ def test_a_machine_that_does_not_say_its_cpus_still_offers_the_present_number(
     monkeypatch.setattr(os, "process_cpu_count", lambda: None)
     update_files_at_once(config, 4)
 
-    assert settings_route._highest(4) == 4
-    assert settings_route._highest(1) == 3
+    async def test(client: TestClient, _manager: JobManager) -> None:
+        answer = await (await client.get(ROUTE, headers=AUTH)).json()
+        assert (answer["files_at_once"], answer["highest"]) == (4, 4)
+
+    _web(config, test)

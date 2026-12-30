@@ -41,11 +41,13 @@ NO_API_KEY = frozenset({"DIC"})
 MAX_VALUE_LENGTH = 4096
 
 
-@dataclass(frozen=True)
+@dataclass
 class _Settings:
     config_path: Path
     redactor: Redactor
     max_jobs: int
+    # The highest number of files at once read since the server started, its own and the default included.
+    highest_seen: int
 
 
 SETTINGS = web.AppKey("settings", _Settings)
@@ -136,10 +138,11 @@ class _FilesAtOnce(msgspec.Struct, forbid_unknown_fields=True):
     files_at_once: int
 
 
-def _highest(present: int) -> int:
-    """The most files at once the page takes: the machine's CPUs, or a higher number it could not go back to once it
-    saved a lower one: the present one, the one salmon started with, and the default."""
-    return max(os.process_cpu_count() or 1, present, cfg.upload.simultaneous_threads, Upload().simultaneous_threads)
+def _highest(settings: _Settings, present: int) -> int:
+    """The most files at once the page takes: the machine's CPUs, or a higher number seen since the server started, for
+    the user to go back to it after saving a lower one."""
+    settings.highest_seen = max(settings.highest_seen, present)
+    return max(os.process_cpu_count() or 1, settings.highest_seen)
 
 
 def _processing_answer(settings: _Settings) -> dict[str, Any]:
@@ -151,7 +154,7 @@ def _processing_answer(settings: _Settings) -> dict[str, Any]:
         error = e.format_message()
     return {
         "files_at_once": present,
-        "highest": _highest(present or 1),
+        "highest": _highest(settings, present or 1),
         "max_jobs": settings.max_jobs,
         "writable": writable(path),
         "error": error,
@@ -163,8 +166,9 @@ async def processing(request: web.Request) -> web.Response:
     return web.json_response(settings.redactor.value(await asyncio.to_thread(_processing_answer, settings)))
 
 
-def _save_files_at_once(path: Path, count: int) -> None:
-    highest = _highest(read_files_at_once(path))
+def _save_files_at_once(settings: _Settings, count: int) -> None:
+    path = settings.config_path
+    highest = _highest(settings, read_files_at_once(path))
     if not 1 <= count <= highest:
         raise ConfigEditError(f"The number of files processed at once is from 1 to {highest}.")
     update_files_at_once(path, count)
@@ -177,7 +181,7 @@ async def save_processing(request: web.Request) -> web.Response:
     except msgspec.MsgspecError:
         return _error(400, 'Send {"files_at_once": 4}, a whole number.')
     try:
-        await asyncio.to_thread(_save_files_at_once, settings.config_path, update.files_at_once)
+        await asyncio.to_thread(_save_files_at_once, settings, update.files_at_once)
     except ConfigEditError as e:
         return _error(422, settings.redactor.text(e.format_message()))
     return await processing(request)
@@ -185,7 +189,8 @@ async def save_processing(request: web.Request) -> web.Response:
 
 def add_routes(app: web.Application, *, config_path: Path, redactor: Redactor, max_jobs: int) -> None:
     """Serve the Settings page's routes, editing the config at ``config_path``."""
-    app[SETTINGS] = _Settings(config_path, redactor, max_jobs)
+    highest_seen = max(cfg.upload.simultaneous_threads, Upload().simultaneous_threads)
+    app[SETTINGS] = _Settings(config_path, redactor, max_jobs, highest_seen)
     app.router.add_get("/api/settings/trackers", trackers)
     app.router.add_post("/api/settings/trackers/{code}", save)
     app.router.add_get("/api/settings/processing", processing)

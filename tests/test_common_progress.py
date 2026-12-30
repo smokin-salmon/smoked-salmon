@@ -200,11 +200,15 @@ def test_a_cancelled_step_ends_without_a_speed() -> None:
 
 
 def test_work_nobody_waits_for_reports_nothing() -> None:
-    assert _reports(["a", "b"], _quick, on_done=lambda: None) == []
+    found = _reports(["a", "b"], _quick, on_done=lambda: None)
+
+    assert found == []
 
 
 def test_a_step_without_files_shows_no_bar() -> None:
-    assert [report for report in _reports([], _quick) if report.figures] == []
+    found = _reports([], _quick)
+
+    assert [report for report in found if report.figures] == []
 
 
 def test_the_terminal_shows_the_figures_and_a_line_once_done(capfd: pytest.CaptureFixture[str]) -> None:
@@ -244,8 +248,9 @@ def test_the_figures_and_a_bar_fit_a_terminal_of_80_columns(label: str) -> None:
 def test_a_conversion_of_unknown_length_says_only_how_long_it_took(capfd: pytest.CaptureFixture[str]) -> None:
     found = _reports(["a"], _quick, audio=Audio("V0", [0.0]))
 
+    printed = capfd.readouterr().out
     assert found[-1].finished is None
-    assert capfd.readouterr().out == "V0: 1 file in 0:00\n"
+    assert printed == "V0: 1 file in 0:00\n"
 
 
 def test_speeds_of_one_format_add_up() -> None:
