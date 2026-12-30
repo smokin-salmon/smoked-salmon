@@ -19,7 +19,6 @@ from uuid import uuid4
 import anyio
 import anyio.to_thread
 import asyncclick as click
-from tqdm import tqdm
 
 # pyoxipng 9.1.1 has wheels up to CPython 3.13 only, and building it needs Rust (and MSVC on Windows), so
 # pyproject.toml installs it below 3.14 only and spectrals are left uncompressed on newer Pythons (re-saving them with
@@ -33,6 +32,7 @@ from salmon import cfg, dryrun, interaction, prepared
 from salmon.common import flush_stdin, get_audio_files
 from salmon.common.dsd import is_dsd
 from salmon.common.files import process_files, process_tracks
+from salmon.common.progress import Step
 from salmon.common.strings import numeric_id
 from salmon.containment import is_within
 from salmon.errors import (
@@ -512,7 +512,7 @@ class SpectralsInBackground:
         self._done = anyio.Event()
         self._total: int | None = None
         self._finished = 0
-        self._bar: tqdm | None = None
+        self._step: Step | None = None
         self._spectrals_path: str | None = None
         self._results: list[tuple[int, str]] | None = None
         self._error: Exception | None = None
@@ -539,8 +539,8 @@ class SpectralsInBackground:
 
     def _one_done(self) -> None:
         self._finished += 1
-        if self._bar is not None:
-            self._bar.update(1)
+        if self._step is not None:
+            self._step.one_more_ended()
 
     async def result(self) -> tuple[str, dict[int, str]]:
         """Wait for the spectrals, printing what making them in the foreground prints, and compressing them as it does.
@@ -553,12 +553,12 @@ class SpectralsInBackground:
         await self._listed.wait()
         if self._total is not None:
             # The progress bar starts where the background work is.
-            with tqdm(total=self._total, initial=self._finished, desc="Generating Spectrals", colour="cyan") as bar:
-                self._bar = bar
+            with Step("Generating Spectrals", self._total, already=self._finished) as step:
+                self._step = step
                 try:
                     await self._done.wait()
                 finally:
-                    self._bar = None
+                    self._step = None
         if self._error is not None:
             raise self._error
         assert self._spectrals_path is not None and self._results is not None

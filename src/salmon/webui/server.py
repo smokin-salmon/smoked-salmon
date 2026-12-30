@@ -31,7 +31,7 @@ import salmon.trackers
 from salmon import cfg, ssrf
 from salmon.checks.source import detect_source
 from salmon.config import compat
-from salmon.config.edit import read_credentials
+from salmon.config.edit import read_job_config
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.constants import OPTIONAL_TOOLS, REQUIRED_TOOLS, SOURCES, TAG_ENCODINGS
 from salmon.errors import ScrapeError
@@ -43,7 +43,7 @@ from salmon.webui import kinds, output, paths  # kinds also registers the job ki
 from salmon.webui.auth import COOKIE_NAME, SESSION_MAX_AGE, Auth, resolve_token
 from salmon.webui.egress import Redactor, config_secrets
 from salmon.webui.interaction import EditedBlock, Picked
-from salmon.webui.jobs import FINISHED, KINDS, QUEUED, CredentialsSource, Job, JobError, JobManager
+from salmon.webui.jobs import FINISHED, KINDS, QUEUED, ConfigSource, Job, JobError, JobManager
 from salmon.webui.security import DEV_ORIGINS, host_allowed, is_loopback, origin_allowed
 from salmon.webui.settings import add_routes as add_settings_routes
 
@@ -607,10 +607,10 @@ def create_app(
     dev: bool = False,
     max_jobs: int | None = None,
     config_path: Path | None = None,
-    credentials_source: CredentialsSource | None = None,
+    config_source: ConfigSource | None = None,
 ) -> web.Application:
     """salmon web's application. ``config_path`` is the config the Settings page edits (the one salmon loaded, by
-    default), and ``credentials_source`` what a job reads its tracker credentials from (that file, by default)."""
+    default), and ``config_source`` what a job reads as it starts (that file, by default)."""
     config_path = config_path or salmon.config.loaded_config_path
     assert config_path is not None, "salmon web runs with the config salmon loaded"
     app = web.Application(middlewares=[dev_cors, request_rules] if dev else [request_rules])
@@ -621,7 +621,7 @@ def create_app(
     app[BUILD_FILES] = build_files(STATIC_DIR)
     app[REDACTOR] = Redactor([*config_secrets(cfg), token])
     app[JOBS] = JobManager(
-        max_jobs or cfg.web.max_jobs, app[REDACTOR], credentials_source or partial(read_credentials, config_path)
+        max_jobs or cfg.web.max_jobs, app[REDACTOR], config_source or partial(read_job_config, config_path)
     )
     app[SOCKETS] = weakref.WeakSet()
     app[STORE_LOCK] = asyncio.Lock()
@@ -649,7 +649,7 @@ def create_app(
     app.router.add_post("/api/jobs/{job_id}/discard", discard_job)
     app.router.add_get("/api/jobs/{job_id}/spectrals/{name}", job_spectral)
     app.router.add_get("/api/ws", job_events)
-    add_settings_routes(app, config_path=config_path, redactor=app[REDACTOR])
+    add_settings_routes(app, config_path=config_path, redactor=app[REDACTOR], max_jobs=app[JOBS].max_jobs)
     app.router.add_route("*", "/api/{tail:.*}", api_not_found)
     app.router.add_get("/{tail:.*}", front_end)
     return app

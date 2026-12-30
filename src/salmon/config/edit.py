@@ -1,16 +1,21 @@
-"""Read and change each tracker's session cookie and API key in config.toml, for salmon web's Settings page (#1034).
+"""Read and change what salmon web's Settings page edits in config.toml: each tracker's session cookie and API key
+(#1034), and the number of files processed at once (#1310).
 
-Only those two keys, in a tracker's own table, written where they are with comments and layout kept (tomlkit). The
-whole edited text is read as a start reads it before anything is written, so a save never leaves a config salmon
-would refuse. ``cfg`` is not changed: a salmon web job reads the credentials from the file when it starts (ADR 0008).
+Only those keys, written where they are with comments and layout kept (tomlkit). The whole edited text is read as a
+start reads it before anything is written, so a save never leaves a config salmon would refuse. ``cfg`` is not
+changed: a salmon web job reads them from the file when it starts (ADR 0008).
 """
 
 import os
+import re
 import stat
 import tempfile
 import threading
+import tomllib
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 
 import asyncclick as click
 import msgspec
@@ -18,9 +23,12 @@ import tomlkit
 from tomlkit.items import String, StringType
 
 from salmon.config import _parse_text, compat
-from salmon.config.validations import Cfg
+from salmon.config.validations import Cfg, Upload
 
 TRACKER_CODES = ("RED", "OPS", "DIC")
+FILES_AT_ONCE = "simultaneous_threads"
+# The header of the [upload] table, on a line of its own.
+_UPLOAD_HEADER = re.compile(r"""^[ \t]*\[[ \t]*(?:upload|"upload"|'upload')[ \t]*\][ \t]*(?:#.*)?$""", re.MULTILINE)
 
 # Saves run one at a time: each reads the file afresh, changes it and writes it back.
 _saving = threading.Lock()
@@ -34,6 +42,13 @@ class Credentials(msgspec.Struct, frozen=True):
 
     session: str = ""
     api_key: str | None = None
+
+
+class JobConfig(msgspec.Struct, frozen=True):
+    """What a salmon web job takes from the config as it starts, and keeps until it ends."""
+
+    credentials: dict[str, Credentials]
+    files_at_once: int
 
 
 class CredentialsUpdate(msgspec.Struct, forbid_unknown_fields=True):
@@ -63,14 +78,14 @@ def _read(path: Path) -> str:
         raise ConfigEditError(f"Could not read {path}: {e}") from None
 
 
-def read_credentials(path: Path) -> dict[str, Credentials]:
-    """Each tracker's credentials in the config at ``path``, by site code: what a salmon web job reads as it starts.
+def _read_parts[T](path: Path, parts: Callable[[dict[str, Any]], T]) -> T:
+    """What `parts` takes from the config at ``path``, its old keys read as a start reads them.
 
-    Only the tracker tables are checked, the old keys read as a start reads them: a folder of the config that is
-    offline (a library on a NAS) must fail no job. A save checks the whole file (``update_credentials``).
+    Only what `parts` checks is checked: a folder of the config that is offline (a library on a NAS) must fail no job.
+    A save checks the whole file.
 
     Raises:
-        ConfigEditError: If the file cannot be read, or its trackers' session or api_key would be refused.
+        ConfigEditError: If the file cannot be read, or `parts` refuses what it holds.
     """
     with _writing:
         text = _read(path)
@@ -78,17 +93,63 @@ def read_credentials(path: Path) -> dict[str, Credentials]:
         with compat.quiet():
             raw = msgspec.toml.decode(text)
             compat.apply(raw, path)
-        tables = raw.get("tracker", {})
-        if not isinstance(tables, dict):
-            raise ValueError("tracker must be a table")
-        found: dict[str, Credentials] = {}
-        for code in TRACKER_CODES:
-            table = tables.get(code.lower())
-            if table is not None:
-                found[code] = msgspec.convert(table, type=Credentials)
-        return found
+        return parts(raw)
     except (msgspec.MsgspecError, ValueError) as e:
         raise ConfigEditError(f"{path}: {e}") from None
+
+
+def _credentials_in(raw: dict[str, Any]) -> dict[str, Credentials]:
+    tables = raw.get("tracker", {})
+    if not isinstance(tables, dict):
+        raise ValueError("tracker must be a table")
+    found: dict[str, Credentials] = {}
+    for code in TRACKER_CODES:
+        table = tables.get(code.lower())
+        if table is not None:
+            found[code] = msgspec.convert(table, type=Credentials)
+    return found
+
+
+def _files_at_once_in(raw: dict[str, Any]) -> int:
+    upload = raw.get("upload", {})
+    if not isinstance(upload, dict):
+        raise ValueError("upload must be a table")
+    # Through the schema, for its default and its check.
+    alone = {key: value for key, value in upload.items() if key == FILES_AT_ONCE}
+    return msgspec.convert({"upload": alone}, type=_UploadOnly).upload.simultaneous_threads
+
+
+class _UploadOnly(msgspec.Struct):
+    """The table with its name, for an error to say where the value is."""
+
+    upload: Upload
+
+
+def read_credentials(path: Path) -> dict[str, Credentials]:
+    """Each tracker's credentials in the config at ``path``, by site code.
+
+    Raises:
+        ConfigEditError: If the file cannot be read, or its trackers' session or api_key would be refused.
+    """
+    return _read_parts(path, _credentials_in)
+
+
+def read_files_at_once(path: Path) -> int:
+    """The number of files processed at once in the config at ``path``, the default when it does not say.
+
+    Raises:
+        ConfigEditError: If the file cannot be read, or the number would be refused.
+    """
+    return _read_parts(path, _files_at_once_in)
+
+
+def read_job_config(path: Path) -> JobConfig:
+    """What a salmon web job reads from the config at ``path`` as it starts.
+
+    Raises:
+        ConfigEditError: See read_credentials and read_files_at_once.
+    """
+    return _read_parts(path, lambda raw: JobConfig(_credentials_in(raw), _files_at_once_in(raw)))
 
 
 def writable(path: Path) -> bool:
@@ -115,12 +176,16 @@ def _string(old: object, value: str) -> String:
     return tomlkit.string(value, literal=literal)
 
 
-def _edited(text: str, path: Path, code: str, update: CredentialsUpdate) -> str:
+def _document(text: str, path: Path) -> tomlkit.TOMLDocument:
     try:
-        doc = tomlkit.parse(text)
+        return tomlkit.parse(text)
     except ValueError as e:
         # Where the file is broken, never what it holds.
         raise ConfigEditError(f"{path}: {e}") from None
+
+
+def _edited(text: str, path: Path, code: str, update: CredentialsUpdate) -> str:
+    doc = _document(text, path)
     tracker = doc.get("tracker")
     table = tracker.get(code.lower()) if isinstance(tracker, dict) else None
     if not isinstance(table, dict):
@@ -139,6 +204,36 @@ def _edited(text: str, path: Path, code: str, update: CredentialsUpdate) -> str:
             f"cookie for it first. {path} was not changed."
         )
     return tomlkit.dumps(doc)
+
+
+def _with_files_at_once(text: str, path: Path, count: int) -> str:
+    doc = _document(text, path)
+    upload = doc.get("upload")
+    if upload is None:
+        doc["upload"] = upload = tomlkit.table()
+    if not isinstance(upload, dict):
+        raise ConfigEditError(f"{path}: upload must be a table")
+    if FILES_AT_ONCE not in upload and (added := _under_the_header(text, count)) is not None:
+        return added
+    upload[FILES_AT_ONCE] = count
+    return tomlkit.dumps(doc)
+
+
+def _under_the_header(text: str, count: int) -> str | None:
+    """The text with the number on a line of its own right under [upload], or None when that cannot be done.
+
+    tomlkit adds a key at the end of its table, which is after the comment that heads the next section.
+    """
+    before = tomllib.loads(text)
+    expected = {**before, "upload": {**before.get("upload", {}), FILES_AT_ONCE: count}}
+    for header in _UPLOAD_HEADER.finditer(text):
+        end = header.end()
+        added = f"{text[:end]}\n{FILES_AT_ONCE} = {count}{text[end:]}"
+        # A line that looks like the header may be part of a string: only the old config and the number will do.
+        with suppress(tomllib.TOMLDecodeError):
+            if tomllib.loads(added) == expected:
+                return added
+    return None
 
 
 def _write(path: Path, text: str) -> None:
@@ -235,21 +330,38 @@ def _write_at(fd: int, offset: int, data: bytes) -> None:
         view = view[os.write(fd, view) :]
 
 
-def update_credentials(path: Path, code: str, update: CredentialsUpdate) -> None:
-    """Change tracker ``code``'s session cookie and/or API key in the config at ``path``.
+def _save(path: Path, edited: Callable[[str], str]) -> None:
+    """Write the config at ``path`` as `edited` changes its text, once a start would take it.
 
     Raises:
-        ConfigEditError: If the file cannot be read or written, has no table for the tracker, or would be refused
-            once changed. The file is then left as it was, unless the message says it may be cut short (written in
-            place, see ``_write_in_place``).
+        ConfigEditError: If the file cannot be read or written, or would be refused once changed. The file is then left
+            as it was, unless the message says it may be cut short (written in place, see ``_write_in_place``).
     """
     with _saving:
         if not writable(path):
             raise ConfigEditError(f"salmon cannot write {path}: edit it by hand.")
-        text = _edited(_read(path), path, code, update)
+        text = edited(_read(path))
         _parsed(text, path)
         try:
             with _writing:
                 _write(path, text)
         except OSError as e:
             raise ConfigEditError(f"Could not write {path}: {e}. Edit it by hand.") from None
+
+
+def update_credentials(path: Path, code: str, update: CredentialsUpdate) -> None:
+    """Change tracker ``code``'s session cookie and/or API key in the config at ``path``.
+
+    Raises:
+        ConfigEditError: If the file has no table for the tracker, or see ``_save``.
+    """
+    _save(path, lambda text: _edited(text, path, code, update))
+
+
+def update_files_at_once(path: Path, count: int) -> None:
+    """Change the number of files processed at once in the config at ``path``: only that key, added when not set.
+
+    Raises:
+        ConfigEditError: See ``_save``.
+    """
+    _save(path, lambda text: _with_files_at_once(text, path, count))

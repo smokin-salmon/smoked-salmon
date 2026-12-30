@@ -9,13 +9,22 @@ import os
 import stat
 import tempfile
 import threading
+import tomllib
 from pathlib import Path
 
 import pytest
 from helpers.shipped_config import shipped_config
 
-from salmon.config import compat, edit
-from salmon.config.edit import ConfigEditError, CredentialsUpdate, read_credentials, update_credentials, writable
+from salmon.config import _parse_text, compat, edit
+from salmon.config.edit import (
+    ConfigEditError,
+    CredentialsUpdate,
+    read_credentials,
+    read_job_config,
+    update_credentials,
+    update_files_at_once,
+    writable,
+)
 
 RED_TABLE = "\n[tracker.red]\nsession = 'test-session-red'\n"
 
@@ -497,3 +506,120 @@ def test_removing_the_key_while_setting_a_cookie_works(tmp_path: Path) -> None:
     update_credentials(path, "RED", CredentialsUpdate(session="new-cookie", api_key=None))
 
     assert read_credentials(path)["RED"] == edit.Credentials("new-cookie", None)
+
+
+# The number of files processed at once (#1310)
+
+
+def _with_upload(tmp_path: Path, lines: str) -> Path:
+    """The template with these lines for its [upload] table's header and body."""
+    text = _template(tmp_path)
+    assert text.count("\n[upload]\n") == 1
+    return _config(tmp_path, text.replace("\n[upload]\n", f"\n{lines}"))
+
+
+def test_a_job_reads_its_credentials_and_its_files_at_once_together(tmp_path: Path) -> None:
+    found = read_job_config(_with_upload(tmp_path, "[upload]\nsimultaneous_threads = 7\n"))
+
+    assert found.files_at_once == 7
+    assert found.credentials["RED"].session == "test-session-red"
+
+
+def test_a_config_that_does_not_say_gives_the_default(tmp_path: Path) -> None:
+    path = _config(tmp_path)
+
+    assert read_job_config(path).files_at_once == 3
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "'4'", "true", "2.5"])
+def test_a_number_of_files_no_step_can_run_with_is_refused_with_the_file(tmp_path: Path, value: str) -> None:
+    path = _with_upload(tmp_path, f"[upload]\nsimultaneous_threads = {value}\n")
+
+    with pytest.raises(ConfigEditError, match="simultaneous_threads") as refused:
+        read_job_config(path)
+
+    assert str(path) in refused.value.message
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_salmon_does_not_start_with_a_number_of_files_no_step_can_run_with(tmp_path: Path, value: int) -> None:
+    # 0 made every step wait for ever.
+    path = _with_upload(tmp_path, f"[upload]\nsimultaneous_threads = {value}\n")
+
+    with pytest.raises(ValueError, match="upload.simultaneous_threads must be at least 1"):
+        _parse_text(path.read_text(encoding="utf-8"), path)
+
+
+def test_changing_the_number_keeps_everything_else(tmp_path: Path) -> None:
+    path = _with_upload(tmp_path, "[upload]\nsimultaneous_threads = 2  # my NAS is slow\n")
+    before = path.read_text(encoding="utf-8")
+
+    update_files_at_once(path, 12)
+
+    assert path.read_text(encoding="utf-8") == before.replace("simultaneous_threads = 2 ", "simultaneous_threads = 12 ")
+
+
+def test_a_number_not_set_yet_goes_right_under_its_table(tmp_path: Path) -> None:
+    # Not at the end of the table, where the next section's heading comment already is.
+    commented = "[upload]\n# simultaneous_threads = 3\n\n# ======\n# IMAGES\n# ======\n"
+    path = _with_upload(tmp_path, commented)
+    before = path.read_text(encoding="utf-8")
+
+    update_files_at_once(path, 5)
+
+    assert path.read_text(encoding="utf-8") == before.replace("[upload]\n", "[upload]\nsimultaneous_threads = 5\n")
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "",
+        "[upload.description]\ncopy_uploaded_url_to_clipboard = false\n",
+        "[ upload ]  # mine\nyes_all = false\n",
+        "[upload]\nyes_all = false\n\n[upload.description]\ncopy_uploaded_url_to_clipboard = false\n",
+        "['upload']\nyes_all = false\n",
+    ],
+    ids=["no table", "sub-table only", "spaced header", "sub-table after", "quoted header"],
+)
+def test_a_number_not_set_yet_is_added_in_any_form_of_the_table(tmp_path: Path, lines: str) -> None:
+    path = _with_upload(tmp_path, lines)
+    before = tomllib.loads(path.read_text(encoding="utf-8"))
+
+    update_files_at_once(path, 5)
+
+    after = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert after == {**before, "upload": {**before.get("upload", {}), "simultaneous_threads": 5}}
+    assert read_job_config(path).files_at_once == 5
+
+
+def test_a_header_in_a_string_is_not_taken_for_the_table(tmp_path: Path) -> None:
+    path = _with_upload(tmp_path, '[mine]\nnote = """\n[upload]\n"""\n\n[upload]\nyes_all = false\n')
+    before = path.read_text(encoding="utf-8")
+
+    update_files_at_once(path, 5)
+
+    assert path.read_text(encoding="utf-8") == before.replace(
+        "[upload]\nyes_all", "[upload]\nsimultaneous_threads = 5\nyes_all"
+    )
+
+
+@pytest.mark.parametrize("table", ["upload = { yes_all = false }\n", "upload.yes_all = false\n"])
+def test_a_number_is_added_to_a_table_without_a_header(tmp_path: Path, table: str) -> None:
+    path = _config(tmp_path, table + _template(tmp_path).replace("\n[upload]\n", "\n"))
+
+    update_files_at_once(path, 5)
+
+    assert tomllib.loads(path.read_text(encoding="utf-8"))["upload"] == {"yes_all": False, "simultaneous_threads": 5}
+
+
+def test_a_number_of_files_is_not_saved_to_a_file_salmon_may_not_write_or_would_refuse(tmp_path: Path) -> None:
+    path = _config(tmp_path)
+    before = path.read_text(encoding="utf-8")
+    with pytest.raises(ConfigEditError, match="at least 1"):
+        update_files_at_once(path, 0)
+    assert path.read_text(encoding="utf-8") == before
+
+    path.chmod(0o444)
+    with pytest.raises(ConfigEditError, match="cannot write"):
+        update_files_at_once(path, 4)
+    assert path.read_text(encoding="utf-8") == before

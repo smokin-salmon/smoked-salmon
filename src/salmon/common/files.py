@@ -1,6 +1,8 @@
 import os
 import stat
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -8,11 +10,11 @@ from typing import Any, cast
 import anyio
 import asyncclick as click
 from mutagen import MutagenError
-from tqdm import tqdm
 
 from salmon import cfg
 from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.numbers import file_order_key
+from salmon.common.progress import Audio, Step
 from salmon.errors import UploadError
 
 
@@ -168,36 +170,58 @@ async def compress(filepath: str) -> CompressResult:
     return CompressResult(filepath, True)
 
 
+_files_at_once: ContextVar[int | None] = ContextVar("files_at_once", default=None)
+
+
+@contextmanager
+def using_files_at_once(count: int) -> Iterator[None]:
+    """Work on `count` files at once in the block and the tasks it starts: what a salmon web job read as it started."""
+    token = _files_at_once.set(count)
+    try:
+        yield
+    finally:
+        _files_at_once.reset(token)
+
+
+def files_at_once() -> int:
+    """The files a step works on at once: the job's number when one is set, else the config's as loaded."""
+    count = _files_at_once.get()
+    return cfg.upload.simultaneous_threads if count is None else count
+
+
 async def process_files[T](
     files: list[str],
     process_func: Callable[[str, int], Awaitable[T]],
     desc: str,
     on_done: Callable[[], None] | None = None,
+    audio: Audio | None = None,
 ) -> list[T]:
-    """Process files concurrently using anyio with a capacity limiter.
+    """Process files concurrently using anyio with a capacity limiter, showing a progress bar.
 
     Args:
-        on_done: Called each time a file is done, instead of showing a progress bar: nothing is printed.
+        on_done: Called each time a file is done, instead of showing a progress bar: nothing is printed or reported.
+        audio: For a conversion, what it makes and the length of each file: its bar then shows its speed.
     """
     results: list[T | None] = [None] * len(files)
-    limiter = anyio.CapacityLimiter(cfg.upload.simultaneous_threads)
+    at_once = files_at_once()
+    limiter = anyio.CapacityLimiter(at_once)
 
-    async def process_with_result(file: str, idx: int, done: Callable[..., Any]) -> None:
-        async with limiter:
-            result = await process_func(file, idx)
-        results[idx] = result
-        done()
+    async def process_all(started: Callable[[int], None], ended: Callable[[int], None]) -> None:
+        async def process_with_result(file: str, idx: int) -> None:
+            async with limiter:
+                started(idx)
+                results[idx] = await process_func(file, idx)
+                ended(idx)
 
-    async def process_all(done: Callable[..., Any]) -> None:
         async with anyio.create_task_group() as tg:
             for idx, file in enumerate(files):
-                tg.start_soon(process_with_result, file, idx, done)
+                tg.start_soon(process_with_result, file, idx)
 
     if on_done is not None:
-        await process_all(on_done)
+        await process_all(lambda _idx: None, lambda _idx: on_done())
     else:
-        with tqdm(total=len(files), desc=desc, colour="cyan") as pbar:
-            await process_all(lambda: pbar.update(1))
+        with Step(desc, len(files), at_once=at_once, audio=audio) as step:
+            await process_all(step.started, step.ended)
 
     return cast("list[T]", results)
 
@@ -207,6 +231,7 @@ async def process_tracks[T](
     process_func: Callable[[str, int], Awaitable[T]],
     desc: str,
     on_done: Callable[[], None] | None = None,
+    audio: Audio | None = None,
 ) -> list[T]:
     """process_files for tracks an encoder works on, whose failure is the user's to act on and not a bug.
 
@@ -222,7 +247,7 @@ async def process_tracks[T](
             raise UploadError(f"{os.path.basename(file)}: {e}") from e
 
     try:
-        return await process_files(files, named, desc, on_done)
+        return await process_files(files, named, desc, on_done, audio)
     except ExceptionGroup as group:
         if not all(isinstance(e, UploadError) for e in group.exceptions):
             raise

@@ -122,6 +122,31 @@ export interface LogLine {
   err: boolean
 }
 
+/** The step a job is on (salmon.webui.progress): its times, in seconds, are as of `received`. */
+export interface Progress {
+  label: string
+  total: number
+  done: number
+  /** Files being worked on; null when the step does not know. */
+  active: number | null
+  percent: number
+  elapsed: number
+  /** Times faster than the audio plays, for a conversion once a file is done. */
+  speed: number | null
+  left: number | null
+  /** When this browser got it, by its own clock. */
+  received: number
+}
+
+/** How fast a job made a format, all its files of it together. */
+export interface Speed {
+  format: string
+  files: number
+  audio: number
+  took: number
+  speed: number | null
+}
+
 export interface Job {
   id: string
   kind: string
@@ -137,7 +162,14 @@ export interface Job {
   result: unknown
   question: Question | null
   spectrals: string[] | null
+  progress: Progress | null
+  speeds: Speed[]
   log: LogLine[]
+}
+
+/** The progress the server sent, stamped with the time it came: `at` for an event kept back since. */
+function received(progress: Progress | null, at = Date.now()): Progress | null {
+  return progress && { ...progress, received: at }
 }
 
 // As many lines as the server keeps.
@@ -215,7 +247,7 @@ class JobStore {
       this.scheduleReconnect()
     }
     ws.onmessage = (msg) => {
-      const event = JSON.parse(msg.data)
+      const event = { ...JSON.parse(msg.data), at: Date.now() }
       if (this.buffer !== null) this.buffer.push(event)
       else this.apply(event)
     }
@@ -238,7 +270,7 @@ class JobStore {
     try {
       const { jobs } = await apiGet<{ jobs: Job[] }>('/jobs')
       const known = new Map(this.jobs.map((j) => [j.id, j]))
-      this.jobs = jobs.map((j) => ({ ...j, log: known.get(j.id)?.log ?? [] }))
+      this.jobs = jobs.map((j) => ({ ...j, progress: received(j.progress), log: known.get(j.id)?.log ?? [] }))
       this.loadError = ''
     } catch (e) {
       this.loadError = `Could not load the jobs: ${e}`
@@ -275,10 +307,10 @@ class JobStore {
     const job: Job | undefined = event.job_id ? this.get(event.job_id) : undefined
     switch (event.event) {
       case 'created':
-        this.upsert(event.job)
+        this.upsert(event.job, event.at)
         break
       case 'finished':
-        this.upsert(event.job)
+        this.upsert(event.job, event.at)
         break
       case 'status':
         if (job) {
@@ -301,6 +333,12 @@ class JobStore {
       case 'spectrals':
         if (job) job.spectrals = event.files
         break
+      case 'progress':
+        if (job) {
+          job.progress = received(event.progress, event.at)
+          job.speeds = event.speeds
+        }
+        break
       case 'log':
         if (job) {
           const last = job.log.length ? job.log[job.log.length - 1].n : 0
@@ -311,7 +349,8 @@ class JobStore {
     }
   }
 
-  private upsert(update: Job) {
+  private upsert(sent: Job, at: number) {
+    const update = { ...sent, progress: received(sent.progress, at) }
     const index = this.jobs.findIndex((j) => j.id === update.id)
     if (index >= 0) {
       // The events carry no log: keep the one streamed so far.

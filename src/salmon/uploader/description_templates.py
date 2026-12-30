@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from salmon import cfg
+from salmon.common.strings import clock
 from salmon.errors import UploadError
-from salmon.uploader.description_context import clock, format_tracklist_artists, khz
+from salmon.uploader.description_context import format_tracklist_artists, khz
 
 if TYPE_CHECKING:
     from jinja2 import Environment

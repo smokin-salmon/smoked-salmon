@@ -864,7 +864,12 @@ def test_the_links_and_files_are_in_name_order_whatever_order_the_walk_finds_the
 )
 def test_the_dupe_row_weighs_the_files_sample_rate(album, monkeypatch, tmp_path, title, verdict, said):
     for number, track in enumerate(sorted(album.glob("*.flac")), 1):
-        tags = {"artist": "Artist", "date": "2020", "title": f"Track {number}", "tracknumber": str(number)}
+        tags: dict[str, Any] = {
+            "artist": "Artist",
+            "date": "2020",
+            "title": f"Track {number}",
+            "tracknumber": f"{number}",
+        }
         name = f"Album ({title})" if title else "Album"
         write_flac(track, bits=24, rate=192000, url="https://www.qobuz.com/album/album/abc", album=name, **tags)
     held = {"media": "WEB", "format": "FLAC", "encoding": "24bit Lossless", "remasterYear": 2020}

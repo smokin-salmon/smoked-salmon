@@ -20,6 +20,7 @@ from salmon.common.constants import IMAGE_EXTENSIONS, LOSSY_EXTENSIONS
 from salmon.common.dsd import DSD_EXTENSIONS
 from salmon.common.files import get_audio_files, is_apple_double, is_torrent_file, process_tracks
 from salmon.common.numbers import file_order_key
+from salmon.common.progress import Audio
 from salmon.converter.conversions import (
     changed_sources,
     changed_tracks,
@@ -563,7 +564,8 @@ async def _transcode_audio_files(
             raise
 
     file_paths = [item.src for item in items]
-    await process_tracks(file_paths, _transcode_one, "Transcoding")
+    audio = Audio(bitrate, [item.flac_obj.info.length for item in items])
+    await process_tracks(file_paths, _transcode_one, f"Transcoding to {bitrate}", audio=audio)
 
 
 def _validate_channel_count(items: list[TranscodeItem]) -> None:

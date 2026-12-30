@@ -140,7 +140,8 @@ jobs in threads, every tracker request on one loop
   result if the file is unchanged, and checks the rest as before (`salmon.prepared`).
 
 - *Amended by [0008](0008-web-tracker-credentials.md): each job reads the tracker session cookies and API keys
-  from `config.toml` when it starts, and builds its tracker clients with them; `cfg` is still never written.*
+  from `config.toml` when it starts, and builds its tracker clients with them; `cfg` is still never written. The
+  number of files processed at once is read with them (#1310).*
 
 ### 2. Prompts go through one interface; output is captured per job
 
@@ -194,7 +195,8 @@ jobs in threads, every tracker request on one loop
   folder `staged_source` gives (#531), and every delete checks `cfg.directory.protects()`. A library album
   is never changed.
 - *Amended by [0008](0008-web-tracker-credentials.md): the one file the web writes is `config.toml`, through
-  `POST /api/settings/trackers/{code}` only, when the user saves a tracker's session cookie or API key.*
+  `POST /api/settings/trackers/{code}` when the user saves a tracker's session cookie or API key, and
+  `POST /api/settings/processing` when the user saves the number of files processed at once (#1310), only.*
 - Image uploads from the browser take image files only, from inside the roots.
 - Every event that leaves the server (log lines, questions, job results and errors, websocket messages)
   goes through one redaction filter where it is emitted: `redact_tracker_text` with every secret the

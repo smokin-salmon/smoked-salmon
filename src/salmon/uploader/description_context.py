@@ -25,11 +25,6 @@ HI_RES_ICON = "https://i.ibb.co/4R16Ktwx/hires.png"
 SALMON_URL = "https://github.com/smokin-salmon/smoked-salmon"
 
 
-def clock(seconds: int) -> str:
-    """A length as a tracklist gives it, in minutes and seconds: 3723 is "62:03"."""
-    return f"{seconds // 60}:{seconds % 60:02d}"
-
-
 def khz(rate: float) -> str:
     """A sample rate in Hz as kHz, to one decimal: 44100 is "44.1"."""
     return f"{rate / 1000:.01f}"

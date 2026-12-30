@@ -551,6 +551,7 @@ def canonical_conversions(values: Iterable[str]) -> tuple[str, ...]:
 
 
 class Upload(BaseStruct):
+    # Files a step (a conversion, a check, the spectrals) works on at once.
     simultaneous_threads: int = 3
     user_agent: str = "salmon uploading tools"
 
@@ -609,6 +610,9 @@ class Upload(BaseStruct):
     scripts: UploadScripts = msgspec.field(default_factory=UploadScripts)
 
     def __post_init__(self):
+        # 0 would start no file, and wait for ever.
+        if self.simultaneous_threads < 1:
+            raise ValueError("upload.simultaneous_threads must be at least 1")
         valid_normalizations = ("", "none", "NFC", "NFD")
         if self.torrent_name_normalization not in valid_normalizations:
             raise ValueError(

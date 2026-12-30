@@ -22,9 +22,10 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import traceback
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -35,13 +36,16 @@ import asyncclick as click
 import msgspec
 
 from salmon import cfg, dryrun, interaction, prepared, ssrf
-from salmon.config.edit import Credentials
+from salmon.common.files import using_files_at_once
+from salmon.common.progress import Report, reporting
+from salmon.config.edit import ConfigEditError, JobConfig
 from salmon.errors import LoginError, UnknownOutcomeError
 from salmon.prepared import Prepared
 from salmon.trackers import credentials
 from salmon.webui import output
 from salmon.webui.egress import Redactor
 from salmon.webui.interaction import NoAnswerError, WebInteraction
+from salmon.webui.progress import JobProgress, redacted
 
 # A job waiting its turn is "queued", or while its preparation runs "preparing", then "ready" (see JobKind.prepare).
 Status = Literal["queued", "preparing", "ready", "running", "waiting", "done", "failed", "cancelled", "unknown_outcome"]
@@ -55,8 +59,8 @@ UNKNOWN_OUTCOME = "The request may have reached the tracker: check the site befo
 # Added to the error of a job a tracker logged out: sent to its login page, or its API key refused.
 LOGIN_HINT = "Update the tracker's session cookie or API key on the Settings page."
 
-# What a job's tracker credentials are read from when it starts: config.toml, as it is then (ADR 0008).
-CredentialsSource = Callable[[], Mapping[str, Credentials]]
+# What a job takes from the config when it starts: config.toml, as it is then (ADR 0008).
+ConfigSource = Callable[[], JobConfig]
 # Finished jobs kept, oldest dropped first; jobs waiting their turn at most.
 MAX_FINISHED_JOBS = 100
 MAX_QUEUED_JOBS = 100
@@ -173,6 +177,8 @@ class Job:
         self.lines = 0
         # The spectral images the browser may fetch: each one's name as shown, and its path.
         self.spectrals: dict[str, str] | None = None
+        # The step it is on, and how fast its conversions went.
+        self.progress = JobProgress(self._publish_progress)
         # The manager the job belongs to, set when it is started.
         self.manager: JobManager | None = None
         # Reached from the job's thread too.
@@ -200,6 +206,10 @@ class Job:
         """Whether the job works on the album folder (resolved): the one it was started on, or one it claimed."""
         return folder == self.folder or folder in self._claimed
 
+    def _publish_progress(self, shown: dict[str, Any]) -> None:
+        if self.manager is not None:
+            self.manager._publish({"event": "progress", "job_id": self.id, **shown})
+
     def summary(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -216,6 +226,7 @@ class Job:
             "result": self.result,
             "question": self.question,
             "spectrals": list(self.spectrals) if self.spectrals is not None else None,
+            **self.progress.shown(),
         }
 
     def detail(self) -> dict[str, Any]:
@@ -364,11 +375,11 @@ class _JobAsker:
 class JobManager:
     """The jobs of one salmon web server. Its methods run on the server's loop."""
 
-    def __init__(self, max_jobs: int, redactor: Redactor, credentials_source: CredentialsSource) -> None:
+    def __init__(self, max_jobs: int, redactor: Redactor, config_source: ConfigSource) -> None:
         self.max_jobs = max_jobs
         self.jobs: dict[str, Job] = {}
         self._redactor = redactor
-        self._credentials_source = credentials_source
+        self._config_source = config_source
         self._queue: list[Job] = []
         self._running: set[Job] = set()
         self._subscribers: set[_Subscriber] = set()
@@ -600,8 +611,18 @@ class JobManager:
             job._prepare_loop = asyncio.get_running_loop()
             job._prepare_task = asyncio.current_task()
         assert job.kind.prepare is not None and job.prepared is not None
+        try:
+            at_once = self._config_source().files_at_once
+        except ConfigEditError:
+            # The job says what is wrong with the file, once it starts.
+            at_once = cfg.upload.simultaneous_threads
         # No one reads what it prints; it sends nothing, and asks nothing.
-        with output.to(lambda _text, _err: None), dryrun.mode(job.dry_run), ssrf.public_only():
+        with (
+            output.to(lambda _text, _err: None),
+            using_files_at_once(at_once),
+            dryrun.mode(job.dry_run),
+            ssrf.public_only(),
+        ):
             try:
                 await job.kind.prepare(job.params, job.prepared)
             except asyncio.CancelledError:
@@ -673,11 +694,13 @@ class JobManager:
         asker = _JobAsker(self, job, lines)
         try:
             # Read now, before anything is sent: a save reaches the jobs that start after it, never a running one.
-            snapshot = self._credentials_source()
-            self._redactor.add(credentials.secrets_of(snapshot))
+            snapshot = self._config_source()
+            self._redactor.add(credentials.secrets_of(snapshot.credentials))
             with (
-                credentials.using(snapshot),
+                credentials.using(snapshot.credentials),
+                using_files_at_once(snapshot.files_at_once),
                 output.to(lines.write),
+                reporting(lambda report: self._call(self._report, job, report, time.monotonic())),
                 interaction.using(WebInteraction(asker)),
                 interaction.assuming_defaults(job.assume_defaults),
                 dryrun.mode(job.dry_run),
@@ -732,6 +755,10 @@ class JobManager:
         job.log.append(entry)
         self._publish({"event": "log", "job_id": job.id, "line": entry})
 
+    def _report(self, job: Job, report: Report, at: float) -> None:
+        if job.status not in FINISHED:
+            job.progress.take(redacted(report, self._redactor.text), at)
+
     def _open_question(self, job: Job, question: dict[str, Any], answer: concurrent.futures.Future[Any]) -> None:
         if job.status in FINISHED:
             answer.cancel()
@@ -772,6 +799,7 @@ class JobManager:
         job._question_id = None
         job._answer = None
         job.finished_at = _now()
+        job.progress.stop()
         if job is self._preparing:
             # Its folder goes once the preparation has stopped (_prepared).
             self._stop_preparing(job)

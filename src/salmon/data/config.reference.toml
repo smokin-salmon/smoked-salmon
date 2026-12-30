@@ -279,6 +279,8 @@
 # Most settings in this section should be allright already
 # ===============================
 [upload]
+# Files a step (a conversion, a check, the spectrals) works on at once, at least 1. salmon web's Settings page changes
+# it too, and each of its jobs has its own.
 # simultaneous_threads = 3
 # user_agent = "salmon uploading tools"
 

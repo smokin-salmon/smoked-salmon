@@ -493,3 +493,8 @@ def named_with_more(names: list[str], shown: int = 3) -> str:
     """The first ``shown`` names, then how many more: ``a, b, c and 2 more``."""
     head = ", ".join(names[:shown])
     return f"{head} and {len(names) - shown} more" if len(names) > shown else head
+
+
+def clock(seconds: int) -> str:
+    """A length as a tracklist gives it, in minutes and seconds: 3723 is "62:03"."""
+    return f"{seconds // 60}:{seconds % 60:02d}"

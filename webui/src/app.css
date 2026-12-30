@@ -98,15 +98,15 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .chip.run { background: #22303f; color: #7ab8e8; }
 
 .progress {
-  height: 6px;
+  height: 10px;
   background: var(--bg-hover);
-  border-radius: 3px;
+  border-radius: 5px;
   overflow: hidden;
 }
 .progress > div {
   height: 100%;
   background: var(--accent);
-  border-radius: 3px;
+  border-radius: 5px;
   transition: width 0.3s;
 }
 
