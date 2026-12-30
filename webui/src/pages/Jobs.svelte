@@ -96,5 +96,9 @@
     .head h2 {
       flex-basis: 100%;
     }
+    /* The buttons stay on one row: what is beside them wraps instead. */
+    .head .mono {
+      flex: 1;
+    }
   }
 </style>
