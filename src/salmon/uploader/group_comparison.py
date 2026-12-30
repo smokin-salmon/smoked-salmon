@@ -22,6 +22,7 @@ from salmon.common.strings import (
     join_artists,
     names_no_artist,
     numeric_id,
+    same_artist_key,
 )
 from salmon.interaction import Comparison, ComparisonRow
 from salmon.uploader.dupe_checker import matching_torrents, remaster_text
@@ -116,11 +117,11 @@ def _same_artist(pairs: list, credit: str, their_names: list[str]) -> bool:
         return True
     mains = [name for name, role in pairs if role == "main"]
     # The group read in full lists its artists apart, in an order of its own.
-    if their_names and {_name_key(name) for name in their_names} == {_name_key(name) for name in mains}:
+    if their_names and {same_artist_key(name) for name in their_names} == {same_artist_key(name) for name in mains}:
         return True
     # A search row joins two with "&", in an order of its own too. It is not split: a name may hold one.
     orders = (mains, mains[::-1])
-    if len(mains) <= 2 and _name_key(credit) in {_name_key(" & ".join(order)) for order in orders}:
+    if len(mains) <= 2 and same_artist_key(credit) in {same_artist_key(" & ".join(order)) for order in orders}:
         return True
     # A search row names three artists or more "Various Artists".
     if names_no_artist(credit):
@@ -130,11 +131,6 @@ def _same_artist(pairs: list, credit: str, their_names: list[str]) -> bool:
     if classical and not any(role == "composer" for _, role in pairs):
         return classical_artist_matches(credit, [composer_part], mains)
     return False
-
-
-def _name_key(name: str) -> str:
-    """comparable(), or for a name of signs alone ("!!!") the name itself: comparable() reads them all as one."""
-    return comparable(name) or name.strip().casefold()
 
 
 def _our_artist(pairs: list) -> str:

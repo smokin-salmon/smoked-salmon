@@ -214,6 +214,11 @@ def test_the_artists_of_a_group_read_in_full_match_in_any_order() -> None:
     assert marked(ours, full_group(artists=("Bob", "Ann"))) == []
 
 
+@pytest.mark.parametrize(("ours", "theirs"), [(["The Trio"], "Trio"), (["Ann and Bob"], "Ann &amp; Bob")])
+def test_an_artist_written_with_the_or_and_is_not_marked(ours: list[str], theirs: str) -> None:
+    assert marked(release(artists=[(name, "main") for name in ours]), search_row(artist=theirs)) == []
+
+
 @pytest.mark.parametrize(("count", "differs"), [(2, ["Artist"]), (3, []), (5, [])])
 def test_various_artists_is_our_credit_from_three_artists_on(count: int, differs: list[str]) -> None:
     # A search row names three artists or more "Various Artists", whatever various_artist_threshold says of tags.
