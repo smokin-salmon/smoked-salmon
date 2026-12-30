@@ -13,6 +13,7 @@ from salmon import cfg
 from salmon.common.constants import IMAGE_EXTENSIONS, LOSSY_EXTENSIONS
 from salmon.common.dsd import DSD_EXTENSIONS
 from salmon.common.files import get_audio_files, is_apple_double, is_torrent_file, process_tracks
+from salmon.common.progress import Audio
 from salmon.converter.conversions import (
     audio_identity,
     changed_sources,
@@ -46,12 +47,13 @@ SOX_DEPTH_ARGS: dict[BitDepth, list[str]] = {
 
 
 class ConvertItem(msgspec.Struct, frozen=True):
-    """A file that needs sample rate / bit depth conversion."""
+    """A file that needs sample rate / bit depth conversion. Its duration is in seconds, 0 when not known."""
 
     src: str
     dst: str
     sample_rate: int
     target_rate: int
+    duration: float = 0
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +206,7 @@ def _collect_convert_items(
                 dst=str(dst_file),
                 sample_rate=file_info["sample rate"],
                 target_rate=target_rate,
+                duration=file_info["duration"],
             )
         )
 
@@ -332,7 +335,16 @@ async def _convert_audio_files(
             raise UploadError(f"sox conversion failed for {os.path.basename(item.src)} with code {result.returncode}")
 
     file_paths = [item.src for item in items]
-    await process_tracks(file_paths, _convert_one, "Converting")
+    made = _made_in_words(items, bit_depth)
+    audio = Audio(made, [item.duration for item in items])
+    await process_tracks(file_paths, _convert_one, f"Converting to {made}", audio=audio)
+
+
+def _made_in_words(items: list[ConvertItem], bit_depth: BitDepth) -> str:
+    """What a conversion makes, as its progress names it: "16-bit", "24-bit 96 kHz". A 24-bit one of several rates has
+    none to name."""
+    rates = {item.target_rate for item in items}
+    return f"{bit_depth}-bit" + (f" {rates.pop() / 1000:g} kHz" if bit_depth == 24 and len(rates) == 1 else "")
 
 
 # ---------------------------------------------------------------------------

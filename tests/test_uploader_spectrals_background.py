@@ -29,6 +29,7 @@ from test_uploader_group_search import (
 
 import salmon.uploader
 from salmon import cfg
+from salmon.common.progress import Report, reporting
 from salmon.errors import UploadError
 from salmon.uploader import spectrals, upload_checks
 
@@ -262,6 +263,32 @@ def test_nothing_is_printed_while_the_checks_and_the_question_run(monkeypatch, t
     # Printed once the spectral step takes over, as in the foreground.
     assert out.index("Checking lossy master / spectrals...") < out.index("Finished generating spectrals.")
     assert "Generating Spectrals" in err
+
+
+def test_the_wait_for_the_spectrals_reports_from_where_the_work_is(tmp_path, sox) -> None:
+    # What salmon web draws its bar from (#1310): nothing while it works in the background, then the files done.
+    album = _album(tmp_path)
+    found: list[Report] = []
+    before: list[Report] = []
+
+    async def run() -> None:
+        with reporting(found.append):
+            async with spectrals.spectrals_in_background(str(album), AUDIO_INFO, (), "FLAC") as generation:
+                assert generation is not None
+                await sox.wait_until_started(len(TRACKS))
+                before.extend(found)
+                sox.hold.unlink()
+                await generation.result()
+
+    sox.hold.touch()
+    anyio.run(run)
+
+    assert before == []
+    assert {report.label for report in found} == {"Generating Spectrals"}
+    shown = [report.figures for report in found if report.figures]
+    assert (shown[-1].done, shown[-1].total) == (len(TRACKS), len(TRACKS))
+    assert all(each.active is None for each in shown)
+    assert found[-1].figures is None
 
 
 def test_aborting_during_the_checks_stops_the_generation(monkeypatch, tmp_path, sox, capsys) -> None:
