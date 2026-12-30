@@ -1,16 +1,19 @@
 """How far a step over an album's files is and how fast it goes (#1310): its figures, and what process_files reports."""
 
 import contextlib
+import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import anyio
 import anyio.lowlevel
+import asyncclick as click
 import pytest
 
 from salmon import cfg
 from salmon.common.files import process_files
-from salmon.common.progress import Audio, FileTimes, Report, Speed, figures, reporting, speed_of
+from salmon.common.progress import Audio, FileTimes, Report, Speed, Step, figures, reporting, speed_of
 
 
 def _done(duration: float, started: float, ended: float) -> FileTimes:
@@ -217,8 +220,25 @@ def test_the_terminal_shows_the_figures_and_a_line_once_done(capfd: pytest.Captu
     assert out.startswith("V0: 2 files, 5:00 of audio in 0:0")
     assert out.rstrip().endswith("x real time)")
     assert "Transcoding to V0: 100%|" in err
-    assert "2/2 files, " in err
+    assert "| 2/2 [0:0" in err
     assert "2 at once" in err
+
+
+@pytest.mark.parametrize("label", ["Transcoding to V0", "Converting to 24-bit 96 kHz"])
+def test_the_figures_and_a_bar_fit_a_terminal_of_80_columns(label: str) -> None:
+    with Step(label, 214, at_once=16, audio=Audio("made", [200.0] * 214)) as step:
+        assert step._bar is not None
+        step._bar.ncols = 79  # what tqdm takes for 80 columns
+        step._began -= 4213
+        for index in range(101):
+            step._files[index] = replace(step._files[index], started=step._began, ended=step._began + 640)
+        for index in range(101, 117):
+            step.started(index)
+        shown = click.unstyle(str(step._bar))
+
+    assert "101/214 [70:13<" in shown
+    assert shown.endswith("x, 16 at once]")
+    assert re.search(r"\|.{5,}\| ", shown), shown
 
 
 def test_a_conversion_of_unknown_length_says_only_how_long_it_took(capfd: pytest.CaptureFixture[str]) -> None:

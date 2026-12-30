@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -9,7 +10,7 @@ from typing import Any
 import anyio
 import pytest
 from aiohttp.test_utils import TestClient
-from helpers.webui_jobs import AUTH, SECRETS, Params, Run, _finished, _start, _until, _with_app
+from helpers.webui_jobs import AUTH, SECRETS, Params, Run, _finished, _log, _start, _until, _with_app
 from test_webui_jobs import kind  # noqa: F401 (a fixture)
 
 from salmon import cfg
@@ -212,6 +213,39 @@ def test_a_steps_label_is_redacted(
         events = await _progress_events(client, "secret")
         assert len(events) > 1
         assert SECRETS["api_key"] not in json.dumps(events)
+
+    _with_app(test)
+
+
+@pytest.mark.parametrize("audio", [None, Audio("V0", [60.0] * 6)], ids=["check", "conversion"])
+def test_a_bar_is_one_line_of_the_log_while_another_job_shows_one(
+    kind: Callable[[str, Run], None],  # noqa: F811
+    audio: Audio | None,
+) -> None:
+    # tqdm gives a second bar of the process a line further down, and starts a new one each time it draws it.
+    gate = threading.Event()
+
+    async def run(params: Params) -> None:
+        async def held(_name: str, _index: int) -> None:
+            while not gate.is_set():
+                await asyncio.sleep(0.01)
+
+        if params.name == "first":
+            await process_files(["a"], held, "Held")
+        else:
+            await process_files(list("abcdef"), _short, "Working", audio=audio)
+
+    kind("bars", run)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        first = await _start(client, "bars", name="first")
+        await _until(lambda: manager.jobs[first].summary()["progress"] is not None)
+        second = await _finished(manager, await _start(client, "bars", name="second"))
+        gate.set()
+        await _finished(manager, first)
+        (line,) = [line for line in _log(second) if "Working" in line]
+        assert "100%" in line
+        assert len([line for line in _log(manager.jobs[first]) if "Held" in line]) == 1
 
     _with_app(test)
 

@@ -180,11 +180,14 @@ class Step:
         self._began = time.monotonic()
         for index in range(self._already or 0):
             self._files[index] = replace(self._files[index], ended=self._began)
+        # At position 0: a second bar in the process (another job of salmon web's) would otherwise be drawn further
+        # down, on a new line of its job's log each time.
         if self._audio:
             bar_format = "{desc}: {percentage:3.0f}%|{bar}| {figures}"
-            self._bar = _FiguresBar(total=100, desc=self._label, colour="cyan", bar_format=bar_format)
+            self._bar = _FiguresBar(total=100, desc=self._label, colour="cyan", bar_format=bar_format, position=0)
         else:
-            self._bar = tqdm(total=len(self._files), initial=self._already or 0, desc=self._label, colour="cyan")
+            total, already = len(self._files), self._already or 0
+            self._bar = tqdm(total=total, initial=already, desc=self._label, colour="cyan", position=0)
         self._report()
         return self
 
@@ -221,7 +224,7 @@ class Step:
         if self._already is not None:
             found = replace(found, active=None)
         if isinstance(self._bar, _FiguresBar):
-            self._bar.figures = _in_words(found)
+            self._bar.figures = _in_brackets(found)
             self._bar.n = found.percent
             self._bar.refresh()
         elif self._bar is not None:
@@ -234,17 +237,16 @@ class Step:
             sink(report)
 
 
-def _in_words(found: Figures) -> str:
-    """A conversion's figures, as the terminal shows them after its bar."""
-    parts = [f"{found.done}/{found.total} files"]
+def _in_brackets(found: Figures) -> str:
+    """A conversion's figures, as the terminal shows them after its bar, the way tqdm gives its own: files done, time
+    elapsed<left, speed. Short, for a bar to fit beside them in 80 columns."""
+    left = "?" if found.left is None else clock(round(found.left))
+    parts = [f"{clock(round(found.elapsed))}<{left}"]
     if found.speed is not None:
-        parts.append(f"{found.speed}x real time")
+        parts.append(f"{found.speed}x")
     if found.active:
         parts.append(f"{found.active} at once")
-    parts.append(f"{clock(round(found.elapsed))} elapsed")
-    if found.left:
-        parts.append(f"about {clock(round(found.left))} left")
-    return ", ".join(parts)
+    return f"{found.done}/{found.total} [{', '.join(parts)}]"
 
 
 def _summary(made: Speed, known: bool) -> str:

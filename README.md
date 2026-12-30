@@ -617,6 +617,10 @@ The pages:
   page lists the others that are still going.
 * **Jobs** – every job with its live log, the questions it waits on, and a cancel button.
 
+While a job works on an album's files, its card shows a progress bar on every page. For a conversion it also shows
+how many seconds of audio are made per second ("26x real time") and about how long is left, and each format's speed
+stays on the card once it is done: compare them after changing `simultaneous_threads`.
+
 <p align="center">
   <img src="docs/images/web/02-upload-question.webp" alt="The Upload page during a dry run: the job waits on the metadata review question, the same one salmon up asks in the terminal, with the job's log below it" width="100%">
   <br>
