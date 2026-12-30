@@ -166,14 +166,15 @@ async def processing(request: web.Request) -> web.Response:
     return web.json_response(settings.redactor.value(await asyncio.to_thread(_processing_answer, settings)))
 
 
-def _save_files_at_once(settings: _Settings, count: int) -> None:
+def _save_files_at_once(settings: _Settings, count: int) -> int:
+    """Save the number, and return the one it replaced."""
     path = settings.config_path
     replaced = read_files_at_once(path)
     highest = _highest(settings, replaced)
     if not 1 <= count <= highest:
         raise ConfigEditError(f"The number of files processed at once is from 1 to {highest}.")
     update_files_at_once(path, count)
-    settings.highest_kept = max(settings.highest_kept, replaced)
+    return replaced
 
 
 async def save_processing(request: web.Request) -> web.Response:
@@ -183,9 +184,11 @@ async def save_processing(request: web.Request) -> web.Response:
     except msgspec.MsgspecError:
         return _error(400, 'Send {"files_at_once": 4}, a whole number.')
     try:
-        await asyncio.to_thread(_save_files_at_once, settings, update.files_at_once)
+        replaced = await asyncio.to_thread(_save_files_at_once, settings, update.files_at_once)
     except ConfigEditError as e:
         return _error(422, settings.redactor.text(e.format_message()))
+    # On the server's loop, not in the save's thread: two saves at once would lose one of the two numbers.
+    settings.highest_kept = max(settings.highest_kept, replaced)
     return await processing(request)
 
 
