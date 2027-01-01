@@ -598,6 +598,7 @@ async def _edit_years(metadata):
     while True:
         text = f"Year      : {metadata['year'] or ''}\nGroup Year: {metadata['group_year'] or ''}"
         text = await interaction.edit(text, editor=cfg.upload.default_editor)
+        problem = "Invalid values or formatting in the years file."
         try:
             if not text:
                 return
@@ -608,6 +609,11 @@ async def _edit_years(metadata):
             if not year_match or not group_year_match:
                 raise ValueError("Invalid year format")
             typed = {"year": year_match[1], "group_year": group_year_match[1]}
+            # The rest of the code reads 0 as a year nobody knows: in the editor that is an empty one.
+            zeros = [_YEAR_NAMES[key] for key, year in typed.items() if year and not int(year)]
+            if zeros:
+                problem = f"0000 is not a year for {' or '.join(zeros)}. Leave a year empty if it is not known."
+                raise ValueError(problem)
             chosen = metadata.get(CHOSEN_UNKNOWN_YEARS) or ()
             metadata[CHOSEN_UNKNOWN_YEARS] = _chosen_in_editor(typed, metadata, chosen)
             metadata.update(typed)
@@ -615,7 +621,7 @@ async def _edit_years(metadata):
         except (TypeError, KeyError, ValueError):
             await interaction.confirm(
                 click.style(
-                    "Invalid values or formatting in the years file. Retry?",
+                    f"{problem} Retry?",
                     fg="magenta",
                 ),
                 default=True,

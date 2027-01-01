@@ -377,6 +377,30 @@ def test_edit_years_shows_an_unknown_year_empty(monkeypatch) -> None:
     assert (metadata["year"], metadata["group_year"]) == ("2011", "2010")
 
 
+@pytest.mark.parametrize(
+    ("typed", "names"),
+    [
+        ("Year      : 0000\nGroup Year: 1965\n", "the edition"),
+        ("Year      : 2012\nGroup Year: 0000\n", "the original release (the group)"),
+        ("Year      : 0000\nGroup Year: 0000\n", "the edition or the original release (the group)"),
+    ],
+)
+def test_edit_years_refuses_0000_and_says_why(monkeypatch, typed, names) -> None:
+    metadata = make_metadata()
+    asked = _confirm_answers(monkeypatch, True)
+    replies = [typed, "Year      : 2012\nGroup Year:\n"]
+
+    async def fake_edit(_text, **_kwargs):
+        return replies.pop(0)
+
+    monkeypatch.setattr(review_module.interaction, "edit", fake_edit)
+    anyio.run(review_module._edit_years, metadata)
+
+    question = f"0000 is not a year for {names}. Leave a year empty if it is not known. Retry?"
+    assert [click.unstyle(text) for text in asked] == [question]
+    assert (metadata["year"], metadata["group_year"]) == ("2012", None)
+
+
 def test_the_web_years_editor_takes_empty_years_as_unknown() -> None:
     # salmon web asks through the same text: an empty year there is one nobody knows, as in the terminal's editor.
     metadata = make_metadata()
