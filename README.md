@@ -483,11 +483,13 @@ not asked), and a 24-bit one gets its sample rate as `up` sends it. DIC's suppor
 rules and answers have not been checked against DIC itself.
 
 An upload into an existing group sends no cover: the group has its own. A new group gets the source group's cover,
-unless it is on ptpimg.me, which has shut down. salmon then asks for another: the folder's cover (or the one
-embedded in the files), an image URL, none, or stop. An image on one of salmon's image hosts that the target shows
-is sent as that URL; any other is downloaded and uploaded to your cover host for the target. No local file can be
-typed there: put it on an image host and give its URL. `-yyy` takes the folder's or the embedded cover, and stops
-without one.
+unless the target cannot show it: it is on ptpimg.me, which has shut down, or on a tracker's image host that the
+target's pages cannot show (one on the source tracker's own site is rehosted instead). salmon then asks for another:
+the folder's cover (or the one embedded in the files), an image URL, none, or stop. A description image on a
+tracker's image host that the target cannot show, outside the source tracker's own site, still stops the release. An
+image on one of salmon's image hosts that the target shows is sent as that URL; any other is downloaded and uploaded
+to your cover host for the target. No local file can be typed there: put it on an image host and give its URL.
+`-yyy` takes the folder's or the embedded cover, and stops without one.
 
 To upload a FLAC torrent's missing conversions to its own tracker, name that tracker twice:
 ```bash
