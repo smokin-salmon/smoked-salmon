@@ -367,7 +367,7 @@ def test_prepare_pictures_offers_the_rename_before_checking_the_pictures(album, 
         calls.append("offer")
 
     monkeypatch.setattr(metadata_review, "offer_cover_rename", offer)
-    monkeypatch.setattr(metadata_review, "check_embedded_pictures", lambda path: calls.append("check"))
+    monkeypatch.setattr(metadata_review, "check_embedded_pictures", lambda path, source: calls.append("check"))
     monkeypatch.setattr(cfg.image, "embed_missing_cover", False)
 
     anyio.run(metadata_review.prepare_embedded_pictures, str(album), {"cover": None})

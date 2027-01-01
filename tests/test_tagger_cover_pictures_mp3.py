@@ -12,6 +12,7 @@ from mutagen.id3 import APIC, ID3, TDAT, TIT2, TPE1, TXXX, TYER, Frame, PictureT
 from PIL import Image
 
 from salmon import cfg
+from salmon.errors import UploadError
 from salmon.tagger import cover
 
 MIB = 1024 * 1024
@@ -299,22 +300,61 @@ def test_a_write_that_fails_leaves_the_mp3_whole(tmp_path, monkeypatch) -> None:
     assert sorted(file.name for file in tmp_path.iterdir()) == ["01.mp3", "cover.jpg"]
 
 
-def test_a_stripped_mp3_keeps_its_mode_and_leaves_a_hardlinked_source(tmp_path) -> None:
+def _linked_release(tmp_path: Path, name: str = "01.mp3") -> tuple[Path, Path]:
+    """A source MP3 with an oversized picture, and the release folder's hardlink of it."""
     source = _mp3(tmp_path / "source" / "01.mp3", _apic(FRONT))
-    source.chmod(0o640)
-    # Read back: Windows keeps only the read-only flag of a mode.
-    mode = stat.S_IMODE(source.stat().st_mode)
-    before = source.read_bytes()
     release = tmp_path / "release"
     release.mkdir()
     # As a folder rename with hardlinks on leaves it.
-    os.link(source, release / "01.mp3")
+    os.link(source, release / name)
+    return source, release / name
 
-    cover.check_embedded_pictures(str(release))
 
-    assert _tag(release / "01.mp3").getall("APIC") == []
-    assert stat.S_IMODE((release / "01.mp3").stat().st_mode) == mode
-    assert source.read_bytes() == before
+def test_a_stripped_mp3_keeps_its_mode_and_its_hardlink_to_the_source(tmp_path) -> None:
+    source, track = _linked_release(tmp_path)
+    source.chmod(0o640)
+    # Read back: Windows keeps only the read-only flag of a mode.
+    mode = stat.S_IMODE(source.stat().st_mode)
+    audio = _audio(source)
+
+    cover.check_embedded_pictures(str(track.parent))
+
+    assert os.path.samefile(source, track)
+    assert _tag(source).getall("APIC") == []
+    # Cut to its new length: nothing of the old file is left after the audio.
+    assert _audio(source) == audio
+    assert stat.S_IMODE(track.stat().st_mode) == mode
+
+
+@pytest.mark.parametrize("name", ["01.mp3", "01. One.mp3"], ids=["same name", "renamed in the release"])
+def test_a_hardlinked_source_with_no_cover_file_gets_the_one_from_an_mp3(tmp_path, name: str) -> None:
+    source, track = _linked_release(tmp_path, name)
+
+    cover.check_embedded_pictures(str(track.parent), str(source.parent))
+
+    assert (source.parent / "cover.jpg").read_bytes() == FRONT
+    assert os.path.samefile(source.parent / "cover.jpg", track.parent / "cover.jpg")
+
+
+def test_a_rewrite_that_fails_names_the_hardlinked_mp3_as_damaged(tmp_path, monkeypatch) -> None:
+    source, track = _linked_release(tmp_path)
+    (track.parent / "cover.jpg").write_bytes(_image())
+
+    class DiskFull(io.FileIO):
+        def write(self, data) -> int:
+            super().write(bytes(data)[:1000])
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(cover, "open", DiskFull, raising=False)
+
+    with pytest.raises(UploadError) as failure:
+        cover.check_embedded_pictures(str(track.parent))
+
+    message = str(failure.value)
+    assert str(track) in message
+    assert "No space left" in message
+    assert "may be damaged, and so may the source's, which is the same file" in message
+    assert os.path.samefile(source, track)
 
 
 def test_a_footer_flag_with_no_footer_costs_no_audio(tmp_path) -> None:
