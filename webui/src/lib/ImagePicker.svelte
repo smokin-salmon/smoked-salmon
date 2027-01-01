@@ -91,8 +91,7 @@
         <div class="roots">
           {#each listing.roots as root (root.path)}
             <button
-              class="root"
-              class:current={listing.path !== null && within(root.path, listing.path)}
+              class={['root', { current: listing.path !== null && within(root.path, listing.path) }]}
               onclick={() => browse(root.path)}
             >
               {root.name}{root.library ? ' (library)' : ''}

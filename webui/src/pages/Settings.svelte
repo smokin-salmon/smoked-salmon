@@ -141,7 +141,7 @@
   </div>
 
   {#each answer.trackers as tracker (tracker.code)}
-    {@const job = checkJob(tracker.code)}
+    {const job = $derived(checkJob(tracker.code))}
     <div class="card">
       <h2>{tracker.code}</h2>
       <div class="fields">

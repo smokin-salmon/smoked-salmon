@@ -210,7 +210,7 @@
     {/if}
 
     {#if job.status === 'done' && job.spectrals?.length}
-      {@const upload = uploadFor[job.id] ? jobStore.get(uploadFor[job.id]) : undefined}
+      {const upload = $derived(uploadFor[job.id] ? jobStore.get(uploadFor[job.id]) : undefined)}
       <div class="upload">
         <h3>Upload spectrals</h3>
         <p class="muted">
@@ -266,7 +266,7 @@
           <JobStatus job={upload} />
           <QuestionPanel job={upload} />
           {#if upload.status === 'done'}
-            {@const result = upload.result as SpectralsUploadResult}
+            {const result = $derived(upload.result as SpectralsUploadResult)}
             <p class="muted">Uploaded to {result.host}.</p>
             <pre class="result mono">{result.text}</pre>
             <div class="row wrap">
@@ -289,7 +289,7 @@
   <dialog
     class="lightbox"
     aria-label="Spectral"
-    use:modal
+    {@attach modal}
     bind:this={lightboxDialog}
     onclose={closed}
     onmousedown={(e) => (pressedOnBackdrop = e.target === e.currentTarget)}

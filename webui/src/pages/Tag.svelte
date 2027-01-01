@@ -156,8 +156,7 @@
       </label>
       {/if}
       <button
-        class="chip toggle"
-        class:on={assumeDefaults}
+        class={['chip toggle', { on: assumeDefaults }]}
         aria-pressed={assumeDefaults}
         title="Answer the yes or no questions with their defaults, as in the terminal; the questions with no default are still asked."
         onclick={() => (assumeDefaults = !assumeDefaults)}

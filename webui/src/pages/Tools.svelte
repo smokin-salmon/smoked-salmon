@@ -183,7 +183,7 @@
   {#if reportJob}
     <JobStatus job={reportJob} />
     {#if reportJob.status === 'done'}
-      {@const text = (reportJob.result as { text: string }).text}
+      {const text = $derived((reportJob.result as { text: string }).text)}
       <pre class="result mono">{text}</pre>
       <button class="btn small" onclick={() => copy('Report', text)}>Copy report</button>
       <span class="muted">{copied}</span>
@@ -281,7 +281,7 @@
   {#if imageJob}
     <JobStatus job={imageJob} />
     {#if imageJob.status === 'done'}
-      {@const result = imageJob.result as ImageUploadResult}
+      {const result = $derived(imageJob.result as ImageUploadResult)}
       <p class="muted">Uploaded to {result.host}.</p>
       <ul class="urls">
         {#each result.images as image (image.url + image.file)}
