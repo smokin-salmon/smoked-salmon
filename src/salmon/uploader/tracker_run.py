@@ -136,6 +136,17 @@ def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
             click.echo(f"  {line}")
 
 
+async def _upload_spectrals(gazelle_site: "BaseGazelleApi", run: TrackerRun) -> None:
+    """Upload the spectrals to this tracker's specs host, unless a tracker using the same host already did.
+
+    Raises:
+        SpectralsDeclined: They failed, and the user did not choose to upload without them.
+    """
+    run.spectral_urls = await run.spectral_uploads.urls_for_upload(
+        gazelle_site, run.spectral_ids, lossy_master=run.lossy_master
+    )
+
+
 async def _upload_edition(
     gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
 ) -> dict[str, Any] | Turn:
@@ -293,6 +304,9 @@ async def _upload_conversions(
         metadata: What they are uploaded under (_upload_edition).
         holdings: What the edition holds of them; None when nothing is known to be held.
         url: The torrent they are made from; None for the uploader's own FLAC, when they cite none (described_source).
+
+    Raises:
+        SpectralsDeclined: Transcodes only, and their spectrals failed: see _upload_spectrals. None was made.
     """
     rules = tag_rules(gazelle_site)
     site = gazelle_site.site_string
@@ -333,6 +347,8 @@ async def _upload_conversions(
         fg="green",
         bold=True,
     )
+    if release.transcodes_only:
+        await _upload_spectrals(gazelle_site, run)
 
     # Execute downconversion tasks
     before = len(run.uploaded)
@@ -407,19 +423,10 @@ async def upload_to_tracker(
         run.failed_trackers.append(gazelle_site.site_string)
         return Turn.SKIPPED
 
-    if not run.spectrals_after:
-        # Uploaded to this tracker's specs host, unless a tracker using the same host already did.
-        try:
-            run.spectral_urls = await run.spectral_uploads.urls_for_upload(
-                gazelle_site, run.spectral_ids, lossy_master=run.lossy_master
-            )
-        except SpectralsDeclined as declined:
-            # Like a refused upload: this tracker is skipped, and the next one offered (#1019).
-            _say_declined(declined, run.uploaded)
-            run.failed_trackers.append(gazelle_site.site_string)
-            return Turn.SKIPPED
-
     try:
+        # With transcodes only, once one is chosen: none may be left to send (#1343).
+        if not run.spectrals_after and not release.transcodes_only:
+            await _upload_spectrals(gazelle_site, run)
         if not release.transcodes_only and not run.request_id and cfg.upload.requests.check_requests:
             run.request_id = await check_requests(gazelle_site, release.searchstrs)
 
@@ -524,6 +531,11 @@ async def upload_to_tracker(
         # An upload whose group is not known is offered none.
         if group_id:
             await _upload_conversions(release, gazelle_site, group_id, run, metadata, cover_url, holdings, url)
+    except SpectralsDeclined as declined:
+        # Like a refused upload: this tracker is skipped, and the next one offered (#1019).
+        _say_declined(declined, run.uploaded)
+        run.failed_trackers.append(gazelle_site.site_string)
+        return Turn.SKIPPED
     except RequestError as e:
         click.secho(f"\nUpload to {gazelle_site.site_string} failed: {e}", fg="red", bold=True)
         print_certificate_hint(e)

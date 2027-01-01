@@ -3,6 +3,7 @@
 The runs go against the local fake tracker of helpers.uploader_dry_run and a fake image host, never a real one.
 """
 
+from types import SimpleNamespace
 from typing import Any
 
 import asyncclick as click
@@ -15,6 +16,10 @@ from test_uploader_dry_run import (
 from test_uploader_only_missing import TwoSites, _requests, _uploads
 from torf import Torrent
 
+import salmon.images
+from salmon import cfg
+from salmon.config.validations import TrackerImageSettings
+from salmon.errors import ImageUploadFailed
 from salmon.tagger.review import CHOSEN_UNKNOWN_YEARS
 from salmon.uploader.description import ask_torrent_notes
 from salmon.uploader.record import recording
@@ -307,3 +312,95 @@ def test_a_web_release_of_our_own_flac_needs_no_lineage(monkeypatch, tmp_path) -
     assert run.result.exit_code == 0, _output(run)
     assert "Would you like to add notes to the torrent description?" in asked
     assert _uploads(run.tracker, "OPS") == [HI_RES, *THE_REST]
+
+
+# Nothing left to upload: no image goes up (#1343)
+
+
+MP3S_HELD = [
+    flac24(21, media="Vinyl", format="MP3", encoding="320"),
+    flac24(22, media="Vinyl", format="MP3", encoding="V0 (VBR)"),
+]
+FLAC_24_VINYL = flac24(11, "[24-192]", media="Vinyl")
+
+
+def _upload(monkeypatch, tmp_path, held: dict[str, list[dict[str, Any]]], *trackers: str, **kwargs: Any):
+    """A vinyl rip that is a lossy master, with its spectrals: each group question takes its default, `m` or yes."""
+    return up_24bit(
+        monkeypatch,
+        tmp_path,
+        TwoSites(held),
+        media="Vinyl",
+        trackers=trackers,
+        multi_tracker_upload=len(trackers) > 1,
+        check_spectrals=_lossy_with_spectrals,
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    ("held", "args"),
+    [
+        (MP3S_HELD, ()),
+        ([FLAC_16_VINYL, *MP3S_HELD], ()),
+        ([], ("--conversions", "16bit")),
+        ([], ("--conversions", "none")),
+    ],
+    ids=["only the FLACs missing", "only the 24/96 missing", "only a refused one named", "none named"],
+)
+def test_transcodes_only_with_none_left_sends_no_image(monkeypatch, tmp_path, image_uploads, held, args) -> None:  # noqa: F811
+    _confirming(monkeypatch, no_flac=True)
+    run = _vinyl(monkeypatch, tmp_path, *held, site="OPS", args=args, check_spectrals=_lossy_with_spectrals)
+
+    assert run.result.exit_code == 0, _output(run)
+    assert _forms(run) == []
+    assert image_uploads == []
+
+
+def test_choosing_no_conversion_sends_no_image(monkeypatch, tmp_path, image_uploads) -> None:  # noqa: F811
+    _confirming(monkeypatch, no_flac=True)
+    # The lossy report's comment, then the conversions.
+    run = _vinyl(monkeypatch, tmp_path, site="OPS", input="\n0\n", check_spectrals=_lossy_with_spectrals)
+
+    assert "Select formats to convert" in _output(run)
+    assert _forms(run) == []
+    assert image_uploads == []
+
+
+@pytest.mark.parametrize(
+    "held",
+    [[FLAC_24_VINYL], [FLAC_24_VINYL, flac24(12, "[24-96]", media="Vinyl"), FLAC_16_VINYL]],
+    ids=["only the refused FLACs missing", "all held"],
+)
+def test_m_with_nothing_left_leaves_the_images_to_the_next_tracker(monkeypatch, tmp_path, image_uploads, held) -> None:  # noqa: F811
+    run = _upload(monkeypatch, tmp_path, {"OPS": [*held, *MP3S_HELD]}, "OPS", "RED", yes_all=True)
+
+    assert run.result.exit_code == 0, _output(run)
+    assert _uploads(run.tracker, "OPS") == []
+    assert _uploads(run.tracker, "RED") == [HI_RES, HI_RES, *THE_REST]
+    # Once each, for RED: the cover too, for its new group.
+    assert sorted(name for name, _url in image_uploads) == ["01 Full.png", "01 Zoom.png", "cover.jpg"]
+    output = _output(run)
+    assert output.index("Uploading to http") < output.index("Uploading spectrals for")
+    reports = [str(sent.fields) for sent in run.tracker.sent if sent.query.get("action") == "takereport"]
+    assert len(reports) == 5
+    assert all(url in report for report in reports for name, url in image_uploads if name != "cover.jpg")
+
+
+@pytest.mark.parametrize("left", [True, False], ids=["MP3s left", "nothing left"])
+def test_spectrals_that_fail_stop_the_first_tracker_only_when_it_has_something_left(
+    monkeypatch, tmp_path, left: bool
+) -> None:
+    def down() -> None:
+        raise ImageUploadFailed("the host is down")
+
+    monkeypatch.setitem(salmon.images.HOSTS, "imgbox", SimpleNamespace(ImageUploader=down))
+    monkeypatch.setattr(cfg.image, "ops", TrackerImageSettings(specs_uploader="imgbox"))
+    held = [FLAC_24_VINYL] if left else [FLAC_24_VINYL, *MP3S_HELD]
+    run = _upload(monkeypatch, tmp_path, {"OPS": held}, "OPS", "RED", yes_all=True)
+
+    # As when they fail before a first tracker that gets the FLAC: the run stops there.
+    assert run.result.exit_code == int(left), _output(run)
+    assert ("Not uploading to OPS without its spectrals." in _output(run)) is left
+    assert _uploads(run.tracker, "OPS") == []
+    assert _uploads(run.tracker, "RED") == ([] if left else [HI_RES, HI_RES, *THE_REST])
