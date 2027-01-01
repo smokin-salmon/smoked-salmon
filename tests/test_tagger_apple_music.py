@@ -452,6 +452,23 @@ def test_a_relationship_name_inside_an_unspaced_compound_guest_does_not_split_it
     assert tracks["1"][1]["artists"] == [("Main", "main"), ("DC", "main"), ("AC/DC", "guest")]
 
 
+@pytest.mark.parametrize(
+    ("guest", "names"),
+    [
+        ("AC/DC", ["DC", "C"]),  # "C" ends the word before the slash
+        ("AC/DC", ["AC", "D"]),  # "D" starts the word after it
+        ("Mac/DC", ["DC", "AC"]),
+    ],
+)
+def test_a_name_that_is_only_part_of_a_word_does_not_split_a_compound_guest(guest: str, names: list[str]) -> None:
+    s = soup(["Main", *names], title=f"Song (feat. {guest})")
+    s["tracks"][0]["attributes"]["artistName"] = " & ".join(["Main", *names])
+
+    tracks = anyio.run(Scraper().parse_tracks, s)
+
+    assert tracks["1"][1]["artists"] == [(name, "main") for name in ["Main", *names]] + [(guest, "guest")]
+
+
 def test_a_relationship_name_with_a_slash_is_still_one_guest() -> None:
     s = soup(["Main", "AC/DC"], title="Song (feat. AC/DC)")
     s["tracks"][0]["attributes"]["artistName"] = "Main"
