@@ -22,6 +22,7 @@ from salmon import cfg, interaction
 from salmon.common import get_audio_files
 from salmon.common.strings import substitute_forbidden_characters
 from salmon.constants import BLACKLISTED_CHARS, BLACKLISTED_FULLWIDTH_REPLACEMENTS
+from salmon.errors import UploadError
 from salmon.images.files import MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS
 from salmon.proxy import session_kwargs
 from salmon.ssrf import NonPublicAddressError
@@ -562,22 +563,63 @@ def _write_whole_file(dest: str, data: bytes) -> None:
         raise
 
 
-def _write_cover(path: str, saved: tuple[str, bytes]) -> str:
-    """Write an embedded picture, as _as_cover_file gave it, as the folder's cover file; return its path."""
+def _shares_a_file(path: str, filenames: Iterable[str], source: str) -> bool:
+    """Whether one of these files of the release is one of the source folder's audio files, whatever its name there."""
+    theirs = [os.stat(os.path.join(source, name)) for name in get_audio_files(source, skip_unreadable=True)]
+    return any(
+        os.path.samestat(ours, other)
+        for ours in (os.stat(os.path.join(path, name)) for name in filenames)
+        for other in theirs
+    )
+
+
+def _source_to_give_the_cover(path: str, filenames: Iterable[str], source: str | None) -> str | None:
+    """The source folder, if a cover extracted while stripping these files of the release is linked into it, or None.
+
+    It is when stripping them strips the source's files too, and the source has no cover file to keep their artwork.
+    """
+    if source is None or os.path.samefile(source, path) or cfg.directory.protects(source):
+        return None
+    # No lone image, as for the release's own cover file.
+    if _existing_cover(source, lone_image=False) or not _shares_a_file(path, filenames, source):
+        return None
+    return source
+
+
+def _link_cover(cover_file: str, source: str) -> None:
+    """Hardlink the extracted cover into the source folder, under its own name. A file there is never replaced."""
+    linked = os.path.join(source, os.path.basename(cover_file))
+    try:
+        os.link(cover_file, linked)
+    except OSError as e:
+        click.secho(
+            f"Could not link the cover into the source folder as {linked} ({e}); it is in the release folder.", fg="red"
+        )
+        return
+    click.secho(f"Linked the cover into the source folder too: {linked}", fg="green")
+
+
+def _write_cover(path: str, saved: tuple[str, bytes], source: str | None) -> str:
+    """Write an embedded picture, as _as_cover_file gave it, as the folder's cover file; return its path.
+
+    With `source`, the same file is linked into that folder too.
+    """
     extension, data = saved
     cover_file = os.path.join(path, f"cover.{extension}")
     # A partial cover file would pass for the folder's cover on the next run.
     _write_whole_file(cover_file, data)
     click.secho(f"Extracted cover to: {cover_file}", fg="green")
+    if source is not None:
+        _link_cover(cover_file, source)
     return cover_file
 
 
-def _save_front_cover(path: str, filenames: Iterable[str]) -> str | None:
+def _save_front_cover(path: str, filenames: Iterable[str], source: str | None) -> str | None:
     """Save the first front cover that reads, from whichever of these files holds it, as the folder's cover file."""
     for filename in filenames:
         for picture in _embedded_pictures(os.path.join(path, filename)):
             if picture.type == PictureType.COVER_FRONT and (saved := _as_cover_file(picture)) is not None:
-                return _write_cover(path, saved)
+                return _write_cover(path, saved, source)
     return None
 
 
@@ -587,7 +629,11 @@ def _remove_mp3_pictures(path: str) -> None:
     The tag keeps its version (2.2, which mutagen cannot write, becomes 2.4). Every byte after it, an ID3v1 tag
     included, is kept: mutagen saves the new tag over a copy of the old one in memory, since saving into the file
     also rewrites whatever it takes for an ID3v1 tag at its end, audio included. The file is replaced whole, so a
-    write that fails leaves it as it was, and a hardlink to it elsewhere keeps the old bytes.
+    write that fails leaves it as it was. A file with other hardlinks is rewritten in place, so they stay the same
+    file: a write that fails can then damage it.
+
+    Raises:
+        UploadError: A rewrite in place could not be done, or failed.
     """
     tag = ID3(path, translate=False, load_v1=False)
     version = tag.version[1]
@@ -602,7 +648,32 @@ def _remove_mp3_pictures(path: str) -> None:
     # v23_sep: the values of a multi-value frame in a 2.3 tag stay apart as they were, not joined with "/".
     tag.save(old_tag, v1=0, v2_version=version, v23_sep="\0", padding=get_8kib_padding)
     # The footer goes with the old tag.
-    _write_whole_file(path, old_tag.getvalue() + data[tag.size + _footer_size(path, tag.size) :])
+    new_data = old_tag.getvalue() + data[tag.size + _footer_size(path, tag.size) :]
+    if os.stat(path).st_nlink > 1:
+        _rewrite_in_place(path, new_data)
+    else:
+        _write_whole_file(path, new_data)
+
+
+def _rewrite_in_place(path: str, data: bytes) -> None:
+    """Replace a file's bytes without replacing the file.
+
+    Raises:
+        UploadError: The file cannot be opened to write, or the write failed, which may have left part of it.
+    """
+    # Apart from the write: a file that cannot be opened is untouched.
+    try:
+        file = open(path, "r+b")  # noqa: SIM115
+    except OSError as e:
+        raise UploadError(f"Could not open {path} to strip it ({e}); it is unchanged.") from e
+    try:
+        with file:
+            file.write(data)
+            file.truncate()
+    except OSError as e:
+        raise UploadError(
+            f"Could not rewrite {path} ({e}): it may be damaged, and so may the source's, which is the same file."
+        ) from e
 
 
 def _remove_flac_pictures(path: str) -> None:
@@ -620,7 +691,7 @@ def _remove_pictures(path: str) -> None:
         _remove_flac_pictures(path)
 
 
-def _strip_pictures(path: str, filename: str, cover_file: str | None) -> tuple[bool, str | None]:
+def _strip_pictures(path: str, filename: str, cover_file: str | None, source: str | None) -> tuple[bool, str | None]:
     """Remove a FLAC's or an MP3's pictures and padding, keeping 8 KiB of padding.
 
     Its artwork is written to the folder first if the folder has no cover file: its front cover, else the first other
@@ -631,6 +702,7 @@ def _strip_pictures(path: str, filename: str, cover_file: str | None) -> tuple[b
         path: The release folder.
         filename: The file to strip, relative to the folder.
         cover_file: The folder's cover file, or None if it has none.
+        source: A folder to link a cover file written here into, or None.
 
     Returns:
         Whether the file was stripped, and the folder's cover file afterwards, or None if it still has none.
@@ -646,13 +718,13 @@ def _strip_pictures(path: str, filename: str, cover_file: str | None) -> tuple[b
             click.secho(f"Left {file_path} as it is: its artwork could not be read as an image to keep it.", fg="red")
             return False, None
         if saved is not None:
-            cover_file = _write_cover(path, saved)
+            cover_file = _write_cover(path, saved, source)
 
     _remove_pictures(file_path)
     return True, cover_file
 
 
-def check_embedded_pictures(path: str) -> None:
+def check_embedded_pictures(path: str, source: str | None = None) -> None:
     """Strip the FLACs and MP3s over RED's and OPS's 1 MiB limit on pictures plus padding, or only warn about them.
 
     Stripping removes every embedded picture and all but 8 KiB of padding, keeping the artwork (the front cover
@@ -661,6 +733,8 @@ def check_embedded_pictures(path: str) -> None:
 
     Args:
         path: The release folder, which must be safe to change.
+        source: The folder the release was made from. When the two share a file being stripped (hardlinks), and the
+            source has no cover file, a cover extracted here is linked into it too.
     """
     oversized = find_oversized_pictures(path)
     if not oversized:
@@ -685,12 +759,14 @@ def check_embedded_pictures(path: str) -> None:
         # Not a copy of the artwork: the embedded pictures may be the only one.
         click.secho(f"Leaving them as they are: {cover_file} could not be read as a JPEG or PNG image.", fg="red")
         return
+    link_into = None
     if not cover_file:
+        link_into = _source_to_give_the_cover(path, oversized, source)
         # The release's front cover first, whichever file holds it: else a file stripped earlier gives its back cover.
-        cover_file = _save_front_cover(path, _files_with_pictures(path))
+        cover_file = _save_front_cover(path, _files_with_pictures(path), link_into)
     stripped = 0
     for filename in oversized:
-        done, cover_file = _strip_pictures(path, filename, cover_file)
+        done, cover_file = _strip_pictures(path, filename, cover_file, link_into)
         stripped += done
     click.secho(f"Stripped {stripped} file(s) to no embedded pictures and 8 KiB of padding.", fg="green")
 

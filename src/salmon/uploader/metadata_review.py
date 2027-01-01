@@ -192,7 +192,10 @@ async def edit_metadata(
                 path, scene=metadata["scene"], assume_yes=await interaction.assume_defaults()
             )
 
-        added = await prepare_embedded_pictures(path, metadata) if prepare_pictures else None
+        added = None
+        if prepare_pictures:
+            # Of a copy (original), the folder given is the run's own: nothing of the user's to give a cover to.
+            added = await prepare_embedded_pictures(path, metadata, source=given if original is None else None)
 
         if await interaction.assume_defaults() or await interaction.confirm(
             click.style("\nWould you like to upload the torrent? (No to re-run metadata section)", fg="magenta"),
@@ -231,8 +234,12 @@ async def _review_allows_upload(
     return edition_from_flac or await _ask_to_tell_apart(metadata, metadata_validator)
 
 
-async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> tuple[list[str], str | None]:
+async def prepare_embedded_pictures(
+    path: str, metadata: dict[str, Any], source: str | None = None
+) -> tuple[list[str], str | None]:
     """Check the files' embedded pictures, and embed a missing cover when configured to.
+
+    `source` is the folder path was made from, for check_embedded_pictures.
 
     Returns:
         What undo_embedded_cover takes out: the FLACs the cover was embedded in, and the cover file downloaded for
@@ -240,7 +247,7 @@ async def prepare_embedded_pictures(path: str, metadata: dict[str, Any]) -> tupl
     """
     # Before the upload question and before any torrent or transcode is made, so they all get the same files.
     await offer_cover_rename(path)
-    check_embedded_pictures(path)
+    check_embedded_pictures(path, source)
     if not cfg.image.embed_missing_cover:
         return [], None
     cover_path, downloaded = None, False

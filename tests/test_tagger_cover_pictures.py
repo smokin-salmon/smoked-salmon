@@ -1,11 +1,13 @@
 """FLACs whose embedded pictures plus padding are over the 1 MiB limit: stripped, or only listed on opt-out."""
 
 import io
+import os
 import random
 import struct
 from pathlib import Path
 
 import pytest
+from helpers.library_dirs import RENAMED, _album, _run_up
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import PictureType
 from PIL import Image
@@ -588,3 +590,154 @@ def test_the_cover_comes_from_the_first_file_in_track_order(tmp_path, names) -> 
 
     assert found is not None
     assert found[0] == "png"
+
+
+@pytest.mark.parametrize(
+    ("pictures", "change"),
+    [
+        (((PictureType.COVER_FRONT, FRONT),), lambda release: cover.check_embedded_pictures(str(release))),
+        (
+            ((PictureType.COVER_FRONT, FRONT),),
+            lambda release: cover.remove_embedded_pictures(str(release), ["01.flac"]),
+        ),
+        ((), lambda release: cover.embed_missing_cover(str(release))),
+    ],
+    ids=["strip", "undo of an embed", "embed"],
+)
+def test_changing_a_flacs_pictures_keeps_the_hardlink_to_the_source(tmp_path, pictures, change) -> None:
+    source = tmp_path / "source" / "01.flac"
+    _write_flac(source, pictures=pictures)
+    before = source.read_bytes()
+    release = tmp_path / "release"
+    release.mkdir()
+    # As a folder rename with hardlinks on leaves it.
+    os.link(source, release / "01.flac")
+    (release / "cover.jpg").write_bytes(_image("jpeg"))
+
+    change(release)
+
+    assert os.path.samefile(source, release / "01.flac")
+    assert source.read_bytes() != before
+    assert source.read_bytes().endswith(AUDIO)
+
+
+def _hardlinked_release(tmp_path: Path, *, renamed: bool = False, copy: bool = False) -> tuple[Path, Path]:
+    """A source folder with an oversized FLAC and no cover file, and the release folder made of it."""
+    source, release = tmp_path / "source", tmp_path / "release"
+    _write_flac(source / "CD1" / "01 - one.flac", pictures=((PictureType.COVER_FRONT, FRONT),))
+    track = release / "CD1" / ("01. one.flac" if renamed else "01 - one.flac")
+    track.parent.mkdir(parents=True)
+    if copy:
+        track.write_bytes((source / "CD1" / "01 - one.flac").read_bytes())
+    else:
+        os.link(source / "CD1" / "01 - one.flac", track)
+    return source, release
+
+
+@pytest.mark.parametrize("renamed", [False, True], ids=["same names", "renamed in the release"])
+def test_a_hardlinked_source_with_no_cover_file_gets_the_extracted_one(tmp_path, capsys, renamed: bool) -> None:
+    source, release = _hardlinked_release(tmp_path, renamed=renamed)
+
+    cover.check_embedded_pictures(str(release), str(source))
+
+    assert (source / "cover.jpg").read_bytes() == FRONT
+    assert os.path.samefile(source / "cover.jpg", release / "cover.jpg")
+    assert f"Linked the cover into the source folder too: {source / 'cover.jpg'}" in capsys.readouterr().out
+
+
+def test_the_cover_of_a_file_without_a_front_cover_is_linked_too(tmp_path) -> None:
+    source, release = tmp_path / "source", tmp_path / "release"
+    back = _image("jpeg", 1500 * KIB)
+    _write_flac(source / "01.flac", pictures=((PictureType.COVER_BACK, back),))
+    release.mkdir()
+    os.link(source / "01.flac", release / "01.flac")
+
+    cover.check_embedded_pictures(str(release), str(source))
+
+    assert (source / "cover.jpg").read_bytes() == back
+
+
+@pytest.mark.parametrize("name", ["folder.png", "cover.jpg"], ids=["another name", "the name extracted to"])
+def test_a_source_with_a_cover_file_is_given_nothing(tmp_path, name: str) -> None:
+    source, release = _hardlinked_release(tmp_path)
+    own = _image("png")
+    (source / name).write_bytes(own)
+
+    cover.check_embedded_pictures(str(release), str(source))
+
+    assert sorted(entry.name for entry in source.iterdir()) == ["CD1", name]
+    assert (source / name).read_bytes() == own
+    assert (release / "cover.jpg").read_bytes() == FRONT
+
+
+@pytest.mark.parametrize("case", ["a real copy", "in library_dirs"])
+def test_a_source_that_loses_nothing_or_is_protected_is_given_nothing(tmp_path, monkeypatch, case: str) -> None:
+    source, release = _hardlinked_release(tmp_path, copy=case == "a real copy")
+    if case == "in library_dirs":
+        monkeypatch.setattr(cfg.directory, "library_dirs", [str(tmp_path / "source")])
+
+    cover.check_embedded_pictures(str(release), str(source))
+
+    assert [entry.name for entry in source.iterdir()] == ["CD1"]
+    assert (release / "cover.jpg").read_bytes() == FRONT
+
+
+def test_a_release_that_is_the_source_gets_one_cover_and_no_link(tmp_path, capsys) -> None:
+    _write_flac(tmp_path / "01.flac", pictures=((PictureType.COVER_FRONT, FRONT),))
+
+    cover.check_embedded_pictures(str(tmp_path), str(tmp_path))
+
+    assert "source folder" not in capsys.readouterr().out
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["01.flac", "cover.jpg"]
+
+
+def test_a_cover_that_cannot_be_linked_does_not_stop_the_strip(tmp_path, monkeypatch, capsys) -> None:
+    source, release = _hardlinked_release(tmp_path)
+
+    def refuse(*_args: object) -> None:
+        raise PermissionError("no links here")
+
+    monkeypatch.setattr(cover.os, "link", refuse)
+
+    cover.check_embedded_pictures(str(release), str(source))
+
+    output = capsys.readouterr().out
+    assert "Could not link the cover into the source folder" in output
+    assert "no links here" in output
+    assert (release / "cover.jpg").read_bytes() == FRONT
+    assert FLAC(release / "CD1" / "01 - one.flac").pictures == []
+
+
+@pytest.mark.parametrize("library", [False, True], ids=["hardlinked", "a copy of a library album"])
+def test_salmon_up_links_the_cover_into_the_folder_it_was_given(tmp_path, monkeypatch, library: bool) -> None:
+    downloads = tmp_path / "downloads"
+    downloads.mkdir()
+    monkeypatch.setattr(cfg.directory, "download_directory", str(downloads))
+    monkeypatch.setattr(cfg.directory, "hardlinks", True)
+    monkeypatch.setattr(cfg.image, "strip_oversized_pictures", True)
+    monkeypatch.setattr(cfg.upload.formatting, "remove_source_dir", False)
+    album = _album(tmp_path / "music" / "Album")
+    (album / "cover.jpg").unlink()
+    audio = FLAC(album / "01 - one.flac")
+    audio.clear_pictures()
+    picture = Picture()
+    picture.type = PictureType.COVER_FRONT
+    picture.mime = "image/jpeg"
+    picture.data = FRONT
+    audio.add_picture(picture)
+    audio.save()
+    if library:
+        monkeypatch.setattr(cfg.directory, "library_dirs", [str(tmp_path / "music")])
+
+    result, uploads, _transcodes = _run_up(monkeypatch, album)
+
+    assert result.exit_code == 0, result.output
+    assert uploads[0] == str(downloads / RENAMED)
+    assert (downloads / RENAMED / "cover.jpg").read_bytes() == FRONT
+    if library:
+        assert "source folder too" not in result.output
+        assert not (album / "cover.jpg").exists()
+        assert len(FLAC(album / "01 - one.flac").pictures) == 1
+    else:
+        assert os.path.samefile(album / "cover.jpg", downloads / RENAMED / "cover.jpg")
+        assert FLAC(album / "01 - one.flac").pictures == []

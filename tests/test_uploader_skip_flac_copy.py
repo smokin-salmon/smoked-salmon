@@ -375,8 +375,7 @@ def test_an_uploaded_mp3_loses_its_oversized_picture_unless_it_is_a_scene_releas
 
     assert result.exit_code == 0, result.output
     assert pictures_when_uploaded == [0 if stripped else 1]
-    # The source keeps its bytes: the folder rename hardlinks it, and a stripped file replaces the link.
-    assert mp3.read_bytes() == before
-    if not stripped:
-        [uploaded] = downloads.rglob("*.mp3")
-        assert uploaded.read_bytes() == before
+    # The folder rename hardlinks the source's file, and a strip changes that one file: the source is stripped too.
+    [uploaded] = downloads.rglob("*.mp3")
+    assert os.path.samefile(mp3, uploaded)
+    assert (mp3.read_bytes() == before) is not stripped

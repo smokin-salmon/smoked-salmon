@@ -92,6 +92,8 @@
 # Before an upload, salmon removes the embedded pictures and padding from FLACs and MP3s where they exceed
 # RED's and OPS's 1 MiB limit (for an MP3 with a picture, the whole ID3v2 tag, text included, is counted),
 # keeping the front cover as a file. Scene releases are never changed.
+# With hardlinks, the release's files are the source folder's: theirs are stripped too, and a source folder with no
+# cover file gets the extracted one.
 # Set to false to only list those files and upload them as they are.
 # strip_oversized_pictures = true
 
