@@ -41,13 +41,16 @@ async def rename_folder(path, metadata, auto_rename, check=True, parent=None, or
     With a tracker download_directory set, no rename, salmon tag's included, replaces a data directory or a folder
     holding one. A rename into one of those directories (`parent`, as salmon up passes it, outside a dry run) is then
     a placement (see salmon.placement): linked or copied whole, and never over a folder already there.
+    In salmon web, the job holds the new folder from before anything is written there until it ends.
 
     Raises:
+        UploadError: The new folder can't be used, or another salmon web job works on it.
         click.Abort: A placement was declined, or a folder is there already: the first tracker's folder is the one
             every other is made from, so the run has nothing to go on with.
     """
     # Imported here: the uploader package imports this module.
     from salmon.uploader.spectrals import get_spectrals_path, made_by_salmon
+    from salmon.webui.jobs import claim_folder
 
     old_base = os.path.basename(path)
     template_fields = {fn for _, fn, _, _ in Formatter().parse(cfg.upload.formatting.folder_template) if fn}
@@ -80,6 +83,10 @@ async def rename_folder(path, metadata, auto_rename, check=True, parent=None, or
     # Checked whether or not new_path exists yet: a symlinked folder on the way can lead into a library.
     if not same_location and (refusal := _rename_refusal(new_path)) is not None:
         raise UploadError(refusal)
+    if (holder := await claim_folder(new_path)) is not None:
+        raise UploadError(
+            f"Not renaming into {new_path}: another job works on it ({holder}). Try again once that job has ended."
+        )
     if os.path.isdir(new_path) and not same_location:
         if (refusal := _replace_refusal(new_path, original, source)) is not None:
             raise UploadError(refusal)

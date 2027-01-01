@@ -1231,7 +1231,7 @@ async def _upload_staged(  # noqa: C901
                         continue
 
                 remaining_gazelle_sites.remove(tracker)
-                release, unseeded = follow_upload(release, unseeded, tracker, run)
+                release, unseeded = await follow_upload(release, unseeded, tracker, run)
                 path = release.path
 
                 turn = await upload_to_tracker(

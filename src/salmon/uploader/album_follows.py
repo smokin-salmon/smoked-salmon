@@ -45,7 +45,7 @@ def left_unseeded(
     return Unseeded(path, tracker)
 
 
-def follow_upload(
+async def follow_upload(
     release: ReleaseToUpload, unseeded: Unseeded | None, code: str, run: TrackerRun
 ) -> tuple[ReleaseToUpload, Unseeded | None]:
     """Before tracker `code`'s turn: move the album into its folder, if nothing is up and it has not moved yet.
@@ -53,6 +53,9 @@ def follow_upload(
     Returns:
         The release, with the folder it is in now, and what is left unseeded: None once a torrent is up.
     """
+    # Imported here: salmon.webui.jobs imports modules that import this one.
+    from salmon.webui.jobs import claim_folder
+
     if unseeded is None or run.uploaded:
         return release, None
     old = unseeded.folder
@@ -60,7 +63,9 @@ def follow_upload(
         return release, unseeded
     held = [folder for folder in run.placed.held() if folder != old]
     old_real = os.path.realpath(old)
-    if (reason := placement.move_folder(old, dest, *held)) is not None:
+    holder = await claim_folder(dest)
+    reason = f"another job works on it ({holder})" if holder else placement.move_folder(old, dest, *held)
+    if reason is not None:
         click.secho(
             f"\nNot moving {old} to {dest}: {reason}. It stays in {unseeded.tracker}'s folder, where no torrent "
             "seeds it.",
