@@ -47,7 +47,7 @@ from salmon.common.strings import numeric_id
 from salmon.config.image_hosts import HOST_RULES, retired_host
 from salmon.config.validations import CONVERSION_KINDS
 from salmon.constants import ARTIST_IMPORTANCES, ENCODINGS, FORMATS, SOURCES
-from salmon.cross_upload_cover import cover_posts_to_red, settle_cover, upload_image
+from salmon.cross_upload_cover import UnshownCover, cover_posts_to_red, settle_cover, upload_image
 from salmon.cross_upload_files import FolderFiles, SourceFiles, decide, left_out_note, read_folder
 from salmon.errors import (
     DryRunRefused,
@@ -264,7 +264,7 @@ class Release:
     track_data: dict[str, Any] = field(default_factory=dict)  # Read from the files, when needed
     notes: list[str] = field(default_factory=list)  # What the plan says about it
     lossy_report: str | None = None  # The lossy report TARGET gets after the upload, if any
-    gone_cover: str | None = None  # The image host that shut down that the cover is on, if it is on one (#1306)
+    unshown_cover: UnshownCover | None = None  # SOURCE's cover, if TARGET cannot show it
     # The source torrent's files, by path in the folder: the only ones the run takes from it (#1232). None: all.
     torrent_files: SourceFiles | None = None
 
@@ -648,10 +648,11 @@ async def _prepare(
     if not release.data["album_desc"]:
         release.data["album_desc"] = generate_description(_track_data(release), {"comment": None, "urls": []})
         release.notes.append(f"{source.site_string} has no album description: sending the tracklist from the tags")
-    release.rehost = _images_to_rehost(release.data, source, target)
-    release.gone_cover = retired_host(release.data["image"])
-    if release.gone_cover:
-        release.notes.append(f"cover: on {release.gone_cover}, which has shut down: a new group needs another one")
+    release.rehost, trackers_cover = _images_to_rehost(release.data, source, target)
+    gone = retired_host(release.data["image"])
+    release.unshown_cover = UnshownCover(gone, shut_down=True) if gone else trackers_cover
+    if release.unshown_cover:
+        release.notes.append(release.unshown_cover.note(target))
     await _check_lossy_approval(release, source, target)
     return release
 
@@ -1225,19 +1226,21 @@ def _images(data: dict[str, Any]) -> list[tuple[str, str]]:
 
 def _images_to_rehost(
     data: dict[str, Any], source: "BaseGazelleApi", target: "BaseGazelleApi"
-) -> list[tuple[str, str]]:
+) -> tuple[list[tuple[str, str]], UnshownCover | None]:
     """Decide what happens to each tracker image.
 
     An image on a host that is no tracker's stays as it is. One on a tracker's host that TARGET shows goes as
-    its bare URL (rewritten in data here). One on SOURCE's own site that TARGET cannot show is rehosted.
+    its bare URL (rewritten in data here). One on SOURCE's own site that TARGET cannot show is rehosted. A cover
+    TARGET cannot show that is not on SOURCE's own site is left to settle_cover: only a new group needs one (#1344).
 
     Returns:
-        The (field, URL) of each image to rehost, in order.
+        The (field, URL) of each image to rehost, in order, and the cover left to settle_cover, if any.
 
     Raises:
-        CrossUploadRefused: For an image no client can fetch, or too many to rehost.
+        CrossUploadRefused: For a description image no client can fetch, or too many images to rehost.
     """
     rehost: list[tuple[str, str]] = []
+    unshown: UnshownCover | None = None
     for field_name, url in _images(data):
         tracker = _tracker_of(url, (source, target))
         if tracker is None:
@@ -1245,14 +1248,16 @@ def _images_to_rehost(
         if _shows_on(tracker, target.site_code):
             data[field_name] = data[field_name].replace(url, _bare(url))
             continue
-        if tracker != source.site_code or not _same_origin(url, source.base_url):
-            raise CrossUploadRefused(
-                f"it shows an image on {urlparse(url).hostname}, which {target.site_string} cannot show"
-            )
-        rehost.append((field_name, url))
+        if tracker == source.site_code and _same_origin(url, source.base_url):
+            rehost.append((field_name, url))
+            continue
+        host = str(urlparse(url).hostname)
+        if field_name != "image":
+            raise CrossUploadRefused(f"it shows an image on {host}, which {target.site_string} cannot show")
+        unshown = UnshownCover(host, shut_down=False)
     if len({url for _, url in rehost}) > MAX_REHOSTED_IMAGES:
         raise CrossUploadRefused(f"more than {MAX_REHOSTED_IMAGES} images would need rehosting")
-    return rehost
+    return rehost, unshown
 
 
 def _same_origin(url: str, base_url: str) -> bool:
@@ -1386,7 +1391,7 @@ def most_requests(
     upload_gets, posts = upload_requests(uploads, target, lossy_report=release.lossy_report is not None)
     gets += upload_gets
     if target.site_code == "RED":
-        posts += cover_posts_to_red(release.gone_cover, target)
+        posts += cover_posts_to_red(release.unshown_cover, target)
     source_gets = len({url for _, url in release.rehost})
     if source_gets and source.SIGNED_IMAGES:
         source_gets += 1  # The call for the image host's credentials
@@ -1461,7 +1466,7 @@ def _print_plan(
         else:
             source_line = f"{images} image GET to {source.site_string}"
         line = f"   at most {gets} GET and {posts} POST to {target.site_string}, {source_line}"
-        if target.site_code != "RED" and (red := cover_posts_to_red(release.gone_cover, target)):
+        if target.site_code != "RED" and (red := cover_posts_to_red(release.unshown_cover, target)):
             line += f", and {red} POST to RED for the cover"
         click.echo(line)
     if cfg.upload.torrent_name_normalization not in ("", "none"):
@@ -1545,7 +1550,7 @@ async def _upload(
         data,
         release.rehost,
         existing_group=group_id is not None,
-        gone_host=release.gone_cover,
+        unshown=release.unshown_cover,
         source=source,
         target=target,
         folder=str(release.path),

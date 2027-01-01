@@ -1,7 +1,8 @@
-"""salmon cross-upload of a release whose cover is on an image host that shut down (#1306).
+"""salmon cross-upload of a release whose cover TARGET cannot show.
 
-TARGET cannot show it: a new group gets another cover, and an existing group, which has its own, is sent none. The
-trackers, the web server a cover URL is on and the image hosts are fakes: nothing leaves the machine.
+It is on an image host that shut down (#1306), or on a tracker's own host that TARGET's pages cannot show (#1344): a
+new group gets another cover, and an existing group, which has its own, is sent none. The trackers, the web server a
+cover URL is on and the image hosts are fakes: nothing leaves the machine.
 """
 
 import io
@@ -55,6 +56,10 @@ pytestmark = pytest.mark.usefixtures("settings")
 GONE = "https://ptpimg.me/x00012.jpg"
 QUESTION = "The cover on OPS is on ptpimg.me, which has shut down, so RED can't show it."
 PLAN_LINE = "cover: on ptpimg.me, which has shut down: a new group needs another one"
+# On OPS's image host, which RED's pages cannot show, and not on the site OPS's client asks (#1344).
+UNSHOWN = "https://imgcache.opsfet.ch/i/full/x00012.jpg"
+UNSHOWN_QUESTION = "The cover on OPS is on imgcache.opsfet.ch, which RED cannot show."
+UNSHOWN_PLAN_LINE = "cover: on imgcache.opsfet.ch, which RED cannot show: a new group needs another one"
 UPLOADED = "https://redhost.images.test/1.jpg"
 # The plan confirmed, then the dupe search's question answered with a new group.
 NEW_GROUP = "\n\n"
@@ -117,8 +122,9 @@ def _run(
     failures: int = 0,
     unusable_url: str | None = None,
     prepare=None,
+    cover: str = GONE,
 ) -> tuple[Run, FakeTracker]:
-    """Cross-upload OPS's torrent of album, its cover on ptpimg, to RED. `{web}` in typed is a web server's URL.
+    """Cross-upload OPS's torrent of album, its cover at cover, to RED. `{web}` in typed is a web server's URL.
 
     Returns:
         The run, and the web server, which serves an image at /art.png and redirects /moved.png to SOURCE.
@@ -136,7 +142,7 @@ def _run(
             web.answers["GET broken.png"] = lambda: aiohttp_web.Response(
                 status=302, headers={"Location": "http://[oops"}
             )
-            _source_has(album, answer=_with_cover(GONE))(source, target)
+            _source_has(album, answer=_with_cover(cover))(source, target)
             if prepare is not None:
                 prepare(source, target)
             command = [str(TORRENT_ID), *args, "OPS", "RED"]
@@ -175,6 +181,15 @@ NEW_GROUP_STEPS = {
 }
 
 
+# Both kinds of cover TARGET cannot show, with what is said about each.
+both_kinds = pytest.mark.parametrize(
+    ("cover", "question", "plan_line"),
+    [(GONE, QUESTION, PLAN_LINE), (UNSHOWN, UNSHOWN_QUESTION, UNSHOWN_PLAN_LINE)],
+    ids=["host-shut-down", "host-target-cannot-show"],
+)
+
+
+@both_kinds
 @pytest.mark.parametrize(
     ("typed", "image", "content"),
     [
@@ -187,18 +202,27 @@ NEW_GROUP_STEPS = {
     ids=["default", "folder", "url-on-a-salmon-host", "url-elsewhere", "no-cover"],
 )
 def test_a_new_group_gets_the_cover_asked_for(
-    monkeypatch, dirs, uploaded, typed: str, image: list[str] | None, content: str | None
+    monkeypatch,
+    dirs,
+    uploaded,
+    typed: str,
+    image: list[str] | None,
+    content: str | None,
+    cover: str,
+    question: str,
+    plan_line: str,
 ) -> None:
     album = _downloads_album(dirs)
     before = _snapshot(album)
-    run, web = _run(monkeypatch, dirs, album, typed=NEW_GROUP + typed, uploaded=uploaded)
+    run, web = _run(monkeypatch, dirs, album, typed=NEW_GROUP + typed, uploaded=uploaded, cover=cover)
 
     assert run.result.exit_code == 0, run.output
-    assert QUESTION in run.output
+    assert plan_line in run.output
+    assert question in run.output
     assert "[f] use the folder's cover: cover.jpg" in run.output
     assert "(default f)" in run.output
     # Asked once the group question is answered, not before.
-    assert run.output.index("existing group") < run.output.index(QUESTION)
+    assert run.output.index("existing group") < run.output.index(question)
     assert _sent_image(run) == image
     assert run.target.steps() == NEW_GROUP_STEPS
     sources = {None: [], "folder": [(album / "cover.jpg").read_bytes()], "web": [web.images["/art.png"]]}
@@ -357,22 +381,27 @@ def test_a_failed_cover_upload_asks_again(monkeypatch, dirs, uploaded, unusable_
     assert _sent_image(run) == ["https://redhost.images.test/2.jpg"]
 
 
-def test_yyy_takes_the_folders_cover_without_asking(monkeypatch, dirs, uploaded) -> None:
+@both_kinds
+def test_yyy_takes_the_folders_cover_without_asking(
+    monkeypatch, dirs, uploaded, cover: str, question: str, plan_line: str
+) -> None:
     album = _downloads_album(dirs)
-    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded)
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded, cover=cover)
 
     assert run.result.exit_code == 0, run.output
+    assert question in run.output
     assert "[f]" not in run.output
     assert uploaded == [(album / "cover.jpg").read_bytes()]
     assert _sent_image(run) == [UPLOADED]
 
 
+@both_kinds
 @pytest.mark.parametrize(("folder_cover", "failures"), [(False, 0), (True, 1)], ids=["no-cover", "upload-fails"])
 def test_yyy_stops_before_the_upload_without_a_cover(
-    monkeypatch, dirs, uploaded, folder_cover: bool, failures: int
+    monkeypatch, dirs, uploaded, folder_cover: bool, failures: int, cover: str, question: str, plan_line: str
 ) -> None:
     album = _downloads_album(dirs, folder_cover=folder_cover)
-    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded, failures=failures)
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", uploaded=uploaded, failures=failures, cover=cover)
 
     assert run.result.exit_code == 1, run.output
     assert "Not uploading a new group without a cover image with -yyy" in run.output
@@ -381,7 +410,7 @@ def test_yyy_stops_before_the_upload_without_a_cover(
     assert not dirs.red.exists()
 
 
-@pytest.mark.parametrize("cover", ["gone", "on-the-source"])
+@pytest.mark.parametrize("cover", ["gone", "on-the-source", "target-cannot-show"])
 def test_an_existing_group_is_sent_no_cover_and_none_is_uploaded(monkeypatch, dirs, uploaded, cover: str) -> None:
     album = _downloads_album(dirs)
 
@@ -391,6 +420,8 @@ def test_an_existing_group_is_sent_no_cover_and_none_is_uploaded(monkeypatch, di
         group["wikiBBcode"] = f"Notes [img]{source.url}/static/inline.png[/img]"
         if cover == "on-the-source":
             group["wikiImage"] = f"{source.url}/static/cover.jpg"
+        elif cover == "target-cannot-show":
+            group["wikiImage"] = UNSHOWN
         info = {"id": TARGET_GROUP_ID, "name": "Album", "year": 2018, "musicInfo": {"artists": [{"name": "A"}]}}
         target.groups[TARGET_GROUP_ID] = {"group": info, "torrents": []}
 
@@ -406,10 +437,28 @@ def test_an_existing_group_is_sent_no_cover_and_none_is_uploaded(monkeypatch, di
     (post,) = run.target.posts()
     assert post.fields["album_desc"] == ["Notes [img]https://redhost.images.test/1.jpg[/img]"]
     assert QUESTION not in run.output
+    assert UNSHOWN_QUESTION not in run.output
 
 
+def test_the_same_image_in_the_description_still_refuses_the_release(monkeypatch, dirs, uploaded) -> None:
+    album = _downloads_album(dirs)
+
+    def prepare(source: FakeTracker, _target: FakeTracker) -> None:
+        source.torrents[TORRENT_ID]["group"]["wikiBBcode"] = f"Notes [img]{UNSHOWN}[/img]"
+
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", uploaded=uploaded, prepare=prepare, cover=UNSHOWN)
+
+    assert run.result.exit_code == 1, run.output
+    assert "it shows an image on imgcache.opsfet.ch, which RED cannot show" in run.output
+    assert run.target.posts() == []
+    assert uploaded == []
+
+
+@both_kinds
 @pytest.mark.parametrize(("host", "posts"), [("redhost", 1), ("red", 2)])
-def test_the_plan_says_it_and_counts_a_cover_upload_to_reds_host(monkeypatch, dirs, host: str, posts: int) -> None:
+def test_the_plan_says_it_and_counts_a_cover_upload_to_reds_host(
+    monkeypatch, dirs, host: str, posts: int, cover: str, question: str, plan_line: str
+) -> None:
     album = _downloads_album(dirs)
 
     def prepare(_source: FakeTracker, target: FakeTracker) -> None:
@@ -418,10 +467,10 @@ def test_the_plan_says_it_and_counts_a_cover_upload_to_reds_host(monkeypatch, di
         answer = {"url": "https://redacted.sh/i/new.jpg"}
         target.answers["POST ajax.php?action=upload_image"] = lambda: _success(answer)
 
-    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", prepare=prepare)
+    run, _web = _run(monkeypatch, dirs, album, "-yyy", typed="\n", prepare=prepare, cover=cover)
 
     assert run.result.exit_code == 0, run.output
-    assert PLAN_LINE in run.output
+    assert plan_line in run.output
     assert f"GET and {posts} POST to RED, no more GET to OPS" in run.output
     assert run.target.steps()["POST ajax.php?action=upload_image"] == posts - 1
     assert _within_the_plans_bound(run)

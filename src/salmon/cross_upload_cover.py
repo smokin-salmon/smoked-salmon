@@ -1,8 +1,9 @@
 """The cover a cross-upload sends, and the images it uploads.
 
-An existing group has its cover, so it is sent none, as `up` sends it none. A cover on an image host that shut down
-cannot show on TARGET: before anything about the upload is sent, a new group gets another one (#1306), the folder's
-own, an image URL the user gives, or none. The release's folder is only read.
+An existing group has its cover, so it is sent none, as `up` sends it none. A cover TARGET cannot show is on an
+image host that shut down (#1306), or on a tracker's own host that TARGET's pages cannot show (#1344): before anything
+about the upload is sent, a new group gets another one, the folder's own, an image URL the user gives, or none. The
+release's folder is only read.
 """
 
 import os
@@ -27,6 +28,25 @@ from salmon.tagger.cover import fetch_cover_image, find_cover, find_embedded_fro
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader.cover_upload import red_api_for_covers
 from salmon.uploader.given_images import url_refusal
+
+
+class UnshownCover(NamedTuple):
+    """SOURCE's cover that TARGET cannot show, and why: a new group gets another one."""
+
+    host: str  # Where the cover is
+    shut_down: bool  # The host shut down; else it is a tracker's that TARGET's pages cannot show
+
+    def question(self, source: BaseGazelleApi, target: BaseGazelleApi) -> str:
+        """What is said before the new group's cover is asked for."""
+        said = f"The cover on {source.site_string} is on {self.host}, which"
+        if self.shut_down:
+            return f"{said} has shut down, so {target.site_string} can't show it."
+        return f"{said} {target.site_string} cannot show."
+
+    def note(self, target: BaseGazelleApi) -> str:
+        """What the plan says about it."""
+        why = "has shut down" if self.shut_down else f"{target.site_string} cannot show"
+        return f"cover: on {self.host}, which {why}: a new group needs another one"
 
 
 async def upload_image(content: bytes, suffix: str, shown: str, target: BaseGazelleApi, host: str) -> str:
@@ -66,12 +86,12 @@ def _web_host(url: str) -> str | None:
     return parts.hostname if parts.scheme in ("http", "https") else None
 
 
-def cover_posts_to_red(gone_host: str | None, target: BaseGazelleApi) -> int:
+def cover_posts_to_red(unshown: UnshownCover | None, target: BaseGazelleApi) -> int:
     """The POSTs to RED a replacement cover can take: one when TARGET's cover host is RED's image host.
 
     A replacement that fails is uploaded again only if the user answers again.
     """
-    return int(gone_host is not None and cfg.image.host_for(target.site_code, "cover_uploader") == "red")
+    return int(unshown is not None and cfg.image.host_for(target.site_code, "cover_uploader") == "red")
 
 
 async def settle_cover(
@@ -79,7 +99,7 @@ async def settle_cover(
     rehost: list[tuple[str, str]],
     *,
     existing_group: bool,
-    gone_host: str | None,
+    unshown: UnshownCover | None,
     source: BaseGazelleApi,
     target: BaseGazelleApi,
     folder: str,
@@ -90,7 +110,7 @@ async def settle_cover(
 
     Args:
         rehost: The (field, URL) of each SOURCE image to rehost.
-        gone_host: The host that shut down that the cover is on, or None.
+        unshown: The cover, if TARGET cannot show it.
         folder: The release's folder, only read.
         files: The source torrent's files, the only ones taken from the folder.
         is_tracker_url: Whether a URL is on a tracker's site, which nothing is fetched from here.
@@ -104,8 +124,8 @@ async def settle_cover(
     if existing_group:
         data.pop("image", None)
         return [(field, url) for field, url in rehost if field != "image"]
-    if gone_host is not None:
-        if url := await _replacement(gone_host, source, target, folder, files, is_tracker_url):
+    if unshown is not None:
+        if url := await _replacement(unshown, source, target, folder, files, is_tracker_url):
             data["image"] = url
         else:
             data.pop("image", None)
@@ -147,14 +167,14 @@ def _own_cover(folder: str, files: SourceFiles | None) -> _OwnCover | None:
 
 
 async def _replacement(
-    gone_host: str,
+    unshown: UnshownCover,
     source: BaseGazelleApi,
     target: BaseGazelleApi,
     folder: str,
     files: SourceFiles | None,
     is_tracker_url: Callable[[str], bool],
 ) -> str | None:
-    """The new group's cover in place of one on a host that shut down, or None to go on without one.
+    """The new group's cover in place of one TARGET cannot show, or None to go on without one.
 
     -yyy takes the release's own cover. A failed answer is asked again, never retried by itself.
 
@@ -163,10 +183,7 @@ async def _replacement(
     """
     own = _own_cover(folder, files)
     host = cfg.image.host_for(target.site_code, "cover_uploader")
-    said = (
-        f"The cover on {source.site_string} is on {gone_host}, which has shut down, so {target.site_string} can't "
-        "show it."
-    )
+    said = unshown.question(source, target)
 
     async def upload_own(cover: _OwnCover) -> str:
         click.secho(f"Uploading {cover.name} to {host}...", fg="yellow")
