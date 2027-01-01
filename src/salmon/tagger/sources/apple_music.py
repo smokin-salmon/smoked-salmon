@@ -321,11 +321,15 @@ def _is_unspaced_slash(left: str, right: str) -> bool:
 
 
 def _ends_with_name(text: str, names: list[str]) -> bool:
-    return any(text.casefold().endswith(name.casefold()) for name in names)
+    text = text.casefold()
+    folded = [name.casefold() for name in names]
+    return any(text.endswith(name) and _is_whole_token(text, len(text) - len(name), len(text)) for name in folded)
 
 
 def _starts_with_name(text: str, names: list[str]) -> bool:
-    return any(text.casefold().startswith(name.casefold()) for name in names)
+    text = text.casefold()
+    folded = [name.casefold() for name in names]
+    return any(text.startswith(name) and _is_whole_token(text, 0, len(name)) for name in folded)
 
 
 def _is_guest_unit(feat_text: str, start: int, end: int, rel_names: list[str]) -> bool:
@@ -338,7 +342,8 @@ def _is_guest_unit(feat_text: str, start: int, end: int, rel_names: list[str]) -
         return False
     left_ok = not before.strip() or bool(_RE_GUEST_SEP_END.search(before))
     right_ok = not after.strip() or bool(_RE_GUEST_SEP_START.match(after))
-    return left_ok and right_ok
+    # The separators alone would find an "and" after the "B" of "Band".
+    return left_ok and right_ok and _is_whole_token(feat_text, start, end)
 
 
 def _extract_title_guests(feat_text: str, rel_names: list[str]) -> list[str]:

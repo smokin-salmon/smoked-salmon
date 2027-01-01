@@ -477,6 +477,20 @@ def test_a_leading_and_in_a_free_text_guest_name_is_kept() -> None:
         (["Main", "Alice", "Bob"], "Alice{s}Bob", ["Alice", "Bob"]),
         (["Main", "AC"], "AC{s}DC", ["AC{s}DC"]),
         (["Main", "DC"], "AC{s}DC", ["AC{s}DC"]),
+        # A name inside a longer word across the slash is not a whole name.
+        (["Main", "DC", "C"], "AC{s}DC", ["AC{s}DC"]),
+        (["Main", "AC", "D"], "AC{s}DC", ["AC{s}DC"]),
+        (["Main", "花子", "郎"], "太郎{s}花子", ["太郎{s}花子"]),
+        # The "and" of "Band" and the "feat" of "Feathers" are no separators.
+        (["Main", "Alice", "B"], "Alice{s}Band", ["Alice{s}Band"]),
+        (["Main", "Bob", "Hers"], "The Feathers{s}Bob", ["The Feathers{s}Bob"]),
+        # Whole names on both sides are still split, also as one word of a longer name.
+        (["Main", "Alice", "Bob"], "Carol & ALICE{s}bob, Dave", ["Carol", "Alice", "Bob", "Dave"]),
+        (["Main", "$uicideboy", "Ke$ha"], "$uicideboy{s}Ke$ha", ["$uicideboy", "Ke$ha"]),
+        (["Main", "花子", "太郎"], "太郎{s}花子", ["太郎", "花子"]),
+        (["Main", "Bob", "Smith"], "John Smith{s}Bob", ["John Smith", "Bob"]),
+        (["Main", "Bob", "Z"], "Jay-Z{s}Bob", ["Jay-Z", "Bob"]),
+        (["Main", "Alice", "Bob"], "Alice{s}Bob (UK)", ["Alice", "Bob (UK)"]),
     ],
 )
 def test_an_unspaced_slash_joins_a_guest_unless_both_sides_are_relationship_names(
