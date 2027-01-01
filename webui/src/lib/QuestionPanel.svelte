@@ -98,16 +98,16 @@
 
 <!-- Ported from the fork's QuestionPanel (styx-techno, chodeus), with the spectrals and errors added. -->
 {#if job.question}
-  {@const q = job.question}
+  {const q = $derived(job.question)}
   <div class="question card">
     <pre class="qtext">{q.text}</pre>
 
     {#if q.kind === 'confirm'}
       <div class="row">
-        <button class="btn" class:secondary={q.default === false} disabled={sending} onclick={() => send(true)}>
+        <button class={['btn', { secondary: q.default === false }]} disabled={sending} onclick={() => send(true)}>
           {q.labels?.[0] ?? 'Yes'}{q.default === true ? ' (default)' : ''}
         </button>
-        <button class="btn" class:secondary={q.default !== false} disabled={sending} onclick={() => send(false)}>
+        <button class={['btn', { secondary: q.default !== false }]} disabled={sending} onclick={() => send(false)}>
           {q.labels?.[1] ?? 'No'}{q.default === false ? ' (default)' : ''}
         </button>
       </div>
@@ -156,7 +156,7 @@
       {#if q.choices}
         <div class="row wrap">
           {#each q.choices as choice (choice)}
-            <button class="btn" class:secondary={choice !== q.default} disabled={sending} onclick={() => send(choice)}>
+            <button class={['btn', { secondary: choice !== q.default }]} disabled={sending} onclick={() => send(choice)}>
               {choice}
             </button>
           {/each}

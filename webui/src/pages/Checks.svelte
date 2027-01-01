@@ -88,8 +88,7 @@
       <div class="row wrap">
         {#each trackers as code (code)}
           <button
-            class="chip toggle"
-            class:on={chosen.includes(code)}
+            class={['chip toggle', { on: chosen.includes(code) }]}
             aria-pressed={chosen.includes(code)}
             onclick={() => toggleTracker(code)}>{code}</button
           >

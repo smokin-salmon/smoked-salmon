@@ -15,7 +15,7 @@
 
 <!-- Ported from the fork's JobActivity (styx-techno, chodeus). -->
 {#if lines.length}
-  <pre class="log" bind:this={logEl}>{#each lines as line (line.n)}<span class:err={line.err}>{line.text}
+  <pre class="log" bind:this={logEl}>{#each lines as line (line.n)}<span class={{ err: line.err }}>{line.text}
 </span>{/each}</pre>
 {:else}
   <p class="muted">Nothing printed yet.</p>

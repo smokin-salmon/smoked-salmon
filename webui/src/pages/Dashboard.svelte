@@ -95,7 +95,7 @@
      on load. -->
 
 {#snippet usage(space: Space)}
-  {@const used = usedPercent(space)}
+  {const used = $derived(usedPercent(space))}
   {#if used === null}
     <span class="chip">usage unavailable</span>
   {:else}

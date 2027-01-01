@@ -397,9 +397,7 @@
     {/if}
   </p>
   <p
-    class="small checked"
-    class:error={current?.kind === 'refused'}
-    class:muted={current?.kind !== 'refused'}
+    class={['small checked', { error: current?.kind === 'refused', muted: current?.kind !== 'refused' }]}
     aria-live="polite"
   >
     {#if current}{current.line}{/if}
@@ -411,8 +409,7 @@
         <div class="roots">
           {#each listing.roots as root (root.path)}
             <button
-              class="root"
-              class:current={listing.path !== null && within(root.path, listing.path)}
+              class={['root', { current: listing.path !== null && within(root.path, listing.path) }]}
               onclick={() => browse(root.path)}
             >
               {root.name}{root.library ? ' (library)' : ''}
@@ -437,10 +434,10 @@
             aria-label="Sort folders"
             title="Newest is by when the folder was last changed or copied in"
           >
-            <button class="sort" class:current={sort === 'newest'} aria-pressed={sort === 'newest'} onclick={() => sortBy('newest')}
+            <button class={['sort', { current: sort === 'newest' }]} aria-pressed={sort === 'newest'} onclick={() => sortBy('newest')}
               >Newest</button
             >
-            <button class="sort" class:current={sort === 'name'} aria-pressed={sort === 'name'} onclick={() => sortBy('name')}
+            <button class={['sort', { current: sort === 'name' }]} aria-pressed={sort === 'name'} onclick={() => sortBy('name')}
               >Name</button
             >
           </span>

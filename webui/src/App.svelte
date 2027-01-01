@@ -75,17 +75,17 @@
     <div class="brand">
       <img class="logo" src={logo} alt="" width="24" height="24" /> salmon<span class="accent">web</span>
     </div>
-    <a href="#/dashboard" class:active={router.page === 'dashboard'}>Dashboard</a>
-    <a href="#/upload" class:active={router.page === 'upload'}>Upload</a>
-    <a href="#/cross-upload" class:active={router.page === 'cross-upload'}>Cross-upload</a>
-    <a href="#/spectrals" class:active={router.page === 'spectrals'}>Spectrals</a>
-    <a href="#/checks" class:active={router.page === 'checks'}>Checks</a>
-    <a href="#/tag" class:active={router.page === 'tag'}>Tag</a>
-    <a href="#/convert" class:active={router.page === 'convert'}>Convert</a>
-    <a href="#/search" class:active={router.page === 'search'}>Search</a>
-    <a href="#/tools" class:active={router.page === 'tools'}>Tools</a>
-    <a href="#/settings" class:active={router.page === 'settings'}>Settings</a>
-    <a href="#/jobs" class:active={router.page === 'jobs'}>
+    <a href="#/dashboard" class={{ active: router.page === 'dashboard' }}>Dashboard</a>
+    <a href="#/upload" class={{ active: router.page === 'upload' }}>Upload</a>
+    <a href="#/cross-upload" class={{ active: router.page === 'cross-upload' }}>Cross-upload</a>
+    <a href="#/spectrals" class={{ active: router.page === 'spectrals' }}>Spectrals</a>
+    <a href="#/checks" class={{ active: router.page === 'checks' }}>Checks</a>
+    <a href="#/tag" class={{ active: router.page === 'tag' }}>Tag</a>
+    <a href="#/convert" class={{ active: router.page === 'convert' }}>Convert</a>
+    <a href="#/search" class={{ active: router.page === 'search' }}>Search</a>
+    <a href="#/tools" class={{ active: router.page === 'tools' }}>Tools</a>
+    <a href="#/settings" class={{ active: router.page === 'settings' }}>Settings</a>
+    <a href="#/jobs" class={{ active: router.page === 'jobs' }}>
       Jobs
       {#if active > 0}<span class="chip {asking ? 'warn' : 'run'}">{active}</span>{/if}
     </a>

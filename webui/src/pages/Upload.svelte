@@ -480,7 +480,7 @@
         </label>
       </div>
 
-      <div class="opts" class:helped={showHelp}>
+      <div class={['opts', { helped: showHelp }]}>
         {#if sourceUrl.trim()}
           <div class="opt">
             <label class="check">
@@ -505,12 +505,11 @@
     </details>
 
     <div class="row wrap chips">
-      <button class="chip toggle" class:on={dryRun} aria-pressed={dryRun} onclick={() => (dryRun = !dryRun)}>
+      <button class={['chip toggle', { on: dryRun }]} aria-pressed={dryRun} onclick={() => (dryRun = !dryRun)}>
         dry run
       </button>
       <button
-        class="chip toggle"
-        class:on={assumeDefaults}
+        class={['chip toggle', { on: assumeDefaults }]}
         aria-pressed={assumeDefaults}
         onclick={() => (assumeDefaults = !assumeDefaults)}
       >

@@ -160,7 +160,7 @@
 {:else if lookupError}
   <div class="card"><p class="error">{lookupError}</p></div>
 {:else if found}
-  {@const metadata = found.metadata}
+  {const metadata = $derived(found.metadata)}
   <div class="card">
     <h2>{found.source}</h2>
     <p>

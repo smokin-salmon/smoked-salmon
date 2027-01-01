@@ -126,7 +126,7 @@
 {/snippet}
 
 {#snippet cardLink(o: Option)}
-  {@const link = webLink(o.card?.link ?? null)}
+  {const link = $derived(webLink(o.card?.link ?? null))}
   {#if link}
     <a class="link" href={link} target="_blank" rel="noopener noreferrer">Open the page ↗</a>
   {/if}
@@ -143,8 +143,8 @@
 
 <div class="typed">
   {#if options.comparison}
-    {@const comparison = options.comparison}
-    {@const link = webLink(comparison.link)}
+    {const comparison = $derived(options.comparison)}
+    {const link = $derived(webLink(comparison.link))}
     <div class="comparison">
       <table class="compare">
         <thead>
@@ -156,7 +156,7 @@
         </thead>
         <tbody>
           {#each comparison.rows as row (row.label)}
-            <tr class:differs={row.differs}>
+            <tr class={{ differs: row.differs }}>
               <th scope="row">{row.label}</th>
               <td>{row.ours}</td>
               <td>
@@ -176,17 +176,17 @@
   {/if}
 
   {#each groups as group, g (g)}
-    {@const carded = group.items.filter((o) => o.card)}
-    {@const plain = group.items.filter((o) => !o.card)}
+    {const carded = $derived(group.items.filter((o) => o.card))}
+    {const plain = $derived(group.items.filter((o) => !o.card))}
     <!-- Checkboxes go on cards only when every option has one; otherwise one list, a note under its option. -->
-    {@const allCards = plain.length === 0}
+    {const allCards = $derived(plain.length === 0)}
     {#if group.name}<h3 class="group">{group.name}</h3>{/if}
 
     {#if !options.several}
       {#if carded.length}
         <div class="cards">
           {#each carded as o (o.key)}
-            <div class="option-card" class:default={o.key === preKey}>
+            <div class={['option-card', { default: o.key === preKey }]}>
               {#if o.key === preKey}
                 <button class="pick" disabled={sending} bind:this={defaultEl} onclick={() => pick(o)}>
                   {@render cardBody(o, true)}
@@ -215,8 +215,8 @@
     {:else}
       <div class={allCards ? 'cards' : 'checks'}>
         {#each group.items as o (o.key)}
-          {@const on = picks.includes(o.key)}
-          <div class={allCards ? 'option-card' : 'option-check'} class:ticked={on}>
+          {const on = $derived(picks.includes(o.key))}
+          <div class={[allCards ? 'option-card' : 'option-check', { ticked: on }]}>
             <label class="tick">
               <input type="checkbox" checked={on} onchange={(e) => tickOption(o.key, e.currentTarget.checked)} />
               <span class="body">{@render cardBody(o, false)}</span>
@@ -239,8 +239,7 @@
       {#each shortcuts as o (o.key)}
         <button
           type="button"
-          class="seg"
-          class:on={alone === o.key}
+          class={['seg', { on: alone === o.key }]}
           aria-pressed={alone === o.key}
           disabled={sending}
           onclick={() => chooseAlone(o.key)}>{o.label}</button
@@ -302,11 +301,11 @@
     <div class="row wrap actions">
       {#each actions as o (o.key)}
         {#if o.key === preKey}
-          <button class="btn" class:secondary={o.danger} class:danger={o.danger} disabled={sending} bind:this={defaultEl} onclick={() => act(o)}>
+          <button class={['btn', { secondary: o.danger, danger: o.danger }]} disabled={sending} bind:this={defaultEl} onclick={() => act(o)}>
             {armed === o.key ? `Click again to ${o.label.toLowerCase()}` : o.label} (default)
           </button>
         {:else}
-          <button class="btn secondary" class:danger={o.danger} disabled={sending} onclick={() => act(o)}>
+          <button class={['btn secondary', { danger: o.danger }]} disabled={sending} onclick={() => act(o)}>
             {armed === o.key ? `Click again to ${o.label.toLowerCase()}` : o.label}
           </button>
         {/if}

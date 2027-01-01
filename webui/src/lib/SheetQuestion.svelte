@@ -281,16 +281,16 @@
   <!-- The Text tab holds the notes as its first lines: only an error, the reason the question came back, is shown. -->
   {#if notes.length}
     <div class="notes muted">
-      {#each notes as note, i (i)}<p class:error={note.startsWith('Error:')}>{note}</p>{/each}
+      {#each notes as note, i (i)}<p class={{ error: note.startsWith('Error:') }}>{note}</p>{/each}
     </div>
   {/if}
 
   <div class="row bar">
     {#if q.text_tab !== false}
       <div class="tabs" role="tablist">
-        <button class="btn small" class:secondary={tab !== 'grid'} role="tab" aria-selected={tab === 'grid'}
+        <button class={['btn small', { secondary: tab !== 'grid' }]} role="tab" aria-selected={tab === 'grid'}
           onclick={() => switchTo('grid')}>Cards</button>
-        <button class="btn small" class:secondary={tab !== 'text'} role="tab" aria-selected={tab === 'text'}
+        <button class={['btn small', { secondary: tab !== 'text' }]} role="tab" aria-selected={tab === 'text'}
           onclick={() => switchTo('text')}>Text</button>
       </div>
     {/if}
@@ -314,8 +314,8 @@
         {#if card === common && partial.length}
           <div class="partial">
             {#each partial as { id, key, count } (id)}
-              {@const struck = rowsOf(id).every((row) => row.struck)}
-              <div class="line" class:struck>
+              {const struck = $derived(rowsOf(id).every((row) => row.struck))}
+              <div class={['line', { struck }]}>
                 <span class="mono key">{key}</span>
                 <span class="muted">in {count} file{count === 1 ? '' : 's'} only</span>
                 <button class="x" aria-label={struck ? `Restore ${key} in every file` : `Remove ${key} from every file`}
@@ -336,7 +336,7 @@
               <span></span>
             </div>
           {:else}
-            <div class="line" class:struck={row.struck} class:changed={!row.struck && changed(card, row)}>
+            <div class={['line', { struck: row.struck, changed: !row.struck && changed(card, row) }]}>
               <input id={`sheet-key-${row.id}`} type="text" class="mono key" bind:value={row.key}
                 disabled={row.struck} readonly={row.locked} aria-label="Tag" placeholder="TAG" />
               {#if row.locked}
