@@ -286,6 +286,7 @@ def _run_m(
     trackers: tuple[str, ...] = ("OPS",),
     answers: str = M_ANSWERS,
     tags: dict[str, Any] = NO_YEAR_TAGS,
+    args: tuple[str, ...] = (),
     **kwargs: Any,
 ):
     """_run with no -g: the search finds the group, and `answers` pick it before the review, on a release whose tags
@@ -295,7 +296,7 @@ def _run_m(
         tmp_path,
         torrents,
         _reviewed(),
-        args=(),
+        args=args,
         found=True,
         trackers=trackers,
         classes={"OPS": OpsApi, "DIC": DICApi},
@@ -347,6 +348,42 @@ def test_m_with_no_year_to_take_stops_before_the_files_are_touched(
     at_review: list[int] = []
 
     run = _run_m(monkeypatch, tmp_path, torrents, at_review=at_review, **fakes)
+
+    assert run.result.exit_code == 1, _output(run)
+    assert "every tracker of this run (OPS) needs a year" in _output(run)
+    assert tagged == []
+    assert image_uploads == []
+    assert _sent_after_review(run, at_review) == []
+
+
+@pytest.mark.parametrize(
+    ("args", "yes_all", "answers"),
+    # With -yyy the group is still typed, and `m` is its default.
+    [((), True, "1\n" + "\n" * 8), (("--spectrals-after",), False, M_ANSWERS)],
+    ids=["yyy", "spectrals-after"],
+)
+def test_m_stops_early_where_no_held_flac_would_be_transcoded(
+    monkeypatch,
+    tmp_path,
+    image_uploads,  # noqa: F811 (the fixture pytestmark uses, for what it took)
+    args,
+    yes_all,
+    answers,
+) -> None:
+    # -yyy picks no FLAC for a release with no year, and --spectrals-after uploads no transcodes of a held one.
+    tagged, fakes = _tagged()
+    at_review: list[int] = []
+
+    run = _run_m(
+        monkeypatch,
+        tmp_path,
+        [FLAC_1999],
+        args=args,
+        yes_all=yes_all,
+        answers=answers,
+        at_review=at_review,
+        **fakes,
+    )
 
     assert run.result.exit_code == 1, _output(run)
     assert "every tracker of this run (OPS) needs a year" in _output(run)

@@ -3,7 +3,7 @@
 import functools
 import os
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -72,7 +72,7 @@ async def edit_metadata(
     prepare_pictures: bool = False,
     trackers: Sequence[str] = (),
     edition_from_flac: bool = False,
-    year_from_flac: Callable[[dict[str, Any]], bool] = lambda _metadata: False,
+    year_from_flac: Callable[[dict[str, Any]], Awaitable[bool]] | None = None,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, dict[str, Any]]]:
     """Edit release metadata in an interactive loop until the user confirms.
 
@@ -219,13 +219,14 @@ async def _review_allows_upload(
     metadata: dict[str, Any],
     trackers: Sequence[str],
     edition_from_flac: bool,
-    year_from_flac: Callable[[dict[str, Any]], bool],
+    year_from_flac: Callable[[dict[str, Any]], Awaitable[bool]] | None,
 ) -> bool:
     """Whether the upload goes on with the reviewed years and edition."""
     # An empty year goes up as one the release does not print: only when the user said so.
     if not await confirm_unknown_years(metadata, metadata_validator):
         return False
-    if not year_from_flac(metadata) and _no_tracker_takes_the_years(trackers, metadata):
+    exempt = year_from_flac is not None and await year_from_flac(metadata)
+    if not exempt and _no_tracker_takes_the_years(trackers, metadata):
         return False
     return edition_from_flac or await _ask_to_tell_apart(metadata, metadata_validator)
 

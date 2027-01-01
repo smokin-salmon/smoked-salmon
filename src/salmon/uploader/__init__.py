@@ -1,7 +1,7 @@
 import os
 import platform
 import shutil
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -961,7 +961,10 @@ async def _upload_staged(  # noqa: C901
                 trackers=[] if flac_group is not None else _trackers_for_run(gazelle_site.site_code, None, reachable),
                 edition_from_flac=flac_group is not None or missing_group is not None,
                 year_from_flac=lambda reviewed: _held_flac_gives_year(
-                    missing_group, at_rate(reviewed, audio_info, files_at_our_rate), tag_rules(gazelle_site)
+                    missing_group,
+                    at_rate(reviewed, audio_info, files_at_our_rate),
+                    tag_rules(gazelle_site),
+                    spectrals_after=spectrals_after,
                 ),
             )
 
@@ -975,7 +978,9 @@ async def _upload_staged(  # noqa: C901
                 # No edition year refuses whatever the group: no recheck for it.
                 or (
                     flac_group is None
-                    and not _held_flac_gives_year(missing_group, ours, tag_rules(gazelle_site))
+                    and not await _held_flac_gives_year(
+                        missing_group, ours, tag_rules(gazelle_site), spectrals_after=spectrals_after
+                    )
                     and _year_refusal(gazelle_site, metadata, new_group=False)
                 )
             )
@@ -994,7 +999,9 @@ async def _upload_staged(  # noqa: C901
             # The group is settled: a new one needs the original release's year too.
             first_listed = first_listed or (
                 flac_group is None
-                and not _held_flac_gives_year(missing_group, ours, tag_rules(gazelle_site))
+                and not await _held_flac_gives_year(
+                    missing_group, ours, tag_rules(gazelle_site), spectrals_after=spectrals_after
+                )
                 and _year_refusal(gazelle_site, metadata, new_group=not group_id)
             )
             # From here on, the review may have changed the artists, title or catno, so search strings and
@@ -1503,7 +1510,7 @@ async def _review_until_confirmed(
     prepare_pictures: bool,
     trackers: list[str],
     edition_from_flac: bool,
-    year_from_flac: Callable[[dict[str, Any]], bool],
+    year_from_flac: Callable[[dict[str, Any]], Awaitable[bool]],
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, Any], str | None]:
     """Pick the metadata and review it until the user uploads, picking again from the results if asked.
 
