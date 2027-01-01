@@ -357,6 +357,27 @@ def test_a_rewrite_that_fails_names_the_hardlinked_mp3_as_damaged(tmp_path, monk
     assert os.path.samefile(source, track)
 
 
+def test_a_hardlinked_mp3_that_cannot_be_opened_to_write_is_named_and_unchanged(tmp_path, monkeypatch) -> None:
+    source, track = _linked_release(tmp_path)
+    (track.parent / "cover.jpg").write_bytes(_image())
+    before = source.read_bytes()
+
+    # As a read-only file does, which root would open all the same.
+    def read_only(path: str, mode: str = "r") -> io.FileIO:
+        if "+" in mode:
+            raise PermissionError(13, "Permission denied", path)
+        return io.FileIO(path, mode)
+
+    monkeypatch.setattr(cover, "open", read_only, raising=False)
+
+    with pytest.raises(UploadError) as failure:
+        cover.check_embedded_pictures(str(track.parent))
+
+    assert f"Could not open {track} to strip it" in str(failure.value)
+    assert "it is unchanged" in str(failure.value)
+    assert source.read_bytes() == before
+
+
 def test_a_footer_flag_with_no_footer_costs_no_audio(tmp_path) -> None:
     track = _mp3(tmp_path / "01.mp3", _apic(FRONT), padding=0)
     data = bytearray(track.read_bytes())

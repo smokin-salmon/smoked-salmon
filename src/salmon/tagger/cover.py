@@ -633,7 +633,7 @@ def _remove_mp3_pictures(path: str) -> None:
     file: a write that fails can then damage it.
 
     Raises:
-        UploadError: The rewrite in place failed.
+        UploadError: A rewrite in place could not be done, or failed.
     """
     tag = ID3(path, translate=False, load_v1=False)
     version = tag.version[1]
@@ -659,10 +659,13 @@ def _rewrite_in_place(path: str, data: bytes) -> None:
     """Replace a file's bytes without replacing the file.
 
     Raises:
-        UploadError: The write failed, which may have left part of it.
+        UploadError: The file cannot be opened to write, or the write failed, which may have left part of it.
     """
-    # Opened outside the try: a file that cannot be opened is untouched.
-    file = open(path, "r+b")  # noqa: SIM115
+    # Apart from the write: a file that cannot be opened is untouched.
+    try:
+        file = open(path, "r+b")  # noqa: SIM115
+    except OSError as e:
+        raise UploadError(f"Could not open {path} to strip it ({e}); it is unchanged.") from e
     try:
         with file:
             file.write(data)
