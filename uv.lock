@@ -1305,7 +1305,7 @@ wheels = [
 
 [[package]]
 name = "openai"
-version = "3.74.1"
+version = "3.76.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1315,9 +1315,9 @@ dependencies = [
     { name = "sniffio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/82/f4d18754e319b8624270c2203045458900114e8f5c552339c3bb86ed9b88/openai-3.74.1.tar.gz", hash = "sha256:d929e767ec9f855e329778ec1d2b10e6620808d7abe2665a70612ce3c33f63ba", size = 2742555, upload-time = "2026-12-18T21:49:52.577Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/6e/ef3676470109552dd10d01c767ac68cb1cdcf8cef4c0ec08509b9920d43c/openai-3.76.1.tar.gz", hash = "sha256:04d08c01d7ed55cee7adb92476b4832f17f153e361acd8c7beb7f719cde89201", size = 2804357, upload-time = "2026-12-23T03:13:13.377Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b3/a5/1769fc64d784b4678f0d7b385aad5fd2789edcfa3cd4423bdfb2ee64c579/openai-3.74.1-py3-none-any.whl", hash = "sha256:9ec74ea45877387c6eb84c18eeedf2b7ca1327cd164d1a3abe1cb0d36cd28c6a", size = 2793669, upload-time = "2026-12-18T21:49:50.464Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/61/ece77de9ae7836ad65189d32c01ad19cb646e65fb3255d77ba7e7c919796/openai-3.76.1-py3-none-any.whl", hash = "sha256:7f19d5b371e35f9b95d78b1c2102ce50081dae78ff322d920bdc5b1a9de25eb8", size = 2812457, upload-time = "2026-12-23T03:13:11.474Z" },
 ]
 
 [[package]]
@@ -1744,16 +1744,16 @@ wheels = [
 
 [[package]]
 name = "qbittorrent-api"
-version = "2026.11.0"
+version = "2026.12.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "requests" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cf/56/66134d5013c0f1a9f9a313bdb6d5b69712e4f9e324af1ed976c4c29dee50/qbittorrent_api-2026.11.0.tar.gz", hash = "sha256:dca07273d40b8cab139320ce03f06c7c879f81359e2578f89eb91a736dbf14d8", size = 1466001, upload-time = "2026-11-25T05:31:13.004Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/51/d76912ccd92523f21c095d3215b4c66bfe80f36e77fafba7ed252d3a4bb9/qbittorrent_api-2026.12.1.tar.gz", hash = "sha256:a786c99f1e631c0e7af434a47b56ebb49be65ffcd4f81313c43a975a964d1ab9", size = 1466661, upload-time = "2026-12-25T00:00:35.752Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/2d/03467246a64ff7bf26099f4afa4fa5880cdefcabd49b50fa3e3c072e0644/qbittorrent_api-2026.11.0-py3-none-any.whl", hash = "sha256:c4ba7e5f24ebbe0a7232f8a11d77e3cb5dcddd38e8dc5a7b8defe8d986ea0199", size = 74164, upload-time = "2026-11-25T05:31:11.477Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/a6/d7ac1b8ac097c37678595f257356f28947394c088fa06cd63fe1d42384e5/qbittorrent_api-2026.12.1-py3-none-any.whl", hash = "sha256:eddd812da8dbb0e1d7a31bdc84cfa7c6a93a52258ba3c522d387f17124677fc1", size = 74243, upload-time = "2026-12-25T00:00:34.003Z" },
 ]
 
 [[package]]
@@ -1863,7 +1863,7 @@ requires-dist = [
     { name = "msgspec", extras = ["toml"], specifier = ">=0.23.0" },
     { name = "mutagen", specifier = ">=1.48.1" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "openai", specifier = ">=3.74.1" },
+    { name = "openai", specifier = ">=3.76.1" },
     { name = "packaging", specifier = ">=26.4" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "platformdirs", specifier = ">=4.16.0" },
@@ -1871,7 +1871,7 @@ requires-dist = [
     { name = "pyimgbox", specifier = ">=1.0.7" },
     { name = "pyoxipng", marker = "python_full_version < '3.14'", specifier = ">=9.1.0" },
     { name = "pyperclip", specifier = ">=1.8.2" },
-    { name = "qbittorrent-api", specifier = ">=2026.11.0" },
+    { name = "qbittorrent-api", specifier = ">=2026.12.1" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "send2trash", specifier = ">=2.2.0" },
     { name = "tenacity", specifier = ">=9.2.1" },
