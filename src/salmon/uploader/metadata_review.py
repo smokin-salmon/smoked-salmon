@@ -3,7 +3,7 @@
 import functools
 import os
 import shutil
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -72,6 +72,7 @@ async def edit_metadata(
     prepare_pictures: bool = False,
     trackers: Sequence[str] = (),
     edition_from_flac: bool = False,
+    year_from_flac: Callable[[dict[str, Any]], Awaitable[bool]] | None = None,
 ) -> tuple[str, dict[str, Any], dict[str, "TagFile"], dict[str, dict[str, Any]]]:
     """Edit release metadata in an interactive loop until the user confirms.
 
@@ -102,6 +103,8 @@ async def edit_metadata(
             written. Empty checks nothing.
         edition_from_flac: The run uploads transcodes of a FLAC on the tracker, which may give their edition: one with
             nothing to tell it by is then not stopped here, but once that edition is taken.
+        year_from_flac: Whether such a FLAC may give the reviewed metadata the edition year it has none of
+            (_held_flac_gives_year): the run is then not stopped here for the year.
 
     Returns:
         A tuple of (path, metadata, tags, audio_info) after editing is complete.
@@ -128,7 +131,7 @@ async def edit_metadata(
             skip_initial_review=skip_initial_review,
             apply_suggestions=apply_ai_suggestions,
         )
-        if not await _review_allows_upload(metadata, trackers, edition_from_flac):
+        if not await _review_allows_upload(metadata, trackers, edition_from_flac, year_from_flac):
             raise click.exceptions.Exit(1)
         tracks_by_file = None
         if not metadata["scene"]:
@@ -212,12 +215,18 @@ async def edit_metadata(
     return path, metadata, tags, audio_info
 
 
-async def _review_allows_upload(metadata: dict[str, Any], trackers: Sequence[str], edition_from_flac: bool) -> bool:
+async def _review_allows_upload(
+    metadata: dict[str, Any],
+    trackers: Sequence[str],
+    edition_from_flac: bool,
+    year_from_flac: Callable[[dict[str, Any]], Awaitable[bool]] | None,
+) -> bool:
     """Whether the upload goes on with the reviewed years and edition."""
     # An empty year goes up as one the release does not print: only when the user said so.
     if not await confirm_unknown_years(metadata, metadata_validator):
         return False
-    if _no_tracker_takes_the_years(trackers, metadata):
+    exempt = year_from_flac is not None and await year_from_flac(metadata)
+    if not exempt and _no_tracker_takes_the_years(trackers, metadata):
         return False
     return edition_from_flac or await _ask_to_tell_apart(metadata, metadata_validator)
 

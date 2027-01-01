@@ -16,11 +16,13 @@ from salmon.common.dsd import dsd_refusal
 from salmon.common.files import is_apple_double
 from salmon.errors import CRCMismatchError, EditedLogError, LogCheckSkipped, LogParserUnavailable
 from salmon.tagger.review import _edit_edition_info, edit_until_valid
+from salmon.uploader.dupe_checker import year_unsure
+from salmon.uploader.missing_formats import held_sources
 from salmon.uploader.spectrals import SPECTRAL_FORMATS, prompt_lossy_master
 from salmon.uploader.upload import edition_told_apart, missing_year
 
 if TYPE_CHECKING:
-    from salmon.trackers.base import BaseGazelleApi
+    from salmon.trackers.base import BaseGazelleApi, TagRules
 
 # Whether this run's user agreed to upload logs salmon's parser could not check: one yes covers the rest of the run. A
 # context value, as -yyy is, so it never outlives the run (the command, or the web job's thread).
@@ -140,6 +142,24 @@ def _no_tracker_takes_the_years(trackers: Sequence[str], metadata: dict[str, Any
         bold=True,
     )
     return True
+
+
+async def _held_flac_gives_year(
+    missing_group: dict[str, Any] | None, release: dict[str, Any], rules: "TagRules", *, spectrals_after: bool
+) -> bool:
+    """Whether a FLAC the edition holds may give the release the edition year it has none of (#1345).
+
+    Only when the user chose to upload only what missing_group's edition is missing. The first tracker is then not
+    refused for the year before the FLAC is picked and its edition offered: the upload form still refuses a release
+    left with none. Never where the turn would transcode no held FLAC: with -yyy, which picks none for a release
+    with no year (choose_source_flac), or with --spectrals-after (_only_missing).
+
+    Args:
+        release: The reviewed release, with its sample rate (rate_places.at_rate) where it is known.
+    """
+    if missing_group is None or spectrals_after or await interaction.assume_defaults():
+        return False
+    return year_unsure(list(held_sources(missing_group, release, rules=rules)), missing_group, release)
 
 
 async def _ask_to_tell_apart(metadata: dict[str, Any], validator: Callable[[dict[str, Any]], Any]) -> bool:
