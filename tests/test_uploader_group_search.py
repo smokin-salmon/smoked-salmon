@@ -199,7 +199,7 @@ def test_an_expired_cookie_is_reported_before_the_spectral_step_as_before(monkey
 @pytest.mark.parametrize(
     ("index_status", "message", "error", "sent"),
     [
-        (401, "Authentication to RED failed", "bad login", 1),
+        (401, "Authentication to RED failed", '"bad login"', 1),
         (302, "sent this request to its login page", "RED redirected to its login page", 1),
         (500, None, "Server error 500", 5),
     ],
@@ -221,8 +221,9 @@ def test_a_login_the_search_started_and_that_failed_is_reported_once(
     out = capsys.readouterr().out
     assert _during_the_checks(out) == ""
     reported = out.split("<<checks end>>", 1)[1]
-    assert reported.count("Could not search RED for dupes: ") == 1
-    assert error in reported.split("Could not search RED for dupes: ")[1]
+    assert reported.count(f"Could not search RED for dupes: {error}\n") == 1
+    # The line that explains a rejected key gives the tracker's reason too.
+    assert reported.count(error) == (2 if index_status == 401 else 1)
     if message is not None:
         assert reported.count(message) == 1
     # One login for both requests, with its own retries only, and neither request goes out without it.
