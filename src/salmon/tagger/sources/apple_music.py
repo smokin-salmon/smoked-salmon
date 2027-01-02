@@ -321,11 +321,21 @@ def _is_unspaced_slash(left: str, right: str) -> bool:
 
 
 def _ends_with_name(text: str, names: list[str]) -> bool:
-    return any(text.casefold().endswith(name.casefold()) for name in names)
+    """Whether ``text`` ends with one of ``names`` as whole words: "Mac" does not end with the name "AC"."""
+    folded = text.casefold()
+    return any(
+        folded.endswith(name) and _is_whole_token(folded, len(folded) - len(name), len(folded))
+        for name in map(str.casefold, filter(None, names))
+    )
 
 
 def _starts_with_name(text: str, names: list[str]) -> bool:
-    return any(text.casefold().startswith(name.casefold()) for name in names)
+    """Whether ``text`` starts with one of ``names`` as whole words: "DCX" does not start with the name "DC"."""
+    folded = text.casefold()
+    return any(
+        folded.startswith(name) and _is_whole_token(folded, 0, len(name))
+        for name in map(str.casefold, filter(None, names))
+    )
 
 
 def _is_guest_unit(feat_text: str, start: int, end: int, rel_names: list[str]) -> bool:
