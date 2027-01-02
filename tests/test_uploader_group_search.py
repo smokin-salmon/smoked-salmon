@@ -221,6 +221,7 @@ def test_a_login_the_search_started_and_that_failed_is_reported_once(
     out = capsys.readouterr().out
     assert _during_the_checks(out) == ""
     reported = out.split("<<checks end>>", 1)[1]
+    assert reported.count("Could not search RED for dupes: ") == 1
     assert reported.count(f"Could not search RED for dupes: {error}\n") == 1
     # The line that explains a rejected key gives the tracker's reason too.
     assert reported.count(error) == (2 if index_status == 401 else 1)
