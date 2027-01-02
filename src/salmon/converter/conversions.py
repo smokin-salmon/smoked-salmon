@@ -13,7 +13,7 @@ import os
 import shutil
 import tempfile
 import threading
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from typing import Any
 
 import asyncclick as click
@@ -21,6 +21,9 @@ from mutagen import MutagenError
 from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg, dryrun
+from salmon.common.constants import LOSSY_EXTENSIONS
+from salmon.common.dsd import DSD_EXTENSIONS
+from salmon.common.files import is_apple_double
 from salmon.containment import is_within
 from salmon.errors import UploadError
 
@@ -37,6 +40,31 @@ def described_source(url: str | None) -> str:
     None when the conversion is made from files that are not that torrent's, whatever edition it is filed under.
     """
     return OWN_FLAC if url is None else url
+
+
+def refuse_lossy_or_dsd(path: str, files: Collection[str] | None, *, verb: str) -> None:
+    """Stop a conversion of a folder holding a lossy or DSD file: only FLAC is converted, and another audio file would
+    be copied into the output as it is.
+
+    Args:
+        path: The folder to convert.
+        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
+        verb: What salmon does with FLAC only, as the DSD message says it: "converts" or "transcodes".
+
+    Raises:
+        click.Abort: If a lossy or DSD file is found in the folder.
+    """
+    for root, _, names in os.walk(path):
+        for f in names:
+            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
+                continue
+            ext = os.path.splitext(f)[1].lower()
+            if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
+                click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
+                raise click.Abort
+            if ext in DSD_EXTENSIONS and not is_apple_double(f):
+                click.secho(f"A DSD file was found in the folder ({f}): salmon {verb} FLAC only.", fg="red")
+                raise click.Abort
 
 
 def _sidecar(folder: str) -> str:

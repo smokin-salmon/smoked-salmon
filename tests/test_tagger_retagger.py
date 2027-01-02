@@ -9,10 +9,10 @@ from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg, interaction
 from salmon.common.numbers import tag_number_or_one
+from salmon.common.strings import main_artists_or_various
 from salmon.errors import AmbiguousTrackOrderError, UploadError
 from salmon.tagger.retagger import (
     Change,
-    _generate_album_artist,
     _track_key,
     append_guests_to_track_titles,
     create_artist_str,
@@ -42,7 +42,7 @@ def test_album_artist_keeps_the_order_given() -> None:
     # ALBUMARTIST used to sort the main artists while the track ARTIST kept their order.
     artists = [("Zed Leader", "main"), ("Alpha Band", "main"), ("Zed Leader", "main"), ("Some Guest", "guest")]
 
-    assert _generate_album_artist(artists) == "Zed Leader & Alpha Band"
+    assert main_artists_or_various(artists) == "Zed Leader & Alpha Band"
 
 
 def test_artist_separates_with_commas_when_a_name_has_an_ampersand(monkeypatch) -> None:

@@ -13,11 +13,11 @@ from salmon.converter.transcoding import transcode_folder
 
 
 @pytest.mark.parametrize(
-    "convert",
-    [lambda path: transcode_folder(path, "V0"), lambda path: convert_folder(path, 16)],
+    ("convert", "verb"),
+    [(lambda path: transcode_folder(path, "V0"), "transcodes"), (lambda path: convert_folder(path, 16), "converts")],
     ids=["transcode", "downconv"],
 )
-def test_a_dsd_album_is_not_converted(tmp_path, capsys, convert) -> None:
+def test_a_dsd_album_is_not_converted(tmp_path, capsys, convert, verb: str) -> None:
     album = tmp_path / "Artist - Album (2020) [WEB DSD64]"
     album.mkdir()
     write_dsf(album / "01.dsf")
@@ -27,4 +27,4 @@ def test_a_dsd_album_is_not_converted(tmp_path, capsys, convert) -> None:
         anyio.run(convert, str(album))
 
     assert os.listdir(tmp_path) == [album.name]
-    assert "A DSD file was found in the folder (01.dsf)" in capsys.readouterr().out
+    assert f"A DSD file was found in the folder (01.dsf): salmon {verb} FLAC only." in capsys.readouterr().out

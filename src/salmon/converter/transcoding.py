@@ -16,8 +16,7 @@ from mutagen.flac import VCFLACDict
 from mutagen.id3 import APIC, ID3, TXXX, Frames
 
 from salmon import cfg, interaction
-from salmon.common.constants import IMAGE_EXTENSIONS, LOSSY_EXTENSIONS
-from salmon.common.dsd import DSD_EXTENSIONS
+from salmon.common.constants import IMAGE_EXTENSIONS
 from salmon.common.files import get_audio_files, is_apple_double, is_torrent_file, process_tracks
 from salmon.common.numbers import file_order_key
 from salmon.common.progress import Audio
@@ -29,6 +28,7 @@ from salmon.converter.conversions import (
     record_conversion,
     recorded_files,
     refuse_if_being_written,
+    refuse_lossy_or_dsd,
     remove_unless_being_written,
     removed_if_unfinished,
     source_fingerprints,
@@ -149,27 +149,8 @@ def _bracket_between(foldername: str, flac: re.Match[str], lossless: re.Match[st
 
 
 def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
-    """Validate that a folder contains only lossless audio files, and no DSD: only FLAC is transcoded, and another
-    audio file would be copied into the output as it is.
-
-    Args:
-        path: Path to the directory to validate.
-        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
-
-    Raises:
-        click.Abort: If a lossy or DSD file is found in the folder.
-    """
-    for root, _, names in os.walk(path):
-        for f in names:
-            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
-                continue
-            ext = os.path.splitext(f)[1].lower()
-            if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
-                click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
-                raise click.Abort
-            if ext in DSD_EXTENSIONS and not is_apple_double(f):
-                click.secho(f"A DSD file was found in the folder ({f}): salmon transcodes FLAC only.", fg="red")
-                raise click.Abort
+    """Stop when the folder holds a lossy or DSD file: see refuse_lossy_or_dsd."""
+    refuse_lossy_or_dsd(path, files, verb="transcodes")
 
 
 def _get_id3_frame(tag_name: str, tag_value: list[str]) -> TXXX:

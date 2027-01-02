@@ -37,11 +37,11 @@ from bs4 import BeautifulSoup
 from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg
+from salmon.common.strings import main_artists_or_various
 from salmon.tagger.combine import _in_source_order, decide_alone
 from salmon.tagger.metadata import _combine_scraped, remove_various_artists
 from salmon.tagger.pre_data import construct_rls_data
 from salmon.tagger.retagger import (
-    _generate_album_artist,
     append_guests_to_track_titles,
     create_artist_str,
     create_remixer_list,
@@ -210,7 +210,7 @@ def written(meta: dict[str, Any], guests_in_title: bool, monkeypatch: pytest.Mon
         remixers = create_remixer_list(track)
         line = [create_artist_str(track["artists"]), title, *([f"REMIXER {'; '.join(remixers)}"] if remixers else [])]
         lines.append(" | ".join(line))
-    return {"albumartist": _generate_album_artist(meta["artists"]), "tracks": lines}
+    return {"albumartist": main_artists_or_various(meta["artists"]), "tracks": lines}
 
 
 def summary(meta: dict[str, Any], per_track: bool = False) -> dict[str, Any]:
