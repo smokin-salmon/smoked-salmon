@@ -324,7 +324,7 @@ def _ends_with_name(text: str, names: list[str]) -> bool:
     """Whether ``text`` ends with one of ``names`` as whole words: "Mac" does not end with the name "AC"."""
     folded = text.casefold()
     return any(
-        folded.endswith(name) and not (_is_word_char(name[:1]) and _is_word_char(folded[: -len(name)][-1:]))
+        folded.endswith(name) and _is_whole_token(folded, len(folded) - len(name), len(folded))
         for name in map(str.casefold, filter(None, names))
     )
 
@@ -333,7 +333,7 @@ def _starts_with_name(text: str, names: list[str]) -> bool:
     """Whether ``text`` starts with one of ``names`` as whole words: "DCX" does not start with the name "DC"."""
     folded = text.casefold()
     return any(
-        folded.startswith(name) and not (_is_word_char(name[-1:]) and _is_word_char(folded[len(name) :][:1]))
+        folded.startswith(name) and _is_whole_token(folded, 0, len(name))
         for name in map(str.casefold, filter(None, names))
     )
 
