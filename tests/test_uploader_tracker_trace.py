@@ -137,6 +137,11 @@ def _specs_host_down_for(*codes: str, at: str = "connect"):
     return setup
 
 
+def _specs_host_and_last_minute_check(monkeypatch, album: Path) -> None:
+    _specs_host_down_for("RED")(monkeypatch, album)
+    _last_minute_check_only(monkeypatch, album)
+
+
 def _spectrals_after_unusable(monkeypatch, album: Path) -> None:
     _spectrals_found_after_the_upload(monkeypatch, album)
     _unusable_spectrals(monkeypatch, album)
@@ -364,6 +369,17 @@ SCENARIOS: dict[str, Scenario] = {
     "s41_host_fails_each_image_yyy": Scenario(
         "The specs host fails each image, -yyy: no host question, nothing sent, the folder kept",
         setup=_specs_host_down_for("RED", "OPS", at="upload"),
+    ),
+    # #1343: they are uploaded once a transcode is chosen.
+    "s42_skip_flac_specs_host_down": Scenario(
+        "S19, a flagged MP3 320 held, last-minute check on, the specs host down: nothing posted, both reads sent",
+        trackers=("RED",),
+        yes_all=False,
+        args=("-g", "55", "--skip-flac-upload"),
+        # Go on without the log, which the fake does not have.
+        stdin=BEFORE_SPECTRALS + "y\n" + ANY_STDIN,
+        sites={"RED": Site(group_torrents=(_holds_both_mp3s()[0], {**_holds_both_mp3s()[1], "trumpable": True}))},
+        setup=_specs_host_and_last_minute_check,
     ),
 }
 

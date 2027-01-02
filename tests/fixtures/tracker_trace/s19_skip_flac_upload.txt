@@ -126,7 +126,6 @@ Old folder name        : Album
 New pending folder name: Artist - Album (2020) [WEB FLAC]
 Hardlinked folder to '<tmp>/downloads/.salmon-staging/run-<random>/Artist - Album (2020) [WEB FLAC]'.
 
-Uploading spectrals for 01. one.flac...
 Initializing upload managers
 
 Parsing torrent client URL: qbittorrent+http://127.0.0.1:9
@@ -138,6 +137,7 @@ Using existing cover image found: <tmp>/downloads/.salmon-staging/run-<random>/A
 Not uploading the FLAC: transcoding from <RED>/torrents.php?torrentid=11
 
 Selected formats for downconversion: MP3 320, MP3 V0
+Uploading spectrals for 01. one.flac...
 
 Processing: MP3 320
   Target encoding: 320

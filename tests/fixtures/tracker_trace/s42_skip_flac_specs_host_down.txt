@@ -1,0 +1,109 @@
+== run ==
+salmon up <tmp>/seeding/Album -t RED -s WEB -n --skip-integrity-check --skip-up --source-url https://store.test/album/1 -g 55 --skip-flac-upload
+exit: 1
+sent: False, complete: False
+remove_local_copies reason: the upload to RED failed or was skipped
+remove_source_folder: not reached
+waited (s): []
+
+== RED ==
+GET /ajax.php action=index [API key]
+GET /ajax.php action=torrentgroup id=55 [API key]
+GET /log.php page=1 [cookie] -> 404
+GET /ajax.php action=torrent id=22 [API key] -> 400
+
+== images ==
+
+== seedbox ==
+login http://127.0.0.1:9
+
+== torrent files ==
+
+== files ==
+seeding/Album/01 - one.flac
+seeding/Album/02 - two.flac
+seeding/Album/cover.jpg
+system-tmp/salmon-spectrals-<random>/Spectrals/01 Full.png
+system-tmp/salmon-spectrals-<random>/Spectrals/01 Zoom.png
+
+== stdout ==
+
+Using tracker: RED
+
+Processing <tmp>/seeding/Album
+Uploading from WEB.
+
+Torrents matching source WEB in (Group 55) Artist - Album:
+> 2020 / Label / CAT1 / WEB / FLAC / Lossless
+> 2020 / Label / CAT1 / WEB / MP3 / 320
+
+Would you like to continue to upload to this group? [Y/n]: <answered: ''>
+
+Copying <tmp>/seeding/Album (0 MB) to <tmp>/downloads/.salmon-staging/run-<random>/Album. --skip-flac-upload works on a copy, so the source is never modified.
+Unaliased the following tags for 01 - one.flac: year
+Unaliased the following tags for 02 - two.flac: year
+Checking for MQA release (every FLAC file)
+No MQA release detected
+
+Renaming folder...
+Old folder name        : Album
+New pending folder name: Artist - Album (2020) [WEB FLAC]
+
+Would you like to replace the original folder name? [Y/n]: <answered: ''>
+Hardlinked folder to '<tmp>/downloads/.salmon-staging/run-<random>/Artist - Album (2020) [WEB FLAC]'.
+
+Would you like to upload the torrent? (No to re-run metadata section) [Y/n]: <answered: ''>
+Do you have a comment for the lossy approval report? It is appropriate to make a note about the source here. Source information from go, gos, and the queue will be included automatically. []: <answered: ''>
+
+Last Minute Dupe Check on RED
+Request to RED failed (404): 
+Could not read the RED site log: 
+
+Upload without the last-minute dupe check? [y/N]: <answered: 'y'>
+Initializing upload managers
+
+Parsing torrent client URL: qbittorrent+http://127.0.0.1:9
+Initializing QBittorrentClient client...
+Configured rclone uploader to box
+
+Using existing cover image found: <tmp>/downloads/.salmon-staging/run-<random>/Artist - Album (2020) [WEB FLAC]/cover.jpg...
+
+Not uploading the FLAC: transcoding from <RED>/torrents.php?torrentid=21
+Request to RED failed (400): "bad hash"
+
+Could not read why torrent 22 is flagged: "bad hash"
+
+This edition's MP3 320 on RED is flagged trumpable. The reason is not known: see its page.
+  2020 / Label / CAT1 / WEB / MP3 / 320: <RED>/torrents.php?torrentid=22
+Yours may replace it only if it does not have that fault. You then have to report the old torrent, or yours is deleted as a dupe.
+Upload yours to replace it? [y/N]: <answered: ''>
+
+DUPE RISK: this edition already has MP3 320; the site removes exact duplicates. The torrent there is flagged trumpable, and you chose not to replace it.
+
+Downconversion Options
+Current format: Lossless (44.1 kHz)
+Available downconversion formats:
+  1. MP3 320
+  2. MP3 V0
+  0. Skip downconversion
+  *. All formats
+
+Select formats to convert (space-separated list of IDs, "0" for none, "*" for all) [2]: <answered: ''>
+
+Selected formats: MP3 V0
+Confirm selection? [Y/n]: <answered: ''>
+
+Selected formats for downconversion: MP3 V0
+Failed to upload spectral: imgbox is down
+
+The spectrals could not be uploaded to imgbox. They are kept in <tmp>/system-tmp/salmon-spectrals-<random>/Spectrals.
+Upload to RED, and send its lossy master report, without spectrals? [y/N]: <answered: ''>
+
+Not uploading to RED without its spectrals.
+No upload tasks to execute
+
+The spectrals are kept in <tmp>/system-tmp/salmon-spectrals-<random>/Spectrals: they could not be uploaded to imgbox.
+
+== stderr ==
+Aborted!
+

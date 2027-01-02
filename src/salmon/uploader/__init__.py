@@ -1067,7 +1067,8 @@ async def _upload_staged(  # noqa: C901
                 lossy_comment = await generate_lossy_approval_comment(source_url, list(track_data.keys()))
                 click.echo()
 
-            if not first_listed:
+            # A turn that may send only transcodes uploads them itself, once one is chosen (#1343).
+            if not first_listed and flac_group is None and missing_group is None:
                 try:
                     spectral_urls = await spectral_uploads.urls_for_upload(
                         gazelle_site, spectral_ids, lossy_master=lossy_master
@@ -1093,6 +1094,7 @@ async def _upload_staged(  # noqa: C901
                 click.secho(f"\nNot filling request {request_id}: it is {tracker}'s.", fg="yellow")
                 request_id = None
             tracker = None
+        first_tracker = tracker
         placed = placed or PlacedFolders()
         placed.keep(*filter(None, (source_folder, original, path)))
         run = TrackerRun(
@@ -1242,6 +1244,9 @@ async def _upload_staged(  # noqa: C901
                 tracker = None
                 if turn in (Turn.NOTHING_MISSING, Turn.DECLINED):
                     chose_to_skip += 1  # As a tracker skipped at its group question: the run still finishes
+                code = gazelle_site.site_code
+                if turn is Turn.SKIPPED and code == first_tracker and spectral_uploads.declined(code):
+                    raise click.Abort  # As when they fail before the first tracker's turn (#1019)
                 if turn is not Turn.ENDED:
                     if not remaining_gazelle_sites or not go_on:
                         break
