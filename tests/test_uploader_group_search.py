@@ -18,6 +18,7 @@ import asyncclick as click
 import pytest
 from aiolimiter import AsyncLimiter
 from helpers.uploader_group_search import FakeApi, FakeTracker, Flow
+from tenacity import wait_none
 
 import salmon.trackers
 import salmon.uploader
@@ -193,6 +194,39 @@ def test_an_expired_cookie_is_reported_before_the_spectral_step_as_before(monkey
     assert _during_the_checks(out) == ""
     assert "sent this request to its login page" in _before_the_spectral_step(out)
     assert "Could not search RED for dupes: " in _before_the_spectral_step(out)
+
+
+@pytest.mark.parametrize(
+    ("index_status", "message", "error", "sent"),
+    [
+        (401, "Authentication to RED failed", "bad login", 1),
+        (302, "sent this request to its login page", "RED redirected to its login page", 1),
+        (500, None, "Server error 500", 5),
+    ],
+    ids=["rejected key", "expired cookie", "tracker down"],
+)
+def test_a_login_the_search_started_and_that_failed_is_reported_once(
+    monkeypatch, capsys, index_status: int, message: str | None, error: str, sent: int
+) -> None:
+    # The search's two requests share one login (#468), which runs in the search's own context: what it prints is
+    # held back with the search's messages, and shown with its error once the checks are done (#1094).
+    monkeypatch.setattr(BaseGazelleApi._send.retry, "wait", wait_none())  # type: ignore[attr-defined]
+    tracker = FakeTracker(index_status=index_status)
+    flow = Flow(monkeypatch, tracker)
+
+    with pytest.raises(click.exceptions.Exit):
+        anyio.run(_leaves_nothing_behind, flow, flow.run)
+
+    assert flow.events == ["checks start", "checks end"]
+    out = capsys.readouterr().out
+    assert _during_the_checks(out) == ""
+    reported = out.split("<<checks end>>", 1)[1]
+    assert reported.count("Could not search RED for dupes: ") == 1
+    assert error in reported.split("Could not search RED for dupes: ")[1]
+    if message is not None:
+        assert reported.count(message) == 1
+    # One login for both requests, with its own retries only, and neither request goes out without it.
+    assert tracker.hits == ["index"] * sent
 
 
 async def _leaves_nothing_behind(flow: Flow, run) -> None:
