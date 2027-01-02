@@ -26,10 +26,18 @@ GROUP = {
 
 
 class FakeTracker:
-    def __init__(self, browse_results: list | None = None, browse_status: int = 200, browse_delay: float = 0) -> None:
+    def __init__(
+        self,
+        browse_results: list | None = None,
+        browse_status: int = 200,
+        browse_delay: float = 0,
+        index_status: int = 200,
+    ) -> None:
         self.browse_results = browse_results if browse_results is not None else [GROUP]
         self.browse_status = browse_status
         self.browse_delay = browse_delay
+        # 302 sends the login to the login page, as an expired session cookie does.
+        self.index_status = index_status
         self.hits: list[str] = []
         self.peers: dict[str, set[int]] = {}
         self.browse_arrived = anyio.Event()
@@ -56,6 +64,10 @@ class FakeTracker:
         response: dict[str, Any] = {}
         if action == "index":
             self._hit(request, "index")
+            if self.index_status == 302:
+                raise web.HTTPFound("/login.php")
+            if self.index_status != 200:
+                return web.json_response({"status": "failure", "error": "bad login"}, status=self.index_status)
             response = {"authkey": "a", "passkey": "p"}
         elif action == "browse":
             self._hit(request, f"browse {request.query['searchstr']}")
