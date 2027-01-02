@@ -27,6 +27,7 @@ from salmon.common.strings import (
     comparable,
     credit_in_title,
     join_artists,
+    main_artists_or_various,
     named_with_more,
     reaches_various_threshold,
     substitute_forbidden_characters,
@@ -183,17 +184,13 @@ def collect_album_data(metadata):
             "date": metadata["group_year"],
             "label": metadata["label"],
             "catno": metadata["catno"],
-            "albumartist": _generate_album_artist(metadata["artists"]),
+            "albumartist": main_artists_or_various(metadata["artists"]),
             "albumartists": _album_artists_list(metadata["artists"]),
             "upc": metadata["upc"],
             "comment": metadata["comment"] if cfg.upload.formatting.review_as_comment_tag else None,
         }.items()
         if v
     }
-
-
-def _generate_album_artist(artists):
-    return artists_or_various(a for a, i in artists if i == "main")
 
 
 def _album_artists_list(artists):

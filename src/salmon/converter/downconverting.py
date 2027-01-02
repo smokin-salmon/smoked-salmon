@@ -10,8 +10,7 @@ import asyncclick as click
 import msgspec
 
 from salmon import cfg
-from salmon.common.constants import IMAGE_EXTENSIONS, LOSSY_EXTENSIONS
-from salmon.common.dsd import DSD_EXTENSIONS
+from salmon.common.constants import IMAGE_EXTENSIONS
 from salmon.common.files import get_audio_files, is_apple_double, is_torrent_file, process_tracks
 from salmon.common.progress import Audio
 from salmon.converter.conversions import (
@@ -22,6 +21,7 @@ from salmon.converter.conversions import (
     missing_files,
     record_conversion,
     recorded_files,
+    refuse_lossy_or_dsd,
     removed_if_unfinished,
     source_fingerprints,
     source_of,
@@ -230,27 +230,8 @@ def _target_rate(
 
 
 def _validate_lossless(path: str, files: Collection[str] | None = None) -> None:
-    """Validate that a folder contains no lossy audio files, and no DSD: only FLAC is converted, and another audio
-    file would be copied into the output as it is.
-
-    Args:
-        path: Path to the directory to validate.
-        files: The only files of the folder checked, by path in it: a cross-upload's source torrent's. None: all.
-
-    Raises:
-        click.Abort: If a lossy or DSD file is found.
-    """
-    for root, _, names in os.walk(path):
-        for f in names:
-            if files is not None and os.path.relpath(os.path.join(root, f), path).replace(os.sep, "/") not in files:
-                continue
-            ext = os.path.splitext(f)[1].lower()
-            if ext in LOSSY_EXTENSIONS and not is_apple_double(f):
-                click.secho(f"A lossy file was found in the folder ({f}).", fg="red")
-                raise click.Abort
-            if ext in DSD_EXTENSIONS and not is_apple_double(f):
-                click.secho(f"A DSD file was found in the folder ({f}): salmon converts FLAC only.", fg="red")
-                raise click.Abort
+    """Stop when the folder holds a lossy or DSD file: see refuse_lossy_or_dsd."""
+    refuse_lossy_or_dsd(path, files, verb="converts")
 
 
 def _copy_extra_files(

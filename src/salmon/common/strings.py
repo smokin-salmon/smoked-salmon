@@ -1,6 +1,7 @@
 import html
 import re
 import unicodedata
+from collections.abc import Callable
 from typing import NamedTuple
 
 from unidecode import unidecode
@@ -263,6 +264,15 @@ def artists_or_various(names) -> str:
     """``various_artist_word`` for ``various_artist_threshold`` or more names, otherwise ``join_artists(names)``."""
     names = list(names)
     return cfg.upload.formatting.various_artist_word if reaches_various_threshold(names) else join_artists(names)
+
+
+def main_artists_or_various(artists, clean: Callable[[str], str] | None = None) -> str:
+    """``artists_or_various`` of a release's main artists, from its (name, role) pairs: ALBUMARTIST and the folder name.
+
+    ``clean`` changes each name before they are counted and joined, so two names it makes the same count once.
+    """
+    names = (name for name, role in artists if role == "main")
+    return artists_or_various(names if clean is None else map(clean, names))
 
 
 class TypeMarker(NamedTuple):

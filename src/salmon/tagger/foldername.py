@@ -15,7 +15,7 @@ from salmon import cfg, dryrun, interaction, placement
 from salmon.common import clean_name, has_visible_chars
 from salmon.common.constants import AUDIO_EXTENSIONS
 from salmon.common.files import shares_files
-from salmon.common.strings import artists_or_various, substitute_forbidden_characters
+from salmon.common.strings import main_artists_or_various, substitute_forbidden_characters
 from salmon.constants import (
     BLACKLISTED_CHARS,
 )
@@ -541,8 +541,7 @@ def _strip_blank_field(template, key):
 
 def _compile_artist_str(artist_data):
     """Create a string to represent the main artists of the release, as the album artist tag has it."""
-    # This needed more than various_artist_threshold main artists, one more than ALBUMARTIST
-    return artists_or_various(substitute_forbidden_characters(a[0]) for a in artist_data if a[1] == "main")
+    return main_artists_or_various(artist_data, clean=substitute_forbidden_characters)
 
 
 def _sub_illegal_characters(stri):
