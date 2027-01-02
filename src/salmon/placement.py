@@ -477,10 +477,15 @@ class PlacedFolders:
         return dest
 
     async def _make(self, src: str, dest: str, files: Collection[str] | None) -> None:
+        # Imported here: salmon.webui.jobs imports modules that import this one.
+        from salmon.webui.jobs import claim_folder
+
         if (reason := never_placed(dest)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.")
         if (reason := overlap(dest, src, *self._keep, *self._made)) is not None:
             raise PlacementDeclined(f"Not using {dest}: {reason}.", kept=True)
+        if (holder := await claim_folder(dest)) is not None:
+            raise PlacementDeclined(f"Not using {dest}: another job works on it ({holder}).")
         await place_folder(src, dest, ignore=None if files is None else only(src, files))
         self._made[dest] = src
         self._made_with[dest] = None if files is None else frozenset(files)

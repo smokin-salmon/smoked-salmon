@@ -24,10 +24,13 @@ import msgspec
 import pytest
 from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestClient
+from helpers.checks_do_not_upload import write_lists
+from helpers.tracker_dirs import tracker_dirs
 from helpers.uploader_dry_run import (
     AUTHKEY,
     GROUP_ID,
     PASSKEY,
+    RENAMED,
     SOURCE_URL,
     FakeTracker,
     Sent,
@@ -36,7 +39,7 @@ from helpers.uploader_dry_run import (
     _snapshot,
     fake_upload_world,
 )
-from helpers.webui_jobs import AUTH, _finished, _log, _until, _with_app
+from helpers.webui_jobs import AUTH, Params, Run, _finished, _gate, _log, _until, _with_app
 from helpers.webui_upload import _drive, _post_upload, _start, _web_run
 from tenacity import wait_none
 from test_uploader_dry_run import (
@@ -48,13 +51,13 @@ import salmon.uploader
 from salmon import cfg
 from salmon.common import handle_scrape_errors
 from salmon.config.validations import GazelleTrackerSettings, Seedbox
-from salmon.errors import UnknownOutcomeError
+from salmon.errors import UnknownOutcomeError, UploadError
 from salmon.trackers import base
 from salmon.trackers.base import BaseGazelleApi
 from salmon.uploader import seedbox, spectrals, staging
 from salmon.uploader.record import note_complete, recording
 from salmon.webui import jobs
-from salmon.webui.jobs import JobKind, JobManager
+from salmon.webui.jobs import Job, JobKind, JobManager
 
 pytestmark = pytest.mark.usefixtures("image_uploads")
 
@@ -721,6 +724,133 @@ def test_a_description_edit_with_a_lost_answer_is_recorded(monkeypatch: pytest.M
             )
         )
     assert record.unknown_outcomes == [lost]
+
+
+# --- The folder the album ends up in ---------------------------------------------------------------
+
+
+def _folder_kind(monkeypatch: pytest.MonkeyPatch, run: Run) -> None:
+    """A job kind, "other", working on the folder it is given."""
+    kind = JobKind(name="other", params=Params, run=run, title=lambda _p: "other", folder=lambda p: p.folder)
+    monkeypatch.setitem(jobs.KINDS, "other", kind)
+
+
+@pytest.mark.parametrize("ends", ["done", "failed", "cancelled"])
+def test_a_job_on_the_folder_the_album_was_renamed_to_waits_until_the_upload_ends(
+    monkeypatch: pytest.MonkeyPatch, roots: tuple[Path, Path, Path], ends: str
+) -> None:
+    downloads, _library, torrents = roots
+    album = _album(downloads / "Album")
+    tracker, _queued, _logins = fake_upload_world(monkeypatch, torrents, multi_tracker_upload=False)
+    gate, run = _gate()
+    gate.set()
+    _folder_kind(monkeypatch, run)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        others: list[tuple[Job, str]] = []
+
+        def answer(question: dict[str, Any]) -> str:
+            # Asked once the album is renamed, before anything is uploaded.
+            if "like to upload the torrent?" in question["text"]:
+                other = manager.start("other", {"folder": str(downloads / RENAMED)})
+                others.append((other, other.status))
+            return ""
+
+        async def stops(*_args: Any, **_kwargs: Any) -> None:
+            if ends == "failed":
+                raise UploadError("The upload failed.")
+            manager.cancel(upload)
+            await anyio.sleep_forever()
+
+        if ends != "done":
+            monkeypatch.setattr(salmon.uploader, "upload_to_tracker", stops)
+        upload = await _start(client, album)
+        job, _asked = await _drive(client, manager, upload, answer)
+        assert job.status == ends, (job.error, _log(job))
+        [(other, when_started)] = others
+        assert when_started == "queued"
+        assert (await _finished(manager, other.id)).status == "done"
+
+    _web_run(tracker, test)
+
+
+def test_an_album_is_not_renamed_into_a_folder_another_job_works_on(
+    monkeypatch: pytest.MonkeyPatch, roots: tuple[Path, Path, Path]
+) -> None:
+    downloads, _library, torrents = roots
+    album, taken = _album(downloads / "Album"), _album(downloads / RENAMED)
+    before = _snapshot(taken)
+    tracker, _queued, _logins = fake_upload_world(monkeypatch, torrents, multi_tracker_upload=False)
+    gate, run = _gate()
+    _folder_kind(monkeypatch, run)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        other = manager.start("other", {"folder": str(taken)})
+        # Agree to replace the folder, if that is asked.
+        job, _asked = await _drive(
+            client, manager, await _start(client, album), lambda q: "y" if "replace it?" in q["text"] else ""
+        )
+        assert (job.status, other.status) == ("failed", "running"), _log(job)
+        assert job.error is not None
+        assert f"Not renaming into {taken}: another job works on it (other)." in job.error
+        gate.set()
+        await _finished(manager, other.id)
+
+    _web_run(tracker, test)
+    assert _snapshot(taken) == before
+    assert len(list(album.glob("*.flac"))) == 2
+    assert _uploads(tracker) == []
+
+
+def test_a_job_on_the_folder_the_album_followed_the_upload_into_waits(
+    monkeypatch: pytest.MonkeyPatch, roots: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    dirs = tracker_dirs(monkeypatch, tmp_path)
+    write_lists(monkeypatch, tmp_path / "lists", RED="[[entry]]\nartist = 'Artist'\nnote = 'Fakes only.'\n")
+    tracker, _queued, _logins = fake_upload_world(monkeypatch, roots[2])
+    gate, run = _gate()
+    gate.set()
+    _folder_kind(monkeypatch, run)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        when_started: list[str] = []
+
+        def answer(_question: dict[str, Any]) -> str:
+            if (dirs.ops / RENAMED).is_dir() and not when_started:
+                when_started.append(manager.start("other", {"folder": str(dirs.ops / RENAMED)}).status)
+            return ""
+
+        upload = await _start(client, _album(dirs.downloads / "Album"), params={"trackers": ["RED", "OPS"]})
+        job, _asked = await _drive(client, manager, upload, answer)
+        assert any(line.startswith(f"Moved {dirs.red / RENAMED} to {dirs.ops / RENAMED}") for line in _log(job))
+        assert when_started == ["queued"]
+
+    _web_run(tracker, test)
+
+
+def test_the_album_does_not_follow_the_upload_into_a_folder_another_job_works_on(
+    monkeypatch: pytest.MonkeyPatch, roots: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    dirs = tracker_dirs(monkeypatch, tmp_path)
+    write_lists(monkeypatch, tmp_path / "lists", RED="[[entry]]\nartist = 'Artist'\nnote = 'Fakes only.'\n")
+    tracker, _queued, _logins = fake_upload_world(monkeypatch, roots[2])
+    gate, run = _gate()
+    _folder_kind(monkeypatch, run)
+
+    async def test(client: TestClient, manager: JobManager) -> None:
+        other = manager.start("other", {"folder": str(dirs.ops / RENAMED)})
+        upload = await _start(client, _album(dirs.downloads / "Album"), params={"trackers": ["RED", "OPS"]})
+        job, _asked = await _drive(client, manager, upload, lambda _question: "")
+        assert other.status == "running"
+        assert any("another job works on it (other). It stays in RED's folder" in line for line in _log(job))
+        assert any(f"Not using {dirs.ops / RENAMED}: another job works on it (other)." in line for line in _log(job))
+        gate.set()
+        await _finished(manager, other.id)
+
+    _web_run(tracker, test)
+    assert len(list((dirs.red / RENAMED).glob("*.flac"))) == 2
+    assert not (dirs.ops / RENAMED).exists()
+    assert _uploads(tracker) == []
 
 
 # --- Library albums, refused folders, usage rules -------------------------------------------------

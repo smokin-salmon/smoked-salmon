@@ -311,7 +311,8 @@ def own_folder(purpose: str) -> str:
 
 async def claim_folder(folder: str) -> str | None:
     """Claim an album folder for the running job until it ends, as the folder a job is started on is held: for a
-    job that learns its folder once it runs (a cross-upload without a path, once SOURCE names the torrent's folder).
+    job that learns its folder once it runs (a cross-upload without a path, once SOURCE names the torrent's folder), or
+    that renames, moves or copies the album into another one.
 
     From then on a job started on that folder waits until this one ends.
 
